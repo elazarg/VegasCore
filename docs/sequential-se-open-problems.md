@@ -42,11 +42,11 @@ At a given legal decision history every continuation retains its initial draw.
 The expectation of the outside option under the assessment's belief is therefore
 the same for each continuation policy, including at unreached information sets.
 The certificate uses ordinary utilities net of the outside option and zero on
-default. Its funding comparison can involve different draws on its two sides.
+disqualification. Its funding comparison can involve different draws on its two sides.
 The actual audit settles payoffs in the original units, and their joint law with
 the typed configuration is preserved.
 In the [private-value auction](../Vegas/Examples/Auction/BoundedAuctionService.lean),
-a default costs six plus the bidder's initial valuation. Net payoffs lie
+a disqualification costs six plus the bidder's initial valuation. Net payoffs lie
 in $[0,18]$, so one-quarter coverage and a deposit of 72 suffice
 for truthful bidding.
 
@@ -226,7 +226,7 @@ sites. Every intended information site has a native realization and raw
 counterpart; at each corresponding native site, every legal source history
 has an exact replay preimage. Matching legal starts preserve complete normalized
 terminal histories jointly with actual settled payoffs and zero charges.
-Clean source boundaries retain ordinary source utility, no defaults and no
+Clean source boundaries retain ordinary source utility, no disqualifications and no
 failed reveals, also for decoded physical clients. These certificates and the
 retained one-packet SE concern the same selected assessment as the raw
 equilibrium and initialized settled-payoff law.
@@ -256,7 +256,7 @@ The direct capstone has the following substantive premises.
 * The finite wire menu covers every value of each binding, publication and
   initial-input type; these types must be finite. The candidate reserve exceeds the owner's binding-event count as stated in these
   capstones.
-* Each excluded owner's fixed payoff is no greater than its utility at every
+* Each disqualified owner's fixed payoff is no greater than its utility at every
   intended terminal readout.
 * Authentic count evidence has uniform observation coverage and delivery
   coverage conditional on the entire observed list; their product times the
@@ -327,7 +327,7 @@ outside the scheduler's view need their own comparisons.
 
 A semantic compiler proof for an executable backend can preserve the
 initialized distribution of a specified result, such as typed outputs,
-public defaults and transfers. A strategic pass also needs to account for
+disqualifications and transfers. A strategic pass also needs to account for
 the behavior an actor can substitute for its compiled client. State the
 semantic equality for the same compiled profile whose incentives are being
 certified. A proof about a different profile leaves an additional

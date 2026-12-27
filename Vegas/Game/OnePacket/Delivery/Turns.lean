@@ -242,10 +242,10 @@ theorem carrying_opening {payload : L.Ty}
       who).application.observation.store = some (.success value) :=
     (EventGraph.FieldRef.get?_playerStore binding who _ rfl).trans stored
   have active : who ∉ (control.execution.observe (application setup timeouts leaks)
-      who).application.publicView.observation.defaulted := by
+      who).application.publicView.observation.disqualified := by
     rw [show (control.execution.observe (application setup timeouts leaks)
-      who).application.publicView.observation.defaulted =
-        control.execution.application.config.defaulted from rfl]
+      who).application.publicView.observation.disqualified =
+        control.execution.application.config.disqualified from rfl]
     exact turn.active turn.ready turn.owned
   have packet : reactiveResolutionPacket who event payload binding checks outputEq
       (cast (congrArg EventGraph.EventField.Action outputEq.symm) true)
@@ -283,7 +283,7 @@ theorem carrying_opening {payload : L.Ty}
 /-- The value to be opened is read from the contract. -/
 theorem opens : toOpen setup point = openedBy control.execution.application.config.store event :=
   toOpen_of_ready turn.ready turn.decoded fun _ owned gone =>
-    turn.active turn.ready owned ((mem_defaulted_of_decoded turn.decoded).mp gone)
+    turn.active turn.ready owned ((mem_disqualified_of_decoded turn.decoded).mp gone)
 
 /-- **The player knows the value that it opens.** -/
 theorem toOpen_eq : (turnKey setup timeouts leaks who (control.execution.logs who)

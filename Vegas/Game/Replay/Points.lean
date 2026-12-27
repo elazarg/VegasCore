@@ -51,7 +51,7 @@ theorem step_actingJoint : {Γ : SourceCtx Player L} → {O : Finset VarId} →
   | _, _, .commit _ owner _ _ next, state, choice => by
       cases state with
       | inl config =>
-          by_cases inactive : owner ∈ config.defaulted
+          by_cases inactive : owner ∈ config.disqualified
           · simp [step, observe, ProtocolView.actor, inactive, commitSuccessor]
           · simp [step, observe, ProtocolView.actor, inactive]
       | inr rest =>
@@ -60,7 +60,7 @@ theorem step_actingJoint : {Γ : SourceCtx Player L} → {O : Finset VarId} →
   | _, _, .reveal _ owner _ _ _ _ next, state, choice => by
       cases state with
       | inl config =>
-          by_cases inactive : owner ∈ config.defaulted
+          by_cases inactive : owner ∈ config.disqualified
           · simp [step, observe, ProtocolView.actor, inactive, revealSuccessor]
           · simp [step, observe, ProtocolView.actor, inactive]
       | inr rest =>
@@ -106,27 +106,26 @@ theorem decodedPoint_eq_of_isPrefix {config : setup.informationGraph.Config} {ra
   rw [dite_eq_left_of_eq_true (eq_true exists_ordered), show exists_ordered.choose = rank from
     EventOrder.Cut.IsPrefix.unique exists_ordered.choose_spec ordered]
 
-/-- A native endpoint's decoded source point has exactly its public defaults. -/
-theorem decodedPoint_defaults {setup : Setup (Player := Player) (L := L)}
+/-- A native endpoint's decoded source point has exactly its disqualifications. -/
+theorem decodedPoint_disqualifications {setup : Setup (Player := Player) (L := L)}
     {config : setup.informationGraph.Config} {point : ProtocolState setup.program}
     (decoded : decodedPoint setup config = some point) :
-    ProtocolState.defaults setup.program point = config.defaults := by
+    ProtocolState.disqualifications setup.program point = config.disqualifications := by
   unfold decodedPoint at decoded
   split at decoded
-  · exact decodeSourcePrefix?_defaults _ _ _ _ _ _ _ _ _ _ decoded
+  · exact decodeSourcePrefix?_disqualifications _ _ _ _ _ _ _ _ _ _ decoded
   · cases decoded
 
-/-- An intended source decoding certifies that the native default set is empty. -/
-theorem defaulted_eq_empty_of_decodedIntended {setup : Setup (Player := Player) (L := L)}
+/-- An intended source decoding certifies that the native set of disqualified players is empty. -/
+theorem disqualified_eq_empty_of_decodedIntended {setup : Setup (Player := Player) (L := L)}
     {config : setup.informationGraph.Config} {point : ProtocolState setup.program}
     (decoded : decodedPoint setup config = some point)
-    (intended : ProtocolState.Intended setup.program point) : config.defaulted = ∅ := by
+    (intended : ProtocolState.Intended setup.program point) : config.disqualified = ∅ := by
   apply Finset.eq_empty_iff_forall_notMem.mpr
   intro who present
-  apply ProtocolState.not_excluded_of_intended who setup.program point intended
-  unfold ProtocolState.Excluded
-  rw [ProtocolState.defaulted_eq_defaults]
-  rw [decodedPoint_defaults decoded]
+  apply ProtocolState.not_disqualified_of_intended who setup.program point intended
+  rw [ProtocolState.disqualified_eq_disqualifications]
+  rw [decodedPoint_disqualifications decoded]
   exact present
 
 /-- At a configuration with a source residual, the decoded point is the
@@ -252,13 +251,14 @@ end
 
 section Actor
 
-/-- Any decoded ready point uses the graph's public default filter, including raw states. -/
+/-- Any decoded ready point uses the graph's disqualification filter, including raw states. -/
 theorem decodedPoint_actor {setup : Setup (Player := Player) (L := L)} (who : Player)
     {config : setup.informationGraph.Config} {event : setup.informationGraph.EventId}
     (ready : config.cut.Ready event) {point : ProtocolState setup.program}
     (decoded : decodedPoint setup config = some point) :
     ProtocolView.actor who setup.program (ProtocolState.observe who setup.program point) =
-      (setup.informationGraph.actor? event).filter (fun owner => decide (owner ∉ config.defaulted))
+      (setup.informationGraph.actor? event).filter
+        (fun owner => decide (owner ∉ config.disqualified))
         := by
   unfold decodedPoint at decoded
   split at decoded

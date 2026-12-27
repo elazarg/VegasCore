@@ -158,7 +158,7 @@ private theorem BehavioralPolicy.protocolAction_submitBindings {who : Player} :
           simp only [protocolAction, submitBindings, Sum.elim_inl]
           by_cases own : owner = who
           · simp only [dite_eq_left own]
-            by_cases active : who ∉ current.defaulted
+            by_cases active : who ∉ current.disqualified
             · simp only [dite_eq_left active, PMF.map_comp]
               rfl
             · simp [active, PMF.pure_map, submitOwnBinding]
@@ -170,7 +170,7 @@ private theorem BehavioralPolicy.protocolAction_submitBindings {who : Player} :
           simp only [protocolAction, submitBindings, Sum.elim_inl]
           by_cases own : owner = who
           · simp only [dite_eq_left own]
-            by_cases active : who ∉ current.defaulted
+            by_cases active : who ∉ current.disqualified
             · simp only [dite_eq_left active, PMF.map_comp]
               rfl
             · simp [active, PMF.pure_map, submitOwnBinding]
@@ -222,7 +222,7 @@ private theorem BehavioralPolicy.protocolAction_forceDisclose {who : Player} :
           simp only [protocolAction, forceDisclose, Sum.elim_inl]
           by_cases own : owner = who
           · simp only [dite_eq_left own]
-            by_cases active : who ∉ current.defaulted
+            by_cases active : who ∉ current.disqualified
             · simp only [dite_eq_left active, PMF.map_comp]
               rfl
             · simp [active, PMF.pure_map, forceOwnReveal]
@@ -234,7 +234,7 @@ private theorem BehavioralPolicy.protocolAction_forceDisclose {who : Player} :
           simp only [protocolAction, forceDisclose, Sum.elim_inl]
           by_cases own : owner = who
           · simp only [dite_eq_left own]
-            by_cases active : who ∉ current.defaulted
+            by_cases active : who ∉ current.disqualified
             · simp only [dite_eq_left active, PMF.pure_map, PMF.map_comp,
                 Function.comp_def, forceOwnReveal]
               exact (PMF.map_const _ _).symm

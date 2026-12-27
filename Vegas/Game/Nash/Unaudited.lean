@@ -36,25 +36,26 @@ theorem admissible_physical_run [Finite Player]
       service.physicalGame.play players :=
   menu.run_restrict_eq_roundsFrom _ _ _ players covered
 
-/-- When the fixed exit pays zero it agrees everywhere with exclusion applied to the readout:
-on an unfinished run both utilities are zero, even for an already excluded player. -/
+/-- When the fixed exit pays zero it agrees everywhere with disqualification applied to the readout:
+on an unfinished run both utilities are zero, even for an already disqualified player. -/
 theorem zeroExit_eq_readout (state : service.physicalGame.sig.Outcome) (who : Player) :
-    exclusionBase service.setup time parameter utility (fun _ => 0) service.leaks state who =
+    disqualificationBase service.setup time parameter utility (fun _ => 0) service.leaks state who =
       serviceBaseUtility service.setup service.setup.informationDependencies service.duration
-        service.leaks (fun terminal => exclusionUtility service.setup.program (fun _ => 0)
+        service.leaks (fun terminal => disqualificationUtility service.setup.program (fun _ => 0)
           utility (service.setup.parameterOutcome parameter terminal)) state who := by
   cases read : sourceReadout service.setup time service.leaks state with
   | some terminal =>
-    exact exclusionBase_eq_readout_of_readout service.setup time parameter utility (fun _ => 0)
+    exact disqualificationBase_eq_readout_of_readout service.setup time parameter utility
+      (fun _ => 0)
       service.leaks state terminal read who
   | none =>
     cases state with
     | none => rfl
     | some control =>
-      change (if _ then 0 else exclusionReadoutUtility _ _ _ _ _ who) =
+      change (if _ then 0 else disqualificationReadoutUtility _ _ _ _ _ who) =
         (sourceReadout service.setup time service.leaks (some control)).elim 0 _
       rw [read]
-      simp [exclusionReadoutUtility]
+      simp [disqualificationReadoutUtility]
 
 variable [Finite Player]
 
@@ -72,7 +73,7 @@ theorem intended_unaudited_physicalNash
       (fun final who => (service.setup.protocolReadout final.state).elim 0
         (fun state => utility (service.setup.parameterOutcome parameter state) who)) ε intended) :
     IsεNash service.physicalGame
-      (exclusionBase service.setup time parameter utility (fun _ => 0) service.leaks) ε
+      (disqualificationBase service.setup time parameter utility (fun _ => 0) service.leaks) ε
       (service.physicalClients admission turns
         (service.setup.intendedSourceProfile admission intended)) := by
   have : service.setup.FiniteInitialSupport := service.initialFinite
@@ -84,6 +85,6 @@ theorem intended_unaudited_physicalNash
     utility state who
   rw [payoff]
   exact (service.isεNash_unaudited_physicalClients_iff admission parameter
-    (exclusionUtility service.setup.program (fun _ => 0) utility) turns ε _).2 source
+    (disqualificationUtility service.setup.program (fun _ => 0) utility) turns ε _).2 source
 
 end Vegas.AsyncServiceSpec

@@ -28,7 +28,7 @@ def OpensAcceptedPublications (reference : graph.BehavioralProfile) : Prop :=
       .resolve owner payload binding checks),
     nodeView graph event = .resolve owner payload binding checks outputEq codeEq →
     ∀ (actor : graph.actor? event = some owner)
-      (active : owner ∉ (graph.playerObserve owner config).defaulted),
+      (active : owner ∉ (graph.playerObserve owner config).disqualified),
       reference owner event actor (graph.playerObserve owner config) active =
         PMF.pure (cast (congrArg EventField.Action outputEq.symm)
           (openingAccepted event config.store))
@@ -110,7 +110,7 @@ structure PublicationRule (reference : graph.BehavioralProfile) where
   opens : ∀ (config : graph.Config) (event : graph.EventId) (owner : Player)
     (actor : graph.actor? event = some owner)
     (publication : (graph.outputLayout event).IsPublication)
-    (active : owner ∉ config.defaulted), config.cut.Ready event →
+    (active : owner ∉ config.disqualified), config.cut.Ready event →
       exempt config event ∨ (BindingHolds config event ∧
         reference owner event actor (graph.playerObserve owner config) active =
           PMF.pure (EventField.openAction _ publication))

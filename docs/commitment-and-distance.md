@@ -23,7 +23,7 @@ memory cells are at different places.
 It fails in three places.
 
 * A write in flight always lands. An owner can withhold a reveal, which is why
-  the ledger needs defaults and forfeits.
+  the ledger needs disqualifications and forfeits.
 * A commitment is seen to exist. A write in flight is not.
 * Reads and writes are asked what is *possible*, which one run can show. An
   equilibrium also depends on the runs that do not happen.

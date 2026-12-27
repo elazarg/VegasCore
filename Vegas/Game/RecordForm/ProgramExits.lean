@@ -105,7 +105,7 @@ theorem failed_step (wellFormed : setup.WellFormed) {h : (setup.offeredProtocol 
   cases source with
   | none =>
       obtain ⟨initial, _, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp reached
-      rw [mem_out, ProtocolState.defaulted_entry]
+      rw [mem_out, ProtocolState.disqualified_entry]
       refine iff_of_false (Finset.notMem_empty _) (not_or.mpr ⟨id, ?_⟩)
       rintro ⟨action, chosen, -⟩
       have idle := legal.2 who
@@ -149,8 +149,8 @@ theorem not_mem_out {state : setup.ProtocolState} {who : Player}
   cases state with
   | none => exact acts
   | some state =>
-      rw [mem_out, ← ProtocolState.defaulted_observe who] at gone
-      exact ProtocolView.actor_ne_of_defaulted who _ _ gone acts
+      rw [mem_out, ← ProtocolState.disqualified_observe who] at gone
+      exact ProtocolView.actor_ne_of_disqualified who _ _ gone acts
 
 /-- At its turn a player has an action. -/
 theorem choice_of_active {h : (setup.offeredProtocol true).History} {who : Player}

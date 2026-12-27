@@ -120,7 +120,7 @@ theorem play_truthful :
       simp only [Setup.publicRun, Setup.run, setup, valueBindingProfile,
         profile, aliceStrategy, bobStrategy, alicePolicy, bobPolicy, SourceProgram.run,
         program, runFrom, commitKernel, revealKernel, afterCommit, afterReveal,
-        Config.initial_defaulted, Finset.notMem_empty, ↓reduceDIte, PMF.pure_bind]
+        Config.initial_disqualified, Finset.notMem_empty, ↓reduceDIte, PMF.pure_bind]
       rw [dite_eq_right (by decide), PMF.pure_bind]
       rw [dite_eq_right (by decide), PMF.pure_bind]
       rw [dite_eq_right (by decide), PMF.pure_bind]
@@ -134,7 +134,7 @@ theorem play_misreport :
       simp only [Setup.publicRun, Setup.run, setup, valueBindingProfile,
         profile, aliceStrategy, bobStrategy, alicePolicy, bobPolicy, SourceProgram.run,
         program, runFrom, commitKernel, revealKernel, afterCommit, afterReveal,
-        Config.initial_defaulted, Finset.notMem_empty, ↓reduceDIte, PMF.pure_bind]
+        Config.initial_disqualified, Finset.notMem_empty, ↓reduceDIte, PMF.pure_bind]
       rw [dite_eq_right (by decide), PMF.pure_bind]
       rw [dite_eq_right (by decide), PMF.pure_bind]
       rw [dite_eq_right (by decide), PMF.pure_bind]

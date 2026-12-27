@@ -12,7 +12,7 @@ public import Vegas.EventGraph.RankedConfig
 /-! # Complete source readout and base utility
 
 The service reader decodes the native graph's typed terminal store and history
-into a complete source configuration, retaining its public default record.
+into a complete source configuration, retaining its record of disqualifications.
 The base utility evaluates a supplied payoff at that readout and is zero when
 no source configuration is available.
 -/
@@ -79,16 +79,16 @@ theorem serviceSourceReadout_eq_decode
         control.execution.application.config (by rw [decoded]; rfl)
       rw [ite_eq_left complete]
 
-/-- The complete source readout retains precisely the native public default
+/-- The complete source readout retains precisely the native disqualification
 history, in every dependency choice. -/
-theorem serviceSourceReadout_defaults
+theorem serviceSourceReadout_disqualifications
     (control : (serviceApplication setup deps duration leaks).Control)
     (source : Config Player L setup.program.terminalCtx)
     (read : serviceSourceReadout setup deps duration leaks (some control) = some source) :
-    source.defaults = control.execution.application.config.defaults := by
+    source.disqualifications = control.execution.application.config.disqualifications := by
   rw [serviceSourceReadout_eq_decode, decodeConfig?] at read
   obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp read
-  simp only [EventGraph.Config.defaults, EventCompletion.defaults]
+  simp only [EventGraph.Config.disqualifications, EventCompletion.disqualifications]
   rfl
 
 /-- Every complete native cut has a full source readout, without an execution
@@ -136,7 +136,7 @@ section
 
 With concurrent reveals the order in which events complete depends on the scheduler. This reader
 decodes the final store against the completions listed in instruction order, which is how the
-source semantics indexes its default entries.
+source semantics indexes its disqualification entries.
 -/
 
 open SourceProgram EventGraph

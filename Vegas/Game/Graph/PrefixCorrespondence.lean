@@ -79,8 +79,9 @@ theorem ChargesFailures.intended_isεNash {setup : Setup (Player := Player) (L :
     {utility : Parameter × PublicOutcome setup.program → Player → ℝ}
     {value : State L setup.context → Player → ℝ}
     {raised : State L setup.context × PublicOutcome setup.program → Player → ℝ}
-    {excluded : Player → ℝ}
-    (charge : setup.ChargesFailures id (setup.netUtility parameter utility value) raised excluded)
+    {disqualifiedPayoff : Player → ℝ}
+    (charge : setup.ChargesFailures id (setup.netUtility parameter utility value) raised
+      disqualifiedPayoff)
     {intended : Profile setup.intendedModel.behavioralSignature} {ε : ℝ}
     (equilibrium : IsεNash (setup.intendedModel.toBehavioralGameForm
         (instructionCount setup.program + 1))
@@ -186,9 +187,9 @@ theorem compileIntendedExtension_payoff_distribution :
   change _ = setup.graphPayoff deps parameter utility (fun _ => 0) who outcome.1
   unfold graphPayoff
   rw [dite_eq_left outcome.2]
-  exact (exclusionUtility_of_not_defaulted setup.program (fun _ => 0) utility
+  exact (disqualificationUtility_of_not_disqualified setup.program (fun _ => 0) utility
     (outcome := setup.parameterOutcome parameter (setup.graphReadout deps outcome))
-      (by change who ∉ (setup.graphReadout deps outcome).defaulted
+      (by change who ∉ (setup.graphReadout deps outcome).disqualified
           rw [safe]
           exact Finset.notMem_empty _)).symm
 
@@ -325,7 +326,7 @@ theorem compileIntendedExtension_isεNash_iff
 
 include relaxed finite wellFormed agrees disclosing in
 /-- With a forfeit covering the utility spread, prescribed clients keep the intended Nash error,
-the absence of defaults and failed reveals, and the full configuration and payoff law. -/
+the absence of disqualifications and failed reveals, and the full configuration and payoff law. -/
 theorem compileIntendedExtension_forfeit (forfeit : ℝ)
     (range : ∀ high low who, utility high who - utility low who ≤ forfeit) (ε : ℝ)
     (equilibrium : IsεNash (setup.intendedModel.toBehavioralGameForm
@@ -335,7 +336,7 @@ theorem compileIntendedExtension_forfeit (forfeit : ℝ)
     IsεNash graphGame (setup.graphForfeitPayoff deps parameter utility forfeit) ε
         (clientsOf target) ∧
       (∀ outcome ∈ ((graphGame).play (clientsOf target)).support,
-        (setup.graphReadout deps outcome).defaulted = ∅ ∧
+        (setup.graphReadout deps outcome).disqualified = ∅ ∧
           ∀ who, failedReveals setup.program who
             (publicOutcome setup.program (setup.graphReadout deps outcome)) = 0) ∧
       ((graphGame).play (clientsOf target)).map (fun outcome =>

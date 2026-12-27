@@ -52,8 +52,8 @@ theorem failure_after_wait (q : Chance) (players : Player → app.Policy)
     { execution.application with clock := execution.application.clock + 1 }
   let physical := ticked.application.complete aliceEvent ready false .failure
   let expired := recorded ticked (.application (.expire aliceEvent)) physical.drain
-  have clear : execution.application.config.defaulted = ∅ := by
-    unfold EventGraph.Config.defaulted EventGraph.Config.defaults
+  have clear : execution.application.config.disqualified = ∅ := by
+    unfold EventGraph.Config.disqualified EventGraph.Config.disqualifications
     rw [pending_history_empty _ ready.1]
     rfl
   have s9 : app.round (scheduler q) players waited = PMF.pure ticked := by
@@ -226,8 +226,8 @@ private theorem interim_round_config (q : Chance) (players : Player → app.Poli
     all_goals first | exact Or.inl rfl | exact Or.inr (Or.inr rfl) |
       exact Or.inr (Or.inl ⟨_, rfl⟩)
   rcases casesCmd with rfl | ⟨who, rfl⟩ | rfl
-  · have clear : before.application.config.defaulted = ∅ := by
-      unfold EventGraph.Config.defaulted EventGraph.Config.defaults
+  · have clear : before.application.config.disqualified = ∅ := by
+      unfold EventGraph.Config.disqualified EventGraph.Config.disqualifications
       rw [pending_history_empty _ pending]
       rfl
     rw [recorded_clock before clear] at moved

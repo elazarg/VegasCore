@@ -40,11 +40,11 @@ variable [Fintype Player] (bounds : MessageBounds setup.informationGraph)
 abbrev onePacketModel :=
   (bounds.onePacketMenu timeouts leaks).information initial horizon scheduler
 
-/-- The native protocol of the one-packet game from the default initial law. -/
+/-- The native protocol of the one-packet game from the initial law of the program. -/
 abbrev onePacketProtocol :=
   (bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon scheduler
 
-/-- The information model of the one-packet game from the default initial
+/-- The information model of the one-packet game from the initial
 law. -/
 abbrev onePacketInformation :=
   onePacketModel setup timeouts leaks bounds (initialDistribution setup) horizon scheduler

@@ -13,7 +13,7 @@ public import Vegas.EventGraph.PrefixRestriction
 
 While every ready event is a publication, a ledger round changes the configuration only by an
 accepted opening or by the service: clock advances, expiries, and automatic completion of the
-events of defaulted players. For a ready-independent reference that opens every active
+events of disqualified players. For a ready-independent reference that opens every active
 publication, all schedulers preserve the canonical law exactly when each due failure of an active
 player does.
 -/
@@ -57,7 +57,7 @@ def OpensPublications (profile : graph.BehavioralProfile) : Prop :=
   ∀ (config : graph.Config) (event : graph.EventId) (who : Player)
     (actor : graph.actor? event = some who)
     (publication : (graph.outputLayout event).IsPublication)
-    (active : who ∉ config.defaulted),
+    (active : who ∉ config.disqualified),
     profile who event actor (graph.playerObserve who config) active =
       PMF.pure (EventField.openAction _ publication)
 
@@ -84,8 +84,8 @@ theorem handle_canonicalDistribution_of_publications {profile : graph.Behavioral
       obtain ⟨ready, action, stepped, _, _, owner, payload, binding, checks, outputEq, codeEq, _,
         actionEq⟩ := handle_opening_config_step timeouts state next id event candidate raw accepted
       have acting := nodeView_resolve_actor outputEq codeEq
-      by_cases inactive : owner ∈ state.config.defaulted
-      · exact State.canonicalDistribution_of_mem_step_defaulted independent _ _ event ready
+      by_cases inactive : owner ∈ state.config.disqualified
+      · exact State.canonicalDistribution_of_mem_step_disqualified independent _ _ event ready
           owner acting inactive action stepped
       · apply State.canonicalDistribution_of_mem_step_of_actionDistribution independent _ _ event
           ready owner acting action _ stepped
@@ -111,7 +111,7 @@ theorem reactive_round_publication_iff {profile : graph.BehavioralProfile}
     (∀ scheduler next, next ∈ ((reactiveApplication timeouts leaks).round scheduler players
       execution).support → P next.application.config) ↔
     ∀ event owner (due : execution.application.Due timeouts event),
-      graph.actor? event = some owner → owner ∉ execution.application.config.defaulted →
+      graph.actor? event = some owner → owner ∉ execution.application.config.disqualified →
         P (execution.application.completeFailure event due.ready).config := by
   have owned event (ready : execution.application.config.cut.Ready event) :=
     actor_of_publication (publications event ready)
@@ -121,8 +121,8 @@ theorem reactive_round_publication_iff {profile : graph.BehavioralProfile}
   refine ⟨fun checked event _ due _ _ => checked event due, ?_⟩
   intro expiry event due
   obtain ⟨owner, actor⟩ := owned event due.ready
-  by_cases inactive : owner ∈ execution.application.config.defaulted
-  · exact same _ (State.canonicalDistribution_of_mem_step_defaulted independent _ _ event
+  by_cases inactive : owner ∈ execution.application.config.disqualified
+  · exact same _ (State.canonicalDistribution_of_mem_step_disqualified independent _ _ event
       due.ready owner actor inactive _
         (execution.application.completeFailure_step event due.ready actor))
   · exact expiry event owner due actor inactive

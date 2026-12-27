@@ -10,7 +10,7 @@ public import Vegas.Examples.TwoGuests.Step
 
 The host hides the car behind door `0` and the guests pick doors `1` and `2`. Then it opens
 either door `0`, which hides the car, or door `2`, which Bob picked. Ann either publishes her pick
-or withholds it. In all four cases the host defaults and Bob is paid.
+or withholds it. In all four cases the host is disqualified and Bob is paid.
 -/
 
 noncomputable section
@@ -94,9 +94,10 @@ def results (outcome : PublicOutcome (program 3)) :
     outcome.values.get (.there .here), outcome.values.get .here)
 
 /-- Opening the door that hides the car succeeds, and the reveal of the car then fails. Opening
-Bob's pick fails at once. Either way the host defaults, whether or not Ann published her pick. -/
+Bob's pick fails at once. Either way the host is disqualified, whether or not Ann published her
+pick. -/
 theorem terminal_outcome : ∀ (annReveals : Bool) (opened : Fin 4), opened = 0 ∨ opened = 2 →
-    ((program 3).publicOutcome (terminal annReveals opened)).defaulted =
+    ((program 3).publicOutcome (terminal annReveals opened)).disqualified =
         (if annReveals then {host} else {ann, host}) ∧
       results ((program 3).publicOutcome (terminal annReveals opened)) =
         (if opened = 0 then .success (at_ 0) else .failure,
@@ -110,30 +111,30 @@ theorem terminal_utility (annReveals : Bool) (opened : Fin 4) (wrong : opened = 
       | host => 0
       | ann => if annReveals then 100 else 0
       | bob => 100 := by
-  obtain ⟨defaulted, shown⟩ := terminal_outcome annReveals opened wrong
-  generalize (program 3).publicOutcome (terminal annReveals opened) = outcome at defaulted shown
+  obtain ⟨disqualified, shown⟩ := terminal_outcome annReveals opened wrong
+  generalize (program 3).publicOutcome (terminal annReveals opened) = outcome at disqualified shown
   simp only [results, Prod.mk.injEq] at shown
   obtain ⟨-, annFinal, bobFinal, car⟩ := shown
-  have exited (member : who ∈ outcome.defaulted) : utility ((), outcome) who = 0 := by
+  have exited (member : who ∈ outcome.disqualified) : utility ((), outcome) who = 0 := by
     unfold utility Setup.transfers
     exact (ite_eq_left member).trans (by simp [setup])
-  have paid (active : who ∉ outcome.defaulted) :
+  have paid (active : who ∉ outcome.disqualified) :
       utility ((), outcome) who = pay (outcome.values.get .here)
         (outcome.values.get (.there (.there .here))) (outcome.values.get (.there .here)) who := by
     unfold utility Setup.transfers
     exact (ite_eq_right active).trans (publicTransfers_eq outcome who)
   rw [annFinal, bobFinal, car] at paid
-  rw [defaulted] at exited paid
+  rw [disqualified] at exited paid
   cases who <;> cases annReveals <;>
     simp_all [pay, guestPay, PublicationResult.isFailure]
 
-/-- The host defaults in every case and receives nothing. Bob is paid even when Ann withheld her
-pick, because only the clause that reads her pick is discharged. -/
+/-- The host is disqualified in every case and receives nothing. Bob is paid even when Ann withheld
+her pick, because only the clause that reads her pick is discharged. -/
 theorem violation_outcome (annReveals : Bool) (opened : Fin 4) (wrong : opened = 0 ∨ opened = 2) :
     ((program 3).run (violation annReveals opened) (Env.empty (CellVal simpleExpr))).map
         (fun final =>
           let outcome := (program 3).publicOutcome final
-          (outcome.defaulted, results outcome, fun who => utility ((), outcome) who)) =
+          (outcome.disqualified, results outcome, fun who => utility ((), outcome) who)) =
       PMF.pure (if annReveals then {host} else {ann, host},
         (if opened = 0 then .success (at_ 0) else .failure,
           if annReveals then .success (at_ 1) else .failure, .success (at_ 2), .failure),
@@ -143,7 +144,7 @@ theorem violation_outcome (annReveals : Bool) (opened : Fin 4) (wrong : opened =
           | bob => 100) := by
   rw [violation_run]
   rw [PMF.pure_map]
-  obtain ⟨defaulted, shown⟩ := terminal_outcome annReveals opened wrong
-  simp only [defaulted, shown, terminal_utility annReveals opened wrong]
+  obtain ⟨disqualified, shown⟩ := terminal_outcome annReveals opened wrong
+  simp only [disqualified, shown, terminal_utility annReveals opened wrong]
 
 end Vegas.Examples.TwoGuests

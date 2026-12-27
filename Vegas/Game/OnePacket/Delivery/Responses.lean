@@ -118,7 +118,7 @@ theorem active_of_orderly {action : (application setup timeouts leaks).Action}
     (orderly : Orderly setup timeouts leaks
       (some (answered setup timeouts leaks control who action)))
     (sends : action.transmission ≠ none) :
-    who ∉ control.execution.application.config.defaulted := by
+    who ∉ control.execution.application.config.disqualified := by
   obtain ⟨submission, sends⟩ := Option.ne_none_iff_exists'.mp sends
   obtain ⟨event, _, turn⟩ := (orderly_answered stands.orderly).mp orderly submission sends
   obtain ⟨opened, owned⟩ := PublicView.ownTurn?_spec _ who event turn
@@ -157,7 +157,7 @@ structure AtTurn (h : (onePacketProtocol setup timeouts leaks bounds horizon sch
 /-- **Until a player fails, it submits only at its turn.** The packet names the open event, and
 nothing was sent for it before. -/
 theorem Ends.own_of_submits (ends : Ends h control)
-    (active : who ∉ control.execution.application.config.defaulted)
+    (active : who ∉ control.execution.application.config.disqualified)
     (acting : control.actor = some who) {action : (application setup timeouts leaks).Action}
     (member : action ∈ bounds.onePacketActions timeouts leaks who (control.execution.logs who)
       (control.execution.observe (application setup timeouts leaks) who))
@@ -211,7 +211,7 @@ theorem Ends.own_of_submits (ends : Ends h control)
 
 /-- **Until a player fails, it submits only at its turn.** -/
 theorem Stands.atTurn_of_submits (stands : Stands O h control x point y)
-    (active : who ∉ control.execution.application.config.defaulted)
+    (active : who ∉ control.execution.application.config.disqualified)
     (acting : control.actor = some who) {action : (application setup timeouts leaks).Action}
     (member : action ∈ bounds.onePacketActions timeouts leaks who (control.execution.logs who)
       (control.execution.observe (application setup timeouts leaks) who))

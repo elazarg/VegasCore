@@ -43,7 +43,7 @@ theorem actor_completion_cause (execution next : (application setup timeouts lea
     (∃ message ∈ next.network.ledger,
         message.payload.call.event? setup.informationGraph = some event ∧
           message.sender = actor) ∨
-      actor ∈ next.application.config.defaulted := by
+      actor ∈ next.application.config.disqualified := by
   obtain ⟨record, present, rfl⟩ :=
     List.mem_map.mp ((next.application.config.history_exact event).mpr completed)
   have fresh : record ∉ execution.application.config.history := fun old =>
@@ -58,13 +58,14 @@ theorem actor_completion_cause (execution next : (application setup timeouts lea
         (.expire record.event)).support, native.drain = _ :=
       (PMF.mem_support_map_iff _ _ _).mp drained
     refine .inr ?_
-    change actor ∈ native.drain.config.defaulted
-    rw [State.drain_defaulted]
+    change actor ∈ native.drain.config.disqualified
+    rw [State.drain_disqualified]
     by_contra active
-    exact active (ExclusionEvidence.defaulted_of_expiry_completion timeouts _ native _ actor acts
+    exact active (DisqualificationEvidence.disqualified_of_expiry_completion timeouts _ native _
+      actor acts
       moved open_ ((native.drain_completed_iff_of_active _ actor acts active).mp completed))
   · cases ownerless.symm.trans acts
-  · rw [← drained, State.drain_defaulted]
+  · rw [← drained, State.drain_disqualified]
     exact .inr (Option.some.inj (owned.symm.trans acts) ▸ gone)
 
 /-- **The actor record.** Every completed event with an actor was completed by an accepted packet
@@ -75,7 +76,7 @@ def ActorRecord (execution : (application setup timeouts leaks).Execution) : Pro
       (∃ message ∈ execution.network.ledger,
         message.payload.call.event? setup.informationGraph = some event ∧
           message.sender = actor) ∨
-        actor ∈ execution.application.config.defaulted
+        actor ∈ execution.application.config.disqualified
 
 /-- The actor record is kept by every response and every scheduler command. -/
 theorem actorRecord_serviceInvariant (scheduler : (application setup timeouts leaks).Scheduler) :
@@ -108,7 +109,7 @@ theorem actorRecord_serviceInvariant (scheduler : (application setup timeouts le
     by_cases prior : event ∈ execution.application.config.cut.completed
     · rcases valid event prior actor acts with ⟨message, present, named, sender⟩ | gone
       · exact .inl ⟨message, ledger present, named, sender⟩
-      · exact .inr (CompletionStep.defaulted_mono_path
+      · exact .inr (CompletionStep.disqualified_mono_path
           (completionPath_reactive_environmentStep timeouts leaks execution next command reached)
             gone)
     · exact actor_completion_cause execution next command reached prior completed acts

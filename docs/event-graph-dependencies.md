@@ -30,7 +30,7 @@ Setup exposes these stages as `Vegas.SourceProgram.Setup.dataflowGraph` and
 `Vegas.SourceProgram.Setup.informationGraph`.
 
 The current source interface retains chronological completion metadata and a
-default-log slot for every preceding instruction. Public omissions can affect
+slot for a disqualification for every preceding instruction. Public omissions can affect
 later decisions even when their binding values are hidden. The information
 compiler therefore uses the complete source rank. Existing source-law and
 sequential-equilibrium results belong to this information graph.
@@ -70,7 +70,7 @@ actual observations. The checked graph Nash result covers both independent
 bindings and independent reveals, uniformly over dependency choices satisfying
 `RevealRelaxedOrdered`. Source-prefix clients always submit bindings and open
 active reveals; the same Nash error, full source-configuration/payoff law and
-absence of defaults and failed reveals are preserved. The
+absence of disqualifications and failed reveals are preserved. The
 [native honest-execution law](../Vegas/Game/Concurrent/OutcomeDistribution.lean) covers
 both relaxations for every intended extension, without a source disclosure or
 equilibrium premise. The [native Nash theorem](../Vegas/Game/Concurrent/Correspondence.lean)
@@ -79,7 +79,7 @@ choice satisfying `RevealRelaxedOrdered`, including the combined binding/reveal
 relaxation. Its first-turn clients use effective openings of prescribed
 source-prefix policies, with no caller disclosure premise. The conclusion
 retains the actual full runtime readout jointly with the true forfeited payoff
-vector, and supported native runs terminate without defaults or failed reveals.
+vector, and supported native runs terminate without disqualifications or failed reveals.
 It uses the same service and timeliness contracts on the existing native
 application and `Vegas.serviceGame`.
 
@@ -119,7 +119,7 @@ The replay profile may depend on the terminal record table. This is a pointwise
 reachability statement, so it supplies no observation-local strategy map.
 
 Some failure properties need only valid dependencies. A compiled binding that
-stores failure forces an owned failed publication and public default on every
+stores failure forces an owned failed publication and disqualification on every
 reachable terminal path; see [BindingFailure](../Vegas/Compile/BindingFailure.lean).
 This uses its actual subject reveal, rather than merely an event that reads
 the binding as a guard input.

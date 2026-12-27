@@ -55,7 +55,7 @@ example (types : Player → Int) :
 example (types : Player → Int) :
     (sourceObserve Player.bob (initial types)).cells.get (.there .here) = some (types .bob) := rfl
 
-/-- Every source profile retains both ordinary inputs, including after default. -/
+/-- Every source profile retains both ordinary inputs, including after disqualification. -/
 example (types : Player → Int) (profile : BehavioralProfile program)
     (terminal : Config Player simpleExpr program.terminalCtx)
     (supported : terminal ∈ (program.run profile (initial types)).support) :

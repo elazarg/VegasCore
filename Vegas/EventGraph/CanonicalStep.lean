@@ -128,14 +128,14 @@ private theorem canonicalScheduler_eq_pure (config : graph.Config) (event : grap
   exact canonical_selected_eq config event ready least
 
 /-- A canonical owned event uses the active callback or mechanical failure,
-according to the public default status of its owner. -/
+according to the disqualification status of its owner. -/
 theorem runPlan_canonical_actor_cases (profile : graph.BehavioralProfile)
     (fuel : Nat) (config : graph.Config) (event : graph.EventId)
     (ready : config.cut.Ready event)
     (least : ∀ other, other ∉ config.cut.completed → event.val ≤ other.val)
     (who : Player) (actor : graph.actor? event = some who) :
     graph.runPlan (graph.policyPlan profile graph.canonicalScheduler) (fuel + 1) config =
-      (if inactive : who ∈ config.defaulted then
+      (if inactive : who ∈ config.disqualified then
         PMF.pure ((graph.nodes event).failureAction who actor)
       else profile who event actor (graph.playerObserve who config) inactive).bind fun action =>
         (config.step event ready action).bind
@@ -151,7 +151,7 @@ theorem runPlan_canonical_actor (profile : graph.BehavioralProfile)
     (ready : config.cut.Ready event)
     (least : ∀ other, other ∉ config.cut.completed → event.val ≤ other.val)
     (who : Player) (actor : graph.actor? event = some who)
-    (active : who ∉ config.defaulted) :
+    (active : who ∉ config.disqualified) :
     graph.runPlan (graph.policyPlan profile graph.canonicalScheduler) (fuel + 1) config =
       (profile who event actor (graph.playerObserve who config) active).bind fun action =>
         (config.step event ready action).bind
@@ -159,20 +159,20 @@ theorem runPlan_canonical_actor (profile : graph.BehavioralProfile)
   rw [runPlan_canonical_actor_cases profile fuel config event ready least who actor,
     dite_eq_right active]
 
-/-- A defaulted owner's canonical event calls no player policy. The executor
+/-- A disqualified owner's canonical event calls no player policy. The executor
 suppresses every requested action, so any supplied action names the same step. -/
-theorem runPlan_canonical_defaulted (profile : graph.BehavioralProfile)
+theorem runPlan_canonical_disqualified (profile : graph.BehavioralProfile)
     (fuel : Nat) (config : graph.Config) (event : graph.EventId)
     (ready : config.cut.Ready event)
     (least : ∀ other, other ∉ config.cut.completed → event.val ≤ other.val)
     (who : Player) (actor : graph.actor? event = some who)
-    (inactive : who ∈ config.defaulted) (action : graph.Action event) :
+    (inactive : who ∈ config.disqualified) (action : graph.Action event) :
     graph.runPlan (graph.policyPlan profile graph.canonicalScheduler) (fuel + 1) config =
       (config.step event ready action).bind
         (graph.runPlan (graph.policyPlan profile graph.canonicalScheduler) fuel) := by
   rw [runPlan_canonical_actor_cases profile fuel config event ready least who actor,
     dite_eq_left inactive, PMF.pure_bind]
-  rw [config.step_eq_of_defaulted event ready who actor inactive
+  rw [config.step_eq_of_disqualified event ready who actor inactive
     ((graph.nodes event).failureAction who actor) action]
 
 /-- A canonical sample step executes its retained chance kernel directly; no
@@ -228,8 +228,8 @@ theorem runPlan_canonical_isPrefix
           obtain ⟨next, selected, rest⟩ := (PMF.mem_support_bind_iff _ _ _).mp reached
           exact tails _ next selected rest
       | some who =>
-          by_cases inactive : who ∈ origin.defaulted
-          · rw [runPlan_canonical_defaulted profile count origin event ready least who actor
+          by_cases inactive : who ∈ origin.disqualified
+          · rw [runPlan_canonical_disqualified profile count origin event ready least who actor
               inactive ((graph.nodes event).failureAction who actor)] at reached
             obtain ⟨next, selected, rest⟩ := (PMF.mem_support_bind_iff _ _ _).mp reached
             exact tails _ next selected rest

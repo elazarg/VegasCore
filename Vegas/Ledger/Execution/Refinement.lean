@@ -11,7 +11,7 @@ public import Vegas.Ledger.Execution.StateInvariant
 
 Every initialized raw history projects to a graph-reachable configuration.
 Every subsequent protocol transition follows a finite supported graph path,
-including automatic completions after public default. Application
+including automatic completions after disqualification. Application
 completion is conditional on the supplied service's completion guarantee.
 -/
 

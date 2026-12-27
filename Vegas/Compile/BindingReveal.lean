@@ -4,7 +4,7 @@ module
 
 public import Vegas.Compile.EventGraphAssembly
 public import Vegas.Compile.EventGraphPolicy
-public import Vegas.EventGraph.DefaultFailure
+public import Vegas.EventGraph.DisqualificationFailure
 public import Vegas.EventGraph.ResolutionFields
 
 @[expose] public section

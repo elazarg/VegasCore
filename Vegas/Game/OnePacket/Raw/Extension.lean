@@ -22,7 +22,7 @@ its sender is charged, whatever follows. If the rate times the deposit is at lea
 can gain, then every sequential equilibrium of the one-packet game extends to the bounded
 effective runtime and to the bounded raw runtime, with the same law of play and no charge on its
 paths (`Vegas.EventGraphRuntime.MessageBounds.onePacket_raw_sequentialEquilibrium`). A missed
-binding is not charged. The utility can treat it as a public default.
+binding is not charged. The utility can treat it as a disqualification.
 -/
 
 noncomputable section

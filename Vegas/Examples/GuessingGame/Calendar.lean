@@ -371,7 +371,7 @@ theorem stepped {remaining : ℕ} {e next : (app leaks).Execution} {cmd : (app l
       obtain ⟨state, changed, rfl⟩ := (PMF.mem_support_map_iff ..).mp reached
       rw [tick_result quiet] at changed
       cases (PMF.mem_support_pure_iff _ _).mp changed
-      refine ⟨⟨kept.started, kept.live, kept.timed, fun late who => ?_, kept.excluded,
+      refine ⟨⟨kept.started, kept.live, kept.timed, fun late who => ?_, kept.disqualified,
         kept.faithful⟩, quiet, .idle rfl nofun, fun _ => ⟨nofun, nofun⟩, rfl, nofun⟩
       refine valid.committed who ((firstCall_le who).2.2.1.trans (tick_late _ inside duty ?_))
       rw [← clock]

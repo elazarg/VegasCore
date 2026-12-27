@@ -35,7 +35,7 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player]
   (scheduler : (application setup timeouts leaks).Scheduler)
   {Parameter : Type} (parameter : State L setup.context → Parameter)
   (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
-  (excludedPayoff : Player → ℝ)
+  (disqualifiedPayoff : Player → ℝ)
 
 local notation "Initial" => initialDistribution setup
 local notation "app" => application setup timeouts leaks
@@ -43,10 +43,10 @@ local notation "raw" => bounds.rawMenu timeouts leaks
 local notation "model" => ReactiveApplication.ResponseMenu.information
   (bounds.rawMenu timeouts leaks) Initial horizon scheduler
 
-variable {setup timeouts leaks bounds horizon scheduler parameter utility excludedPayoff}
+variable {setup timeouts leaks bounds horizon scheduler parameter utility disqualifiedPayoff}
 
 variable (spec : ClientSpec setup timeouts leaks bounds horizon scheduler
-  parameter utility excludedPayoff)
+  parameter utility disqualifiedPayoff)
 
 namespace ClientSpec
 
@@ -184,21 +184,21 @@ theorem clients_outcomeDistribution :
     ((app).finish Initial horizon scheduler compiled.clients none).bind (spec.game.observation) =
     (setup.intendedModel.runBehavioral intended.strategy
       (instructionCount setup.program + 1)).map
-      (programReadoutExclusion setup parameter utility excludedPayoff) := by
+      (programReadoutDisqualification setup parameter utility disqualifiedPayoff) := by
   have same := congrArg (fun law => law.bind spec.game.observation)
     compiled.clients_stateDistribution
   rw [PMF.bind_map] at same
   exact same.symm.trans compiled.outcomeDistribution_eq
 
-/-- No player has defaulted in a supported ordinary-client execution, with any
+/-- No player is disqualified in a supported ordinary-client execution, with any
 pending-observation rule satisfying the compilation specification. -/
-theorem clients_noDefaults (state : (app).ProtocolState)
+theorem clients_noneDisqualified (state : (app).ProtocolState)
     (supported : state ∈ ((app).finish Initial horizon scheduler compiled.clients none).support)
     (control : (app).Control) (current : state = some control) :
-    control.execution.application.config.defaulted = ∅ := by
+    control.execution.application.config.disqualified = ∅ := by
   rw [← compiled.clients_stateDistribution] at supported
   obtain ⟨history, reached, same⟩ := (PMF.mem_support_map_iff _ _ _).mp supported
-  exact compiled.noDefaults history reached control (same.trans current)
+  exact compiled.noneDisqualified history reached control (same.trans current)
 
 /-- Supported ordinary-client executions incur no count-audit charge. -/
 theorem clients_noCharges (state : (app).ProtocolState)
@@ -245,7 +245,7 @@ theorem ledgerClients_outcomeDistribution
       spec.game.observation =
     (setup.intendedModel.runBehavioral intended.strategy
       (instructionCount setup.program + 1)).map
-      (programReadoutExclusion setup parameter utility excludedPayoff) := by
+      (programReadoutDisqualification setup parameter utility disqualifiedPayoff) := by
   rw [compiled.ledgerClients_finish_eq_clients unobserved]
   exact compiled.clients_outcomeDistribution
 
@@ -269,7 +269,7 @@ theorem compile_correct (intended : setup.intendedModel.BehavioralAssessment)
     ((app).finish Initial horizon scheduler compiled.clients none).bind (spec.game.observation) =
       (setup.intendedModel.runBehavioral intended.strategy
         (instructionCount setup.program + 1)).map
-        (programReadoutExclusion setup parameter utility excludedPayoff) := by
+        (programReadoutDisqualification setup parameter utility disqualifiedPayoff) := by
   intro compiled
   exact ⟨⟨compiled.refinement⟩, compiled.equilibrium, compiled.clients_strategy,
     compiled.clients_outcomeDistribution⟩
@@ -295,7 +295,7 @@ theorem compile_ledger_correct (intended : setup.intendedModel.BehavioralAssessm
       spec.game.observation =
       (setup.intendedModel.runBehavioral intended.strategy
         (instructionCount setup.program + 1)).map
-        (programReadoutExclusion setup parameter utility excludedPayoff) := by
+        (programReadoutDisqualification setup parameter utility disqualifiedPayoff) := by
   intro compiled
   exact ⟨⟨compiled.refinement⟩, compiled.equilibrium, compiled.ledgerClients_ignoreLeakedFields,
     compiled.ledgerClients_strategy_at_history unobserved,

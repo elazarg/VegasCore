@@ -44,7 +44,7 @@ def BehavioralPolicy.protocolAction {who : Player} :
   | _, _, .commit (payload := payload) name owner _ _ next => fun policy =>
       Sum.elim
         (fun view => if own : owner = who then
-          if active : who ∉ view.defaulted then
+          if active : who ∉ view.disqualified then
             (policy.1 own view active).map (fun choice => some (.commit owner name payload choice))
           else PMF.pure none
           else PMF.pure none)
@@ -52,7 +52,7 @@ def BehavioralPolicy.protocolAction {who : Player} :
   | _, _, .reveal _ owner name _ _ _ next => fun policy =>
       Sum.elim
         (fun view => if own : owner = who then
-          if active : who ∉ view.defaulted then
+          if active : who ∉ view.disqualified then
             (policy.1 own view active).map (fun disclose => some (.reveal owner name disclose))
           else PMF.pure none
           else PMF.pure none)
@@ -80,7 +80,7 @@ theorem BehavioralPolicy.protocolAction_mem_menu {who : Player} :
       cases view with
       | inl current =>
           by_cases own : owner = who
-          · by_cases active : who ∉ current.defaulted
+          · by_cases active : who ∉ current.disqualified
             · simp only [protocolAction, Sum.elim_inl, dite_eq_left own,
                 dite_eq_left active, PMF.support_map] at member
               obtain ⟨choice, supported, rfl⟩ := member
@@ -101,7 +101,7 @@ theorem BehavioralPolicy.protocolAction_mem_menu {who : Player} :
       cases view with
       | inl current =>
           by_cases own : owner = who
-          · by_cases active : who ∉ current.defaulted
+          · by_cases active : who ∉ current.disqualified
             · simp only [protocolAction, Sum.elim_inl, dite_eq_left own,
                 dite_eq_left active, PMF.support_map] at member
               obtain ⟨disclose, _, rfl⟩ := member
@@ -246,7 +246,7 @@ theorem BehavioralPolicy.protocolAction_fromProtocol {who : Player} :
       cases view with
       | inl current =>
           by_cases own : owner = who
-          · by_cases active : who ∉ current.defaulted
+          · by_cases active : who ∉ current.disqualified
             · simp only [fromProtocol, protocolAction, Sum.elim_inl, dite_eq_left own,
                 dite_eq_left active,
                 PMF.map_comp]
@@ -274,7 +274,7 @@ theorem BehavioralPolicy.protocolAction_fromProtocol {who : Player} :
       cases view with
       | inl current =>
           by_cases own : owner = who
-          · by_cases active : who ∉ current.defaulted
+          · by_cases active : who ∉ current.disqualified
             · simp only [fromProtocol, protocolAction, Sum.elim_inl, dite_eq_left own,
                 dite_eq_left active,
                 PMF.map_comp]
@@ -308,9 +308,9 @@ theorem BehavioralPolicy.protocolAction_commit_binding {Γ : SourceCtx Player L}
     (view : DecisionView owner Γ) :
     ((profile owner).protocolAction (.commit name owner fresh guard next) (Sum.inl view)).map
         (OwnAction.binding owner name payload) =
-      if inactive : owner ∈ view.defaulted then PMF.pure none
+      if inactive : owner ∈ view.disqualified then PMF.pure none
         else commitKernel profile view inactive := by
-  by_cases inactive : owner ∈ view.defaulted
+  by_cases inactive : owner ∈ view.disqualified
   · simp [protocolAction, inactive, PMF.pure_map, OwnAction.binding]
   · simp only [protocolAction, Sum.elim_inl, dite_true, not_false_eq_true,
       inactive, dite_false, commitKernel, PMF.map_comp, Function.comp_def,
@@ -318,7 +318,7 @@ theorem BehavioralPolicy.protocolAction_commit_binding {Γ : SourceCtx Player L}
     exact PMF.map_id _
 
 /-- Decoding the owner's disclosure response gives exactly the evaluator's
-choice law, with automatic withholding after default. -/
+choice law, with automatic withholding after disqualification. -/
 theorem BehavioralPolicy.protocolAction_reveal_disclosure {Γ : SourceCtx Player L}
     {O : Finset VarId} {published name : VarId} {owner : Player} {payload : L.Ty}
     {fresh : published ∉ Γ.map Prod.fst} {source : HasVar Γ name (.commitment owner payload)}
@@ -329,9 +329,9 @@ theorem BehavioralPolicy.protocolAction_reveal_disclosure {Γ : SourceCtx Player
     ((profile owner).protocolAction
         (.reveal published owner name fresh source unresolved next) (Sum.inl view)).map
         OwnAction.disclosure =
-      if inactive : owner ∈ view.defaulted then PMF.pure false
+      if inactive : owner ∈ view.disqualified then PMF.pure false
         else revealKernel profile view inactive := by
-  by_cases inactive : owner ∈ view.defaulted
+  by_cases inactive : owner ∈ view.disqualified
   · simp [protocolAction, inactive, PMF.pure_map, OwnAction.disclosure]
   · simp only [protocolAction, Sum.elim_inl, dite_true, not_false_eq_true,
       inactive, dite_false, revealKernel, PMF.map_comp, Function.comp_def,

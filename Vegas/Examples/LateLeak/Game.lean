@@ -274,7 +274,7 @@ def lateLeakMenu (late : Bool) : LateLeakView → Set (Option LateLeakMove)
   | _ => {none}
 
 /-- A legal move at each decision state. -/
-def lateLeakDefaultMove : LateLeakState → LateLeakMove
+def lateLeakFallbackMove : LateLeakState → LateLeakMove
   | .answering secret resolution =>
       .reply (if (lateLeakSignal secret resolution).success then .safe else .failure true)
   | _ => .opening true
@@ -290,19 +290,19 @@ def lateLeakExecution (G : LateLeakParameters) (late : Bool) : ExecutionProtocol
   terminal state := state.IsFinished
   step state joint := lateLeakAdvance G state (joint.1 state.mover)
   progress state running := by
-    refine ⟨fun who => if state.actor = some who then some (lateLeakDefaultMove state) else none,
+    refine ⟨fun who => if state.actor = some who then some (lateLeakFallbackMove state) else none,
       fun who => ?_⟩
     cases state with
     | initial => simp [LateLeakState.actor]
     | protectedTurn secret =>
-        cases who <;> simp [LateLeakState.actor, lateLeakView, lateLeakMenu, lateLeakDefaultMove]
+        cases who <;> simp [LateLeakState.actor, lateLeakView, lateLeakMenu, lateLeakFallbackMove]
     | firstLate secret =>
-        cases who <;> simp [LateLeakState.actor, lateLeakView, lateLeakMenu, lateLeakDefaultMove]
+        cases who <;> simp [LateLeakState.actor, lateLeakView, lateLeakMenu, lateLeakFallbackMove]
     | secondLate secret =>
-        cases who <;> simp [LateLeakState.actor, lateLeakView, lateLeakMenu, lateLeakDefaultMove]
+        cases who <;> simp [LateLeakState.actor, lateLeakView, lateLeakMenu, lateLeakFallbackMove]
     | answering secret resolution =>
         cases who <;> cases resolution <;>
-          simp [LateLeakState.actor, lateLeakView, lateLeakMenu, lateLeakDefaultMove,
+          simp [LateLeakState.actor, lateLeakView, lateLeakMenu, lateLeakFallbackMove,
             lateLeakSignal, LateLeakSignal.success, LateLeakAnswer.fits]
     | finished secret resolution answer => exact (running trivial).elim
 

@@ -43,11 +43,11 @@ theorem skips_iff_automaticReady {profile : BehavioralProfile setup.program} {ra
     refine ⟨event, ready, ?_⟩
     rw [show setup.informationGraph.actor? event = some owner from
       (eventOwner?_eq_actor _ _).symm.trans owned]
-    exact (mem_defaulted_of_decoded decoded).mp gone
+    exact (mem_disqualified_of_decoded decoded).mp gone
   · rintro ⟨event, eligible⟩
     obtain ⟨owner, owned, gone⟩ := eligible.owned
     exact ⟨event, owner, position_of_ready eligible.1 decoded,
-      (eventOwner?_eq_actor _ _).trans owned, (mem_defaulted_of_decoded decoded).mpr gone⟩
+      (eventOwner?_eq_actor _ _).trans owned, (mem_disqualified_of_decoded decoded).mpr gone⟩
 
 /-- The contract stays at a program point while it completes the events of failed players. -/
 theorem SourceResidual.exists_drain {profile : BehavioralProfile setup.program} {rank : Nat}

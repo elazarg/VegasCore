@@ -29,14 +29,15 @@ def ownEventIds (graph : Vegas.EventGraph Player L) (who : Player)
 theorem Config.Reachable.owned_decision_isSome_of_active
     {inputs : graph.Inputs} {config : graph.Config}
     (reachable : Config.Reachable inputs config) (who : Player)
-    (active : who ∉ config.defaulted) :
+    (active : who ∉ config.disqualified) :
     ∀ completion ∈ config.history, graph.actor? completion.event = some who →
       completion.decision.isSome := by
   induction reachable with
   | initial => simp [Config.initial]
   | @step prior reachable event ready action next supported ih =>
-      have priorActive : who ∉ prior.defaulted :=
-        fun excluded => active (prior.defaulted_step event ready action next supported excluded)
+      have priorActive : who ∉ prior.disqualified :=
+        fun disqualified => active (prior.disqualified_step event ready action next supported
+          disqualified)
       obtain ⟨value, _, history⟩ := prior.step_completion event ready action next supported
       rw [history]
       intro completion member owned
@@ -51,48 +52,49 @@ theorem Config.Reachable.owned_decision_isSome_of_active
         simp only [Config.actualDecision, EventCode.actualDecision, owned, priorActive,
           ↓reduceIte, Option.isSome_some]
 
-/-- Every recorded public default belongs to the event's actual owner. -/
-theorem Config.Reachable.defaultEvent_actor
+/-- Every recorded disqualification belongs to the event's actual owner. -/
+theorem Config.Reachable.newlyDisqualified_actor
     {inputs : graph.Inputs} {config : graph.Config}
     (reachable : Config.Reachable inputs config) :
-    ∀ completion ∈ config.history, ∀ who, completion.defaultEvent = some who →
+    ∀ completion ∈ config.history, ∀ who, completion.newlyDisqualified = some who →
       graph.actor? completion.event = some who := by
   induction reachable with
   | initial => simp [Config.initial]
   | @step prior reachable event ready action next supported ih =>
       obtain ⟨value, _, history⟩ := prior.step_completion event ready action next supported
       rw [history]
-      intro completion member who defaulted
+      intro completion member who disqualified
       rcases List.mem_append.mp member with old | new
-      · exact ih completion old who defaulted
+      · exact ih completion old who disqualified
       · have same : completion = EventGraph.completion graph event
             (prior.actualDecision event action) value := by simpa using new
         subst completion
         change ((prior.actualDecision event action).bind fun chosen =>
-          (graph.nodes event).defaultEvent chosen value) = some who at defaulted
+          (graph.nodes event).newlyDisqualified chosen value) = some who at disqualified
         cases decision : prior.actualDecision event action with
-        | none => simp [decision] at defaulted
+        | none => simp [decision] at disqualified
         | some choice =>
-            simp only [decision, Option.bind_some, EventCode.defaultEvent] at defaulted
-            split at defaulted
-            · exact defaulted
-            · cases defaulted
+            simp only [decision, Option.bind_some, EventCode.newlyDisqualified] at disqualified
+            split at disqualified
+            · exact disqualified
+            · cases disqualified
 
-/-- An active owner's completed events never announced its public default. -/
-theorem Config.Reachable.owned_defaultEvent_eq_none_of_active
+/-- An active owner's completed events never announced its disqualification. -/
+theorem Config.Reachable.owned_newlyDisqualified_eq_none_of_active
     {inputs : graph.Inputs} {config : graph.Config}
     (reachable : Config.Reachable inputs config) (who : Player)
-    (active : who ∉ config.defaulted)
+    (active : who ∉ config.disqualified)
     (completion : graph.Completion) (member : completion ∈ config.history)
-    (owned : graph.actor? completion.event = some who) : completion.defaultEvent = none := by
-  cases flag : completion.defaultEvent with
+    (owned : graph.actor? completion.event = some who) : completion.newlyDisqualified = none := by
+  cases flag : completion.newlyDisqualified with
   | none => rfl
   | some owner =>
       have same : owner = who := Option.some.inj
-        ((reachable.defaultEvent_actor completion member owner flag).symm.trans owned)
+        ((reachable.newlyDisqualified_actor completion member owner flag).symm.trans owned)
       subst owner
       apply (active ?_).elim
-      change who ∈ ((config.history.map EventCompletion.defaultEvent).reverse.filterMap id).toFinset
+      change who ∈ ((config.history.map EventCompletion.newlyDisqualified).reverse.filterMap
+        id).toFinset
       simp only [List.mem_toFinset, List.mem_filterMap, List.mem_reverse, List.mem_map]
       exact ⟨some who, ⟨completion, member, flag⟩, rfl⟩
 
@@ -153,7 +155,7 @@ theorem InformationDiscipline.ready_ownEventIds
     {inputs : graph.Inputs} {config : graph.Config}
     (reachable : Config.Reachable inputs config) {event : graph.EventId}
     {who : Player} (ready : config.cut.Ready event)
-    (actor : graph.actor? event = some who) (active : who ∉ config.defaulted) :
+    (actor : graph.actor? event = some who) (active : who ∉ config.disqualified) :
     graph.ownEventIds who config.history = schema.ownHistory event := by
   apply (reachable.ownEventIds_pairwise discipline.same_owner_ordered who).eq_of_mem_iff
     (discipline.own_history_ranked event)

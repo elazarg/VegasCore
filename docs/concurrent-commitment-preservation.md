@@ -33,7 +33,7 @@ full commitment interface, the native first-turn effective-opening source-prefix
 clients preserve the same ε against arbitrary raw native policies. The joint
 law uses the actual `Vegas.serviceRankedReadout` and actual payoff vector. It equals the intended law of the complete terminal source configuration
 and ordinary payoff vector. Supported native runs terminate without public
-defaults or failed reveals.
+disqualifications or failed reveals.
 
 The native theorem assumes well formedness, finite players, finite binding
 payload types and initial support, bounded payoffs with unprofitable failures, and
@@ -49,8 +49,8 @@ support, source disclosure or utility-bound premises.
 ## Prescribed clients
 
 At event rank `e`, the prescribed observation is the source-ranked prefix before
-`e`, with one default slot per instruction and only the owner's earlier actions,
-in rank order. Public-event default markers are retained; private-binding slots
+`e`, with one slot for a disqualification per instruction and only the owner's earlier actions,
+in rank order. Public-event disqualification markers are retained; private-binding slots
 carry `none`, including bindings not yet completed. The typed projected store
 is unchanged. Binding omission is replaced by an opaque unopenable submission.
 
@@ -68,7 +68,7 @@ stopped binding, publication and chance phases into one policy of the existing
 source information-graph game that bounds the expected native deviation payoff.
 Its conditional sampling retains the full source state and remaining honest suffix
 jointly with native traffic; no product prior is assumed. Intermediate native
-cuts need not be source prefixes. Actual defaults and source debt are connected
+cuts need not be source prefixes. Disqualifications and source debt are connected
 to failed native publications before bounding the payoff of a failure.
 
 [PrefixClientNash](../Vegas/Game/Concurrent/Nash.lean) derives binding repair

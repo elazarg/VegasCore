@@ -15,7 +15,7 @@ public import GameTheoryExtensions.Analysis.Protocol.TerminalAudit
 Settlement samples evidence from the actual traffic. Each item of evidence is a
 packet together with the list of all signed envelopes, and the count verdict
 judges the packet against the sender's lower-serial packets in that list. A
-missed binding is not charged: it is an exclusion, handled by the payoffs.
+missed binding is not charged: it is a disqualification, handled by the payoffs.
 
 The audit reads only the signed envelopes, in emission order
 (`Vegas.EventGraphRuntime.countEvidence`). A forbidden packet in the actual

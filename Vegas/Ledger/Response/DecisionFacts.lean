@@ -69,7 +69,7 @@ theorem reactiveResolutionPacket_openable {owner : Player} (who : Player)
     (binding : FieldRef graph.layout (.binding owner payload))
     (checks : List (GuardCheck graph.layout payload))
     (outputEq : graph.outputLayout event = .publication payload) (view : PlayerView graph)
-    (active : who ∉ view.publicView.observation.defaulted) (value : L.Val payload)
+    (active : who ∉ view.publicView.observation.disqualified) (value : L.Val payload)
     (stored : binding.get? view.observation.store = some (.success value))
     (candidate : Handle graph) (accepted : view.publicView.accepted binding.field = some candidate)
     (owned : candidate.1 = who) :
@@ -90,7 +90,7 @@ theorem reactiveResolutionPacket_opening_spec {owner : Player} (who : Player)
     (named : graph.EventId) (candidate : Handle graph) (raw : Raw L)
     (opened : reactiveResolutionPacket who event payload binding checks outputEq action view =
       some (.opening named candidate raw)) :
-    who ∉ view.publicView.observation.defaulted ∧
+    who ∉ view.publicView.observation.disqualified ∧
       (cast (congrArg EventField.Action outputEq) action : Bool) = true ∧
       named = event ∧
       ∃ value, binding.get? view.observation.store = some (.success value) ∧

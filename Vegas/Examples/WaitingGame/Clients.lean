@@ -54,8 +54,8 @@ theorem handle_openingMessage {state : (app leaks).State} (kept : Kept state) (w
     (open_ : result state.config who = none) (timely : state.clock < 2) :
     ((app leaks).handle state (openingMessage who)).isSome := by
   rw [reactiveApplication_handle_of_tokenValid deadlines leaks _ _ (by cases who <;> rfl)]
-  have active : who ∉ state.config.defaulted := fun excluded => by
-    have failed := (kept.excluded who).mp excluded
+  have active : who ∉ state.config.disqualified := fun disqualified => by
+    have failed := (kept.disqualified who).mp disqualified
     rw [open_] at failed
     cases failed
   have within : state.WithinDeadline deadlines (reveal who) := by

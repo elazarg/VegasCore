@@ -39,10 +39,11 @@ theorem compilePolicyTable_submitted_of_prefix
         policy)
       (index : Fin (eventCount program)) (config : (toInformationGraph whole).Config)
       (_ordered : config.cut.IsPrefix (embedding.event index).val)
-      (_owned : eventOwner? program index = some who) (_active : who ∉ config.defaulted)
+      (_owned : eventOwner? program index = some who) (_active : who ∉ config.disqualified)
       (history : List (OwnAction Player L)) (action : (outputLayout program index).Action)
       (_supported : action ∈ (compilePolicyTable program refs embedding.ref who policy index
-        ((toInformationGraph whole).playerStore who config.store) config.defaults history).support),
+        ((toInformationGraph whole).playerStore who config.store) config.disqualifications
+          history).support),
       (outputLayout program index).Submitted action := by
   intro Γ openNames program
   induction program with
@@ -75,16 +76,17 @@ theorem compilePolicyTable_submitted_of_prefix
       cases index using Fin.cases with
       | zero =>
           have same : owner = who := Option.some.inj owned
-          have activeDefaults : who ∉ config.defaults.defaulted := active
+          have activeDisqualifications : who ∉ config.disqualifications.disqualified := active
           obtain ⟨observation, decoded⟩ := exists_decodeObservation_of_prefix whole refs embedding
             before ⟨0, by simp [eventCount]⟩ _ config ordered rfl who
           have chosen : action ∈ (policy.1 same
-              ⟨observation, config.defaults, history⟩ active).support := by
-            simpa only [compilePolicyTable, Fin.cases_zero, dite_eq_right activeDefaults,
+              ⟨observation, config.disqualifications, history⟩ active).support := by
+            simpa only [compilePolicyTable, Fin.cases_zero, dite_eq_right activeDisqualifications,
               dite_eq_left same, decoded] using supported
           cases action with
-          | none => exact (submits.1 same ⟨observation, config.defaults, history⟩
-              activeDefaults chosen).elim
+          | none =>
+              exact (submits.1 same ⟨observation, config.disqualifications, history⟩
+                activeDisqualifications chosen).elim
           | some value => trivial
       | succ tail =>
           let head : FieldRef (graphLayout whole) (.binding owner payload) := by
@@ -130,7 +132,7 @@ theorem compileEventPolicy_submitted_of_prefix {Γ : SourceCtx Player L}
     (event : (toInformationGraph program).EventId)
     (config : (toInformationGraph program).Config) (ordered : config.cut.IsPrefix event.val)
     (actor : (toInformationGraph program).actor? event = some who)
-    (active : who ∉ config.defaulted) (action : (toInformationGraph program).Action event)
+    (active : who ∉ config.disqualified) (action : (toInformationGraph program).Action event)
     (supported : action ∈ (compileEventPolicy program who policy event actor
       ((toInformationGraph program).playerObserve who config) active).support) :
     ((toInformationGraph program).outputLayout event).Submitted action := by
@@ -153,7 +155,7 @@ theorem compileEventPolicy_submit_eq_of_prefix {Γ : SourceCtx Player L}
     (event : (toInformationGraph program).EventId)
     (config : (toInformationGraph program).Config) (ordered : config.cut.IsPrefix event.val)
     (actor : (toInformationGraph program).actor? event = some who)
-    (active : who ∉ config.defaulted) :
+    (active : who ∉ config.disqualified) :
     (toInformationGraph program).submitPolicy who (compileEventPolicy program who policy)
         event actor ((toInformationGraph program).playerObserve who config) active =
       compileEventPolicy program who policy event actor
@@ -290,7 +292,7 @@ theorem compilePrescribedProfile_publication {Γ : SourceCtx Player L} {openName
     (publication : (((toEventGraph program).withDependencies deps).outputLayout
       event).IsPublication)
     (observation : ((toEventGraph program).withDependencies deps).PlayerObservation who)
-    (active : who ∉ observation.defaulted) :
+    (active : who ∉ observation.disqualified) :
     compilePrescribedProfile program deps profile who event actor observation active =
       PMF.pure (EventField.openAction _ publication) := by
   unfold compilePrescribedProfile submitProfile submitPolicy prefixProfile prefixPolicy
@@ -319,23 +321,27 @@ theorem compilePolicyTable_submitBindings {Field : Type}
       (refs : ContextRefs layout Γ)
       (outputs : ∀ event, FieldRef layout (outputLayout program event))
       (who : Player) (policy : BehavioralPolicy who program) (event : Fin (eventCount program))
-      (store : Store layout) (defaults : DefaultHistory Player) (history : List (OwnAction Player
+      (store : Store layout) (disqualifications : Disqualifications Player)
+        (history : List (OwnAction Player
         L)),
       (compilePolicyTable program refs outputs who (policy.submitBindings program) event store
-          defaults history).map (EventField.submitAction (outputLayout program event)) =
-        (compilePolicyTable program refs outputs who policy event store defaults history).map
+          disqualifications history).map (EventField.submitAction (outputLayout program event)) =
+        (compilePolicyTable program refs outputs who policy event store disqualifications
+          history).map
           (EventField.submitAction (outputLayout program event))
   | _, _, .ret _, _, _, _, _, event, _, _, _ => nomatch event
-  | _, _, .sample _ _ _ next, refs, outputs, who, policy, event, store, defaults, history => by
+  | _, _, .sample _ _ _ next, refs, outputs, who, policy, event, store, disqualifications, history
+    => by
       cases event using Fin.cases with
       | zero => rfl
       | succ tail => exact compilePolicyTable_submitBindings next _ _ who policy tail _ _ _
-  | _, _, .commit _ owner _ _ next, refs, outputs, who, policy, event, store, defaults, history =>
+  | _, _, .commit _ owner _ _ next, refs, outputs, who, policy, event, store, disqualifications,
+    history =>
     by
       cases event using Fin.cases with
       | zero =>
           simp only [compilePolicyTable, BehavioralPolicy.submitBindings, Fin.cases_zero]
-          by_cases inactive : who ∈ defaults.defaulted
+          by_cases inactive : who ∈ disqualifications.disqualified
           · simp only [dite_eq_left inactive]
           · simp only [dite_eq_right inactive]
             by_cases owned : owner = who
@@ -347,7 +353,8 @@ theorem compilePolicyTable_submitBindings {Field : Type}
                   rfl
             · simp only [dite_eq_right owned]
       | succ tail => exact compilePolicyTable_submitBindings next _ _ who policy.2 tail _ _ _
-  | _, _, .reveal _ _ _ _ _ _ next, refs, outputs, who, policy, event, store, defaults, history =>
+  | _, _, .reveal _ _ _ _ _ _ next, refs, outputs, who, policy, event, store, disqualifications,
+    history =>
     by
       cases event using Fin.cases with
       | zero => rfl
@@ -373,7 +380,7 @@ theorem compilePrescribedProfile_submitBindings {Γ : SourceCtx Player L} {O : F
   simp only [submitProfile_prefixProfile]
   rw [submitProfile_compile_submitBindings program deps profile]
 
-/-- On every coherent, binding-default-free information prefix, prescribed
+/-- On every coherent, binding-disqualification-free information prefix, prescribed
 clients retain the complete canonical continuation of submitting source policies. -/
 theorem runPlan_canonical_prescribed_compile_of_reachable
     {Γ : SourceCtx Player L} {names : Finset VarId}
@@ -381,7 +388,7 @@ theorem runPlan_canonical_prescribed_compile_of_reachable
     (submits : ∀ who, SourceProgram.SubmitsBindings program (profile who))
     (count : Nat) (origin : (toInformationGraph program).Config)
     {inputs : (toInformationGraph program).Inputs} (reachable : origin.Reachable inputs)
-    (clean : origin.NoBindingDefaults) :
+    (clean : origin.NoBindingDisqualifications) :
     (toInformationGraph program).runPlan
       ((toInformationGraph program).policyPlan
         (compilePrescribedProfile program (toInformationGraph program).dependencies profile)
@@ -416,19 +423,19 @@ theorem runPlan_canonical_prescribed_compile_of_reachable
     actor]
   | some who =>
     rw [actionDistribution_of_actor _ _ actor, actionDistribution_of_actor _ _ actor]
-    by_cases inactive : who ∈ current.defaulted
+    by_cases inactive : who ∈ current.disqualified
     · rw [dite_eq_left inactive, dite_eq_left inactive]
     rw [dite_eq_right inactive, dite_eq_right inactive]
     have prefixActive : who ∉
-        (G.prefixObservation who event (G.playerObserve who current)).defaulted := by
-      rw [observation who, playerObserve_defaulted]
+        (G.prefixObservation who event (G.playerObserve who current)).disqualified := by
+      rw [observation who, playerObserve_disqualified]
       exact inactive
     change ((compiled who event actor (G.prefixObservation who event (G.playerObserve who current))
       prefixActive).map (EventField.submitAction (G.outputLayout event))) = _
     have views : (⟨G.prefixObservation who event (G.playerObserve who current), prefixActive⟩ :
-        {view : G.PlayerObservation who // who ∉ view.defaulted}) =
+        {view : G.PlayerObservation who // who ∉ view.disqualified}) =
         ⟨G.playerObserve who current, inactive⟩ := Subtype.ext (observation who)
-    have laws := congrArg (fun view : {view : G.PlayerObservation who // who ∉ view.defaulted} =>
+    have laws := congrArg (fun view : {view : G.PlayerObservation who // who ∉ view.disqualified} =>
       compiled who event actor view.1 view.2) views
     rw [laws]
     exact compileEventPolicy_submit_eq_of_prefix program who (profile who) (submits who) event

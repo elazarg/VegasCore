@@ -10,7 +10,7 @@ public import Vegas.Source.Basic
 
 Admission describes the source game. Both interfaces allow public omission.
 The full interface also admits opaque unopenable bindings: these store failure
-without publishing default until a failed opening. Admission constrains actual
+without a public disqualification until a failed opening. Admission constrains actual
 active choices; automatic completion belongs to source execution.
 -/
 

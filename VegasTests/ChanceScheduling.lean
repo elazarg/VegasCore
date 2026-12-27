@@ -92,11 +92,11 @@ def visibleCoinPolicy : mixedGraph.BehavioralProfile := fun who event =>
 abbrev sampledTrue : mixedGraph.Config :=
   mixedInitial.complete 0 (mixedReady 0) PUnit.unit true
 
-private theorem initially_active (who : Bool) : who ∉ mixedInitial.defaulted := by
+private theorem initially_active (who : Bool) : who ∉ mixedInitial.disqualified := by
   change who ∉ (∅ : Finset Bool)
   simp
 
-private theorem sampled_active (who : Bool) : who ∉ sampledTrue.defaulted := by
+private theorem sampled_active (who : Bool) : who ∉ sampledTrue.disqualified := by
   change who ∉ (∅ : Finset Bool)
   simp
 
@@ -123,7 +123,7 @@ private theorem after_sample :
 
 /-- A supported public sample changes the actual active player's action law. -/
 example : ∃ next ∈ (mixedInitial.step 0 (mixedReady 0) PUnit.unit).support,
-    ∃ active : false ∉ next.defaulted,
+    ∃ active : false ∉ next.disqualified,
       visibleCoinPolicy false 1 rfl (mixedGraph.playerObserve false next) active ≠
         visibleCoinPolicy false 1 rfl (mixedGraph.playerObserve false mixedInitial)
           (initially_active false) := by

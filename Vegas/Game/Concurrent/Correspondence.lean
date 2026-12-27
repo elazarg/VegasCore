@@ -130,14 +130,15 @@ private theorem prefixClients_congr (turns : Nat) {first last : Profile (setup.i
   rw [compiled]
 
 include relaxed wellFormed contract timely agrees in
-/-- Supported play of the clients is terminal with neither defaults nor failed reveals, and the
-ranked readout and declared payoffs have the intended joint law. No payoff condition is needed. -/
+/-- Supported play of the clients is terminal with neither disqualifications nor failed reveals, and
+the ranked readout and declared payoffs have the intended joint law. No payoff condition is needed.
+-/
 theorem native_compileIntendedExtension_payoff_distribution (turns : Nat) :
     let app := serviceApplication setup deps duration leaks
     let native := app.roundsFrom (serviceInitialDistribution setup deps) scheduler
       (prefixClients setup deps duration leaks bound turns target) horizon
     (∀ final ∈ native.support,
-      final.application.config.cut.Terminal ∧ final.application.config.defaulted = ∅ ∧
+      final.application.config.cut.Terminal ∧ final.application.config.disqualified = ∅ ∧
         ∃ terminal, serviceRankedReadout setup deps duration leaks (app.finished final) =
           some terminal ∧ ∀ who,
             failedReveals setup.program who (publicOutcome setup.program terminal) = 0) ∧
@@ -161,10 +162,10 @@ theorem native_compileIntendedExtension_payoff_distribution (turns : Nat) :
   change _ = setup.graphPayoff deps parameter utility (fun _ => 0) who final.application.config
   unfold graphPayoff
   rw [dite_eq_left terminal]
-  exact (exclusionUtility_of_not_defaulted setup.program (fun _ => 0) utility
+  exact (disqualificationUtility_of_not_disqualified setup.program (fun _ => 0) utility
     (outcome := setup.parameterOutcome parameter
       (setup.graphReadout deps ⟨final.application.config, terminal⟩))
-      (by change who ∉ (setup.graphReadout deps ⟨final.application.config, terminal⟩).defaulted
+      (by change who ∉ (setup.graphReadout deps ⟨final.application.config, terminal⟩).disqualified
           rw [sourceClear]
           exact Finset.notMem_empty _)).symm
 
@@ -181,7 +182,8 @@ private theorem native_payoff_integrable (who : Player)
     (le_max_right limit 0) fun outcome => (inside outcome).trans (le_max_left _ _))
 
 include relaxed wellFormed contract timely agrees finite bounded in
-/-- A Nash error of the clients is one of the intended profile. Defaults may be profitable. -/
+/-- A Nash error of the clients is one of the intended profile. Disqualifications may be profitable.
+-/
 theorem isεNash_of_native_compileIntendedExtension (turns : Nat) (ε : ℝ)
     (equilibrium : IsεNash (serviceGame setup deps duration leaks scheduler horizon)
       (setup.graphConfigPayoff deps parameter utility) ε
@@ -296,8 +298,8 @@ theorem intendedReadoutPayoffLaw_forfeit (forfeit : ℝ) :
     (setup.forfeitUtility_of_intended_readout wellFormed parameter utility forfeit)
 
 include relaxed wellFormed contract timely agrees finite in
-/-- With a forfeit covering the utility spread, the clients keep the intended Nash error against
-all raw native policies, finish without defaults or failed reveals, and keep the intended joint
+/-- With a forfeit covering the utility spread, the clients keep the intended Nash error against all
+raw native policies, finish without disqualifications or failed reveals, and keep the intended joint
 law of the ranked readout and payoffs. -/
 theorem native_compileIntendedExtension_implements (turns : Nat) (forfeit : ℝ)
     (range : ∀ high low who, utility high who - utility low who ≤ forfeit) (ε : ℝ)
@@ -312,7 +314,7 @@ theorem native_compileIntendedExtension_implements (turns : Nat) (forfeit : ℝ)
         (fun candidate => candidate = prefixClients setup deps duration leaks bound turns target ∧
           ∀ final ∈ (app.roundsFrom (serviceInitialDistribution setup deps) scheduler candidate
             horizon).support,
-            final.application.config.cut.Terminal ∧ final.application.config.defaulted = ∅ ∧
+            final.application.config.cut.Terminal ∧ final.application.config.disqualified = ∅ ∧
               ∃ terminal, serviceRankedReadout setup deps duration leaks (app.finished final) =
                 some terminal ∧ ∀ who,
                   failedReveals setup.program who (publicOutcome setup.program terminal) = 0) := by

@@ -4,7 +4,7 @@ module
 
 public import Vegas.Game.Ledger.Completion
 public import Vegas.Game.Replay.StepClosed
-public import Vegas.Source.Exclusion
+public import Vegas.Source.FailureChoice
 
 @[expose] public section
 
@@ -43,7 +43,7 @@ def sourceViewOf (who : Player) (view : (application setup timeouts leaks).Playe
       (outputRef setup.program) observed.completionOrder.length observed.store
       (decodeCompletions setup.program
         (observed.ownActions))
-      observed.defaults
+      observed.disqualifications
   else none
 
 /-- **The projected source view.** The source view a native information state
@@ -78,7 +78,7 @@ theorem projectView_observe (who : Player) (execution : (application setup timeo
       (setup.informationGraph.playerStore who execution.application.config.store)
       (decodeCompletions setup.program
         ((setup.informationGraph.ownCompletions who execution.application.config.history)))
-      execution.application.config.defaults = _
+      execution.application.config.disqualifications = _
   rw [EventGraph.playerObserve_completionOrder, List.length_map,
     EventGraph.Config.history_length_of_isPrefix execution.application.config ordered]
   refine (decodeViewPrefix?_playerStore (graph := setup.informationGraph) who rank setup.program _
@@ -103,8 +103,8 @@ theorem protocol_sourceResidual (profile : BehavioralProfile setup.program)
     (menu.toRawTrace (initialDistribution setup) horizon scheduler trace) control current
 
 /-- The source point decoded from an initialized native history retains
-publication-default provenance, including through automatic completion. -/
-theorem publicationsDefaulted_of_decode
+provenance of disqualifications, including through automatic completion. -/
+theorem publicationsDisqualified_of_decode
     {menu : (application setup timeouts leaks).ResponseMenu} {horizon : Nat}
     {scheduler : (application setup timeouts leaks).Scheduler}
     (history : (menu.protocol (initialDistribution setup) horizon scheduler).History)
@@ -112,13 +112,13 @@ theorem publicationsDefaulted_of_decode
     {rank : Nat} (ordered : control.execution.application.config.cut.IsPrefix rank)
     {point : ProtocolState setup.program}
     (decoded : sourceServicePrefix? setup rank control.execution.application.config = some point) :
-    ProtocolState.PublicationsDefaulted setup.program point := by
+    ProtocolState.PublicationsDisqualified setup.program point := by
   obtain ⟨found, ⟨residual⟩, valid⟩ :=
     decodedState_history_of_stepClosed (profile := failureProfile setup.program)
-      (property := ProtocolState.PublicationsDefaulted setup.program)
+      (property := ProtocolState.PublicationsDisqualified setup.program)
       (fun before joint after holds reached =>
-        ProtocolState.publicationsDefaulted_step setup.program before after joint holds reached)
-      (fun initial _ => ProtocolState.publicationsDefaulted_entry setup.program
+        ProtocolState.publicationsDisqualified_step setup.program before after joint holds reached)
+      (fun initial _ => ProtocolState.publicationsDisqualified_entry setup.program
         (Config.initial initial)) menu horizon scheduler history.trace control current
   have same := EventOrder.Cut.IsPrefix.unique ordered residual.reads.checkpoint.ordered
   subst same

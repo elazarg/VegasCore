@@ -11,7 +11,7 @@ public import Vegas.Ledger.Execution.EventStability
 
 The native predicate admits opaque binding handles and authentic typed openings.
 An opening need not pass its public guards: the handler computes the publication
-result and records default if it fails. The canonical conformance predicate
+result and records a disqualification if it fails. The canonical conformance predicate
 additionally fixes binding serials.
 While a ready event is unfinished, retained public receipts and an authentic
 certificate supply the handler's association and private binding conditions.
@@ -171,7 +171,7 @@ theorem bindingIncludable_accepted_of_extends
           rw [handleOwner] at otherActor
           exact different
             (ownerSolitary.ready_actor_unique cut eventReady otherReady eventActor otherActor)
-      have active : id.1 ∉ state.config.defaulted := by
+      have active : id.1 ∉ state.config.disqualified := by
         change id.1 = owner at sender
         intro inactive
         apply quiescent event
@@ -254,7 +254,7 @@ theorem freshServiceAcceptable_accepted_of_extends
           have eventActor : graph.actor? actual = some owner :=
             (EventCode.actor_cast outputEq (graph.nodes actual)).symm.trans
               (congrArg EventCode.actor codeEq)
-          have active : id.1 ∉ state.config.defaulted := by
+          have active : id.1 ∉ state.config.disqualified := by
             intro inactive
             apply quiescent actual
             refine ⟨readyNow, ?_⟩

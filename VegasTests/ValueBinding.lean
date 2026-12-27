@@ -16,7 +16,7 @@ value instead and must therefore refuse to open it, or the published value would
 change the payoff.
 
 The translation must refuse at exactly the cells it replaced, preserving the
-public outcome and complete public default history.
+public outcome and complete record of disqualifications.
 -/
 
 namespace VegasTests.ValueBinding
@@ -121,7 +121,7 @@ outside it, and its translation is inside. -/
 example : ¬ ValueBinding program (PurePolicy.toBehavioral program failingPolicy) := by
   intro h
   let view := (Config.initial (Env.empty (CellVal (Player := Unit) simpleExpr))).view ()
-  have active : () ∉ view.defaulted := by simp [view]
+  have active : () ∉ view.disqualified := by simp [view]
   exact h.1 rfl view active (by simp [program, PurePolicy.toBehavioral, failingPolicy])
 
 example :

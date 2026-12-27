@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Source.DefaultControl
+public import Vegas.Source.Disqualification
 public import Vegas.Source.ProtocolEvaluation
 public import Vegas.Source.PublicObservation
 public import Vegas.Source.ObservationRecall
@@ -30,20 +30,20 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 /-- The public cells and the record of failures. -/
 abbrev PublicView (Γ : SourceCtx Player L) :=
-  Env L.Val (SourcePublicCtx L Γ) × DefaultHistory Player
+  Env L.Val (SourcePublicCtx L Γ) × Disqualifications Player
 
 section Configurations
 
 variable {Γ : SourceCtx Player L} {name : VarId} {payload : L.Ty} {owner : Player}
 
 def Config.shown (config : Config Player L Γ) : PublicView Γ :=
-  (sourcePublicEnv config.state, config.defaults)
+  (sourcePublicEnv config.state, config.disqualifications)
 
 theorem Config.shown_eq {who : Player} {first second : Config Player L Γ}
     (same : first.view who = second.view who) : first.shown = second.shown := by
   have observed := congrArg DecisionView.observation same
   refine Prod.ext (sourcePublicEnv_congr _ _ (fun cell => ?_) fun cell =>
-    sourceObserve_publication_eq observed cell) (congrArg DecisionView.defaults same)
+    sourceObserve_publication_eq observed cell) (congrArg DecisionView.disqualifications same)
   exact congrArg (fun observation => observation.cells _ _ cell) observed
 
 /-- A player cannot tell the configurations apart. The checks that are still due and the
@@ -84,10 +84,10 @@ private theorem shown_sample (config : Config Player L Γ) (value : L.Val payloa
 private theorem shown_commit (guard : SourceGuard L Γ owner name payload)
     (config : Config Player L Γ) (choice : Option (PublicationResult (L.Val payload))) :
     (commitSuccessor name guard config choice).shown = (config.shown.1, config.shown.2.record
-      (if owner ∈ config.shown.2.defaulted then none
+      (if owner ∈ config.shown.2.disqualified then none
         else if choice.isNone then some owner else none)) := by
-  refine Prod.ext rfl (congrArg config.defaults.record ?_)
-  split_ifs <;> simp_all [Config.shown, Config.defaulted]
+  refine Prod.ext rfl (congrArg config.disqualifications.record ?_)
+  split_ifs <;> simp_all [Config.shown, Config.disqualified]
 
 /-- What a reveal publishes. -/
 private def outcome {published : VarId} (source : HasVar Γ name (.commitment owner payload))
@@ -100,30 +100,30 @@ private theorem shown_reveal {published : VarId}
     (revealSuccessor published source config disclose).shown =
       (Env.cons ((IExpr.ResultTypes.valueEquiv payload).symm
           (outcome (published := published) source config disclose)) config.shown.1,
-        config.shown.2.record (if owner ∈ config.shown.2.defaulted then none else
+        config.shown.2.record (if owner ∈ config.shown.2.disqualified then none else
           if (outcome (published := published) source config disclose).isFailure then some owner
           else none)) := rfl
 
 private theorem outcome_eq {published : VarId} (source : HasVar Γ name (.commitment owner payload))
     {first second : Config Player L Γ} (shown : first.shown = second.shown)
-    (alike : owner ∉ first.defaulted → first.Alike owner second) (disclose : Bool) :
+    (alike : owner ∉ first.disqualified → first.Alike owner second) (disclose : Bool) :
     outcome (published := published) source first disclose =
       outcome (published := published) source second disclose := by
-  have defaulted : first.defaulted = second.defaulted :=
-    congrArg (fun view => view.2.defaulted) shown
-  by_cases inactive : owner ∈ first.defaulted
-  · have failure (config : Config Player L Γ) (inactive : owner ∈ config.defaulted) :
+  have disqualified : first.disqualified = second.disqualified :=
+    congrArg (fun view => view.2.disqualified) shown
+  by_cases inactive : owner ∈ first.disqualified
+  · have failure (config : Config Player L Γ) (inactive : owner ∈ config.disqualified) :
         outcome (published := published) source config disclose = .failure := by
       simp [outcome, revealSuccessor, Env.get, Env.cons, inactive]
-    rw [failure first inactive, failure second (defaulted ▸ inactive)]
+    rw [failure first inactive, failure second (disqualified ▸ inactive)]
   · obtain ⟨view, standing⟩ := alike inactive
     have observed := congrArg DecisionView.observation view
-    obtain ⟨state, registry, revelations, history, defaults⟩ := first
-    obtain ⟨state', registry', revelations', history', defaults'⟩ := second
+    obtain ⟨state, registry, revelations, history, disqualifications⟩ := first
+    obtain ⟨state', registry', revelations', history', disqualifications'⟩ := second
     cases standing
     change sourceObserve owner state = sourceObserve owner state' at observed
-    change owner ∉ defaults.defaulted at inactive
-    change defaults.defaulted = defaults'.defaulted at defaulted
+    change owner ∉ disqualifications.disqualified at inactive
+    change disqualifications.disqualified = disqualifications'.disqualified at disqualified
     have accepts (proposal : PublicationResult (L.Val payload))
         (obligation : Obligation ((published, .publication payload) :: Γ)) :
         obligation.accepts (Revelations.reveal revelations source) (Env.cons proposal state) =
@@ -136,25 +136,25 @@ private theorem outcome_eq {published : VarId} (source : HasVar Γ name (.commit
       · cases cell with
         | here => rfl
         | there cell => exact sourceObserve_publication_eq observed cell
-    simp only [outcome, revealSuccessor, Config.defaulted, ← defaulted, ite_eq_right inactive,
+    simp only [outcome, revealSuccessor, Config.disqualified, ← disqualified, ite_eq_right inactive,
       sourceObserve_ownCommitment_eq observed source, accepts]
     rfl
 
 omit [IExpr.ResultTypes L] in
 private theorem Config.Alike.mk' {who : Player} {first second : Config Player L Γ}
     (observed : sourceObserve who first.state = sourceObserve who second.state)
-    (defaults : first.defaults = second.defaults)
+    (disqualifications : first.disqualifications = second.disqualifications)
     (history : first.history who = second.history who)
     (standing : (first.registry, @first.revelations) = (second.registry, @second.revelations)) :
     first.Alike who second :=
-  ⟨by unfold Config.view; rw [observed, defaults, history], standing⟩
+  ⟨by unfold Config.view; rw [observed, disqualifications, history], standing⟩
 
 omit [IExpr.ResultTypes L] in
 private theorem Config.Alike.sample {who : Player} {first second : Config Player L Γ}
     (alike : first.Alike who second) (value : L.Val payload) :
     (sampleSuccessor name first value).Alike who (sampleSuccessor name second value) :=
   .mk' (observe_cons (congrArg DecisionView.observation alike.1) rfl)
-    (congrArg (fun view => view.defaults.record none) alike.1)
+    (congrArg (fun view => view.disqualifications.record none) alike.1)
     (congrArg DecisionView.history alike.1)
     (congrArg (fun standing : Registry Γ × Revelations Γ =>
       (standing.1.weaken, @Revelations.weaken _ _ _ _ _ standing.2)) alike.2)
@@ -164,22 +164,22 @@ private theorem Config.Alike.commit {who : Player} {first second : Config Player
     (alike : first.Alike who second) (guard : SourceGuard L Γ owner name payload)
     {choice choice' : Option (PublicationResult (L.Val payload))}
     (own : owner = who → choice = choice')
-    (failures : (commitSuccessor name guard first choice).defaults =
-      (commitSuccessor name guard second choice').defaults) :
+    (failures : (commitSuccessor name guard first choice).disqualifications =
+      (commitSuccessor name guard second choice').disqualifications) :
     (commitSuccessor name guard first choice).Alike who
       (commitSuccessor name guard second choice') := by
-  have defaulted : first.defaulted = second.defaulted :=
-    congrArg DecisionView.defaulted alike.1
+  have disqualified : first.disqualified = second.disqualified :=
+    congrArg DecisionView.disqualified alike.1
   have history : first.history who = second.history who := congrArg DecisionView.history alike.1
   refine .mk' (observe_cons (congrArg DecisionView.observation alike.1) ?_) failures ?_
     (congrArg (fun standing : Registry Γ × Revelations Γ =>
       (guard.obligations ++ standing.1.weaken, @Revelations.weaken _ _ _ _ _ standing.2)) alike.2)
   · by_cases same : owner = who
     · obtain rfl := own same
-      simp only [sourceObserve_commitment, defaulted]
+      simp only [sourceObserve_commitment, disqualified]
       rfl
     · simp only [sourceObserve_commitment, ite_eq_right same]
-  · simp only [commitSuccessor, defaulted]
+  · simp only [commitSuccessor, disqualified]
     by_cases same : who = owner
     · subst same
       obtain rfl := own rfl
@@ -193,17 +193,17 @@ private theorem Config.Alike.reveal {who : Player} {published : VarId}
     (own : owner = who → disclose = disclose')
     (outcomes : outcome (published := published) source first disclose =
       outcome (published := published) source second disclose')
-    (failures : (revealSuccessor published source first disclose).defaults =
-      (revealSuccessor published source second disclose').defaults) :
+    (failures : (revealSuccessor published source first disclose).disqualifications =
+      (revealSuccessor published source second disclose').disqualifications) :
     (revealSuccessor published source first disclose).Alike who
       (revealSuccessor published source second disclose') := by
-  have defaulted : first.defaulted = second.defaulted :=
-    congrArg DecisionView.defaulted alike.1
+  have disqualified : first.disqualified = second.disqualified :=
+    congrArg DecisionView.disqualified alike.1
   have history : first.history who = second.history who := congrArg DecisionView.history alike.1
   refine .mk' (observe_cons (congrArg DecisionView.observation alike.1) outcomes) failures ?_
     (congrArg (fun standing : Registry Γ × Revelations Γ =>
       (standing.1.weaken, @Revelations.reveal _ _ _ _ _ _ _ standing.2 source)) alike.2)
-  simp only [revealSuccessor, defaulted]
+  simp only [revealSuccessor, disqualified]
   by_cases same : who = owner
   · subst same
     obtain rfl := own rfl
@@ -265,15 +265,15 @@ theorem PublicState.entry_injective {Γ : SourceCtx Player L} {O : Finset VarId}
   cases program <;> intro first second same <;> cases same <;> rfl
 
 /-- The players that have failed. -/
-def PublicState.defaulted : {Γ : SourceCtx Player L} → {O : Finset VarId} →
+def PublicState.disqualified : {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → PublicState program → Finset Player
-  | _, _, .ret _ => fun view => view.2.defaulted
+  | _, _, .ret _ => fun view => view.2.disqualified
   | _, _, .sample _ _ _ next =>
-      Sum.elim (fun view => view.2.defaulted) (PublicState.defaulted next)
+      Sum.elim (fun view => view.2.disqualified) (PublicState.disqualified next)
   | _, _, .commit _ _ _ _ next =>
-      Sum.elim (fun view => view.2.defaulted) (PublicState.defaulted next)
+      Sum.elim (fun view => view.2.disqualified) (PublicState.disqualified next)
   | _, _, .reveal _ _ _ _ _ _ next =>
-      Sum.elim (fun view => view.2.defaulted) (PublicState.defaulted next)
+      Sum.elim (fun view => view.2.disqualified) (PublicState.disqualified next)
 
 namespace ProtocolState
 
@@ -304,8 +304,8 @@ def Alike (who : Player) : {Γ : SourceCtx Player L} → {O : Finset VarId} →
 
 variable {Γ : SourceCtx Player L} {O : Finset VarId} (program : SourceProgram Player L Γ O)
 
-theorem defaulted_shown (state : ProtocolState program) :
-    PublicState.defaulted program (shown program state) = defaulted program state := by
+theorem disqualified_shown (state : ProtocolState program) :
+    PublicState.disqualified program (shown program state) = disqualified program state := by
   induction program with
   | ret => rfl
   | sample _ _ _ _ ih | commit _ _ _ _ _ ih | reveal _ _ _ _ _ _ _ ih =>
@@ -357,9 +357,9 @@ theorem remaining_shown {first second : ProtocolState program}
       | inl => rfl
       | inr parts => exact ih parts
 
-theorem defaults_shown {first second : ProtocolState program}
+theorem disqualifications_shown {first second : ProtocolState program}
     (same : shown program first = shown program second) :
-    defaults program first = defaults program second := by
+    disqualifications program first = disqualifications program second := by
   induction program with
   | ret => exact congrArg Prod.snd same
   | sample _ _ _ _ ih | commit _ _ _ _ _ ih | reveal _ _ _ _ _ _ _ ih =>
@@ -390,9 +390,10 @@ theorem actor_shown (who : Player) {first second : ProtocolState program}
       ProtocolView.actor who program (observe who program second) := by
   have owners {Γ : SourceCtx Player L} {first second : Config Player L Γ}
       (same : first.shown = second.shown) (owner : Player) :
-      (if owner ∈ (first.view who).defaulted then none else some owner) =
-        if owner ∈ (second.view who).defaulted then none else some owner :=
-    congrArg (fun view : PublicView Γ => if owner ∈ view.2.defaulted then none else some owner) same
+      (if owner ∈ (first.view who).disqualified then none else some owner) =
+        if owner ∈ (second.view who).disqualified then none else some owner :=
+    congrArg (fun view : PublicView Γ => if owner ∈ view.2.disqualified then none else some owner)
+      same
   induction program with
   | ret => rfl
   | sample _ _ _ _ ih =>
@@ -511,7 +512,7 @@ theorem ownHistory_step (who : Player) {admission : CommitmentInterface program}
       | inl config =>
           rw [(PMF.mem_support_pure_iff _ _).mp reached]
           refine (ownHistory_entry next who _).trans ?_
-          by_cases inactive : owner ∈ config.defaulted
+          by_cases inactive : owner ∈ config.disqualified
           · rw [quiet legal ((ite_eq_left inactive).trans_ne nofun), List.append_nil]
             exact congrFun (ite_eq_left inactive) who
           · refine (congrFun (ite_eq_right inactive) who).trans ?_
@@ -535,7 +536,7 @@ theorem ownHistory_step (who : Player) {admission : CommitmentInterface program}
       | inl config =>
           rw [(PMF.mem_support_pure_iff _ _).mp reached]
           refine (ownHistory_entry next who _).trans ?_
-          by_cases inactive : owner ∈ config.defaulted
+          by_cases inactive : owner ∈ config.disqualified
           · rw [quiet legal ((ite_eq_left inactive).trans_ne nofun), List.append_nil]
             exact congrFun (ite_eq_left inactive) who
           · refine (congrFun (ite_eq_right inactive) who).trans ?_

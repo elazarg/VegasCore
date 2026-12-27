@@ -239,9 +239,9 @@ theorem settled_commit {e : (app leaks).Execution} (kept : Kept e.application)
         (e.network.known who) material).trans
         (PublicView.tokenFor_of_eventReady _ _ (commit who) rfl
           ((State.publicView_eventReady _ _).mpr ready))⟩
-  have active : who ∉ state.config.defaulted := by
-    intro excluded
-    rcases kept'.excluded who excluded with failed | failed
+  have active : who ∉ state.config.disqualified := by
+    intro disqualified
+    rcases kept'.disqualified who disqualified with failed | failed
     · rw [config, open_] at failed
       cases failed
     · rw [config] at failed
@@ -318,9 +318,9 @@ theorem settled_open {e : (app leaks).Execution} (kept : Kept e.application)
         (e.network.known who) material).trans
         (PublicView.tokenFor_of_eventReady _ _ (reveal who) rfl
           ((State.publicView_eventReady _ _).mpr ready))⟩
-  have active : who ∉ state.config.defaulted := by
-    intro excluded
-    rcases kept'.excluded who excluded with failed | failed
+  have active : who ∉ state.config.disqualified := by
+    intro disqualified
+    rcases kept'.disqualified who disqualified with failed | failed
     · rw [config, committed] at failed
       cases failed
     · rw [config, open_] at failed

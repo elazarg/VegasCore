@@ -7,7 +7,7 @@ public import Vegas.Ledger.Execution.CompletionRecords
 
 @[expose] public section
 
-/-! # The last timely response behind a default when openings pass their checks -/
+/-! # The last timely response behind a disqualification when openings pass their checks -/
 
 noncomputable section
 
@@ -29,27 +29,30 @@ def SuccessfulOpeningChecks (graph : Vegas.EventGraph Player L) : Prop :=
       ref.get? store = some (.success value) →
         EventCode.resolveOutput? ref checks true store = some (.success value)
 
-theorem SuccessfulOpeningChecks.handle_defaults (passes : SuccessfulOpeningChecks graph)
+theorem SuccessfulOpeningChecks.handle_disqualifications (passes : SuccessfulOpeningChecks graph)
     (timeouts : EventTimeouts graph) (s next : State graph) (m : Message Player (Payload graph))
-    (handled : handle timeouts s m = some next) : next.config.defaulted = s.config.defaulted := by
+    (handled : handle timeouts s m = some next) : next.config.disqualified = s.config.disqualified
+      := by
   rcases m with ⟨id, packet⟩
   cases packet with
   | malformed bits => simp [handle] at handled
   | commitment e c =>
     obtain ⟨_, _, _, who, ty, layout, code, _, _, _, _, _, rfl⟩ :=
       (handle_commitment_iff timeouts ..).mp handled
-    change (s.config.complete e _ _ _).defaults.defaulted = _
-    rw [Config.complete_defaults, s.config.completion_bind_some_defaultEvent e who ty layout code]
+    change (s.config.complete e _ _ _).disqualifications.disqualified = _
+    rw [Config.complete_disqualifications, s.config.completion_bind_some_newlyDisqualified e who ty
+      layout code]
     rfl
   | opening e c raw =>
     obtain ⟨_, _, _, who, ty, ref, checks, layout, code, value, _, _, _, _, _, _, _, stored,
       result, rfl⟩ := (handle_opening_iff timeouts ..).mp handled
     rw [passes e who ty ref checks layout code value _ stored] at result
     cases Option.some.inj result
-    change (s.config.complete e _ _ _).defaults.defaulted = _
-    rw [Config.complete_defaults, s.config.completion_resolve_defaultEvent e who ty ref checks
+    change (s.config.complete e _ _ _).disqualifications.disqualified = _
+    rw [Config.complete_disqualifications, s.config.completion_resolve_newlyDisqualified e who ty
+      ref checks
       layout code]
-    simp [PublicationResult.isFailure, Config.defaulted]
+    simp [PublicationResult.isFailure, Config.disqualified]
 
 namespace PeriodicService
 
@@ -77,9 +80,11 @@ private theorem ExpiryResponse.mono {owner : Player} {e next : (app).Execution}
   obtain ⟨event, owned, failed, entry, remembered, ready, stamp⟩ := old
   exact ⟨event, owned, failed.of_completionPath path, entry, logs remembered, ready, stamp⟩
 
-private theorem include_defaults (passes : SuccessfulOpeningChecks graph) (e : (app).Execution)
+private theorem include_disqualifications (passes : SuccessfulOpeningChecks graph)
+    (e : (app).Execution)
     (id : MessageId Player) :
-    (e.includePending (app) id).application.config.defaulted = e.application.config.defaulted := by
+    (e.includePending (app) id).application.config.disqualified = e.application.config.disqualified
+      := by
   cases found : e.network.lookup id with
   | none =>
     simp [ReactiveApplication.Execution.includePending, MessageNetwork.includePending, found]
@@ -91,18 +96,18 @@ private theorem include_defaults (passes : SuccessfulOpeningChecks graph) (e : (
     | some next =>
       obtain ⟨native, handled, rfl⟩ := reactiveHandle_call result
       simp only [ReactiveApplication.Execution.includePending, MessageNetwork.includePending, found,
-        result, Option.getD_some, State.drain_defaulted]
-      exact passes.handle_defaults rt _ _ _ handled
+        result, Option.getD_some, State.drain_disqualified]
+      exact passes.handle_disqualifications rt _ _ _ handled
 
-/-- On every initialized raw history, each default has an actual final timely
+/-- On every initialized raw history, each disqualification has an actual final timely
 callback at an owned failed event. Arbitrary repeated traffic and silence are
 allowed. -/
-theorem expiry_response_of_default (passes : SuccessfulOpeningChecks graph) (c : (app).Control)
+theorem expiry_response_of_disqualified (passes : SuccessfulOpeningChecks graph) (c : (app).Control)
     (trace : ((app).protocol startLaw horizon schedule).Trace (some c)) (owner : Player)
-    (inactive : owner ∈ c.execution.application.config.defaulted) :
+    (inactive : owner ∈ c.execution.application.config.disqualified) :
     ExpiryResponse owner c.execution := by
   have all {state} (history : ((app).protocol startLaw horizon schedule).Trace state) :
-      state.elim True fun k => owner ∈ k.execution.application.config.defaulted →
+      state.elim True fun k => owner ∈ k.execution.application.config.disqualified →
         ExpiryResponse owner k.execution := by
     induction history with
     | start => trivial
@@ -132,17 +137,18 @@ theorem expiry_response_of_default (passes : SuccessfulOpeningChecks graph) (c :
             obtain ⟨next, changed, rfl⟩ := (PMF.mem_support_map_iff ..).mp moved
             intro bad
             have logs := (app).environmentStep_recall e next cmd changed
-            by_cases old : owner ∈ e.application.config.defaulted
+            by_cases old : owner ∈ e.application.config.disqualified
             · exact (ih old).mono (by rw [logs])
                 (completionPath_reactive_environmentStep rt leaks _ _ _ changed)
-            obtain ⟨event, actor, _, failed, reason⟩ := ExclusionEvidence.new_default_origin rt
+            obtain ⟨event, actor, _, failed, reason⟩ :=
+                DisqualificationEvidence.newlyDisqualified_origin rt
               leaks e next cmd changed owner old bad
-              (ExclusionEvidence.history rt leaks inputLaw horizon schedule prior)
+              (DisqualificationEvidence.history rt leaks inputLaw horizon schedule prior)
             rcases reason with ⟨msg, _, rfl, _⟩ | ⟨_, entered, activated, due⟩
             · simp only [ReactiveApplication.Execution.environmentStep, PMF.pure_map,
                 PMF.mem_support_pure_iff] at changed
               subst next
-              exact (old (include_defaults passes e msg.id ▸ bad)).elim
+              exact (old (include_disqualifications passes e msg.id ▸ bad)).elim
             · obtain ⟨entry, member, stamp, ready, last⟩ := final_response_before_expiry
                 _ prior rfl event owner entered actor activated (by
                   change entered + 6 ≤ e.application.clock

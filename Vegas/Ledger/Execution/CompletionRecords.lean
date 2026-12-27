@@ -13,8 +13,8 @@ public import Interaction.ReactiveMessageIdentity
 /-! # Factual origins of native completion records
 
 An environment command first includes a packet or executes its native operation,
-then drains ready events of defaulted owners. Newly recorded completions retain
-that distinction, including their actual decisions and public default metadata.
+then drains ready events of disqualified owners. Newly recorded completions retain
+that distinction, including their actual decisions and disqualification metadata.
 -/
 
 noncomputable section
@@ -58,7 +58,7 @@ inductive ExpiredAction (event : graph.EventId) : graph.Action event → Prop
   | publication (payload : L.Ty) (outputEq : graph.outputLayout event = .publication payload) :
       ExpiredAction event (cast (congrArg EventGraph.EventField.Action outputEq.symm) false)
 
-/-- Automatic service appends chronology without an actual decision or a new default. -/
+/-- Automatic service appends chronology without an actual decision or a new disqualification. -/
 theorem State.completeAutomatic_history (state : State graph) (event : graph.EventId)
     (eligible : state.AutomaticReady event) :
     (state.completeAutomatic event eligible).config.history =
@@ -67,20 +67,20 @@ theorem State.completeAutomatic_history (state : State graph) (event : graph.Eve
   obtain ⟨action, supported⟩ := state.completeAutomatic_step event eligible
   obtain ⟨value, _output, history⟩ := state.config.step_completion event eligible.1 action
     (state.completeAutomatic event eligible).config supported
-  rw [state.config.actualDecision_of_defaulted event owner acting inactive action] at history
+  rw [state.config.actualDecision_of_disqualified event owner acting inactive action] at history
   exact history
 
 /-- Every new record in the actual automatic drain has no decision or new
-default, and belongs to an owner defaulted before that drain began. -/
+default, and belongs to an owner disqualified before that drain began. -/
 theorem State.drain_new_completion (state : State graph) (record : graph.Completion)
     (fresh : record ∉ state.config.history) (present : record ∈ state.drain.config.history) :
-    record.decision = none ∧ record.defaultEvent = none ∧
-      ∃ owner, graph.actor? record.event = some owner ∧ owner ∈ state.config.defaulted := by
+    record.decision = none ∧ record.newlyDisqualified = none ∧
+      ∃ owner, graph.actor? record.event = some owner ∧ owner ∈ state.config.disqualified := by
   have origin : ∀ {before after : State graph},
       Relation.ReflTransGen State.AutomaticStep before after →
       record ∉ before.config.history → record ∈ after.config.history →
-      record.decision = none ∧ record.defaultEvent = none ∧
-        ∃ owner, graph.actor? record.event = some owner ∧ owner ∈ before.config.defaulted := by
+      record.decision = none ∧ record.newlyDisqualified = none ∧
+        ∃ owner, graph.actor? record.event = some owner ∧ owner ∈ before.config.disqualified := by
     intro before after path
     induction path using Relation.ReflTransGen.head_induction_on with
     | refl => exact fun absent inside => (absent inside).elim
@@ -95,7 +95,7 @@ theorem State.drain_new_completion (state : State graph) (record : graph.Complet
           exact ⟨rfl, rfl, eligible.owned⟩
         · obtain ⟨silent, unchanged, owner, acting, inactive⟩ := ih recorded inside
           exact ⟨silent, unchanged, owner, acting, by
-            simpa only [before.completeAutomatic_defaulted event eligible] using inactive⟩
+            simpa only [before.completeAutomatic_disqualified event eligible] using inactive⟩
   exact origin state.drain_trace fresh present
 
 /-- A record newly appended by a native environment command comes from a due expiry
@@ -170,7 +170,7 @@ theorem native_new_completion_cases (timeouts : EventTimeouts graph)
 
 /-- Every newly appended native record comes from the actual accepted packet,
 due expiry, chance event, or automatic service after the actual primitive result.
-Automatic records retain their inherited defaulted actor and both silent metadata fields. -/
+Automatic records retain their inherited disqualified actor and both silent metadata fields. -/
 theorem reactive_new_completion_cases (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (execution next : (reactiveApplication timeouts leaks).Execution)
@@ -197,8 +197,8 @@ theorem reactive_new_completion_cases (timeouts : EventTimeouts graph)
           handle timeouts execution.application ⟨message.id, message.payload.call⟩ = some native) ∨
         ∃ operation, command = .application operation ∧
           native ∈ (environmentStep timeouts execution.application operation).support) ∧
-      record.decision = none ∧ record.defaultEvent = none ∧
-        ∃ owner, graph.actor? record.event = some owner ∧ owner ∈ native.config.defaulted) := by
+      record.decision = none ∧ record.newlyDisqualified = none ∧
+        ∃ owner, graph.actor? record.event = some owner ∧ owner ∈ native.config.disqualified) := by
   cases command with
   | activate who =>
       obtain ⟨updated, supported, rfl⟩ := PMF.support_map .. ▸ reached
@@ -289,7 +289,7 @@ theorem reactive_new_completion_cases (timeouts : EventTimeouts graph)
 end EventGraphRuntime
 end Vegas
 
-namespace Vegas.EventGraphRuntime.ExclusionEvidence
+namespace Vegas.EventGraphRuntime.DisqualificationEvidence
 
 open Interaction EventGraph GameTheory.Math.Probability
 
@@ -297,15 +297,15 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L}
 
 private theorem failed_primary (before native : State graph)
-    (evidence : ExclusionEvidence 0 ∅ before)
-    (nativeEvidence : ExclusionEvidence 0 ∅ native)
+    (evidence : DisqualificationEvidence 0 ∅ before)
+    (nativeEvidence : DisqualificationEvidence 0 ∅ native)
     (event : graph.EventId) (ready : before.config.cut.Ready event)
     (action : graph.Action event)
     (supported : native.config ∈ (before.config.step event ready action).support)
     (footprint : CompletionStep before native)
-    (owner : Player) (active : owner ∉ before.config.defaulted)
-    (introduced : owner ∈ native.config.defaulted) : native.PublicFailure event := by
-  obtain ⟨query, owned, failed⟩ := (nativeEvidence.defaulted_zero owner).mp introduced
+    (owner : Player) (active : owner ∉ before.config.disqualified)
+    (introduced : owner ∈ native.config.disqualified) : native.PublicFailure event := by
+  obtain ⟨query, owned, failed⟩ := (nativeEvidence.disqualified_zero owner).mp introduced
   rcases footprint with ⟨same, _accepted, _activated⟩ |
       ⟨named, namedReady, chosen, moved, _activated, acceptedOnly⟩
   · exact (config_ne_of_step supported same).elim
@@ -318,19 +318,19 @@ private theorem failed_primary (before native : State graph)
     · simpa only [same] using failed
     · have failedBefore := (State.PublicFailure.of_step_of_ne supported
         (fun field changed => (acceptedOnly field changed).2) same).mp failed
-      exact (active ((evidence.defaulted_zero owner).mpr ⟨query, owned, failedBefore⟩)).elim
+      exact (active ((evidence.disqualified_zero owner).mpr ⟨query, owned, failedBefore⟩)).elim
 
-/-- A newly defaulted owner is attributed to the primary owned event of the
-actual command. Automatic completions introduce no new default. -/
-theorem new_default_origin (timeouts : EventTimeouts graph)
+/-- A newly disqualified owner is attributed to the primary owned event of the
+actual command. Automatic completions introduce no new disqualification. -/
+theorem newlyDisqualified_origin (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (execution next : (reactiveApplication timeouts leaks).Execution)
     (command : (reactiveApplication timeouts leaks).Command)
     (reached : next ∈ (execution.environmentStep (reactiveApplication timeouts leaks)
       command).support)
-    (owner : Player) (active : owner ∉ execution.application.config.defaulted)
-    (introduced : owner ∈ next.application.config.defaulted)
-    (evidence : ExclusionEvidence 0 ∅ execution.application) :
+    (owner : Player) (active : owner ∉ execution.application.config.disqualified)
+    (introduced : owner ∈ next.application.config.disqualified)
+    (evidence : DisqualificationEvidence 0 ∅ execution.application) :
     ∃ event, graph.actor? event = some owner ∧ execution.application.config.cut.Ready event ∧
       next.application.PublicFailure event ∧
       ((∃ message ∈ execution.network.pending, command = .include message.id ∧
@@ -365,16 +365,16 @@ theorem new_default_origin (timeouts : EventTimeouts graph)
                 MessageNetwork.includePending, found, accepted, Option.getD_none] at introduced
               exact (active introduced).elim
           | some state =>
-              have stateMember : owner ∈ state.config.defaulted := by
+              have stateMember : owner ∈ state.config.disqualified := by
                 simpa only [ReactiveApplication.Execution.includePending,
                   MessageNetwork.includePending, found, accepted, Option.getD_some] using introduced
               obtain ⟨native, handled, drained⟩ := reactiveHandle_call accepted
-              have nativeMember : owner ∈ native.config.defaulted := by
-                rw [← native.drain_defaulted, drained]
+              have nativeMember : owner ∈ native.config.disqualified := by
+                rw [← native.drain_disqualified, drained]
                 exact stateMember
               obtain ⟨event, named, ready, action, moved⟩ :=
                 handle_config_mem_step timeouts execution.application native _ handled
-              have owned := EventGraph.Config.step_new_default_actor
+              have owned := EventGraph.Config.step_newlyDisqualified_actor
                 execution.application.config native.config event ready action moved owner active
                 nativeMember
               have authored := handle_sender_actor timeouts execution.application native _ handled
@@ -400,14 +400,14 @@ theorem new_default_origin (timeouts : EventTimeouts graph)
       change state ∈ ((EventGraphRuntime.environmentStep timeouts execution.application
         operation).map State.drain).support at changed
       obtain ⟨native, moved, rfl⟩ := PMF.support_map .. ▸ changed
-      have nativeMember : owner ∈ native.config.defaulted := by
-        rw [← native.drain_defaulted]
+      have nativeMember : owner ∈ native.config.disqualified := by
+        rw [← native.drain_disqualified]
         exact introduced
       rcases completionStep_environmentStep timeouts execution.application native operation moved
         with ⟨same, _, _⟩ | ⟨event, ready, action, sampled, _, _⟩
       · rw [same] at nativeMember
         exact (active nativeMember).elim
-      · have owned := EventGraph.Config.step_new_default_actor
+      · have owned := EventGraph.Config.step_newlyDisqualified_actor
           execution.application.config native.config event ready action sampled owner active
           nativeMember
         have expired : operation = .expire event := by
@@ -438,4 +438,4 @@ theorem new_default_origin (timeouts : EventTimeouts graph)
         exact ⟨event, owned, ready, failed.of_completionPath native.drain_completionPath,
           Or.inr ⟨rfl, timed⟩⟩
 
-end Vegas.EventGraphRuntime.ExclusionEvidence
+end Vegas.EventGraphRuntime.DisqualificationEvidence

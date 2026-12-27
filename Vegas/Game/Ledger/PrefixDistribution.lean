@@ -61,7 +61,7 @@ theorem sourceServiceClientPolicy_stopped_prefix_distribution
   simp only [PMF.map_bind, PMF.map_comp, PMF.bind_map, Function.comp_def, inputs]
   rfl
 
-/-- The stopped clients preserve the original profile's typed cells and public defaults
+/-- The stopped clients preserve the original profile's typed cells and disqualifications
 at the completed source instruction. -/
 theorem sourceServiceClientPolicy_stopped_prefix_readout_distribution
     (timeouts : EventTimeouts setup.informationGraph)

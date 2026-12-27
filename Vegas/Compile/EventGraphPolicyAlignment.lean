@@ -73,11 +73,11 @@ private theorem compilePolicyTable_backtranslate_eq
       (ready : config.cut.Ready (embedding.event index)) →
       (actor : (toInformationGraph whole).actor?
         (embedding.event index) = some who) →
-      (active : who ∉ config.defaulted) →
+      (active : who ∉ config.disqualified) →
       compilePolicyTable program refs embedding.ref who
           (backtranslatePolicyTable whole who replacement program refs
             embedding actorEq)
-          index ((toInformationGraph whole).playerObserve who config).store config.defaults
+          index ((toInformationGraph whole).playerObserve who config).store config.disqualifications
           (decodeCompletions whole
             ((toInformationGraph whole).playerObserve who config).ownActions) =
         cast (congrArg PMF
@@ -167,7 +167,7 @@ private theorem compilePolicyTable_backtranslate_eq
           exists_decodeObservation_of_prefix whole refs embedding
             refsBefore headIndex suffixOffset config ordered headRank who
         let view : DecisionView who _ :=
-          ⟨sourceObservation, config.defaults, decodeCompletions whole
+          ⟨sourceObservation, config.disqualifications, decodeCompletions whole
             ((toInformationGraph whole).playerObserve who config).ownActions⟩
         have encoded := encodeDecisionView?_decodeActual_eq
           whole refs suffixOffset covered inputs config reachable
@@ -180,7 +180,8 @@ private theorem compilePolicyTable_backtranslate_eq
             embedding.ref who
             (backtranslatePolicyTable whole who replacement
               (.commit name owner fresh guard next) refs embedding actorEq)
-            headIndex ((toInformationGraph whole).playerStore who config.store) config.defaults
+            headIndex ((toInformationGraph whole).playerStore who config.store)
+              config.disqualifications
             (decodeCompletions whole
               ((toInformationGraph whole).ownCompletions who config.history)) =
           cast (congrArg PMF (congrArg Vegas.EventGraph.EventField.Action
@@ -260,7 +261,7 @@ private theorem compilePolicyTable_backtranslate_eq
           exists_decodeObservation_of_prefix whole refs embedding
             refsBefore headIndex suffixOffset config ordered headRank who
         let view : DecisionView who _ :=
-          ⟨sourceObservation, config.defaults, decodeCompletions whole
+          ⟨sourceObservation, config.disqualifications, decodeCompletions whole
             ((toInformationGraph whole).playerObserve who config).ownActions⟩
         have encoded := encodeDecisionView?_decodeActual_eq
           whole refs suffixOffset covered inputs config reachable
@@ -275,7 +276,8 @@ private theorem compilePolicyTable_backtranslate_eq
             (backtranslatePolicyTable whole who replacement
               (.reveal published owner name fresh selected unresolved next) refs
                 embedding actorEq)
-            headIndex ((toInformationGraph whole).playerStore who config.store) config.defaults
+            headIndex ((toInformationGraph whole).playerStore who config.store)
+              config.disqualifications
             (decodeCompletions whole
               ((toInformationGraph whole).ownCompletions who config.history)) =
           cast (congrArg PMF (congrArg Vegas.EventGraph.EventField.Action
@@ -348,7 +350,7 @@ theorem compileEventPolicy_backtranslate_at_prefix
     (event : Fin (eventCount program)) (ready : config.cut.Ready event)
     (rank : event.val = offset)
     (actor : (toInformationGraph program).actor? event = some who)
-    (active : who ∉ config.defaulted) :
+    (active : who ∉ config.disqualified) :
     compileEventPolicy program who
         (backtranslateEventPolicy program who replacement)
         event actor ((toInformationGraph program).playerObserve who config) active =

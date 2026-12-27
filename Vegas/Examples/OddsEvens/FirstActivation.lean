@@ -31,9 +31,9 @@ private theorem initial_quiescent (clock : Nat) (event : compiled.EventId) :
     ¬ ({initialState with clock := clock} : EventGraphRuntime.State compiled).AutomaticReady
       event := by
   intro automatic
-  obtain ⟨_, _, defaulted⟩ := automatic.owned
-  change _ ∈ (∅ : Finset Player) at defaulted
-  exact Finset.notMem_empty _ defaulted
+  obtain ⟨_, _, disqualified⟩ := automatic.owned
+  change _ ∈ (∅ : Finset Player) at disqualified
+  exact Finset.notMem_empty _ disqualified
 
 private theorem initial_ready : initialState.config.cut.Ready (eventId 0) := by decide
 
@@ -198,8 +198,8 @@ theorem periodic_first_activation :
   change app.invoke policy even activated = _
   let view := (activated.observe app even).ledgerOnly app
   let past := (activated.logs even).map (ReactiveApplication.PlayerEntry.ledgerOnly app)
-  have inactive : even ∉ view.application.publicView.observation.defaulted := by
-    change even ∉ before.application.config.defaulted
+  have inactive : even ∉ view.application.publicView.observation.disqualified := by
+    change even ∉ before.application.config.disqualified
     rw [state]
     decide
   have turn : view.application.publicView.ownTurn? even = some (eventId 0) := by

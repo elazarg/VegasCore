@@ -79,7 +79,7 @@ private theorem lastResponse_environment (remaining : Nat) (execution : (app).Ex
     (chosen : command ∈ (schedule execution.environmentRecall
       (execution.observeEnvironment (app))).support)
     (moved : next ∈ (execution.environmentStep (app) command).support)
-    (active : owner ∉ next.application.config.defaulted)
+    (active : owner ∉ next.application.config.disqualified)
     (done : event ∈ next.application.config.cut.completed) :
     AppliedResponse entry event next := by
   have facts := legalFacts rt leaks inputLaw horizon _ _ trace
@@ -101,12 +101,13 @@ private theorem lastResponse_environment (remaining : Nat) (execution : (app).Ex
     change updated ∈ ((environmentStep rt execution.application op).map State.drain).support
       at changed
     obtain ⟨state, nativeMove, rfl⟩ := (PMF.mem_support_map_iff ..).mp changed
-    change owner ∉ state.drain.config.defaulted at active
-    rw [State.drain_defaulted] at active
+    change owner ∉ state.drain.config.disqualified at active
+    rw [State.drain_disqualified] at active
     have nativeDone := (state.drain_completed_iff_of_active event owner owned active).mp done
     by_cases same : op = .expire event
     · subst op
-      exact (active (ExclusionEvidence.defaulted_of_expiry_completion rt _ _ event owner owned
+      exact (active (DisqualificationEvidence.disqualified_of_expiry_completion rt _ _ event owner
+        owned
         nativeMove unfinished nativeDone)).elim
     · exact (unfinished ((environmentStep_owned_completed_iff rt _ _ op event owner owned
         same nativeMove).mp nativeDone)).elim
@@ -130,7 +131,7 @@ private theorem lastResponse_environment (remaining : Nat) (execution : (app).Ex
           found, result, Option.getD_some] at active done
         obtain ⟨token, native, handled, rfl⟩ :=
           reactiveApplication_handle_eq_some rt leaks _ _ _ result
-        have nativeActive : owner ∉ native.config.defaulted := native.drain_defaulted ▸ active
+        have nativeActive : owner ∉ native.config.disqualified := native.drain_disqualified ▸ active
         have nativeDone := (native.drain_completed_iff_of_active event owner owned nativeActive).mp
           done
         obtain ⟨named, addressed, wasReady, action, step⟩ := handle_config_mem_step rt _ _ _ handled
@@ -180,13 +181,13 @@ theorem last_callback_of_active_completion (control : (app).Control)
     (stamp : entry.beforeView.application.publicView.activatedAt event = some entered)
     (last : entry.beforeView.application.publicView.clock =
       lastTimelyCycle (entered + (rt).duration event))
-    (active : owner ∉ control.execution.application.config.defaulted)
+    (active : owner ∉ control.execution.application.config.disqualified)
     (done : event ∈ control.execution.application.config.cut.completed) :
     ∃ message, entry.emitted = some message ∧ message.payload.call.event? graph = some event ∧
       message.payload.tokenValid = true ∧ AcceptedCall rt message control.execution := by
   have all {state} (path : ((app).protocol startLaw horizon schedule).Trace state) :
       state.elim True fun c => entry ∈ c.execution.logs owner →
-        owner ∉ c.execution.application.config.defaulted →
+        owner ∉ c.execution.application.config.disqualified →
         event ∈ c.execution.application.config.cut.completed →
         AppliedResponse entry event c.execution := by
     induction path with
@@ -224,7 +225,7 @@ theorem last_callback_of_active_completion (control : (app).Control)
             rw [(app).environmentStep_recall execution next cmd observed] at member
             by_cases priorDone : event ∈ execution.application.config.cut.completed
             · have steps := completionPath_reactive_environmentStep rt leaks _ _ _ observed
-              have liveBefore := fun bad => live (CompletionStep.defaulted_mono_path steps bad)
+              have liveBefore := fun bad => live (CompletionStep.disqualified_mono_path steps bad)
               exact appliedResponse_mono entry event (ih member liveBefore priorDone)
                 ((app).environmentStep_receipts_prefix _ _ _ observed).subset steps
             · exact lastResponse_environment _ _ prior owner event owned entry member ready entered

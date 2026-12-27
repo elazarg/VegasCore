@@ -179,7 +179,7 @@ theorem uniform_joint_distribution :
   apply map_congr_on_support _
   intro final _supported
   refine Prod.ext rfl (funext fun who => ?_)
-  exact (setup.intended_exclusionReadoutUtility wellFormed (fun _ => ()) sourceUtility
+  exact (setup.intended_disqualificationReadoutUtility wellFormed (fun _ => ()) sourceUtility
     (fun _ => 0) final who).symm
 
 /-- The declared payouts leave a player that fails a reveal at most what it gets otherwise. -/
@@ -198,7 +198,7 @@ theorem graph_equilibrium (scheduler : graph.PublicScheduler) :
       (setup.graphTerminalPayoff dependencies (fun _ => ()) sourceUtility) 0 graphClients ∧
     (∀ outcome ∈ ((graph.gameForm (setup.graphInputs dependencies) scheduler).play
         graphClients).support,
-      (setup.graphReadout dependencies outcome).defaulted = ∅ ∧
+      (setup.graphReadout dependencies outcome).disqualified = ∅ ∧
         ∀ who, failedReveals program who
           (publicOutcome program (setup.graphReadout dependencies outcome)) = 0) ∧
     (((graph.gameForm (setup.graphInputs dependencies) scheduler).play graphClients).map

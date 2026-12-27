@@ -47,8 +47,9 @@ private theorem canonical_binding_evidence
     (emitted : (canonicalServiceDecision limits leaks who past view event
       (cast (congrArg EventField.Action outputEq.symm) (some (.success value)))).transmission =
       some material) : material.evidence = .none := by
-  by_cases inactive : who ∈ view.application.publicView.observation.defaulted
-  · rw [canonicalServiceDecision_defaulted limits leaks who past view event _ inactive] at emitted
+  by_cases inactive : who ∈ view.application.publicView.observation.disqualified
+  · rw [canonicalServiceDecision_disqualified limits leaks who past view event _
+      inactive] at emitted
     cases emitted
   · cases selected : canonicalFreshSlot who view.application with
     | none =>
@@ -74,7 +75,7 @@ private theorem binding_response_evidence (execution : app.Execution) (who : Pla
   let ledgerView := view.ledgerOnly app
   let ledgerPast := (execution.logs who).map (ReactiveApplication.PlayerEntry.ledgerOnly app)
   change action ∈ (respond who ledgerPast ledgerView).support at supported
-  by_cases inactive : who ∈ ledgerView.application.publicView.observation.defaulted
+  by_cases inactive : who ∈ ledgerView.application.publicView.observation.disqualified
   · simp only [respond, ite_eq_left inactive, PMF.mem_support_pure_iff] at supported
     cases supported
     cases emitted
@@ -175,7 +176,7 @@ theorem policy_at_honest_second_commitment (scheduler : app.Scheduler)
     (rounds : Nat) (execution : app.Execution)
     (reached : execution ∈
       (app.roundsFrom OddsEvensService.initial scheduler policy rounds).support)
-    (active : odd ∉ (execution.observe app odd).application.publicView.observation.defaulted)
+    (active : odd ∉ (execution.observe app odd).application.publicView.observation.disqualified)
     (turn : (execution.observe app odd).application.publicView.ownTurn? odd = some (eventId 1))
     (unsent : eventRecorded timeouts OddsEvensService.leaks
       ((execution.logs odd).map (ReactiveApplication.PlayerEntry.ledgerOnly app))

@@ -10,10 +10,10 @@ public import Vegas.EventGraph.SchedulerPredraw
 
 Under a deterministic public scheduler the order of completions is recomputed
 from public data: at each prefix of a run the scheduler sees the events
-completed so far, their public outputs and their default entries, and its
+completed so far, their public outputs and their disqualification entries, and its
 selection is a function of that view. Two configurations reachable under the
 same deterministic scheduler, with the same completed events, the same public
-outputs and the same default entries, therefore list their events in the same
+outputs and the same disqualification entries, therefore list their events in the same
 order.
 -/
 
@@ -122,11 +122,11 @@ private theorem mem_completed_iff (config : graph.Config) (event : graph.EventId
   (config.history_exact event).symm
 
 omit [DecidableEq Player] in
-/-- The default entry recorded with each completion of a history. -/
-theorem history_map_defaultEvent (config : graph.Config) :
-    config.history.map EventCompletion.defaultEvent =
+/-- The disqualification entry recorded with each completion of a history. -/
+theorem history_map_newlyDisqualified (config : graph.Config) :
+    config.history.map EventCompletion.newlyDisqualified =
       (config.history.map EventCompletion.event).map fun event =>
-        (completionOf config event).bind EventCompletion.defaultEvent := by
+        (completionOf config event).bind EventCompletion.newlyDisqualified := by
   rw [List.map_map]
   refine List.map_congr_left fun completion member => ?_
   rw [Function.comp_apply,
@@ -135,7 +135,7 @@ theorem history_map_defaultEvent (config : graph.Config) :
 
 /-- **Replay.** Two configurations reachable from initial configurations under
 the same deterministic assigned scheduler, with the same completed events,
-public store and default entries, list their completions in the same order. -/
+public store and disqualification entries, list their completions in the same order. -/
 theorem assigned_history_events_eq {profile : graph.BehavioralProfile}
     {assignment : graph.ScheduleSite → Option graph.EventId} {first second : graph.Inputs}
     {left right : graph.Config}
@@ -144,8 +144,9 @@ theorem assigned_history_events_eq {profile : graph.BehavioralProfile}
       right)
     (completed : left.cut.completed = right.cut.completed)
     (publicSame : graph.publicStore left.store = graph.publicStore right.store)
-    (defaultsSame : ∀ event, (completionOf left event).bind EventCompletion.defaultEvent =
-      (completionOf right event).bind EventCompletion.defaultEvent) :
+    (disqualificationsSame : ∀ event, (completionOf left event).bind
+      EventCompletion.newlyDisqualified =
+      (completionOf right event).bind EventCompletion.newlyDisqualified) :
     left.history.map EventCompletion.event = right.history.map EventCompletion.event := by
   have lengthOf (config : graph.Config) :
       config.history.length = config.cut.completed.card := by
@@ -155,9 +156,10 @@ theorem assigned_history_events_eq {profile : graph.BehavioralProfile}
     rw [exact, List.toFinset_card_of_nodup config.history_nodup, List.length_map]
   have lengths : left.history.length = right.history.length := by
     rw [lengthOf, lengthOf, completed]
-  have recordsSame : (fun event => (completionOf left event).bind EventCompletion.defaultEvent) =
-      fun event => (completionOf right event).bind EventCompletion.defaultEvent :=
-    funext defaultsSame
+  have recordsSame : (fun event => (completionOf left event).bind EventCompletion.newlyDisqualified)
+      =
+      fun event => (completionOf right event).bind EventCompletion.newlyDisqualified :=
+    funext disqualificationsSame
   suffices prefixes : ∀ length ≤ left.history.length,
       (left.history.map EventCompletion.event).take length =
         (right.history.map EventCompletion.event).take length by
@@ -212,12 +214,13 @@ theorem assigned_history_events_eq {profile : graph.BehavioralProfile}
                 Option.not_isSome_iff_eq_none.mp fun present =>
                   otherPending ((other.output_available event).mp present)
               simp only [publicStore, Config.store_output, middleNone, otherNone]
-      have defaults : middle.defaults = other.defaults := by
-        change EventCompletion.defaults middle.history = EventCompletion.defaults other.history
-        simp only [EventCompletion.defaults]
+      have disqualifications : middle.disqualifications = other.disqualifications := by
+        change EventCompletion.disqualifications middle.history = EventCompletion.disqualifications
+          other.history
+        simp only [EventCompletion.disqualifications]
         congr 2
         rw [middleHistory, otherHistory, List.map_take, List.map_take,
-          history_map_defaultEvent left, history_map_defaultEvent right, recordsSame]
+          history_map_newlyDisqualified left, history_map_newlyDisqualified right, recordsSame]
         have earlierMapped : (left.history.take length).map EventCompletion.event =
             (right.history.take length).map EventCompletion.event := by
           rw [List.map_take, List.map_take, earlier]
@@ -227,7 +230,7 @@ theorem assigned_history_events_eq {profile : graph.BehavioralProfile}
         unfold scheduleSite
         rw [cuts]
         congr 1
-        exact EventPublicObservation.ext events stores defaults
+        exact EventPublicObservation.ext events stores disqualifications
       obtain ⟨middleActive, leftEvent⟩ := leftRest.next_event (by omega)
       obtain ⟨otherActive, rightEvent⟩ := rightRest.next_event (by omega)
       have selections : assignedSelection assignment middle middleActive =
@@ -339,8 +342,8 @@ theorem assigned_playerObserve_eq {profile : graph.BehavioralProfile}
   have orders := congrArg EventPlayerObservation.completionOrder same
   have stores := congrArg EventPlayerObservation.store same
   have owns := congrArg EventPlayerObservation.ownActions same
-  have defaults := congrArg (fun observation => observation.defaults.events) same
-  simp only [List.reverse_inj] at orders stores owns defaults
+  have disqualifications := congrArg (fun observation => observation.disqualifications.events) same
+  simp only [List.reverse_inj] at orders stores owns disqualifications
   have completed : left.cut.completed = right.cut.completed := by
     ext event
     rw [mem_completed_iff_completionOf, mem_completed_iff_completionOf]
@@ -349,19 +352,20 @@ theorem assigned_playerObserve_eq {profile : graph.BehavioralProfile}
   have publicSame : graph.publicStore left.store = graph.publicStore right.store := by
     rw [← publicStore_playerStore who left.store, ← publicStore_playerStore who right.store]
     exact congrArg graph.publicStore stores
-  have defaultsSame : ∀ event, (completionOf left event).bind EventCompletion.defaultEvent =
-      (completionOf right event).bind EventCompletion.defaultEvent := by
+  have disqualificationsSame : ∀ event, (completionOf left event).bind
+      EventCompletion.newlyDisqualified =
+      (completionOf right event).bind EventCompletion.newlyDisqualified := by
     intro event
     by_cases done : (completionOf left event).isSome
     · have inList : event ∈ (List.finRange graph.order.eventCount).filter fun event =>
           (completionOf left event).isSome := by simp [done]
-      rw [orders] at defaults
-      exact List.map_inj_left.mp defaults event (orders ▸ inList)
+      rw [orders] at disqualifications
+      exact List.map_inj_left.mp disqualifications event (orders ▸ inList)
     · have rightDone : ¬ (completionOf right event).isSome := by
         rwa [← mem_completed_iff_completionOf, ← completed, mem_completed_iff_completionOf]
       rw [Option.not_isSome_iff_eq_none.mp done, Option.not_isSome_iff_eq_none.mp rightDone]
   have events := assigned_history_events_eq leftReach rightReach completed publicSame
-    defaultsSame
+    disqualificationsSame
   have ownSame := filterMap_finRange_inj EventCompletion.event _ _
     (fun event completion found => by
       obtain ⟨found, _⟩ := Option.filter_eq_some_iff.mp found
@@ -376,11 +380,12 @@ theorem assigned_playerObserve_eq {profile : graph.BehavioralProfile}
     unfold ownCompletions
     rw [history_filter_eq, history_filter_eq, events]
     exact congrArg (fun read => (right.history.map EventCompletion.event).filterMap read) ownSame
-  · change EventCompletion.defaults left.history = EventCompletion.defaults right.history
-    simp only [EventCompletion.defaults]
-    rw [history_map_defaultEvent left, history_map_defaultEvent right, events]
+  · change EventCompletion.disqualifications left.history = EventCompletion.disqualifications
+      right.history
+    simp only [EventCompletion.disqualifications]
+    rw [history_map_newlyDisqualified left, history_map_newlyDisqualified right, events]
     congr 2
-    exact List.map_congr_left fun event _ => defaultsSame event
+    exact List.map_congr_left fun event _ => disqualificationsSame event
 
 /-- Profiles with the same action laws at every ready event of every reachable
 configuration give the same run. -/

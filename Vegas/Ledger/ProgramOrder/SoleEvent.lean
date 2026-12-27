@@ -97,7 +97,7 @@ theorem soleSegment_outcomeDistribution
         scheduler
         players execution.environmentRecall.length bounded execution supported
       have facts := legalFacts timeouts leaks inputs horizon scheduler _ trace
-      have active : owner ∉ execution.application.config.defaulted :=
+      have active : owner ∉ execution.application.config.disqualified :=
         execution.application.active_of_ready_owned facts.quiescent ready owned
       have mixture := firstTurn_mixture (horizon := horizon) scheduler bound client owner event
         players (follows owner owned) execution (fun _ other => solitary _ other ready)

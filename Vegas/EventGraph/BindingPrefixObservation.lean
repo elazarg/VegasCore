@@ -14,7 +14,7 @@ public import Vegas.EventGraph.PrefixReplay
 
 Source-prefix observations agree when a binding decision has the same earlier
 own records along paths from a common rank-prefix boundary. Foreign private
-completions may differ in values and order. Visible stores and public defaults
+completions may differ in values and order. Visible stores and disqualifications
 are derived from the paths and retained information barriers.
 -/
 
@@ -64,16 +64,16 @@ theorem prefixOwnActions_eq_of_records
       exact earlier (by simpa only [tagged, decide_eq_true_eq] using later)
     rw [absent left, absent right]
 
-/-- Prefix default slots depend only on the earlier public completion records. -/
-theorem prefixDefaults_eq_of_records
+/-- Prefix empty slots depend only on the earlier public completion records. -/
+theorem prefixDisqualifications_eq_of_records
     (who : Player) (event : graph.EventId) (left right : graph.Config)
     (records : ∀ prior : graph.EventId, prior.val < event.val →
       (graph.outputLayout prior).IsPublic →
-        (completionOf left prior).bind EventCompletion.defaultEvent =
-          (completionOf right prior).bind EventCompletion.defaultEvent) :
-    (graph.prefixObservation who event (graph.playerObserve who left)).defaults =
-      (graph.prefixObservation who event (graph.playerObserve who right)).defaults := by
-  change DefaultHistory.mk _ = DefaultHistory.mk _
+        (completionOf left prior).bind EventCompletion.newlyDisqualified =
+          (completionOf right prior).bind EventCompletion.newlyDisqualified) :
+    (graph.prefixObservation who event (graph.playerObserve who left)).disqualifications =
+      (graph.prefixObservation who event (graph.playerObserve who right)).disqualifications := by
+  change Disqualifications.mk _ = Disqualifications.mk _
   congr 2
   apply List.map_congr_left
   intro prior member
@@ -81,7 +81,7 @@ theorem prefixDefaults_eq_of_records
     simpa only [decisionPrefix, List.mem_filter, List.mem_finRange, true_and,
       decide_eq_true_eq] using member
   by_cases publicOutput : (graph.outputLayout prior).IsPublic
-  · simp only [ite_eq_left publicOutput, observedDefaultOf_playerObserve,
+  · simp only [ite_eq_left publicOutput, observedDisqualification_playerObserve,
       records prior earlier publicOutput]
   · simp only [ite_eq_right publicOutput]
 
@@ -90,17 +90,17 @@ theorem prefixObservation_playerObserve_of_visible_records
     (stores : ∀ field, graph.fieldVisibleTo who field → left.store field = right.store field)
     (own : ∀ prior : graph.EventId, prior.val < event.val →
       graph.actor? prior = some who → completionOf left prior = completionOf right prior)
-    (defaults : ∀ prior : graph.EventId, prior.val < event.val →
+    (disqualifications : ∀ prior : graph.EventId, prior.val < event.val →
       (graph.outputLayout prior).IsPublic →
-        (completionOf left prior).bind EventCompletion.defaultEvent =
-          (completionOf right prior).bind EventCompletion.defaultEvent) :
+        (completionOf left prior).bind EventCompletion.newlyDisqualified =
+          (completionOf right prior).bind EventCompletion.newlyDisqualified) :
     graph.prefixObservation who event (graph.playerObserve who left) =
       graph.prefixObservation who event (graph.playerObserve who right) := by
   apply EventPlayerObservation.ext
   · rfl
   · exact graph.playerStore_congr who left.store right.store stores
   · exact prefixOwnActions_eq_of_records who event left right own
-  · exact prefixDefaults_eq_of_records who event left right defaults
+  · exact prefixDisqualifications_eq_of_records who event left right disqualifications
 
 theorem RevealRelaxedOrdered.prefixOwnActions_eq_of_ready_path
     (relaxed : graph.RevealRelaxedOrdered) (who : Player) (event : graph.EventId)
@@ -121,15 +121,15 @@ theorem RevealRelaxedOrdered.prefixOwnActions_eq_of_ready_path
     ((completionOf_isSome_iff before prior).mpr complete)
   exact found.trans (Config.Step.path_completionOf_of_some path prior record found).symm
 
-theorem RevealRelaxedOrdered.prefixDefaults_eq_of_ready_path
+theorem RevealRelaxedOrdered.prefixDisqualifications_eq_of_ready_path
     (relaxed : graph.RevealRelaxedOrdered) (who : Player) (event : graph.EventId)
     (before after : graph.Config) (ready : before.cut.Ready event)
     (owned : graph.actor? event = some who)
     (notPublication : ¬ (graph.outputLayout event).IsPublication)
     (path : Relation.ReflTransGen Config.Step before after) :
-    (graph.prefixObservation who event (graph.playerObserve who before)).defaults =
-      (graph.prefixObservation who event (graph.playerObserve who after)).defaults := by
-  apply prefixDefaults_eq_of_records
+    (graph.prefixObservation who event (graph.playerObserve who before)).disqualifications =
+      (graph.prefixObservation who event (graph.playerObserve who after)).disqualifications := by
+  apply prefixDisqualifications_eq_of_records
   intro prior earlier publicOutput
   have visible : (graph.outputLayout prior).VisibleTo who := by
     cases kind : graph.outputLayout prior <;>
@@ -255,7 +255,7 @@ theorem prefixProfile_actionDistribution_of_binding_paths
     (who : Player) (event : graph.EventId) (owned : graph.actor? event = some who)
     (notPublication : ¬ (graph.outputLayout event).IsPublication)
     (leftReady : left.cut.Ready event) (rightReady : right.cut.Ready event)
-    (leftActive : who ∉ left.defaulted) (rightActive : who ∉ right.defaulted)
+    (leftActive : who ∉ left.disqualified) (rightActive : who ∉ right.disqualified)
     (bindings : ∀ prior : graph.EventId, start ≤ prior.val → prior.val < event.val →
       ∃ owner payload, graph.outputLayout prior = .binding owner payload)
     (own : ∀ prior : graph.EventId, prior.val < event.val →
@@ -269,7 +269,7 @@ theorem prefixProfile_actionDistribution_of_binding_paths
     dite_eq_right leftActive, dite_eq_right rightActive]
   change profile who event owned _ _ = profile who event owned _ _
   have congrPolicy (before after : graph.PlayerObservation who) (same : before = after)
-      (beforeActive : who ∉ before.defaulted) (afterActive : who ∉ after.defaulted) :
+      (beforeActive : who ∉ before.disqualified) (afterActive : who ∉ after.disqualified) :
       profile who event owned before beforeActive = profile who event owned after afterActive := by
     subst after
     rfl

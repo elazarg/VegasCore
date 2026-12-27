@@ -143,7 +143,7 @@ include turn
 /-- At its turn the player has followed the rules. -/
 theorem kept : ProtocolState.IntendedFor who setup.program point :=
   turn.sound who fun gone => turn.active turn.ready turn.owned
-    ((mem_defaulted_of_decoded turn.decoded).mp gone)
+    ((mem_disqualified_of_decoded turn.decoded).mp gone)
 
 theorem pending : ∃ event, control.execution.application.config.cut.Ready event ∧
     ∀ message ∈ (application setup timeouts leaks).outputs (control.execution.logs who),
@@ -271,7 +271,7 @@ theorem delivery_arrives {way : TurnAct bounds.candidateCount} (acting : (D).Act
 
 /-- If a scheduler round leaves the regular histories, then players may not omit actions, and the
 owner of the open event has failed. -/
-theorem Stands.defaulted_of_lost {remaining : Nat}
+theorem Stands.disqualified_of_lost {remaining : Nat}
     {execution next : (application setup timeouts leaks).Execution}
     (stands : Stands O h ⟨remaining + 1, none, execution⟩ x point y)
     {command : (application setup timeouts leaks).Command}
@@ -279,7 +279,7 @@ theorem Stands.defaulted_of_lost {remaining : Nat}
       command).support) (lost : roundPlace O remaining command next = none) :
     omits = false ∧ ∃ event who, execution.application.publicView.EventReady event ∧
       setup.informationGraph.actor? event = some who ∧
-        who ∈ next.application.config.defaulted := by
+        who ∈ next.application.config.disqualified := by
   have member : (none : Option ((setup.offeredProtocol omits).History ×
       DeliveryRecord setup timeouts leaks)) ∈ ((execution.environmentStep
         (application setup timeouts leaks) command).map
@@ -290,7 +290,7 @@ theorem Stands.defaulted_of_lost {remaining : Nat}
   obtain rfl := Passage.eq_fails_of_none_mem_arrive arrives
   rcases stands.passage_cases chosen with ⟨event, who, rfl, opened, due, acts, same⟩ |
     ⟨_, _, _, same⟩ | ⟨_, _, ⟨_, same⟩ | ⟨_, same, _⟩⟩
-  · refine ⟨?_, event, who, opened, acts, expired_defaulted opened due acts reached⟩
+  · refine ⟨?_, event, who, opened, acts, expired_disqualified opened due acts reached⟩
     rcases stands.expiring_cases opened acts with ⟨never, _⟩ | ⟨_, _, _, _, drops⟩
     · exact never
     · cases same.trans drops
@@ -317,11 +317,11 @@ theorem actor_of_fails
   · cases same
 
 /-- A failure lasts. -/
-theorem defaulted_of_reaches {n : Nat} (reaches : (E).ReachesWithin n h h')
+theorem disqualified_of_reaches {n : Nat} (reaches : (E).ReachesWithin n h h')
     (current : h.state = some control)
-    (failed : control.execution.application.config.defaulted ≠ ∅) :
+    (failed : control.execution.application.config.disqualified ≠ ∅) :
     ∃ later : (application setup timeouts leaks).Control, h'.state = some later ∧
-      later.execution.application.config.defaulted ≠ ∅ := by
+      later.execution.application.config.disqualified ≠ ∅ := by
   induction reaches generalizing control with
   | refl _ _ => exact ⟨control, current, failed⟩
   | @step _ h _ joint legal after realized _ ih =>
@@ -342,7 +342,8 @@ theorem defaulted_of_reaches {n : Nat} (reaches : (E).ReachesWithin n h h')
       | some next =>
           refine ih rfl fun clear => failed (Finset.subset_empty.mp ?_)
           rw [← clear]
-          exact reactive_protocol_defaulted_mono timeouts leaks (initialDistribution setup) horizon
+          exact reactive_protocol_disqualified_mono timeouts leaks (initialDistribution setup)
+            horizon
             scheduler control next joint realized
 
 /-- **Everyone sees a failure.** -/
@@ -352,7 +353,7 @@ theorem delivery_visible {n : Nat}
     (reaches : (E).ReachesWithin n later final) :
     ¬ (D).Own who ((N).infoOf who final.trace) := by
   obtain ⟨control, current, failed⟩ : ∃ control : (application setup timeouts leaks).Control,
-      later.state = some control ∧ control.execution.application.config.defaulted ≠ ∅ := by
+      later.state = some control ∧ control.execution.application.config.disqualified ≠ ∅ := by
     have moved : later ≠ (E).initHistory := by
       rintro rfl
       cases stand_none.symm.trans lost
@@ -377,7 +378,7 @@ theorem delivery_visible {n : Nat}
     · rcases stands.later_cases moved prior with ⟨actor, _, acting, _, _⟩ |
         ⟨remaining, execution, command, next, rfl, reached, state⟩
       · cases acting.symm.trans (actor_of_fails possible)
-      · obtain ⟨_, _, _, _, _, failed⟩ := stands.defaulted_of_lost reached
+      · obtain ⟨_, _, _, _, _, failed⟩ := stands.disqualified_of_lost reached
           ((congrArg (stand O) state).symm.trans ((stands.place_later moved prior).symm.trans lost))
         exact ⟨_, state, Finset.ne_empty_of_mem failed⟩
   have never : omits = false := by
@@ -388,7 +389,7 @@ theorem delivery_visible {n : Nat}
     · split_ifs at same
     · cases same
     · cases same
-  obtain ⟨last, current, failed⟩ := defaulted_of_reaches reaches current failed
+  obtain ⟨last, current, failed⟩ := disqualified_of_reaches reaches current failed
   rintro ⟨h', x', d', acting, same⟩
   obtain ⟨control', _, _, turn, _⟩ := atTurn_of_turn acting.1 acting.2
   rw [turn.info turn.acting] at same
@@ -403,7 +404,7 @@ theorem delivery_visible {n : Nat}
         last.execution.application.publicView := congrArg (fun view => view.application.publicView)
           view
     refine failed (Eq.trans ?_ (turn.clear (O := O) never))
-    exact (congrArg (fun view => view.observation.defaults.defaulted) contract).symm
+    exact (congrArg (fun view => view.observation.disqualifications.disqualified) contract).symm
   · have info : (N).infoOf who final.trace = none :=
       info.trans (by rw [current]; exact ite_eq_right active)
     cases same.trans info

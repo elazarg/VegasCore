@@ -25,7 +25,7 @@ variable {Player : Type} [DecidableEq Player]
 variable {L : IExpr} [R : IExpr.ResultTypes L]
 
 /-- Canonical compiled execution preserves the complete source configuration,
-including public default history and actual own choices. -/
+including the record of disqualifications and actual own choices. -/
 theorem canonical_terminalConfig_distribution
     {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames)

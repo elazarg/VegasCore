@@ -74,12 +74,12 @@ theorem completionOf_eq_some_iff (config : graph.Config) (event : graph.EventId)
     exact List.inj_on_of_nodup_map config.history_nodup otherMember member
       (otherSame.trans same.symm)
 
-/-- The defaulted players are read from the completion records. -/
-theorem mem_defaulted_iff_completionOf (config : graph.Config) (who : Player) :
-    who ∈ config.defaulted ↔
-      ∃ event, (completionOf config event).bind EventCompletion.defaultEvent = some who := by
-  change who ∈ (EventCompletion.defaults config.history).defaulted ↔ _
-  simp only [EventCompletion.defaults, DefaultHistory.defaulted, List.mem_toFinset,
+/-- The disqualified players are read from the completion records. -/
+theorem mem_disqualified_iff_completionOf (config : graph.Config) (who : Player) :
+    who ∈ config.disqualified ↔
+      ∃ event, (completionOf config event).bind EventCompletion.newlyDisqualified = some who := by
+  change who ∈ (EventCompletion.disqualifications config.history).disqualified ↔ _
+  simp only [EventCompletion.disqualifications, Disqualifications.disqualified, List.mem_toFinset,
     List.mem_filterMap, List.mem_reverse, List.mem_map, id_eq, Option.bind_eq_some_iff]
   constructor
   · rintro ⟨_, ⟨completion, member, rfl⟩, recorded⟩
@@ -89,10 +89,10 @@ theorem mem_defaulted_iff_completionOf (config : graph.Config) (who : Player) :
     exact ⟨_, ⟨completion, ((completionOf_eq_some_iff config event completion).mp found).1,
       rfl⟩, recorded⟩
 
-theorem defaulted_eq_of_completionOf_eq {left right : graph.Config}
-    (same : completionOf left = completionOf right) : left.defaulted = right.defaulted := by
+theorem disqualified_eq_of_completionOf_eq {left right : graph.Config}
+    (same : completionOf left = completionOf right) : left.disqualified = right.disqualified := by
   ext who
-  rw [mem_defaulted_iff_completionOf, mem_defaulted_iff_completionOf, same]
+  rw [mem_disqualified_iff_completionOf, mem_disqualified_iff_completionOf, same]
 
 /-- Completing an event adds exactly its record. -/
 theorem completionOf_complete (config : graph.Config) (event : graph.EventId)
@@ -134,11 +134,11 @@ theorem step_map_runKey_congr {left right : graph.Config} (same : runKey left = 
   have cut : left.cut = right.cut := congrArg Prod.fst same
   have store : left.store = right.store := congrArg (fun key => key.2.1) same
   have records : completionOf left = completionOf right := congrArg (fun key => key.2.2) same
-  have defaulted := defaulted_eq_of_completionOf_eq records
+  have disqualified := disqualified_eq_of_completionOf_eq records
   have effective : left.effectiveAction event action = right.effectiveAction event action := by
-    simp only [Config.effectiveAction, defaulted]
+    simp only [Config.effectiveAction, disqualified]
   have decision : left.actualDecision event action = right.actualDecision event action := by
-    simp only [Config.actualDecision, defaulted]
+    simp only [Config.actualDecision, disqualified]
   unfold Config.step
   rw [PMF.map_comp, PMF.map_comp]
   have outputs := option_get_congr
@@ -190,22 +190,22 @@ theorem ActorSerial.readyIndependent_of_eventDistributions (serial : graph.Actor
         intro otherActor
         exact different (serial.ready_actor_unique config.cut eventReady otherReady owned
           otherActor)
-      have member := mem_defaulted_complete_of_actor_ne config other otherReady action value
+      have member := mem_disqualified_complete_of_actor_ne config other otherReady action value
         owner notOwned
-      by_cases inactive : owner ∈ config.defaulted
+      by_cases inactive : owner ∈ config.disqualified
       · rw [dite_eq_left (member.mpr inactive), dite_eq_left inactive]
       · rw [dite_eq_right (fun active => inactive (member.mp active)), dite_eq_right inactive]
   congr {left right} same event := by
     have records : completionOf left = completionOf right := congrArg (fun key => key.2.2) same
-    have defaulted := defaulted_eq_of_completionOf_eq records
+    have disqualified := disqualified_eq_of_completionOf_eq records
     cases owned : (graph.nodes event).actor with
     | none => rw [actionDistribution_of_ownerless _ _ owned, actionDistribution_of_ownerless _ _
       owned]
     | some owner =>
       rw [actionDistribution_of_actor _ _ owned, actionDistribution_of_actor _ _ owned]
-      by_cases inactive : owner ∈ left.defaulted
-      · rw [dite_eq_left inactive, dite_eq_left (defaulted ▸ inactive)]
-      · rw [dite_eq_right inactive, dite_eq_right (defaulted ▸ inactive)]
+      by_cases inactive : owner ∈ left.disqualified
+      · rw [dite_eq_left inactive, dite_eq_left (disqualified ▸ inactive)]
+      · rw [dite_eq_right inactive, dite_eq_right (disqualified ▸ inactive)]
 
 /-- The law of the final key under canonical scheduling from one configuration. -/
 def canonicalDistribution (profile : graph.BehavioralProfile) (config : graph.Config) :=

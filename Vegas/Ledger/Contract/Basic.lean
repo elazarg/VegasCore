@@ -365,7 +365,8 @@ def playerView (state : State graph) (who : Player) : PlayerView graph where
   observation := graph.playerObserve who state.config
   candidates := fun slot => state.candidates.lookup (who, slot)
 
-/-- Equal native views retain equal graph observations, including default history. -/
+/-- Equal native views retain equal graph observations, including the record of disqualifications.
+-/
 theorem playerView_observation_eq (left right : State graph) (who : Player)
     (views : left.playerView who = right.playerView who) :
     graph.playerObserve who left.config = graph.playerObserve who right.config := by
@@ -373,7 +374,7 @@ theorem playerView_observation_eq (left right : State graph) (who : Player)
   · exact congrArg (fun view : PlayerView graph => view.observation.completionOrder) views
   · exact congrArg (fun view : PlayerView graph => view.observation.store) views
   · exact congrArg (fun view : PlayerView graph => view.observation.ownActions) views
-  · exact congrArg (fun view : PlayerView graph => view.observation.defaults) views
+  · exact congrArg (fun view : PlayerView graph => view.observation.disqualifications) views
 
 /-- Complete one deterministic event and refresh all event-relative clocks. -/
 def complete (state : State graph) (event : graph.EventId)
@@ -701,12 +702,12 @@ private theorem bind_complete_mem_step (state : State graph)
     state.config.complete event ready
         (cast (congrArg EventField.Action outputEq.symm) choice)
         (cast (congrArg EventField.Value outputEq.symm)
-          ((if owner ∈ state.config.defaulted then none else choice).getD .failure)) ∈
+          ((if owner ∈ state.config.disqualified then none else choice).getD .failure)) ∈
       (state.config.step event ready
         (cast (congrArg EventField.Action outputEq.symm) choice)).support := by
   rw [state.config.step_eq_map_of_code event ready outputEq (.bind owner payload)
     codeEq choice
-    (PMF.pure ((if owner ∈ state.config.defaulted then none else choice).getD .failure)) rfl]
+    (PMF.pure ((if owner ∈ state.config.disqualified then none else choice).getD .failure)) rfl]
   simp
 
 private theorem resolve_complete_mem_step (state : State graph)
@@ -719,7 +720,7 @@ private theorem resolve_complete_mem_step (state : State graph)
       (graph.nodes event) = .resolve owner payload binding checks)
     (disclose : Bool) (result : PublicationResult (L.Val payload))
     (resultEq : EventCode.resolveOutput? binding checks
-      (if owner ∈ state.config.defaulted then false else disclose) state.config.store =
+      (if owner ∈ state.config.disqualified then false else disclose) state.config.store =
         some result) :
     state.config.complete event ready
         (cast (congrArg EventField.Action outputEq.symm) disclose)
@@ -731,7 +732,7 @@ private theorem resolve_complete_mem_step (state : State graph)
     (PMF.pure result)]
   · simp
   · change (EventCode.resolveOutput? binding checks
-      (if owner ∈ state.config.defaulted then false else disclose) state.config.store).map
+      (if owner ∈ state.config.disqualified then false else disclose) state.config.store).map
         PMF.pure = _
     rw [resultEq]
     rfl
@@ -765,7 +766,7 @@ theorem resolveOutput?_false_eq_failure_of_ready (state : State graph)
 namespace State
 
 /-- Complete an owned event as failure, independently of clocks and packets.
-Samples are unchanged and are never selected for automatic default service. -/
+Samples are unchanged and are never selected for automatic completion. -/
 def completeFailure (state : State graph) (event : graph.EventId)
     (ready : state.config.cut.Ready event) : State graph :=
   match nodeView graph event with
@@ -781,7 +782,7 @@ def completeFailure (state : State graph) (event : graph.EventId)
           (PublicationResult.failure : PublicationResult (L.Val payload)))
   | .sample .. => state
 
-/-- Automatic default service takes the graph step in which the owner does nothing. -/
+/-- Automatic completion takes the graph step in which the owner does nothing. -/
 theorem completeFailure_step (state : State graph) (event : graph.EventId)
     (ready : state.config.cut.Ready event) {owner : Player}
     (acting : graph.actor? event = some owner) :
@@ -832,7 +833,7 @@ for them. -/
 def handle (timeouts : EventTimeouts graph) (state : State graph)
     (message : Message Player (Payload graph)) : Option (State graph) := by
   classical
-  exact if message.sender ∈ state.config.defaulted then none else match message.payload with
+  exact if message.sender ∈ state.config.disqualified then none else match message.payload with
   | .malformed _ => none
   | .commitment event handle =>
       if ready : state.config.cut.Ready event then
@@ -887,7 +888,7 @@ theorem handle_commitment_eq
     (view : nodeView graph event = .bind owner payload outputEq codeEq)
     (ready : state.config.cut.Ready event)
     (timely : state.WithinDeadline timeouts event)
-    (active : id.1 ∉ state.config.defaulted)
+    (active : id.1 ∉ state.config.disqualified)
     (sender : id.1 = owner) (handleOwner : candidate.1 = owner)
     (vacant : state.accepted (.inr event) = none)
     (unused : state.HandleUnused candidate) :
@@ -917,7 +918,7 @@ theorem handle_opening_eq
     (view : nodeView graph event = .resolve owner payload binding checks outputEq codeEq)
     (ready : state.config.cut.Ready event)
     (timely : state.WithinDeadline timeouts event)
-    (active : id.1 ∉ state.config.defaulted)
+    (active : id.1 ∉ state.config.disqualified)
     (sender : id.1 = owner) (handleOwner : candidate.1 = owner)
     (associated : state.accepted binding.field = some candidate)
     (value : L.Val payload)
@@ -948,7 +949,7 @@ including failure. -/
 theorem handle_commitment_iff (timeouts : EventTimeouts graph) (state next : State graph)
     (id : MessageId Player) (event : graph.EventId) (candidate : Handle graph) :
     handle timeouts state ⟨id, .commitment event candidate⟩ = some next ↔
-      id.1 ∉ state.config.defaulted ∧
+      id.1 ∉ state.config.disqualified ∧
       ∃ (ready : state.config.cut.Ready event) (_ : state.WithinDeadline timeouts event)
         (owner : Player) (payload : L.Ty)
         (outputEq : graph.outputLayout event = .binding owner payload)
@@ -966,7 +967,7 @@ theorem handle_commitment_iff (timeouts : EventTimeouts graph) (state next : Sta
             candidates := state.candidates.freeze candidate } := by
   constructor
   · intro accepted
-    have active : id.1 ∉ state.config.defaulted := by
+    have active : id.1 ∉ state.config.disqualified := by
       intro inactive
       simp [handle, Message.sender, inactive] at accepted
     refine ⟨active, ?_⟩
@@ -1004,7 +1005,7 @@ resolution result, including rejected guards. -/
 theorem handle_opening_iff (timeouts : EventTimeouts graph) (state next : State graph)
     (id : MessageId Player) (event : graph.EventId) (candidate : Handle graph) (raw : Raw L) :
     handle timeouts state ⟨id, .opening event candidate raw⟩ = some next ↔
-      id.1 ∉ state.config.defaulted ∧
+      id.1 ∉ state.config.disqualified ∧
       ∃ (ready : state.config.cut.Ready event) (_ : state.WithinDeadline timeouts event)
         (owner : Player) (payload : L.Ty)
         (binding : FieldRef graph.layout (.binding owner payload))
@@ -1022,7 +1023,7 @@ theorem handle_opening_iff (timeouts : EventTimeouts graph) (state next : State 
             (cast (congrArg EventField.Value outputEq.symm) result) := by
   constructor
   · intro accepted
-    have active : id.1 ∉ state.config.defaulted := by
+    have active : id.1 ∉ state.config.disqualified := by
       intro inactive
       simp [handle, Message.sender, inactive] at accepted
     refine ⟨active, ?_⟩

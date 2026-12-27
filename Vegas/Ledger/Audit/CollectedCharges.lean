@@ -54,7 +54,7 @@ def serviceAudit (timeouts : EventTimeouts graph)
   | some record => trafficAudit record observed.1
 
 /-- Collection is exactly the supplied signed-traffic verdict probability.
-Public source defaults introduce no additional audit charge. -/
+Public source disqualifications introduce no additional audit charge. -/
 theorem serviceAudit_charge (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (trafficAudit : SettledRecord graph →

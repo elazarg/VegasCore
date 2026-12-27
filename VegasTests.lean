@@ -10,7 +10,7 @@ public import VegasTests.Disclosure
 public import VegasTests.DisclosureNormalization
 public import VegasTests.EventCompilation
 public import VegasTests.EventGraph
-public import VegasTests.EventGraphDefault
+public import VegasTests.EventGraphDisqualification
 public import VegasTests.EventGraphReadout
 public import VegasTests.GuardRejectedTraffic
 public import VegasTests.EventMessages
@@ -24,7 +24,7 @@ public import VegasTests.RationalClient
 public import VegasTests.ResultExpressions
 public import VegasTests.RosterAutomaticCompletion
 public import VegasTests.GraphReadyRoster
-public import VegasTests.RuntimeDefault
+public import VegasTests.RuntimeDisqualification
 public import VegasTests.RuntimeScenarios
 public import VegasTests.ServiceTiming
 public import VegasTests.SourceSemantics
@@ -34,4 +34,4 @@ public import VegasTests.VenueDeposit
 
 public import VegasTests.PrivateInputs
 public import VegasTests.PendingObservationPrivacy
-public import VegasTests.PaymentDefaults
+public import VegasTests.PaymentDisqualification

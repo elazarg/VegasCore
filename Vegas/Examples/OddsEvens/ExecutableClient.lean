@@ -42,7 +42,7 @@ def decideResponse (observation : Observation) (coin : Bool) : Decision :=
 noncomputable def decodeObservation (who : Player) (past : List app.PlayerEntry)
     (view : app.PlayerView) : Observation where
   pendingTurn :=
-    if who ∈ view.application.publicView.observation.defaulted then none
+    if who ∈ view.application.publicView.observation.disqualified then none
     else match view.application.publicView.ownTurn? who with
       | none => none
       | some event =>
@@ -67,7 +67,7 @@ private theorem encode_decideResponse_distribution (who : Player) (past : List a
     (uniformLaw Bool).map (fun coin =>
       encodeResponse who past view (decideResponse (decodeObservation who past view) coin)) =
       respond who past view := by
-  by_cases inactive : who ∈ view.application.publicView.observation.defaulted
+  by_cases inactive : who ∈ view.application.publicView.observation.disqualified
   · simp only [decodeObservation, decideResponse, encodeResponse, respond, ite_eq_left inactive]
     exact PMF.map_const _ _
   · cases turn : view.application.publicView.ownTurn? who with

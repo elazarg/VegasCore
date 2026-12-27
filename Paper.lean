@@ -77,11 +77,11 @@ section SourceAndGraph
 
 /-! # Source games, graph execution and the ordinary compiler
 
-A source configuration retains typed cells, the public default history and the
+A source configuration retains typed cells, the record of disqualifications and the
 players' own choices. The observation `sourceObserve who state` copies public data
 and publication results unchanged. For a commitment or private-input cell it is
 `some (state.get cell)` when `cell.owner = who`, and `none` otherwise. A decision
-view also carries the public default history and that player's own-choice recall.
+view also carries the record of disqualifications and that player's own-choice recall.
 
 A guard is a list of clauses. An obligation retains one clause and references to
 its subject and inputs. `Vegas.SourceProgram.Obligation.accepts` applies the decision
@@ -103,7 +103,7 @@ section Source
 
 variable (setup : Setup (Player := Player) (L := L))
 
-/-- A complete terminal source configuration, including its default record. -/
+/-- A complete terminal source configuration, including its record of disqualifications. -/
 abbrev Vegas.Paper.TerminalConfig :=
   Config Player L setup.program.terminalCtx
 
@@ -235,10 +235,11 @@ local notation "base" => sourcePayoff setup parameter utility
 local notation "penalized" => forfeitPayoff setup parameter utility forfeit
 
 include finite wellFormed initialFinite in
-/-- When defaults are unprofitable, a profile is an approximate Nash equilibrium of the game
-exactly when its extension is one of the game with defaults, under every admission rule. -/
-theorem Vegas.Paper.defaults_game_nash_iff (admission : CommitmentInterface setup.program)
-    (unprofitable : setup.DefaultsUnprofitable admission parameter utility)
+/-- When disqualifications are unprofitable, a profile is an approximate Nash equilibrium of the
+game exactly when its extension is one of the game with disqualifications, under every admission
+rule. -/
+theorem Vegas.Paper.disqualification_game_nash_iff (admission : CommitmentInterface setup.program)
+    (unprofitable : setup.DisqualificationUnprofitable admission parameter utility)
     (intended : Profile setup.intendedModel.behavioralSignature)
     (target : Profile (setup.informationModel admission).behavioralSignature)
     (agrees : (setup.intendedRestriction admission).ExtendsProfile intended target) (ε : ℝ) :
@@ -246,13 +247,14 @@ theorem Vegas.Paper.defaults_game_nash_iff (admission : CommitmentInterface setu
         (fun final => readoutPayoff setup base final.state) ε intended ↔
       IsεNash ((setup.informationModel admission).toBehavioralGameForm horizon)
         (fun final => readoutPayoff setup base final.state) ε target :=
-  setup.intended_isεNash_iff_of_defaultsUnprofitable admission finite wellFormed parameter utility
+  setup.intended_isεNash_iff_of_disqualificationUnprofitable admission finite wellFormed parameter
+    utility
     unprofitable intended target agrees ε
 
-/-- info: 'Vegas.Paper.defaults_game_nash_iff' depends on axioms:
+/-- info: 'Vegas.Paper.disqualification_game_nash_iff' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms Vegas.Paper.defaults_game_nash_iff
+#print axioms Vegas.Paper.disqualification_game_nash_iff
 
 include finite wellFormed initialFinite in
 theorem Vegas.Paper.intended_forfeit_sequentialEquilibrium_preserved
@@ -331,17 +333,18 @@ theorem Vegas.Paper.failures_unprofitable_of_exit (exit : Player → ℝ)
 
 omit [Finite Player] initialFinite in
 include wellFormed in
-/-- When failures are unprofitable in all outcomes, defaults are unprofitable in every play. -/
-theorem Vegas.Paper.defaults_unprofitable_of_failures
+/-- When failures are unprofitable in all outcomes, disqualifications are unprofitable in every
+play. -/
+theorem Vegas.Paper.disqualification_unprofitable_of_failures
     (admission : CommitmentInterface setup.program)
     (unprofitable : setup.FailuresUnprofitable parameter utility) :
-    setup.DefaultsUnprofitable admission parameter utility :=
-  unprofitable.defaultsUnprofitable setup wellFormed admission
+    setup.DisqualificationUnprofitable admission parameter utility :=
+  unprofitable.disqualificationUnprofitable setup wellFormed admission
 
-/-- info: 'Vegas.Paper.defaults_unprofitable_of_failures' depends on axioms:
+/-- info: 'Vegas.Paper.disqualification_unprofitable_of_failures' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms Vegas.Paper.defaults_unprofitable_of_failures
+#print axioms Vegas.Paper.disqualification_unprofitable_of_failures
 
 local notation "forfeiture" => CommitmentInterface.forfeiture setup.program
 
@@ -416,10 +419,10 @@ theorem Vegas.Paper.nash_of_concurrent_graph (ε : ℝ)
 include wellFormed relaxed agrees disclosing in
 omit initialFinite in
 /-- The translation of every profile keeps its joint law of terminal configuration and payoffs,
-and on its plays no player defaults and no reveal fails. -/
+and on its plays no player is disqualified and no reveal fails. -/
 theorem Vegas.Paper.concurrent_graph_distribution :
     (∀ outcome ∈ ((graphGame).play clients).support,
-      (setup.graphReadout deps outcome).defaulted = ∅ ∧
+      (setup.graphReadout deps outcome).disqualified = ∅ ∧
         NoFailedReveals setup (setup.graphReadout deps outcome)) ∧
       ((graphGame).play clients).map (fun outcome => (some (setup.graphReadout deps outcome),
           setup.graphTerminalPayoff deps parameter utility outcome)) =
@@ -521,12 +524,12 @@ theorem Vegas.Paper.nash_of_concurrent_ledger
 include wellFormed relaxed agrees contract timely in
 omit initialFinite in
 /-- The prefix clients of every profile keep its joint law of terminal configuration and payoffs,
-and on their plays every event completes, no player defaults and no reveal fails. -/
+and on their plays every event completes, no player is disqualified and no reveal fails. -/
 theorem Vegas.Paper.concurrent_ledger_distribution :
     let run := concurrentRun setup deps duration leaks (ledgerHorizon := ledgerHorizon) scheduler
       (concurrentClients setup deps target duration leaks bound firstTurn)
     (∀ final ∈ run.support,
-      final.application.config.cut.Terminal ∧ final.application.config.defaulted = ∅ ∧
+      final.application.config.cut.Terminal ∧ final.application.config.disqualified = ∅ ∧
         ∃ terminal, concurrentReadout setup deps duration leaks final = some terminal ∧
           NoFailedReveals setup terminal) ∧
       run.map (fun final =>
@@ -906,7 +909,7 @@ end Runtime
 
 /-! The ordinary physical compiler uses actual first-turn clients, including
 silent omission and withholding followed by expiry. Its readout law records
-the complete typed source state and public default history. The following law
+the complete typed source state and the record of disqualifications. The following law
 quantifies over every observation of that joint result and every source profile.
 `AsyncContract` requires bounded owner opportunities, protected inclusion of an
 owner's sole submitted identifier, and completion on initialized legal terminal
@@ -927,14 +930,15 @@ theorem Vegas.Paper.sourceServiceClientPolicy_observation_distributions_eq
       horizon scheduler delay bound)
     (timely : AsyncTimely timeouts delay bound)
     (original : BehavioralProfile setup.program) {Outcome : Type u}
-    (read : State L setup.program.terminalCtx × DefaultHistory Player → Outcome) :
+    (read : State L setup.program.terminalCtx × Disqualifications Player → Outcome) :
     let ledger := application setup timeouts leaks
     let clients := serviceClientPolicy setup setup.informationDependencies timeouts.duration
       leaks bound turns firstTurnTiming
       (setup.program.normalizeDisclosureProfile original)
     let ledgerRun := ledger.roundsFrom (initialDistribution setup) scheduler clients horizon
     let readout := fun execution => sourceReadout setup timeouts leaks (ledger.finished execution)
-    let observe := fun terminal : TerminalConfig setup => read (terminal.state, terminal.defaults)
+    let observe := fun terminal : TerminalConfig setup => read
+        (terminal.state, terminal.disqualifications)
     let clientDistribution := (ledgerRun.map readout).map (Option.map observe)
     let sourceDistribution := (setup.run original).map (fun terminal => some (observe terminal))
     let graphRun := (setup.informationGraph.canonicalGame
@@ -964,9 +968,9 @@ theorem Vegas.Paper.sourceServiceClientPolicy_observation_distributions_eq
 
 /-- Against the first-turn clients of an arbitrary source profile, one source
 deviation against the original opponents matches every unilateral native deviation
-in the joint law of typed cells and public defaults along the event boundaries, and
+in the joint law of typed cells and disqualifications along the event boundaries, and
 at termination. -/
-theorem Vegas.Paper.sourceService_deviation_preserves_state_and_defaults [Fintype Player]
+theorem Vegas.Paper.deviation_preserves_state_and_disqualifications [Fintype Player]
     (setup : Setup (Player := Player) (L := L))
     (timeouts : EventTimeouts setup.informationGraph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
@@ -995,19 +999,19 @@ theorem Vegas.Paper.sourceService_deviation_preserves_state_and_defaults [Fintyp
         players horizon).map (fun execution =>
           (sourceReadout setup timeouts leaks
             ((application setup timeouts leaks).finished execution)).map
-              (fun final => (final.state, final.defaults))) =
+              (fun final => (final.state, final.disqualifications))) =
         (setup.run (Function.update original who policy)).map
-          (fun final => some (final.state, final.defaults)) :=
+          (fun final => some (final.state, final.disqualifications)) :=
   Vegas.asyncClientDeviation_path_and_readout_distributions_eq setup timeouts leaks horizon
     scheduler delay bound turns contract timely original who deviation
 
-/-- info: 'Vegas.Paper.sourceService_deviation_preserves_state_and_defaults' depends on axioms:
+/-- info: 'Vegas.Paper.deviation_preserves_state_and_disqualifications' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms Vegas.Paper.sourceService_deviation_preserves_state_and_defaults
+#print axioms Vegas.Paper.deviation_preserves_state_and_disqualifications
 
 /-- On the information graph, the full source interface and the native ledger
-offer exactly the same laws of terminal typed cells and public defaults to a
+offer exactly the same laws of terminal typed cells and disqualifications to a
 single deviator facing compiled opponents. -/
 theorem Vegas.Paper.unilateral_readout_range_eq
     (setup : Setup (Player := Player) (L := L))
@@ -1027,10 +1031,10 @@ theorem Vegas.Paper.unilateral_readout_range_eq
       (app.roundsFrom (initialDistribution setup) scheduler
         (Function.update (clients original) who deviation) horizon).map fun execution =>
           (sourceReadout setup timeouts leaks (app.finished execution)).map
-            (fun final => (final.state, final.defaults))
+            (fun final => (final.state, final.disqualifications))
     let source := fun (replacement : BehavioralPolicy who setup.program) =>
       (setup.run (Function.update original who replacement)).map
-        (fun final => some (final.state, final.defaults))
+        (fun final => some (final.state, final.disqualifications))
     Set.range target = Set.range source :=
   Vegas.asyncClientDeviation_readout_range_eq setup timeouts leaks scheduler delay bound contract
     timely original who
@@ -1041,7 +1045,7 @@ theorem Vegas.Paper.unilateral_readout_range_eq
 #print axioms Vegas.Paper.unilateral_readout_range_eq
 
 /-- With two players, whenever one runs its first-turn client, the law of typed cells and
-public defaults is that of a full-interface source profile keeping its strategy. -/
+disqualifications is that of a full-interface source profile keeping its strategy. -/
 theorem Vegas.Paper.twoPlayer_client_readout_distribution
     (setup : Setup (Player := Bool) (L := L))
     {duration : setup.informationGraph.EventId → Nat}
@@ -1059,8 +1063,9 @@ theorem Vegas.Paper.twoPlayer_client_readout_distribution
     ∃ matched : BehavioralProfile setup.program, matched who = source who ∧
       (((application setup ⟨duration⟩ leaks).roundsFrom (initialDistribution setup) scheduler
         players horizon).map fun e => (sourceReadout setup ⟨duration⟩ leaks
-          ((application setup ⟨duration⟩ leaks).finished e)).map fun z => (z.state, z.defaults)) =
-        (setup.run matched).map (fun z => some (z.state, z.defaults)) :=
+          ((application setup ⟨duration⟩ leaks).finished e)).map fun z =>
+            (z.state, z.disqualifications)) =
+        (setup.run matched).map (fun z => some (z.state, z.disqualifications)) :=
   Vegas.twoPlayer_client_readout_distribution setup leaks contract timely turns source who players
     usesClient
 
@@ -1144,14 +1149,14 @@ def Vegas.Paper.ledgerNash (ε : ℝ)
       (fun final who => ledgerUtility service parameter utility sample deposit final.state who)
       ε profile
 
-/-- Joint law of terminal cells, public defaults and realized audited payoffs. -/
+/-- Joint law of terminal cells, disqualifications and realized audited payoffs. -/
 def Vegas.Paper.ledgerJointDistribution
     (profile : Profile (ledgerModel service).behavioralSignature) :=
   (service.run service.rawMenu profile).bind fun final =>
       (ledgerSettlement service parameter utility sample deposit final.state).map fun payoffs =>
         ((serviceSourceReadout service.setup service.setup.informationDependencies service.duration
           service.leaks
-          final.state).map (fun terminal => (terminal.state, terminal.defaults)), payoffs)
+          final.state).map (fun terminal => (terminal.state, terminal.disqualifications)), payoffs)
 
 /-- The corresponding joint law of the intended game. -/
 def Vegas.Paper.intendedJointDistribution
@@ -1159,7 +1164,7 @@ def Vegas.Paper.intendedJointDistribution
   (service.setup.intendedModel.runBehavioral intended
       (service.setup.program.instructionCount + 1)).map fun final =>
         ((service.setup.protocolReadout final.state).map
-            (fun terminal => (terminal.state, terminal.defaults)),
+            (fun terminal => (terminal.state, terminal.disqualifications)),
           readoutPayoff service.setup (sourcePayoff service.setup parameter utility) final.state)
 
 variable (authentic : ∀ actual observed, observed ∈ (sample actual).support → observed ⊆ actual)
@@ -1236,7 +1241,7 @@ theorem Vegas.Paper.unaudited_physicalClients_iff (turns : Nat) (ε : ℝ)
 
 omit authentic nonnegative [Fintype Player] in
 /-- Under every admission rule, one native deviator and one admitted source deviator
-attain the same joint laws of the initial parameter, public cells and defaults. -/
+attain the same joint laws of the initial parameter, public cells and disqualifications. -/
 theorem Vegas.Paper.physical_deviation_parameterOutcome_range_eq [Finite Player] (turns : Nat)
     (source : Profile (service.sourceModel admission).behavioralSignature) (who : Player) :
     let clients := service.physicalClients admission turns
@@ -1261,14 +1266,15 @@ pays both players their values. -/
 theorem Vegas.Paper.twoPlayer_nash_value
     (pair : AsyncServiceSpec Bool L) (turns : Nat)
     (source : BehavioralProfile pair.setup.program)
-    (pay : Option (State L pair.setup.program.terminalCtx × DefaultHistory Bool) → Bool → ℝ)
+    (pay : Option (State L pair.setup.program.terminalCtx × Disqualifications Bool) → Bool → ℝ)
     (value : Bool → ℝ) (bound : ℝ) (bounded : ∀ z i, |pay z i| ≤ bound)
     (ceiling : ∀ z, pay z false + pay z true ≤ value false + value true)
     (secures : ∀ i (other : BehavioralProfile pair.setup.program), other i = source i →
-      value i ≤ expect (pair.setup.run other) (fun t => pay (some (t.state, t.defaults)) i))
+      value i ≤ expect (pair.setup.run other)
+        (fun t => pay (some (t.state, t.disqualifications)) i))
     (players : Profile pair.physicalGame.sig) :
     let read := fun state => (sourceReadout pair.setup ⟨pair.duration⟩ pair.leaks
-      state).map fun z => (z.state, z.defaults)
+      state).map fun z => (z.state, z.disqualifications)
     let payoff := fun state => pay (read state)
     IsεNash pair.physicalGame payoff 0 players →
       ∀ i, expect (pair.physicalGame.play players) (payoff · i) = value i :=
@@ -1285,7 +1291,7 @@ omit nonnegative
 theorem Vegas.Paper.clientSettlementDistribution_withinTV
     {turns : Nat} (timing : TurnTiming service.setup.informationGraph turns)
     (source : Profile (service.sourceModel admission).behavioralSignature)
-    (terminalUtility : State L service.setup.program.terminalCtx × DefaultHistory Player →
+    (terminalUtility : State L service.setup.program.terminalCtx × Disqualifications Player →
       Player → ℝ) :
     PMF.WithinTV timing.deferralError
       (service.clientSettlementDistribution admission timing source sample terminalUtility deposit)
@@ -1298,7 +1304,7 @@ theorem Vegas.Paper.clientSettlementDistribution_withinTV
 #guard_msgs (whitespace := lax) in
 #print axioms Vegas.Paper.clientSettlementDistribution_withinTV
 
-/-- Monetary clients preserve actual receipts jointly with typed cells and public defaults. -/
+/-- Monetary clients preserve actual receipts jointly with typed cells and disqualifications. -/
 theorem Vegas.Paper.payment_firstTurnClientProfile_settlement_distribution_eq
     (turns : Nat) (source : Profile (service.sourceModel admission).behavioralSignature) :
     ((service.run service.rawMenu
@@ -1308,9 +1314,10 @@ theorem Vegas.Paper.payment_firstTurnClientProfile_settlement_distribution_eq
         (service.paymentSettlement sample deposit final.state).map fun receipts =>
           ((serviceSourceReadout service.setup service.setup.informationDependencies
             service.duration service.leaks
-            final.state).map (fun terminal => (terminal.state, terminal.defaults)), receipts)) =
+            final.state).map (fun terminal => (terminal.state, terminal.disqualifications)),
+              receipts)) =
       (service.setup.run (service.setup.decodeBehavioralProfile admission source)).map
-        (fun terminal => (some (terminal.state, terminal.defaults),
+        (fun terminal => (some (terminal.state, terminal.disqualifications),
           service.setup.transfers (service.setup.program.publicOutcome terminal))) := by
   exact service.payment_firstTurnClientProfile_settlement_distribution_eq admission sample authentic
     deposit turns source
@@ -1324,7 +1331,7 @@ include nonnegative
 
 section Intended
 variable (wellFormed : service.setup.WellFormed)
-  (unprofitable : service.setup.DefaultsUnprofitable admission parameter utility)
+  (unprofitable : service.setup.DisqualificationUnprofitable admission parameter utility)
   (intended : Profile service.setup.intendedModel.behavioralSignature)
   (source : Profile (service.sourceModel admission).behavioralSignature)
   (agrees : (service.setup.intendedRestriction admission).ExtendsProfile intended source)
@@ -1333,8 +1340,8 @@ include agrees
 
 include wellFormed unprofitable in
 omit authentic nonnegative in
-/-- When defaults are unprofitable, a profile is an approximate Nash equilibrium of the game
-exactly when its clients are one of the ledger game with no deposits and no audit, against
+/-- When disqualifications are unprofitable, a profile is an approximate Nash equilibrium of the
+game exactly when its clients are one of the ledger game with no deposits and no audit, against
 arbitrary ledger strategies and for the same payoffs. -/
 theorem Vegas.Paper.unaudited_ledger_nash_iff (turns : Nat) (ε : ℝ) :
     IsεNash service.physicalGame
@@ -1449,7 +1456,7 @@ section PhysicalClients
 
 `ClientSpec` packages the source, service, finite message alphabet, payoff bounds
 and authentic evidence collection conditions. `ClientCompilation` retains the
-selected raw assessment, its sequential equilibrium, absence of public defaults
+selected raw assessment, its sequential equilibrium, absence of disqualifications
 and charges, and the joint complete source-configuration/settled-payoff law.
 Its refinement certificate retains the intended strategy and actual replay
 posterior at genuine source decisions. Every source history has an exact replay
@@ -1484,7 +1491,7 @@ local notation "sourceFuel" => instructionCount setup.program + 1
 section Equilibrium
 
 variable {utility : Parameter × PublicOutcome setup.program → Player → ℝ}
-  {excludedPayoff : Player → ℝ}
+  {disqualifiedPayoff : Player → ℝ}
 
 /-- The actual bounded-menu ledger equilibrium with a parameter-dependent outside option.
 Funding compares terminal payoffs after subtracting each initial draw's own outside option.
@@ -1528,9 +1535,10 @@ theorem Vegas.Paper.funding_gap_add_constant
     (hc : ((bounds.onePacketMenu timeouts leaks).protocol Initial horizon scheduler).terminal
       compliant.state)
     (hd : ((raw).protocol Initial horizon scheduler).terminal deviating.state) (who : Player) :
-    let shifted := exclusionBase setup timeouts parameter (fun outcome i => utility outcome i +
-      constant i) (fun i => excludedPayoff i + constant i) leaks
-    let original := exclusionBase setup timeouts parameter utility excludedPayoff leaks
+    let shifted := disqualificationBase setup timeouts parameter
+        (fun outcome i => utility outcome i +
+      constant i) (fun i => disqualifiedPayoff i + constant i) leaks
+    let original := disqualificationBase setup timeouts parameter utility disqualifiedPayoff leaks
     shifted deviating.state who - shifted compliant.state who =
       original deviating.state who - original compliant.state who := by
   dsimp only
@@ -1548,7 +1556,8 @@ section OnePacketPreservation
 local notation "permittedMenu" => bounds.onePacketMenu timeouts leaks
 local notation "permittedModel" => ReactiveApplication.ResponseMenu.information
   (bounds.onePacketMenu timeouts leaks) Initial horizon scheduler
-local notation "exitBase" => exclusionBase setup timeouts parameter utility excludedPayoff leaks
+local notation "exitBase" => disqualificationBase setup timeouts parameter utility
+  disqualifiedPayoff leaks
 
 /-- In the restricted game the service and source hypotheses suffice to realize the
 selected assessment. This statement has no evidence service or deposit parameter. -/
@@ -1561,7 +1570,7 @@ theorem Vegas.Paper.intended_onePacket_preservation
     (timely : AsyncTimely timeouts delay bound)
     (below : ∀ (h : setup.intendedProtocol.History) terminal,
       setup.protocolReadout h.state = some terminal →
-        ∀ who, excludedPayoff who ≤ utility (setup.parameterOutcome parameter terminal) who)
+        ∀ who, disqualifiedPayoff who ≤ utility (setup.parameterOutcome parameter terminal) who)
     (values : bounds.CoversOutputValues)
     (slots : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
     (intended : setup.intendedModel.BehavioralAssessment)
@@ -1573,14 +1582,14 @@ theorem Vegas.Paper.intended_onePacket_preservation
         ((permittedMenu).bounded Initial horizon scheduler).wellFoundedHistories
         (fun who final => exitBase final.state who) ∧
       (∀ h ∈ ((permittedMenu).run Initial horizon scheduler native.strategy).support,
-        ∀ control, h.state = some control → control.execution.application.config.defaulted = ∅) ∧
+        ∀ control, h.state = some control → control.execution.application.config.disqualified = ∅) ∧
       ((permittedMenu).run Initial horizon scheduler native.strategy).map
-          (readoutExclusion setup timeouts leaks bounds Initial horizon scheduler parameter
-            utility excludedPayoff) =
+          (readoutDisqualification setup timeouts leaks bounds Initial horizon scheduler parameter
+            utility disqualifiedPayoff) =
         (setup.intendedModel.runBehavioral intended.strategy sourceFuel).map
-          (programReadoutExclusion setup parameter utility excludedPayoff) := by
+          (programReadoutDisqualification setup parameter utility disqualifiedPayoff) := by
   obtain ⟨native, fidelity, rational, clean, law⟩ :=
-    intended_onePacket_sequentialEquilibrium_preserved parameter utility excludedPayoff
+    intended_onePacket_sequentialEquilibrium_preserved parameter utility disqualifiedPayoff
       wellFormed contract.opportunity contract.inclusion contract.completes timely below
       intended equilibrium values slots
   exact ⟨native, fidelity, (native.isSequentialEquilibrium_iff_truncated_of_bounded _ _
@@ -1625,7 +1634,7 @@ theorem Vegas.Paper.funded_onePacket_lift
   obtain ⟨target, extends_, sequential, clean, _, joint⟩ :=
     bounds.onePacket_raw_sequentialEquilibrium timeouts leaks Initial horizon scheduler service
       capture delivery nonneg coverage (exitBase)
-      (exclusionBase_normalization setup timeouts parameter utility excludedPayoff leaks)
+      (disqualificationBase_normalization setup timeouts parameter utility disqualifiedPayoff leaks)
       deposit deposit_nonnegative funded native rational
   exact ⟨target, extends_, (target.isSequentialEquilibrium_iff_truncated_of_bounded _ _
     ((raw).bounded Initial horizon scheduler).wellFoundedHistories
@@ -1644,14 +1653,14 @@ kept to itself (`AssessmentFidelity`). The joint law of complete source configur
 payoffs is the same, and nobody is charged. -/
 theorem Vegas.Paper.withholding_sequentialEquilibrium_preserved
     (spec : LedgerSpec setup timeouts leaks bounds horizon scheduler
-      parameter utility excludedPayoff)
+      parameter utility disqualifiedPayoff)
     (independent : setup.IndependentInputs)
     (irrelevant : setup.FailedInputsIrrelevant parameter utility)
     (assessment : (setup.offeredModel true).BehavioralAssessment)
     (equilibrium : assessment.IsSequentialEquilibrium
       (setup.offeredModel_decisionRecall true).decisionInformationAntichain
       (setup.offered_bounded true).wellFoundedHistories
-      (programPayoff parameter utility excludedPayoff)) :
+      (programPayoff parameter utility disqualifiedPayoff)) :
     ∃ target : (model).BehavioralAssessment,
       AssessmentFidelity (.exits independent spec.finiteBindingTypes spec.wellFormed) timeouts leaks
         bounds horizon scheduler (raw) assessment target ∧
@@ -1664,7 +1673,7 @@ theorem Vegas.Paper.withholding_sequentialEquilibrium_preserved
       ((raw).run Initial horizon scheduler target.strategy).bind
           (fun final => spec.game.observation final.state) =
         ((setup.offeredModel true).runBehavioral assessment.strategy sourceFuel).map
-          (programReadoutExclusion setup parameter utility excludedPayoff) :=
+          (programReadoutDisqualification setup parameter utility disqualifiedPayoff) :=
   offered_raw_sequentialEquilibrium_preserved spec independent irrelevant equilibrium
 
 /-- info: 'Vegas.Paper.withholding_sequentialEquilibrium_preserved' depends on axioms:
@@ -1675,7 +1684,7 @@ theorem Vegas.Paper.withholding_sequentialEquilibrium_preserved
 end OnePacketPreservation
 
 variable (spec : ClientSpec setup timeouts leaks bounds horizon scheduler
-    parameter utility excludedPayoff)
+    parameter utility disqualifiedPayoff)
   (intended : setup.intendedModel.BehavioralAssessment)
   (equilibrium : setup.IntendedSequentialEquilibrium parameter utility intended)
 
@@ -1701,7 +1710,7 @@ theorem Vegas.Paper.compile_correct :
       compiled.assessment.strategy who) ∧
     ((app).finish Initial horizon scheduler compiled.clients none).bind spec.game.observation =
       (setup.intendedModel.runBehavioral intended.strategy sourceFuel).map
-        (programReadoutExclusion setup parameter utility excludedPayoff) := by
+        (programReadoutDisqualification setup parameter utility disqualifiedPayoff) := by
   exact spec.compile_correct intended equilibrium
 
 /-- info: 'Vegas.Paper.compile_correct' depends on axioms:
@@ -1767,7 +1776,7 @@ theorem Vegas.Paper.clients_keep_decisions_and_beliefs :
 
 /-- Physical continuations at represented clean source boundaries preserve
 ordinary source utility jointly with the full source configuration, without
-defaults, failed reveals or audit charges, including off-path boundaries. -/
+disqualifications, failed reveals or audit charges, including off-path boundaries. -/
 theorem Vegas.Paper.clients_continuation
     (rank : Nat)
     (nativeStart : ((bounds.onePacketMenu timeouts leaks).protocol Initial horizon
@@ -1791,7 +1800,7 @@ theorem Vegas.Paper.clients_continuation
       ∃ (control : (app).Control) (terminal : Config Player L setup.program.terminalCtx),
         outcome = some control ∧
         sourceReadout setup timeouts leaks outcome = some terminal ∧
-        control.execution.application.config.defaulted = ∅ ∧
+        control.execution.application.config.disqualified = ∅ ∧
         (∀ who, failedReveals setup.program who (publicOutcome setup.program terminal) = 0) ∧
         ∀ who, TerminalAudit.charge (app).stateTraffic
           (countAudit timeouts leaks spec.game.evidenceService.sample) outcome who = 0 :=
@@ -1843,13 +1852,13 @@ end Equilibrium
 
 /-- The joint law of original inputs, full typed outcome and actual audited cash
 under a bounded raw policy profile. Observation, authentic evidence collection
-and deposits are those of the client specification; public default uses the
+and deposits are those of the client specification; disqualification uses the
 setup's declared exit transfer. -/
 def Vegas.Paper.rawProgramPaymentDistribution
     {utility : Parameter × PublicOutcome setup.program → Player → ℝ}
-    {excludedPayoff : Player → ℝ}
+    {disqualifiedPayoff : Player → ℝ}
     (spec : ClientSpec setup timeouts leaks bounds horizon scheduler
-      parameter utility excludedPayoff)
+      parameter utility disqualifiedPayoff)
     (profile : Profile (model).behavioralSignature) : PMF (TerminalObservation setup) :=
   ((raw).run Initial horizon scheduler profile).bind fun final =>
       spec.programPaymentObservation final.state
@@ -1857,9 +1866,9 @@ def Vegas.Paper.rawProgramPaymentDistribution
 /-- The actual physical-client execution with the same audited cash observation. -/
 def Vegas.Paper.physicalProgramPaymentDistribution
     {utility : Parameter × PublicOutcome setup.program → Player → ℝ}
-    {excludedPayoff : Player → ℝ}
+    {disqualifiedPayoff : Player → ℝ}
     (spec : ClientSpec setup timeouts leaks bounds horizon scheduler
-      parameter utility excludedPayoff)
+      parameter utility disqualifiedPayoff)
     (clients : Player → (app).Policy) : PMF (TerminalObservation setup) :=
   ((app).finish Initial horizon scheduler clients none).bind spec.programPaymentObservation
 
@@ -1960,7 +1969,7 @@ theorem Vegas.Paper.oddsEvens_concurrent_graph (scheduler : graph.PublicSchedule
       (setup.graphTerminalPayoff dependencies (fun _ => ()) sourceUtility) 0 graphClients ∧
     (∀ outcome ∈ ((graph.gameForm (setup.graphInputs dependencies) scheduler).play
         graphClients).support,
-      (setup.graphReadout dependencies outcome).defaulted = ∅ ∧
+      (setup.graphReadout dependencies outcome).disqualified = ∅ ∧
         ∀ who, failedReveals program who
           (publicOutcome program (setup.graphReadout dependencies outcome)) = 0) ∧
     (((graph.gameForm (setup.graphInputs dependencies) scheduler).play graphClients).map
@@ -1985,7 +1994,7 @@ theorem Vegas.Paper.oddsEvens_concurrent_ledger :
     IsεNash (serviceGame setup dependencies serviceDuration leaks serviceScheduler serviceHorizon)
       (setup.graphConfigPayoff dependencies (fun _ => ()) sourceUtility) 0 clients ∧
     (∀ final ∈ native.support,
-      final.application.config.cut.Terminal ∧ final.application.config.defaulted = ∅ ∧
+      final.application.config.cut.Terminal ∧ final.application.config.disqualified = ∅ ∧
         ∃ terminal,
           serviceRankedReadout setup dependencies serviceDuration leaks (app.finished final) =
             some terminal ∧ ∀ who,
@@ -2086,14 +2095,15 @@ theorem Vegas.Paper.twoGuests_wellFormed :
 
 /-- The host hides the car behind door zero, the guests pick doors one and two, and the host opens
 either the door of the car or Bob's. The first is published and the reveal of the car then fails;
-the second fails at once. Either way the host defaults, and Bob is paid even when Ann withheld her
-pick. The four results are those of the open door, Ann's and Bob's final doors, and the car. -/
+the second fails at once. Either way the host is disqualified, and Bob is paid even when Ann
+withheld her pick. The four results are those of the open door, Ann's and Bob's final doors, and the
+car. -/
 theorem Vegas.Paper.twoGuests_violation (annReveals : Bool) (opened : Fin 4)
     (wrong : opened = 0 ∨ opened = 2) :
     ((program 3).run (violation annReveals opened) (Env.empty (CellVal simpleExpr))).map
         (fun final =>
           let outcome := (program 3).publicOutcome final
-          (outcome.defaulted,
+          (outcome.disqualified,
             (outcome.values.get (.there (.there (.there .here))),
               outcome.values.get (.there (.there .here)),
               outcome.values.get (.there .here), outcome.values.get .here),
@@ -2181,7 +2191,8 @@ def Vegas.Paper.fairLedgerJointDistribution (profile : Profile (fairModel).behav
         (sourceReadout OddsEvens.setup OddsEvensService.timeouts
           OddsEvensService.leaks final.state, payoffs)
 
-/-- A fair ledger equilibrium has no defaults or charges and retains the source payoff law. -/
+/-- A fair ledger equilibrium has no disqualifications or charges and retains the source payoff law.
+-/
 theorem Vegas.Paper.fair_equilibrium_exists :
     ∃ target : (fairModel).BehavioralAssessment,
       target.IsSequentialEquilibrium
@@ -2192,7 +2203,7 @@ theorem Vegas.Paper.fair_equilibrium_exists :
         (fun who final => (fairSpec).game.payoff who final.state) ∧
       (∀ final ∈ (Vegas.Paper.fairLedgerRun target.strategy).support,
         ∀ control, final.state = some control →
-          control.execution.application.config.defaulted = ∅) ∧
+          control.execution.application.config.disqualified = ∅) ∧
       (∀ final ∈ (Vegas.Paper.fairLedgerRun target.strategy).support, ∀ who,
         TerminalAudit.charge OddsEvensService.app.stateTraffic
           ((countAudit OddsEvensService.timeouts) OddsEvensService.leaks
@@ -2229,9 +2240,10 @@ local notation "rt" => OddsEvensService.timeouts
 local notation "builder" => OddsEvensService.scheduler
 local notation "one" => OddsEvens.bounds.onePacketMenu rt leaks
 local notation "raw" => OddsEvens.bounds.rawMenu rt leaks
-local notation "base" => exclusionBase OddsEvens.setup rt (fun _ => ())
+local notation "base" => disqualificationBase OddsEvens.setup rt (fun _ => ())
   OddsEvens.sourceUtility (fun _ => 0) leaks
-local notation "unauditedJointReadout" => readoutExclusion OddsEvens.setup rt leaks OddsEvens.bounds
+local notation "unauditedJointReadout" => readoutDisqualification OddsEvens.setup rt leaks
+  OddsEvens.bounds
   initial horizon builder (fun _ => ()) OddsEvens.sourceUtility (fun _ => 0)
 
 /-- Some raw sequential equilibrium realizes the complete ledger history law of the fair
@@ -2441,7 +2453,7 @@ theorem Vegas.Paper.privateValueAuction_native_equilibrium :
       ∀ state ∈ physical.support,
         ∃ (control : app.Control) (terminal : Vegas.Paper.TerminalConfig game),
           state = some control ∧ sourceReadout game auctionTimeouts leaks state = some terminal ∧
-          control.execution.application.config.defaulted = ∅ ∧
+          control.execution.application.config.disqualified = ∅ ∧
           Vegas.Paper.NoFailedReveals game terminal ∧
           ∀ who, TerminalAudit.charge app.stateTraffic
             ((countAudit auctionTimeouts) leaks evidenceService.sample) state who = 0 := by
@@ -2450,16 +2462,16 @@ theorem Vegas.Paper.privateValueAuction_native_equilibrium :
   refine ⟨compilation.assessment, compilation.clients, equilibrium, restricts, physicalLaw,
     Vegas.Examples.BoundedAuctionService.program_payments_preserved.2, ?_⟩
   intro state supported
-  obtain ⟨control, terminal, present, _, readout, defaults, reveals, charges⟩ :=
+  obtain ⟨control, terminal, present, _, readout, disqualifications, reveals, charges⟩ :=
     physicalClean state supported
-  exact ⟨control, terminal, present, readout, defaults, reveals, charges⟩
+  exact ⟨control, terminal, present, readout, disqualifications, reveals, charges⟩
 
 /-- info: 'Vegas.Paper.privateValueAuction_native_equilibrium' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms Vegas.Paper.privateValueAuction_native_equilibrium
 
-/-- Truthful bidding has a ledger equilibrium with the valuation-dependent default cost.
+/-- Truthful bidding has a ledger equilibrium with the valuation-dependent disqualification cost.
 Its actual audited settlement has the truthful joint law in the auction's original units. -/
 theorem Vegas.Paper.privateValueAuction_valuationExit_equilibrium :
     let base := initialExitBase (setup := game) (timeouts := auctionTimeouts)
@@ -2566,7 +2578,7 @@ theorem Vegas.Paper.droppedOpening_decisions_lost (q : Chance) (included : 0 < q
                 (scheduler q))
               ((bounds.onePacketMenu deadlines leaks).bounded initial horizon
                 (scheduler q)).wellFoundedHistories
-              (fun who final => exclusionBase setup deadlines parameter
+              (fun who final => disqualificationBase setup deadlines parameter
                 Vegas.Examples.DroppedOpening.utility exitPayoff leaks final.state who) :=
   ⟨⟨wellFormed, independentInputs, not_failedInputsIrrelevant⟩,
     ⟨service_contract q, service_timely, bounds_cover, capacity⟩, exists_equilibrium,
@@ -2596,14 +2608,14 @@ theorem Vegas.Paper.waitingGame_results_lost (leaks : Leaks) [leaks.FiniteSuppor
       IsεNash (game leaks) (setup.graphConfigPayoff dependencies (fun _ => ())
           (Vegas.Examples.WaitingGame.utility loss reward)) 0 (clients leaks profile) ∧
         ∀ final ∈ ((app leaks).roundsFrom (initial leaks) (scheduler leaks) (clients leaks profile)
-          horizon).support, final.application.config.defaulted = ∅) ∧
+          horizon).support, final.application.config.disqualified = ∅) ∧
     (∃ assessment, IsEquilibrium leaks loss reward deposit assessment) ∧
     ∀ assessment, IsEquilibrium leaks loss reward deposit assessment →
       ∀ final ∈ (execution assessment.strategy).support,
-        final.application.config.defaulted.Nonempty :=
+        final.application.config.disqualified.Nonempty :=
   ⟨⟨contract, timely⟩, fun profile => ⟨clients_nash positive.le profile,
-    clients_exclude_nobody profile⟩, equilibrium_exists leaks loss reward deposit,
-    fun _ equilibrium => equilibrium_excludes positive ordered fair equilibrium⟩
+    clients_disqualify_nobody profile⟩, equilibrium_exists leaks loss reward deposit,
+    fun _ equilibrium => equilibrium_disqualifies positive ordered fair equilibrium⟩
 
 /-- info: 'Vegas.Paper.waitingGame_results_lost' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/

@@ -6,13 +6,13 @@ public import Vegas.EventGraph.PublicationDecision
 
 @[expose] public section
 
-/-! # Every default ends in a failed publication
+/-! # Every disqualification ends in a failed publication
 
 Suppose every binding of a graph is read by a later publication of the same
-owner. A player defaults either by publishing a failure, or by omitting a
+owner. A player is disqualified either by publishing a failure, or by omitting a
 binding, which leaves the publication reading that binding still pending.
-Once defaulted, the player is forced to withhold at every later publication.
-So in every terminal configuration a defaulted player has a publication whose
+Once disqualified, the player is forced to withhold at every later publication.
+So in every terminal configuration a disqualified player has a publication whose
 output is a failure, whatever order the scheduler chose.
 -/
 
@@ -40,22 +40,22 @@ namespace EventCode
 variable {Field : Type} [DecidableEq Field] {layout : Field → EventField Player L}
 
 omit [DecidableEq Player] in
-/-- A default comes from a failed publication or from a binding. -/
-theorem causesDefault_cases {output : EventField Player L} (code : EventCode layout output)
-    (action : code.Action) (value : output.Value) (causes : code.causesDefault action value) :
+/-- A disqualification comes from a failed publication or from a binding. -/
+theorem disqualifies_cases {output : EventField Player L} (code : EventCode layout output)
+    (action : code.Action) (value : output.Value) (causes : code.disqualifies action value) :
     (output.IsPublication ∧ EventField.FailedValue output value) ∨
       ∃ owner payload, output = .binding owner payload := by
   cases code with
   | bind owner payload => exact Or.inr ⟨owner, payload, rfl⟩
   | resolve owner payload binding checks => exact Or.inl ⟨trivial, causes⟩
-  | sample => exact absurd causes (by simp [causesDefault])
+  | sample => exact absurd causes (by simp [disqualifies])
 
 omit [DecidableEq Player] in
-/-- Failed publication outputs carry their public default flag regardless of the request. -/
-theorem causesDefault_of_failed_publication {output : EventField Player L}
+/-- Failed publication outputs carry their disqualification flag regardless of the request. -/
+theorem disqualifies_of_failed_publication {output : EventField Player L}
     (code : EventCode layout output) (publication : output.IsPublication)
     (action : code.Action) (value : output.Value) (failed : EventField.FailedValue _ value) :
-    code.causesDefault action value := by
+    code.disqualifies action value := by
   cases code with
   | bind => exact publication.elim
   | sample => exact publication.elim
@@ -65,19 +65,19 @@ theorem causesDefault_of_failed_publication {output : EventField Player L}
 end EventCode
 
 variable (graph) in
-/-- Each defaulted player has a completed failed publication or a pending publication. -/
-def DefaultsAccounted (config : graph.Config) : Prop :=
-  ∀ who ∈ config.defaulted,
+/-- Each disqualified player has a completed failed publication or a pending publication. -/
+def DisqualificationsAccounted (config : graph.Config) : Prop :=
+  ∀ who ∈ config.disqualified,
     (∃ reveal ∈ config.cut.completed, graph.actor? reveal = some who ∧
       (graph.outputLayout reveal).IsPublication ∧
       ∃ value, config.outputs reveal = some value ∧ EventField.FailedValue _ value) ∨
     (∃ reveal ∉ config.cut.completed, graph.actor? reveal = some who ∧
       (graph.outputLayout reveal).IsPublication)
 
-/-- The output of a step at a defaulted owner's publication is a failure. -/
-theorem failed_of_defaulted_publication (config : graph.Config) (event : graph.EventId)
+/-- The output of a step at a disqualified owner's publication is a failure. -/
+theorem failed_of_disqualified_publication (config : graph.Config) (event : graph.EventId)
     (ready : config.cut.Ready event) (action : graph.Action event) {who : Player}
-    (actor : graph.actor? event = some who) (inactive : who ∈ config.defaulted)
+    (actor : graph.actor? event = some who) (inactive : who ∈ config.disqualified)
     (publication : (graph.outputLayout event).IsPublication)
     (value : (graph.outputLayout event).Value)
     (supported : value ∈ (((graph.nodes event).eval? (config.effectiveAction event action)
@@ -99,20 +99,20 @@ theorem failed_of_defaulted_publication (config : graph.Config) (event : graph.E
       some (PMF.pure failure) := by rw [effective, evaluated]
   simp only [law, Option.get_some, PMF.support_pure, Set.mem_singleton_iff] at supported
   subst supported
-  rcases (graph.nodes event).causesDefault_cases _ _ causes with ⟨_, failed⟩ | ⟨_, _, binding⟩
+  rcases (graph.nodes event).disqualifies_cases _ _ causes with ⟨_, failed⟩ | ⟨_, _, binding⟩
   · exact failed
   · rw [binding] at publication
     exact publication.elim
 
-/-- **Defaults stay accounted.** -/
-theorem DefaultsAccounted.step (revealed : graph.BindingsRevealed) {config : graph.Config}
-    (accounted : graph.DefaultsAccounted config) (event : graph.EventId)
+/-- **Disqualifications stay accounted.** -/
+theorem DisqualificationsAccounted.step (revealed : graph.BindingsRevealed) {config : graph.Config}
+    (accounted : graph.DisqualificationsAccounted config) (event : graph.EventId)
     (ready : config.cut.Ready event) (action : graph.Action event) (next : graph.Config)
     (member : next ∈ (config.step event ready action).support) :
-    graph.DefaultsAccounted next := by
+    graph.DisqualificationsAccounted next := by
   rw [Config.step, PMF.support_map] at member
   obtain ⟨value, supported, rfl⟩ := member
-  intro who defaulted
+  intro who disqualified
   have completedIff (other : graph.EventId) :
       other ∈ (config.complete event ready action value).cut.completed ↔
         other = event ∨ other ∈ config.cut.completed := by
@@ -120,7 +120,7 @@ theorem DefaultsAccounted.step (revealed : graph.BindingsRevealed) {config : gra
   have keep (other : graph.EventId) (different : other ≠ event) :
       (config.complete event ready action value).outputs other = config.outputs other :=
     config.complete_output_of_ne event other ready action value different
-  by_cases before : who ∈ config.defaulted
+  by_cases before : who ∈ config.disqualified
   · rcases accounted who before with ⟨reveal, done, actor, publication, failed⟩ |
       ⟨reveal, pending, actor, publication⟩
     · have different : reveal ≠ event := fun same => ready.1 (same ▸ done)
@@ -130,34 +130,35 @@ theorem DefaultsAccounted.step (revealed : graph.BindingsRevealed) {config : gra
       · subst same
         exact Or.inl ⟨reveal, (completedIff reveal).mpr (Or.inl rfl), actor, publication, value,
           config.complete_output_same reveal ready action value,
-          failed_of_defaulted_publication config reveal ready action actor before publication
+          failed_of_disqualified_publication config reveal ready action actor before publication
             value supported⟩
       · exact Or.inr ⟨reveal, fun done => by
           rcases (completedIff reveal).mp done with hit | old
           · exact same hit
           · exact pending old, actor, publication⟩
-  · -- A new default at this event.
+  · -- A new disqualification at this event.
     have recorded : (EventGraph.completion graph event (config.actualDecision event action)
-        value).defaultEvent = some who := by
-      change who ∈ (config.complete event ready action value).defaults.defaulted at defaulted
-      rw [Config.complete_defaults] at defaulted
+        value).newlyDisqualified = some who := by
+      change who ∈
+        (config.complete event ready action value).disqualifications.disqualified at disqualified
+      rw [Config.complete_disqualifications] at disqualified
       cases found : (EventGraph.completion graph event (config.actualDecision event action)
-          value).defaultEvent with
+          value).newlyDisqualified with
       | none =>
-          rw [found, DefaultHistory.defaulted_record_none] at defaulted
-          exact absurd defaulted before
+          rw [found, Disqualifications.disqualified_record_none] at disqualified
+          exact absurd disqualified before
       | some other =>
-          rw [found, DefaultHistory.defaulted_record_some, Finset.mem_insert] at defaulted
-          rcases defaulted with same | old
+          rw [found, Disqualifications.disqualified_record_some, Finset.mem_insert] at disqualified
+          rcases disqualified with same | old
           · rw [same]
           · exact absurd old before
     simp only [EventGraph.completion, Option.bind_eq_some_iff] at recorded
-    obtain ⟨chosen, _, eventDefault⟩ := recorded
-    unfold EventCode.defaultEvent at eventDefault
-    split at eventDefault
+    obtain ⟨chosen, _, eventDisqualified⟩ := recorded
+    unfold EventCode.newlyDisqualified at eventDisqualified
+    split at eventDisqualified
     · next causes =>
-        have actorEq : graph.actor? event = some who := eventDefault
-        rcases (graph.nodes event).causesDefault_cases chosen value causes with
+        have actorEq : graph.actor? event = some who := eventDisqualified
+        rcases (graph.nodes event).disqualifies_cases chosen value causes with
           ⟨publication, failed⟩ | ⟨owner, payload, binding⟩
         · exact Or.inl ⟨event, (completedIff event).mpr (Or.inl rfl), actorEq, publication,
             value, config.complete_output_same event ready action value, failed⟩
@@ -178,42 +179,43 @@ theorem DefaultsAccounted.step (revealed : graph.BindingsRevealed) {config : gra
             rcases (completedIff reveal).mp done with hit | old
             · exact different hit
             · exact pending old, revealActor, publication⟩
-    · exact absurd eventDefault (by simp)
+    · exact absurd eventDisqualified (by simp)
 
-theorem defaultsAccounted_of_reachable (revealed : graph.BindingsRevealed)
+theorem disqualificationsAccounted_of_reachable (revealed : graph.BindingsRevealed)
     {inputs : graph.Inputs} {config : graph.Config} (reach : Config.Reachable inputs config) :
-    graph.DefaultsAccounted config := by
+    graph.DisqualificationsAccounted config := by
   induction reach with
   | initial =>
-      intro who defaulted
-      exact absurd defaulted (by
-        simp [Config.defaulted, Config.defaults, Config.initial, EventCompletion.defaults,
-          DefaultHistory.defaulted])
+      intro who disqualified
+      exact absurd disqualified (by
+        simp [Config.disqualified, Config.disqualifications, Config.initial,
+          EventCompletion.disqualifications,
+          Disqualifications.disqualified])
   | step _ event ready action next member ih =>
       exact ih.step revealed event ready action next member
 
-/-- **Every default ends in a failed publication.** In a reachable terminal
-configuration of a graph whose bindings are all revealed, a defaulted player
+/-- **Every disqualification ends in a failed publication.** In a reachable terminal
+configuration of a graph whose bindings are all revealed, a disqualified player
 has a publication whose output is a failure. -/
-theorem failed_publication_of_defaulted (revealed : graph.BindingsRevealed)
+theorem failed_publication_of_disqualified (revealed : graph.BindingsRevealed)
     {inputs : graph.Inputs} {config : graph.Config} (reach : Config.Reachable inputs config)
-    (terminal : config.cut.Terminal) {who : Player} (defaulted : who ∈ config.defaulted) :
+    (terminal : config.cut.Terminal) {who : Player} (disqualified : who ∈ config.disqualified) :
     ∃ reveal, graph.actor? reveal = some who ∧ (graph.outputLayout reveal).IsPublication ∧
       ∃ value, config.outputs reveal = some value ∧ EventField.FailedValue _ value := by
-  rcases defaultsAccounted_of_reachable revealed reach who defaulted with
+  rcases disqualificationsAccounted_of_reachable revealed reach who disqualified with
     ⟨reveal, _, actor, publication, failed⟩ | ⟨reveal, pending, _, _⟩
   · exact ⟨reveal, actor, publication, failed⟩
   · exact absurd (terminal ▸ Finset.mem_univ reveal) pending
 
 namespace Config
 
-/-- Every failed completed publication defaults its owner along an actual graph path. -/
-theorem Reachable.defaulted_of_failed_publication
+/-- Every failed completed publication disqualifies its owner along an actual graph path. -/
+theorem Reachable.disqualified_of_failed_publication
     {inputs : graph.Inputs} {config : graph.Config} (reach : config.Reachable inputs)
     (event : graph.EventId) (owner : Player) (actor : graph.actor? event = some owner)
     (publication : (graph.outputLayout event).IsPublication)
     (failed : ∃ value, config.outputs event = some value ∧ EventField.FailedValue _ value) :
-    owner ∈ config.defaulted := by
+    owner ∈ config.disqualified := by
   induction reach with
   | initial =>
       obtain ⟨value, stored, _⟩ := failed
@@ -222,24 +224,24 @@ theorem Reachable.defaulted_of_failed_publication
       obtain ⟨value, _evaluated, rfl⟩ := PMF.support_map .. ▸ supported
       by_cases same : completed = event
       · subst completed
-        by_cases inactive : owner ∈ before.defaulted
-        · exact before.defaulted_step event ready action _
+        by_cases inactive : owner ∈ before.disqualified
+        · exact before.disqualified_step event ready action _
             supported inactive
         · have decision := before.actualDecision_of_active event owner actor inactive action
           obtain ⟨stored, storedEq, failure⟩ := failed
           have values : value = stored := Option.some.inj
             ((before.complete_output_same event ready action value).symm.trans storedEq)
           subst stored
-          have causes := (graph.nodes event).causesDefault_of_failed_publication
+          have causes := (graph.nodes event).disqualifies_of_failed_publication
             publication action value failure
-          change owner ∈ (before.complete event ready action value).defaults.defaulted
-          rw [Config.complete_defaults, decision]
-          have recorded : (graph.nodes event).defaultEvent action value = some owner := by
-            simp only [EventCode.defaultEvent, causes, ite_true]
+          change owner ∈ (before.complete event ready action value).disqualifications.disqualified
+          rw [Config.complete_disqualifications, decision]
+          have recorded : (graph.nodes event).newlyDisqualified action value = some owner := by
+            simp only [EventCode.newlyDisqualified, causes, ite_true]
             exact actor
-          change owner ∈ (before.defaults.record
-            ((graph.nodes event).defaultEvent action value)).defaulted
-          rw [recorded, DefaultHistory.defaulted_record_some]
+          change owner ∈ (before.disqualifications.record
+            ((graph.nodes event).newlyDisqualified action value)).disqualified
+          rw [recorded, Disqualifications.disqualified_record_some]
           exact Finset.mem_insert_self _ _
       · have oldOutput : (before.complete completed ready action value).outputs event =
             before.outputs event := before.complete_output_of_ne completed event ready action
@@ -247,7 +249,7 @@ theorem Reachable.defaulted_of_failed_publication
         have oldFailed : ∃ value, before.outputs event = some value ∧
             EventField.FailedValue _ value := by
           simpa only [oldOutput] using failed
-        exact before.defaulted_step completed ready action _
+        exact before.disqualified_step completed ready action _
           supported (ih oldFailed)
 
 omit [DecidableEq Player] in

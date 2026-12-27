@@ -77,7 +77,7 @@ theorem toInformationGraph_runs_follow_source_order
     reachable).trans (congrArg List.range length)
 
 /-- Attaching terminality certificates preserves exact scheduler independence
-of the complete graph configuration, including public defaults and own choices. -/
+of the complete graph configuration, including disqualifications and own choices. -/
 theorem toInformationGraph_terminalOutcomes_eq {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames)
     (profile : (toInformationGraph program).BehavioralProfile)

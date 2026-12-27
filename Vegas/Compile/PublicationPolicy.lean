@@ -45,42 +45,44 @@ theorem compilePolicyTable_publication {Field : Type}
       (event : Fin (eventCount program))
       (publication : (outputLayout program event).IsPublication)
       (_owned : eventOwner? program event = some who) (store : Vegas.EventGraph.Store layout)
-      (defaults : DefaultHistory Player) (history : List (OwnAction Player L))
-      (_active : who ∉ defaults.defaulted),
-      compilePolicyTable program refs outputs who policy event store defaults history =
+      (disqualifications : Disqualifications Player) (history : List (OwnAction Player L))
+      (_active : who ∉ disqualifications.disqualified),
+      compilePolicyTable program refs outputs who policy event store disqualifications history =
         PMF.pure (EventField.openAction _ publication)
   | _, _, .ret _, _, _, _, _, _, event, _, _, _, _, _, _ => nomatch event
   | _, _, .sample _ _ _ next, refs, outputs, who, policy, disclosing, event, publication, owned,
-      store, defaults, history, active => by
+      store, disqualifications, history, active => by
       cases event using Fin.cases with
       | zero => exact publication.elim
       | succ tail =>
           exact compilePolicyTable_publication next _ _ who policy disclosing tail publication
-            owned store defaults history active
+            owned store disqualifications history active
   | _, _, .commit _ _ _ _ next, refs, outputs, who, policy, disclosing, event, publication, owned,
-      store, defaults, history, active => by
+      store, disqualifications, history, active => by
       cases event using Fin.cases with
       | zero => exact publication.elim
       | succ tail =>
           exact compilePolicyTable_publication next _ _ who policy.2 disclosing tail publication
-            owned store defaults history active
+            owned store disqualifications history active
   | _, _, .reveal _ owner _ _ _ _ next, refs, outputs, who, policy, disclosing, event,
-      publication, owned, store, defaults, history, active => by
+      publication, owned, store, disqualifications, history, active => by
       cases event using Fin.cases with
       | zero =>
           have same : owner = who := Option.some.inj owned
           cases decoded : decodeObservation? who refs store with
           | some observation =>
-              exact (compilePolicyTable_reveal_of_decode refs outputs policy same store defaults
+              exact (compilePolicyTable_reveal_of_decode refs outputs policy same store
+                disqualifications
                 active history observation decoded).trans
                   (pmf_bool_eq_pure_true _
-                    (disclosing.1 same ⟨observation, defaults, history⟩ active))
+                    (disclosing.1 same ⟨observation, disqualifications, history⟩ active))
           | none =>
-              exact compilePolicyTable_reveal_of_decode_none refs outputs policy same store defaults
+              exact compilePolicyTable_reveal_of_decode_none refs outputs policy same store
+                disqualifications
                 active history decoded
       | succ tail =>
           exact compilePolicyTable_publication next _ _ who policy.2 disclosing.2 tail
-            publication owned store defaults history active
+            publication owned store disqualifications history active
 
 /-- A disclosing source policy compiles to a kernel that opens, as a point mass,
 at every active publication of its owner. -/
@@ -91,7 +93,7 @@ theorem compileEventPolicy_publication {Γ : SourceCtx Player L} {openNames : Fi
     (actor : (toInformationGraph program).actor? event = some who)
     (publication : ((toInformationGraph program).outputLayout event).IsPublication)
     (observation : (toInformationGraph program).PlayerObservation who)
-    (active : who ∉ observation.defaulted) :
+    (active : who ∉ observation.disqualified) :
     compileEventPolicy program who policy event actor observation active =
       PMF.pure (EventField.openAction _ publication) :=
   compilePolicyTable_publication program _ _ who policy disclosing event publication
@@ -105,32 +107,34 @@ theorem compilePolicyTable_forceDisclose_of_not_publication {Field : Type}
       (outputs : ∀ event, FieldRef layout (outputLayout program event)) (who : Player)
       (policy : BehavioralPolicy who program) (event : Fin (eventCount program))
       (_plain : ¬ (outputLayout program event).IsPublication) (store : Store layout)
-      (defaults : DefaultHistory Player) (history : List (OwnAction Player L)),
+      (disqualifications : Disqualifications Player) (history : List (OwnAction Player L)),
       compilePolicyTable program refs outputs who (policy.forceDisclose program) event store
-        defaults history = compilePolicyTable program refs outputs who policy event store defaults
+        disqualifications history = compilePolicyTable program refs outputs who policy event store
+          disqualifications
           history
   | _, _, .ret _, _, _, _, _, event, _, _, _, _ => nomatch event
-  | _, _, .sample _ _ _ next, refs, outputs, who, policy, event, plain, store, defaults,
+  | _, _, .sample _ _ _ next, refs, outputs, who, policy, event, plain, store, disqualifications,
       history => by
       cases event using Fin.cases with
       | zero => rfl
       | succ tail =>
           exact compilePolicyTable_forceDisclose_of_not_publication next _ _ who policy tail plain
-            store defaults history
-  | _, _, .commit _ _ _ _ next, refs, outputs, who, policy, event, plain, store, defaults,
+            store disqualifications history
+  | _, _, .commit _ _ _ _ next, refs, outputs, who, policy, event, plain, store, disqualifications,
       history => by
       cases event using Fin.cases with
       | zero => rfl
       | succ tail =>
           exact compilePolicyTable_forceDisclose_of_not_publication next _ _ who policy.2 tail plain
-            store defaults history
-  | _, _, .reveal _ _ _ _ _ _ next, refs, outputs, who, policy, event, plain, store, defaults,
+            store disqualifications history
+  | _, _, .reveal _ _ _ _ _ _ next, refs, outputs, who, policy, event, plain, store,
+    disqualifications,
       history => by
       cases event using Fin.cases with
       | zero => exact (plain trivial).elim
       | succ tail =>
           exact compilePolicyTable_forceDisclose_of_not_publication next _ _ who policy.2 tail plain
-            store defaults history
+            store disqualifications history
 
 /-- Forcing source disclosure does not change an owned nonpublication callback. -/
 theorem compileEventPolicy_forceDisclose_of_not_publication
@@ -140,7 +144,7 @@ theorem compileEventPolicy_forceDisclose_of_not_publication
     (actor : (toInformationGraph program).actor? event = some who)
     (plain : ¬ ((toInformationGraph program).outputLayout event).IsPublication)
     (observation : (toInformationGraph program).PlayerObservation who)
-    (active : who ∉ observation.defaulted) :
+    (active : who ∉ observation.disqualified) :
     compileEventPolicy program who (policy.forceDisclose program) event actor observation active =
       compileEventPolicy program who policy event actor observation active :=
   compilePolicyTable_forceDisclose_of_not_publication program _ _ who policy event plain _ _ _

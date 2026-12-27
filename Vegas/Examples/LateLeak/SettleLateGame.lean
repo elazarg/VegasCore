@@ -435,7 +435,7 @@ def settleLateMenu (late : Bool) : SettleLateView → Set (Option SettleLateMove
   | .idle => {none}
 
 /-- A legal move at each decision state. -/
-def settleLateDefaultMove : SettleLateState → SettleLateMove
+def settleLateFallbackMove : SettleLateState → SettleLateMove
   | .protectedTurn _ => .emit .opening
   | .watching _ _ _ => .ping false
   | .protectedAnswer _ _ => .reply .safe
@@ -454,33 +454,33 @@ def settleLateExecution (G : SettleLateParameters) (late : Bool) :
   terminal state := state.IsFinished
   step state joint := settleLateAdvance G state (joint.1 state.mover)
   progress state running := by
-    refine ⟨fun who => if state.actor = some who then some (settleLateDefaultMove state) else none,
+    refine ⟨fun who => if state.actor = some who then some (settleLateFallbackMove state) else none,
       fun who => ?_⟩
     cases state with
     | initial => simp [SettleLateState.actor]
     | protectedTurn secret =>
         cases who <;> simp [SettleLateState.actor, settleLateView, settleLateMenu,
-          settleLateDefaultMove]
+          settleLateFallbackMove]
     | afterProtected secret =>
         cases who <;> simp only [SettleLateState.actor, settleLateView, settleLateMenu,
-          settleLateDefaultMove, reduceCtorEq, Option.some.injEq, ite_true, ite_false,
+          settleLateFallbackMove, reduceCtorEq, Option.some.injEq, ite_true, ite_false,
           Set.mem_ofPred_eq, true_and, not_false_eq_true]
         exact ⟨none, rfl, Or.inr rfl⟩
     | firstLate secret early =>
         cases who <;> simp [SettleLateState.actor, settleLateView, settleLateMenu,
-          settleLateDefaultMove]
+          settleLateFallbackMove]
     | watching secret early first =>
         cases who <;> simp [SettleLateState.actor, settleLateView, settleLateMenu,
-          settleLateDefaultMove]
+          settleLateFallbackMove]
     | secondLate secret early first ping =>
         cases who <;> simp [SettleLateState.actor, settleLateView, settleLateMenu,
-          settleLateDefaultMove]
+          settleLateFallbackMove]
     | protectedAnswer secret talk =>
         cases who <;> simp [SettleLateState.actor, settleLateView, settleLateMenu,
-          settleLateDefaultMove, LateLeakAnswer.fitsOutcome]
+          settleLateFallbackMove, LateLeakAnswer.fitsOutcome]
     | answering record =>
         cases who <;> simp only [SettleLateState.actor, settleLateView, settleLateMenu,
-          settleLateDefaultMove, reduceCtorEq, ite_true, ite_false,
+          settleLateFallbackMove, reduceCtorEq, ite_true, ite_false,
           Set.mem_ofPred_eq, Option.some.injEq, SettleLateMove.reply.injEq, exists_eq_left',
           not_false_eq_true, true_and]
         cases included : record.fate.included <;>

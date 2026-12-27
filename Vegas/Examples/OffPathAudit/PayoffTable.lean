@@ -105,10 +105,11 @@ private theorem payoff (table : PayoffTable) (i : Player) (state : app.ProtocolS
   obtain ⟨r, hit, sender, packet⟩ := witness
   have bad : ((app.stateTraffic state).map (countEvidence deadlines leaks (app.stateTraffic state)))
       ∈ countViolation i := ⟨_, List.mem_map_of_mem hit, sender, marker_forbidden _ _ i packet⟩
-  have base := exclusionBase_mem_Icc setup deadlines (fun _ => ()) (fun _ _ => 0) (fun _ => 0)
+  have base := disqualificationBase_mem_Icc setup deadlines (fun _ => ()) (fun _ _ => 0)
+      (fun _ => 0)
     leaks (fun _ => 0) (fun _ => 0) state (fun _ _ _ => le_rfl) (fun _ _ _ => le_rfl) i
   simp only [min_self, max_self, Set.mem_Icc] at base
-  change exclusionBase _ _ _ _ _ _ state i - _ * 1 = _
+  change disqualificationBase _ _ _ _ _ _ state i - _ * 1 = _
   rw [le_antisymm base.2 base.1, mul_one]
   change 0 - (((countAudit deadlines leaks (service table).sample (app.stateTraffic state)).map
     (fun verdict => verdict i)) true).toReal = _

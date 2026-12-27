@@ -9,8 +9,8 @@ public import Vegas.EventGraph.RevealRelaxedScheduling
 /-! # Source-prefix policies for concurrent commitments
 
 Prescribed policies see source-ranked prefix slots and their own earlier actions.
-Private binding slots carry no default marker, including slots that have not yet
-completed. Public default markers remain visible. Actual observations and the
+Private binding slots carry no disqualification marker, including slots that have not yet
+completed. Disqualification markers remain visible. Actual observations and the
 policies available to deviators retain the complete chronological information.
 
 For profiles that ignore observations at publications, this projection makes
@@ -35,30 +35,30 @@ def decisionPrefix (event : graph.EventId) : List graph.EventId :=
 
 variable (graph) in
 /-- A prescribed decision sees its source prefix. Private-binding completions
-contribute a no-default slot even when the scheduler has not completed them. -/
+contribute a no-disqualification slot even when the scheduler has not completed them. -/
 def prefixObservation (who : Player) (event : graph.EventId)
     (observation : graph.PlayerObservation who) : graph.PlayerObservation who where
   completionOrder := graph.decisionPrefix event
   store := observation.store
   ownActions := (graph.normalizeObservation who observation).ownActions.filter fun completion =>
     completion.event.val < event.val
-  defaults := ⟨((graph.decisionPrefix event).map fun prior =>
-    if (graph.outputLayout prior).IsPublic then graph.observedDefaultOf observation prior
+  disqualifications := ⟨((graph.decisionPrefix event).map fun prior =>
+    if (graph.outputLayout prior).IsPublic then graph.observedDisqualification observation prior
     else none).reverse⟩
 
-theorem prefixObservation_defaulted_subset (who : Player) (event : graph.EventId)
+theorem prefixObservation_disqualified_subset (who : Player) (event : graph.EventId)
     (observation : graph.PlayerObservation who) :
-    (graph.prefixObservation who event observation).defaulted ⊆ observation.defaulted := by
+    (graph.prefixObservation who event observation).disqualified ⊆ observation.disqualified := by
   intro owner member
-  simp only [EventPlayerObservation.defaulted, DefaultHistory.defaulted, prefixObservation,
+  simp only [EventPlayerObservation.disqualified, Disqualifications.disqualified, prefixObservation,
     List.mem_toFinset, List.mem_filterMap, List.mem_reverse, List.mem_map, id_eq] at member ⊢
   obtain ⟨_, ⟨prior, _, found⟩, rfl⟩ := member
   split at found
-  · simp only [observedDefaultOf, Option.bind_eq_some_iff] at found
-    obtain ⟨entry, entryFound, entryDefault⟩ := found
+  · simp only [observedDisqualification, Option.bind_eq_some_iff] at found
+    obtain ⟨entry, entryFound, entryDisqualified⟩ := found
     have entryMember := List.mem_of_find?_eq_some entryFound
     have := (List.of_mem_zip entryMember).2
-    exact ⟨entry.2, by rwa [List.mem_reverse] at this, entryDefault⟩
+    exact ⟨entry.2, by rwa [List.mem_reverse] at this, entryDisqualified⟩
   · cases found
 
 variable (graph) in
@@ -67,21 +67,21 @@ def prefixPolicy (who : Player) (policy : graph.BehavioralPolicy who) :
     graph.BehavioralPolicy who :=
   fun event actor observation active =>
     policy event actor (graph.prefixObservation who event observation)
-      (fun member => active (prefixObservation_defaulted_subset who event observation member))
+      (fun member => active (prefixObservation_disqualified_subset who event observation member))
 
 variable (graph) in
 /-- Compile a profile through source-prefix observations. -/
 def prefixProfile (profile : graph.BehavioralProfile) : graph.BehavioralProfile :=
   fun who => graph.prefixPolicy who (profile who)
 
-theorem observedDefaultOf_playerObserve (who : Player) (config : graph.Config)
+theorem observedDisqualification_playerObserve (who : Player) (config : graph.Config)
     (event : graph.EventId) :
-    graph.observedDefaultOf (graph.playerObserve who config) event =
-      (completionOf config event).bind EventCompletion.defaultEvent := by
-  unfold observedDefaultOf
+    graph.observedDisqualification (graph.playerObserve who config) event =
+      (completionOf config event).bind EventCompletion.newlyDisqualified := by
+  unfold observedDisqualification
   change (((config.history.map EventCompletion.event).zip
-    (EventCompletion.defaults config.history).events.reverse).find? _).bind _ = _
-  simp only [EventCompletion.defaults, List.reverse_reverse]
+    (EventCompletion.disqualifications config.history).events.reverse).find? _).bind _ = _
+  simp only [EventCompletion.disqualifications, List.reverse_reverse]
   rw [find?_zip_map]
   unfold completionOf
   cases config.history.find? (fun completion => completion.event = event) <;> rfl
@@ -98,7 +98,7 @@ theorem prefixObservation_playerObserve_congr (who : Player) (event : graph.Even
   · rfl
   · exact stores
   · exact congrArg (List.filter _) own
-  · simp only [prefixObservation, observedDefaultOf_playerObserve, records]
+  · simp only [prefixObservation, observedDisqualification_playerObserve, records]
 
 theorem prefixObservation_playerObserve_complete_of_hidden (who : Player)
     (config : graph.Config) (event other : graph.EventId) (ready : config.cut.Ready other)
@@ -116,7 +116,7 @@ theorem prefixObservation_playerObserve_complete_of_hidden (who : Player)
       notOwned
     simp only [prefixObservation, normalizeObservation, playerObserve, own]
   · unfold prefixObservation
-    simp only [observedDefaultOf_playerObserve]
+    simp only [observedDisqualification_playerObserve]
     congr 2
     apply List.map_congr_left
     intro prior _
@@ -128,7 +128,7 @@ theorem prefixObservation_playerObserve_complete_of_hidden (who : Player)
 private theorem policy_congr {who : Player} (policy : graph.BehavioralPolicy who)
     (event : graph.EventId) (actor : graph.actor? event = some who)
     {left right : graph.PlayerObservation who} (same : left = right)
-    (leftActive : who ∉ left.defaulted) (rightActive : who ∉ right.defaulted) :
+    (leftActive : who ∉ left.disqualified) (rightActive : who ∉ right.disqualified) :
     policy event actor left leftActive = policy event actor right rightActive := by
   subst same
   rfl
@@ -139,15 +139,15 @@ theorem prefixProfile_actionDistribution_runKey_congr (profile : graph.Behaviora
     actionDistribution (graph.prefixProfile profile) left event =
       actionDistribution (graph.prefixProfile profile) right event := by
   have records : completionOf left = completionOf right := congrArg (fun key => key.2.2) same
-  have defaulted := defaulted_eq_of_completionOf_eq records
+  have disqualified := disqualified_eq_of_completionOf_eq records
   cases ownerEq : (graph.nodes event).actor with
   | none => rw [actionDistribution_of_ownerless _ _ ownerEq, actionDistribution_of_ownerless _ _
     ownerEq]
   | some owner =>
       rw [actionDistribution_of_actor _ _ ownerEq, actionDistribution_of_actor _ _ ownerEq]
-      by_cases inactive : owner ∈ left.defaulted
-      · rw [dite_eq_left inactive, dite_eq_left (defaulted ▸ inactive)]
-      · rw [dite_eq_right inactive, dite_eq_right (defaulted ▸ inactive)]
+      by_cases inactive : owner ∈ left.disqualified
+      · rw [dite_eq_left inactive, dite_eq_left (disqualified ▸ inactive)]
+      · rw [dite_eq_right inactive, dite_eq_right (disqualified ▸ inactive)]
         change profile owner event ownerEq _ _ = profile owner event ownerEq _ _
         have observation := prefixObservation_playerObserve_congr owner event
           (congrArg Prod.snd same)
@@ -171,9 +171,9 @@ theorem RevealRelaxedOrdered.readyIndependent_prefixProfile
     have notOwned : graph.actor? other ≠ some owner := by
       rw [otherActor]
       simpa using Ne.symm distinct
-    have member := mem_defaulted_complete_of_actor_ne config other otherReady action value
+    have member := mem_disqualified_complete_of_actor_ne config other otherReady action value
       owner notOwned
-    by_cases inactive : owner ∈ config.defaulted
+    by_cases inactive : owner ∈ config.disqualified
     · rw [dite_eq_left (member.mpr inactive), dite_eq_left inactive]
     · rw [dite_eq_right (fun active => inactive (member.mp active)), dite_eq_right inactive]
       change profile owner event actor _ _ = profile owner event actor _ _

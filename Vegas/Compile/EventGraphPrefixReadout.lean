@@ -7,7 +7,7 @@ public import Vegas.Compile.EventGraphReadout
 public import Vegas.Compile.EventGraphParameterReadout
 public import Vegas.Compile.EventGraphPolicy
 public import Vegas.Source.SetupProtocolEvaluation
-public import Vegas.Source.DefaultControl
+public import Vegas.Source.Disqualification
 public import Vegas.Source.ProtocolBehavioralPolicy
 
 @[expose] public section
@@ -37,32 +37,32 @@ def decodeSourcePrefix? {Field : Type} [DecidableEq Field]
     (program : SourceProgram Player L Γ openNames) → ContextRefs layout Γ →
     Registry Γ → Revelations Γ →
     (∀ event, EventGraph.FieldRef layout (outputLayout program event)) →
-    Nat → EventGraph.Store layout → History Player L → DefaultHistory Player →
+    Nat → EventGraph.Store layout → History Player L → Disqualifications Player →
       Option (ProtocolState program)
-  | _, _, program, refs, registry, revelations, _, 0, store, history, defaults =>
+  | _, _, program, refs, registry, revelations, _, 0, store, history, disqualifications =>
       (decodeState? refs store).map fun state =>
-        ProtocolState.entry program ⟨state, registry, revelations, history, defaults⟩
+        ProtocolState.entry program ⟨state, registry, revelations, history, disqualifications⟩
   | _, _, .ret _, _, _, _, _, _ + 1, _, _, _ => none
   | _, _, .sample (payload := payload) _ _ _ next,
-      refs, registry, revelations, outputs, count + 1, store, history, defaults =>
+      refs, registry, revelations, outputs, count + 1, store, history, disqualifications =>
       let headRef : EventGraph.FieldRef layout (.publicData payload) := by
         simpa [outputLayout, eventCount] using outputs ⟨0, by simp [eventCount]⟩
       (decodeSourcePrefix? next (refs.cons headRef) registry.weaken revelations.weaken
-        (fun tail => outputs tail.succ) count store history defaults).map Sum.inr
+        (fun tail => outputs tail.succ) count store history disqualifications).map Sum.inr
   | _, _, .commit (payload := payload) name owner _ guard next,
-      refs, registry, revelations, outputs, count + 1, store, history, defaults =>
+      refs, registry, revelations, outputs, count + 1, store, history, disqualifications =>
       let headRef : EventGraph.FieldRef layout (.binding owner payload) := by
         simpa [outputLayout, eventCount] using outputs ⟨0, by simp [eventCount]⟩
       let nextRegistry := guard.obligations ++ registry.weaken
       (decodeSourcePrefix? next (refs.cons headRef) nextRegistry revelations.weaken
-        (fun tail => outputs tail.succ) count store history defaults).map Sum.inr
+        (fun tail => outputs tail.succ) count store history disqualifications).map Sum.inr
   | _, _, .reveal (payload := payload) _ _ _ _ selected _ next,
-      refs, registry, revelations, outputs, count + 1, store, history, defaults =>
+      refs, registry, revelations, outputs, count + 1, store, history, disqualifications =>
       let headRef : EventGraph.FieldRef layout (.publication payload) := by
         simpa [outputLayout, eventCount] using outputs ⟨0, by simp [eventCount]⟩
       (decodeSourcePrefix? next (refs.cons headRef) registry.weaken
         (revelations.reveal selected) (fun tail => outputs tail.succ)
-        count store history defaults).map
+        count store history disqualifications).map
           Sum.inr
 
 /-- Read the view of `who` at the source position after `count` events from a
@@ -74,30 +74,30 @@ def decodeViewPrefix? {Field : Type} [DecidableEq Field]
     {Γ : SourceCtx Player L} → {openNames : Finset VarId} →
     (program : SourceProgram Player L Γ openNames) → ContextRefs layout Γ →
     (∀ event, EventGraph.FieldRef layout (outputLayout program event)) →
-    Nat → EventGraph.Store layout → List (OwnAction Player L) → DefaultHistory Player →
+    Nat → EventGraph.Store layout → List (OwnAction Player L) → Disqualifications Player →
       Option (ProtocolView who program)
-  | _, _, program, refs, _, 0, store, own, defaults =>
+  | _, _, program, refs, _, 0, store, own, disqualifications =>
       (decodeObservation? who refs store).map fun observation =>
-        ProtocolView.entry who program ⟨observation, defaults, own⟩
+        ProtocolView.entry who program ⟨observation, disqualifications, own⟩
   | _, _, .ret _, _, _, _ + 1, _, _, _ => none
   | _, _, .sample (payload := payload) _ _ _ next, refs, outputs, count + 1, store, own,
-      defaults =>
+      disqualifications =>
       let headRef : EventGraph.FieldRef layout (.publicData payload) := by
         simpa [outputLayout, eventCount] using outputs ⟨0, by simp [eventCount]⟩
       (decodeViewPrefix? who next (refs.cons headRef) (fun tail => outputs tail.succ) count store
-        own defaults).map Sum.inr
+        own disqualifications).map Sum.inr
   | _, _, .commit (payload := payload) _ owner _ _ next, refs, outputs, count + 1, store, own,
-      defaults =>
+      disqualifications =>
       let headRef : EventGraph.FieldRef layout (.binding owner payload) := by
         simpa [outputLayout, eventCount] using outputs ⟨0, by simp [eventCount]⟩
       (decodeViewPrefix? who next (refs.cons headRef) (fun tail => outputs tail.succ) count store
-        own defaults).map Sum.inr
+        own disqualifications).map Sum.inr
   | _, _, .reveal (payload := payload) _ _ _ _ _ _ next, refs, outputs, count + 1, store, own,
-      defaults =>
+      disqualifications =>
       let headRef : EventGraph.FieldRef layout (.publication payload) := by
         simpa [outputLayout, eventCount] using outputs ⟨0, by simp [eventCount]⟩
       (decodeViewPrefix? who next (refs.cons headRef) (fun tail => outputs tail.succ) count store
-        own defaults).map Sum.inr
+        own disqualifications).map Sum.inr
 
 /-- **The view decoder reads the decoded point's view.** Wherever the source
 prefix decoder succeeds, the view decoder, given `who`'s part of the history,
@@ -109,13 +109,15 @@ theorem decodeViewPrefix?_eq_observe {Field : Type} [DecidableEq Field]
       (registry : Registry Γ) (revelations : Revelations Γ)
       (outputs : ∀ event, EventGraph.FieldRef layout (outputLayout program event))
       (store : EventGraph.Store layout) (history : History Player L)
-      (defaults : DefaultHistory Player)
+      (disqualifications : Disqualifications Player)
       (point : ProtocolState program),
-      decodeSourcePrefix? program refs registry revelations outputs count store history defaults =
+      decodeSourcePrefix? program refs registry revelations outputs count store history
+        disqualifications =
           some point →
-        decodeViewPrefix? who program refs outputs count store (history who) defaults =
+        decodeViewPrefix? who program refs outputs count store (history who) disqualifications =
           some (ProtocolState.observe who program point)
-  | 0, _, _, program, refs, registry, revelations, outputs, store, history, defaults, point,
+  | 0, _, _, program, refs, registry, revelations, outputs, store, history, disqualifications,
+    point,
       decoded => by
       simp only [decodeSourcePrefix?] at decoded
       obtain ⟨state, read, rfl⟩ := Option.map_eq_some_iff.mp decoded
@@ -126,25 +128,25 @@ theorem decodeViewPrefix?_eq_observe {Field : Type} [DecidableEq Field]
   | _ + 1, _, _, .ret _, _, _, _, _, _, _, _, _, decoded => by
       simp only [decodeSourcePrefix?, reduceCtorEq] at decoded
   | count + 1, _, _, .sample _ _ _ next, refs, registry, revelations, outputs, store, history,
-      defaults, point, decoded => by
+      disqualifications, point, decoded => by
       simp only [decodeSourcePrefix?] at decoded
       obtain ⟨rest, read, rfl⟩ := Option.map_eq_some_iff.mp decoded
       simp only [decodeViewPrefix?, decodeViewPrefix?_eq_observe who count next _ _ _ _ store
-        history defaults rest read, Option.map_some]
+        history disqualifications rest read, Option.map_some]
       rfl
   | count + 1, _, _, .commit _ _ _ _ next, refs, registry, revelations, outputs, store, history,
-      defaults, point, decoded => by
+      disqualifications, point, decoded => by
       simp only [decodeSourcePrefix?] at decoded
       obtain ⟨rest, read, rfl⟩ := Option.map_eq_some_iff.mp decoded
       simp only [decodeViewPrefix?, decodeViewPrefix?_eq_observe who count next _ _ _ _ store
-        history defaults rest read, Option.map_some]
+        history disqualifications rest read, Option.map_some]
       rfl
   | count + 1, _, _, .reveal _ _ _ _ _ _ next, refs, registry, revelations, outputs, store,
-      history, defaults, point, decoded => by
+      history, disqualifications, point, decoded => by
       simp only [decodeSourcePrefix?] at decoded
       obtain ⟨rest, read, rfl⟩ := Option.map_eq_some_iff.mp decoded
       simp only [decodeViewPrefix?, decodeViewPrefix?_eq_observe who count next _ _ _ _ store
-        history defaults rest read, Option.map_some]
+        history disqualifications rest read, Option.map_some]
       rfl
 
 /-- The view decoder reads only fields visible to `who`, so it gives the same
@@ -154,17 +156,18 @@ theorem decodeViewPrefix?_playerStore {graph : EventGraph Player L} (who : Playe
       (program : SourceProgram Player L Γ openNames) (refs : ContextRefs graph.layout Γ)
       (outputs : ∀ event, EventGraph.FieldRef graph.layout (outputLayout program event))
       (store : EventGraph.Store graph.layout) (own : List (OwnAction Player L))
-      (defaults : DefaultHistory Player),
-      decodeViewPrefix? who program refs outputs count (graph.playerStore who store) own defaults =
-        decodeViewPrefix? who program refs outputs count store own defaults
-  | 0, _, _, program, refs, outputs, store, own, defaults => by
+      (disqualifications : Disqualifications Player),
+      decodeViewPrefix? who program refs outputs count (graph.playerStore who store) own
+        disqualifications =
+        decodeViewPrefix? who program refs outputs count store own disqualifications
+  | 0, _, _, program, refs, outputs, store, own, disqualifications => by
       simp only [decodeViewPrefix?, decodeObservation?_playerStore]
   | _ + 1, _, _, .ret _, _, _, _, _, _ => rfl
-  | count + 1, _, _, .sample _ _ _ next, refs, outputs, store, own, defaults => by
+  | count + 1, _, _, .sample _ _ _ next, refs, outputs, store, own, disqualifications => by
       simp only [decodeViewPrefix?, decodeViewPrefix?_playerStore who count next]
-  | count + 1, _, _, .commit _ _ _ _ next, refs, outputs, store, own, defaults => by
+  | count + 1, _, _, .commit _ _ _ _ next, refs, outputs, store, own, disqualifications => by
       simp only [decodeViewPrefix?, decodeViewPrefix?_playerStore who count next]
-  | count + 1, _, _, .reveal _ _ _ _ _ _ next, refs, outputs, store, own, defaults => by
+  | count + 1, _, _, .reveal _ _ _ _ _ _ next, refs, outputs, store, own, disqualifications => by
       simp only [decodeViewPrefix?, decodeViewPrefix?_playerStore who count next]
 
 /-- The active policy table reproduces the source action law at the view
@@ -176,11 +179,12 @@ theorem compilePolicyTable_map_decodeEventAction
     ∀ (refs : ContextRefs layout Γ)
       (outputs : ∀ event, EventGraph.FieldRef layout (outputLayout program event))
       (policy : BehavioralPolicy who program) (event : Fin (eventCount program))
-      (store : EventGraph.Store layout) (defaults : DefaultHistory Player)
+      (store : EventGraph.Store layout) (disqualifications : Disqualifications Player)
       (history : List (OwnAction Player L)) (view : ProtocolView who program),
-      eventOwner? program event = some who → who ∉ defaults.defaulted →
-      decodeViewPrefix? who program refs outputs event.val store history defaults = some view →
-      (compilePolicyTable program refs outputs who policy event store defaults history).map
+      eventOwner? program event = some who → who ∉ disqualifications.disqualified →
+      decodeViewPrefix? who program refs outputs event.val store history disqualifications = some
+        view →
+      (compilePolicyTable program refs outputs who policy event store disqualifications history).map
           (decodeEventAction program event) = policy.protocolAction program view := by
   induction program with
   | ret payoff =>
@@ -189,64 +193,68 @@ theorem compilePolicyTable_map_decodeEventAction
   | sample name fresh law next ih =>
       intro refs outputs policy event
       refine Fin.cases ?_ (fun tail => ?_) event
-      · intro store defaults history view owned
+      · intro store disqualifications history view owned
         cases owned
-      · intro store defaults history view owned active decoded
+      · intro store disqualifications history view owned active decoded
         simp only [Fin.val_succ, decodeViewPrefix?, Option.map_eq_some_iff] at decoded
         obtain ⟨rest, read, rfl⟩ := decoded
         exact ih _ _ _ tail _ _ _ rest owned active read
   | commit name owner fresh guard next ih =>
       intro refs outputs policy event
       refine Fin.cases ?_ (fun tail => ?_) event
-      · intro store defaults history view owned active decoded
+      · intro store disqualifications history view owned active decoded
         have same : owner = who := Option.some.inj owned
         simp only [Fin.val_zero, decodeViewPrefix?, Option.map_eq_some_iff] at decoded
         obtain ⟨observation, read, rfl⟩ := decoded
-        have law := compilePolicyTable_commit_of_decode refs outputs policy same store defaults
+        have law := compilePolicyTable_commit_of_decode refs outputs policy same store
+            disqualifications
           active history observation read
         refine (congrArg (PMF.map (decodeEventAction _ _)) law).trans ?_
         simp only [BehavioralPolicy.protocolAction,
-          ProtocolView.entry, Sum.elim_inl, dite_eq_left same, DecisionView.defaulted,
+          ProtocolView.entry, Sum.elim_inl, dite_eq_left same, DecisionView.disqualified,
           dite_eq_left active]
         rfl
-      · intro store defaults history view owned active decoded
+      · intro store disqualifications history view owned active decoded
         simp only [Fin.val_succ, decodeViewPrefix?, Option.map_eq_some_iff] at decoded
         obtain ⟨rest, read, rfl⟩ := decoded
         exact ih _ _ _ tail _ _ _ rest owned active read
   | reveal published owner name fresh selected unresolved next ih =>
       intro refs outputs policy event
       refine Fin.cases ?_ (fun tail => ?_) event
-      · intro store defaults history view owned active decoded
+      · intro store disqualifications history view owned active decoded
         have same : owner = who := Option.some.inj owned
         simp only [Fin.val_zero, decodeViewPrefix?, Option.map_eq_some_iff] at decoded
         obtain ⟨observation, read, rfl⟩ := decoded
-        have law := compilePolicyTable_reveal_of_decode refs outputs policy same store defaults
+        have law := compilePolicyTable_reveal_of_decode refs outputs policy same store
+            disqualifications
           active history observation read
         refine (congrArg (PMF.map (decodeEventAction _ _)) law).trans ?_
         simp only [BehavioralPolicy.protocolAction,
-          ProtocolView.entry, Sum.elim_inl, dite_eq_left same, DecisionView.defaulted,
+          ProtocolView.entry, Sum.elim_inl, dite_eq_left same, DecisionView.disqualified,
           dite_eq_left active]
         rfl
-      · intro store defaults history view owned active decoded
+      · intro store disqualifications history view owned active decoded
         simp only [Fin.val_succ, decodeViewPrefix?, Option.map_eq_some_iff] at decoded
         obtain ⟨rest, read, rfl⟩ := decoded
         exact ih _ _ _ tail _ _ _ rest owned active read
 
-/-- The decoded actor is the instruction owner unless that owner has publicly defaulted. -/
+/-- The decoded actor is the instruction owner unless that owner is disqualified. -/
 theorem decodeSourcePrefix?_actor (who : Player) {Field : Type} [DecidableEq Field]
     {layout : Field → EventGraph.EventField Player L} : ∀ (count : Nat)
     {Γ : SourceCtx Player L} {O : Finset VarId} (program : SourceProgram Player L Γ O)
     (refs : ContextRefs layout Γ) (registry : Registry Γ) (revelations : Revelations Γ)
     (outputs : ∀ event, EventGraph.FieldRef layout (outputLayout program event))
     (store : EventGraph.Store layout) (history : History Player L)
-    (defaults : DefaultHistory Player) (state : ProtocolState program),
-    decodeSourcePrefix? program refs registry revelations outputs count store history defaults =
+    (disqualifications : Disqualifications Player) (state : ProtocolState program),
+    decodeSourcePrefix? program refs registry revelations outputs count store history
+      disqualifications =
       some state →
     (inside : count < eventCount program) →
       ProtocolView.actor who program (ProtocolState.observe who program state) =
         (eventOwner? program ⟨count, inside⟩).filter
-          (fun owner => decide (owner ∉ defaults.defaulted))
-  | 0, _, _, program, refs, registry, revelations, outputs, store, history, defaults, state,
+          (fun owner => decide (owner ∉ disqualifications.disqualified))
+  | 0, _, _, program, refs, registry, revelations, outputs, store, history, disqualifications,
+    state,
       decoded, inside => by
       cases program with
       | ret _ => simp [eventCount] at inside
@@ -255,29 +263,33 @@ theorem decodeSourcePrefix?_actor (who : Player) {Field : Type} [DecidableEq Fie
           rfl
       | commit name owner fresh guard next =>
           obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp decoded
-          by_cases inactive : owner ∈ defaults.defaulted <;>
+          by_cases inactive : owner ∈ disqualifications.disqualified <;>
             simp [ProtocolView.actor, ProtocolState.observe, ProtocolState.entry, eventOwner?,
-              Config.view, DecisionView.defaulted, Option.filter_some, inactive]
+              Config.view, DecisionView.disqualified, Option.filter_some, inactive]
       | reveal published owner name fresh source unresolved next =>
           obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp decoded
-          by_cases inactive : owner ∈ defaults.defaulted <;>
+          by_cases inactive : owner ∈ disqualifications.disqualified <;>
             simp [ProtocolView.actor, ProtocolState.observe, ProtocolState.entry, eventOwner?,
-              Config.view, DecisionView.defaulted, Option.filter_some, inactive]
-  | count + 1, _, _, program, refs, registry, revelations, outputs, store, history, defaults,
+              Config.view, DecisionView.disqualified, Option.filter_some, inactive]
+  | count + 1, _, _, program, refs, registry, revelations, outputs, store, history,
+    disqualifications,
       state, decoded, inside => by
       cases program with
       | ret _ => cases decoded
       | sample _ _ _ next =>
           obtain ⟨rest, restDecoded, rfl⟩ := Option.map_eq_some_iff.mp decoded
-          exact decodeSourcePrefix?_actor who count next _ _ _ _ store history defaults rest
+          exact decodeSourcePrefix?_actor who count next _ _ _ _ store history disqualifications
+            rest
             restDecoded (by simpa [eventCount] using inside)
       | commit _ _ _ _ next =>
           obtain ⟨rest, restDecoded, rfl⟩ := Option.map_eq_some_iff.mp decoded
-          exact decodeSourcePrefix?_actor who count next _ _ _ _ store history defaults rest
+          exact decodeSourcePrefix?_actor who count next _ _ _ _ store history disqualifications
+            rest
             restDecoded (by simpa [eventCount] using inside)
       | reveal _ _ _ _ _ _ next =>
           obtain ⟨rest, restDecoded, rfl⟩ := Option.map_eq_some_iff.mp decoded
-          exact decodeSourcePrefix?_actor who count next _ _ _ _ store history defaults rest
+          exact decodeSourcePrefix?_actor who count next _ _ _ _ store history disqualifications
+            rest
             restDecoded (by simpa [eventCount] using inside)
 
 /-- **A decoded action is available at its decoded point** under the forfeiture
@@ -288,8 +300,9 @@ theorem decodeSourcePrefix?_available (who : Player) {Field : Type} [DecidableEq
     (refs : ContextRefs layout Γ) (registry : Registry Γ) (revelations : Revelations Γ)
     (outputs : ∀ event, EventGraph.FieldRef layout (outputLayout program event))
     (store : EventGraph.Store layout) (history : History Player L)
-    (defaults : DefaultHistory Player) (state : ProtocolState program),
-    decodeSourcePrefix? program refs registry revelations outputs count store history defaults =
+    (disqualifications : Disqualifications Player) (state : ProtocolState program),
+    decodeSourcePrefix? program refs registry revelations outputs count store history
+      disqualifications =
       some state →
     (inside : count < eventCount program) →
     ∀ (graphAction : EventGraph.EventField.Action (outputLayout program ⟨count, inside⟩))
@@ -297,7 +310,7 @@ theorem decodeSourcePrefix?_available (who : Player) {Field : Type} [DecidableEq
       decodeEventAction program ⟨count, inside⟩ graphAction = some action →
       action ∈ ProtocolView.available who program (CommitmentInterface.forfeiture program)
         (ProtocolState.observe who program state)
-  | 0, _, _, program, refs, registry, revelations, outputs, store, history, defaults,
+  | 0, _, _, program, refs, registry, revelations, outputs, store, history, disqualifications,
       state, decoded, inside => by
       cases program with
       | ret _ => simp [eventCount] at inside
@@ -317,21 +330,25 @@ theorem decodeSourcePrefix?_available (who : Player) {Field : Type} [DecidableEq
           intro graphAction action decodedAction
           cases decodedAction
           exact ⟨graphAction, rfl⟩
-  | count + 1, _, _, program, refs, registry, revelations, outputs, store, history, defaults, state,
+  | count + 1, _, _, program, refs, registry, revelations, outputs, store, history,
+    disqualifications, state,
       decoded, inside => by
       cases program with
       | ret _ => cases decoded
       | sample _ _ _ next =>
           obtain ⟨rest, restDecoded, rfl⟩ := Option.map_eq_some_iff.mp decoded
-          exact decodeSourcePrefix?_available who count next _ _ _ _ store history defaults rest
+          exact decodeSourcePrefix?_available who count next _ _ _ _ store history disqualifications
+            rest
             restDecoded (by simpa [eventCount] using inside)
       | commit _ _ _ _ next =>
           obtain ⟨rest, restDecoded, rfl⟩ := Option.map_eq_some_iff.mp decoded
-          exact decodeSourcePrefix?_available who count next _ _ _ _ store history defaults rest
+          exact decodeSourcePrefix?_available who count next _ _ _ _ store history disqualifications
+            rest
             restDecoded (by simpa [eventCount] using inside)
       | reveal _ _ _ _ _ _ next =>
           obtain ⟨rest, restDecoded, rfl⟩ := Option.map_eq_some_iff.mp decoded
-          exact decodeSourcePrefix?_available who count next _ _ _ _ store history defaults rest
+          exact decodeSourcePrefix?_available who count next _ _ _ _ store history disqualifications
+            rest
             restDecoded (by simpa [eventCount] using inside)
 
 /-- Current typed agreement reconstructs the whole source configuration,
@@ -344,7 +361,8 @@ theorem decodeSourcePrefix?_zero_of_agrees
     (source : Config Player L Γ) (store : EventGraph.Store layout)
     (agrees : refs.Agrees source.state store) :
     decodeSourcePrefix? program refs source.registry source.revelations outputs 0
-      store source.history source.defaults = some (ProtocolState.entry program source) := by
+      store source.history source.disqualifications = some (ProtocolState.entry program source) :=
+        by
   rw [decodeSourcePrefix?, decodeState?_eq_some refs source.state store agrees]
   rfl
 
@@ -358,11 +376,12 @@ theorem decodeSourcePrefix?_sample
     (outputs : ∀ event, EventGraph.FieldRef layout
       (outputLayout (.sample name fresh law next) event))
     (count : Nat) (store : EventGraph.Store layout) (history : History Player L)
-    (defaults : DefaultHistory Player) :
+    (disqualifications : Disqualifications Player) :
     decodeSourcePrefix? (.sample name fresh law next) refs registry revelations outputs
-        (count + 1) store history defaults =
+        (count + 1) store history disqualifications =
       (decodeSourcePrefix? next (refs.cons (outputs ⟨0, by simp [eventCount]⟩)) registry.weaken
-        revelations.weaken (fun tail => outputs tail.succ) count store history defaults).map
+        revelations.weaken (fun tail => outputs tail.succ) count store history
+          disqualifications).map
         Sum.inr := rfl
 
 theorem decodeSourcePrefix?_commit
@@ -376,12 +395,13 @@ theorem decodeSourcePrefix?_commit
     (outputs : ∀ event, EventGraph.FieldRef layout
       (outputLayout (.commit name owner fresh guard next) event))
     (count : Nat) (store : EventGraph.Store layout) (history : History Player L)
-    (defaults : DefaultHistory Player) :
+    (disqualifications : Disqualifications Player) :
     decodeSourcePrefix? (.commit name owner fresh guard next) refs registry revelations outputs
-        (count + 1) store history defaults =
+        (count + 1) store history disqualifications =
       (decodeSourcePrefix? next (refs.cons (outputs ⟨0, by simp [eventCount]⟩))
         (guard.obligations ++ registry.weaken)
-        revelations.weaken (fun tail => outputs tail.succ) count store history defaults).map
+        revelations.weaken (fun tail => outputs tail.succ) count store history
+          disqualifications).map
         Sum.inr := rfl
 
 theorem decodeSourcePrefix?_reveal
@@ -396,12 +416,12 @@ theorem decodeSourcePrefix?_reveal
     (outputs : ∀ event, EventGraph.FieldRef layout
       (outputLayout (.reveal published owner name fresh selected unresolved next) event))
     (count : Nat) (store : EventGraph.Store layout) (history : History Player L)
-    (defaults : DefaultHistory Player) :
+    (disqualifications : Disqualifications Player) :
     decodeSourcePrefix? (.reveal published owner name fresh selected unresolved next)
-        refs registry revelations outputs (count + 1) store history defaults =
+        refs registry revelations outputs (count + 1) store history disqualifications =
       (decodeSourcePrefix? next (refs.cons (outputs ⟨0, by simp [eventCount]⟩)) registry.weaken
         (revelations.reveal selected) (fun tail => outputs tail.succ)
-        count store history defaults).map
+        count store history disqualifications).map
           Sum.inr := rfl
 
 /-- Decoding the full instruction count of a program yields a terminal
@@ -413,10 +433,10 @@ theorem decodeSourcePrefix?_terminal
     (registry : Registry Γ) (revelations : Revelations Γ)
     (outputs : ∀ event, EventGraph.FieldRef layout (outputLayout program event))
     (store : EventGraph.Store layout) (history : History Player L)
-    (defaults : DefaultHistory Player)
+    (disqualifications : Disqualifications Player)
     (state : ProtocolState program)
     (decoded : decodeSourcePrefix? program refs registry revelations outputs (eventCount program)
-      store history defaults = some state) : ProtocolState.terminal program state := by
+      store history disqualifications = some state) : ProtocolState.terminal program state := by
   induction program with
   | ret _ => trivial
   | sample name fresh distribution next ih =>
@@ -432,34 +452,35 @@ theorem decodeSourcePrefix?_terminal
       obtain ⟨nextState, read, rfl⟩ := Option.map_eq_some_iff.mp decoded
       exact ih _ _ _ _ nextState read
 
-/-- The prefix reader retains the full public default history. -/
-theorem decodeSourcePrefix?_defaults {Field : Type} [DecidableEq Field]
+/-- The prefix reader retains the full record of disqualifications. -/
+theorem decodeSourcePrefix?_disqualifications {Field : Type} [DecidableEq Field]
     {layout : Field → EventGraph.EventField Player L} :
     (count : Nat) → {Γ : SourceCtx Player L} → {names : Finset VarId} →
     (program : SourceProgram Player L Γ names) → (refs : ContextRefs layout Γ) →
     (registry : Registry Γ) → (revelations : Revelations Γ) →
     (outputs : ∀ event, EventGraph.FieldRef layout (outputLayout program event)) →
     (store : EventGraph.Store layout) → (history : History Player L) →
-    (defaults : DefaultHistory Player) → (point : ProtocolState program) →
-    decodeSourcePrefix? program refs registry revelations outputs count store history defaults =
-      some point → ProtocolState.defaults program point = defaults
+    (disqualifications : Disqualifications Player) → (point : ProtocolState program) →
+    decodeSourcePrefix? program refs registry revelations outputs count store history
+      disqualifications =
+      some point → ProtocolState.disqualifications program point = disqualifications
   | 0, _, _, program, _, _, _, _, _, _, _, _, decoded => by
       simp only [decodeSourcePrefix?] at decoded
       obtain ⟨state, _, rfl⟩ := Option.map_eq_some_iff.mp decoded
-      exact ProtocolState.defaults_entry program _
+      exact ProtocolState.disqualifications_entry program _
   | count + 1, _, _, .ret _, _, _, _, _, _, _, _, _, decoded => by cases decoded
   | count + 1, _, _, .sample _ _ _ next, _, _, _, _, _, _, _, _, decoded => by
       rw [decodeSourcePrefix?_sample] at decoded
       obtain ⟨point, read, rfl⟩ := Option.map_eq_some_iff.mp decoded
-      exact decodeSourcePrefix?_defaults count next _ _ _ _ _ _ _ point read
+      exact decodeSourcePrefix?_disqualifications count next _ _ _ _ _ _ _ point read
   | count + 1, _, _, .commit _ _ _ _ next, _, _, _, _, _, _, _, _, decoded => by
       rw [decodeSourcePrefix?_commit] at decoded
       obtain ⟨point, read, rfl⟩ := Option.map_eq_some_iff.mp decoded
-      exact decodeSourcePrefix?_defaults count next _ _ _ _ _ _ _ point read
+      exact decodeSourcePrefix?_disqualifications count next _ _ _ _ _ _ _ point read
   | count + 1, _, _, .reveal _ _ _ _ _ _ next, _, _, _, _, _, _, _, _, decoded => by
       rw [decodeSourcePrefix?_reveal] at decoded
       obtain ⟨point, read, rfl⟩ := Option.map_eq_some_iff.mp decoded
-      exact decodeSourcePrefix?_defaults count next _ _ _ _ _ _ _ point read
+      exact decodeSourcePrefix?_disqualifications count next _ _ _ _ _ _ _ point read
 
 /-- The deterministic readout of a compiled graph configuration for any
 dependency choice into the original initialized source protocol. Each owner's
@@ -472,9 +493,9 @@ def serviceSourcePrefix? (setup : Setup (Player := Player) (L := L))
   decodeSourcePrefix? setup.program
     (ContextRefs.initial setup.context (outputLayout setup.program)) []
     (Revelations.initial setup.context) (outputRef setup.program) rank config.store
-    (decodeHistory setup.program (config.history)) config.defaults
+    (decodeHistory setup.program (config.history)) config.disqualifications
 
-/-- The readout on the default sequential graph. -/
+/-- The readout on the graph in program order. -/
 abbrev sourceServicePrefix? (setup : Setup (Player := Player) (L := L)) :
     Nat → setup.informationGraph.Config → setup.ProtocolState :=
   serviceSourcePrefix? setup setup.informationDependencies
@@ -501,9 +522,9 @@ theorem SourceCheckpoint.decode
     (outputs : ∀ event, EventGraph.FieldRef (setup.dataflowGraph.withDependencies deps).layout
         (outputLayout program event)) :
     decodeSourcePrefix? program refs source.registry source.revelations outputs 0 native.store
-      (decodeHistory setup.program (native.history)) native.defaults =
+      (decodeHistory setup.program (native.history)) native.disqualifications =
       some (ProtocolState.entry program source) := by
-  rw [checkpoint.history, checkpoint.defaults]
+  rw [checkpoint.history, checkpoint.disqualifications]
   exact decodeSourcePrefix?_zero_of_agrees program refs outputs source native.store
     checkpoint.agrees
 
@@ -516,12 +537,12 @@ theorem decodeSourcePrefix?_terminal_readout
     (registry : Registry Γ) (revelations : Revelations Γ)
     (outputs : ∀ event, EventGraph.FieldRef layout (outputLayout program event))
     (store : EventGraph.Store layout) (history : SourceProgram.History Player L)
-    (defaults : DefaultHistory Player) :
+    (disqualifications : Disqualifications Player) :
     (decodeSourcePrefix? program refs registry revelations outputs (eventCount program)
-      store history defaults).bind (ProtocolState.readout program) =
+      store history disqualifications).bind (ProtocolState.readout program) =
         (decodeState? (terminalRefsWith program refs outputs) store).map fun state =>
           ⟨state, finalRegistry program registry, finalRevelations program revelations,
-            history, defaults⟩ := by
+            history, disqualifications⟩ := by
   induction program with
   | ret payoffs =>
       simp only [eventCount, decodeSourcePrefix?, terminalRefsWith]
@@ -548,7 +569,7 @@ theorem serviceSourcePrefix?_terminal_readout
         (config.history) := by
   rw [serviceSourcePrefix?, Setup.protocolReadout]
   rw [decodeSourcePrefix?_terminal_readout]
-  simp only [decodeConfig?, EventGraph.Config.defaults, EventCompletion.defaults]
+  simp only [decodeConfig?, EventGraph.Config.disqualifications, EventCompletion.disqualifications]
   rfl
 
 /-- The sequential native prefix reader agrees with the full terminal compiler
@@ -591,15 +612,15 @@ theorem decodeSourcePrefix?_terminal_state
     (registry : Registry Γ) (revelations : Revelations Γ)
     (outputs : ∀ event, EventGraph.FieldRef layout (outputLayout program event))
     (store : EventGraph.Store layout) (history : SourceProgram.History Player L)
-    (defaults : DefaultHistory Player) :
+    (disqualifications : Disqualifications Player) :
     decodeSourcePrefix? program refs registry revelations outputs (eventCount program)
-      store history defaults =
+      store history disqualifications =
       ((decodeState? (terminalRefsWith program refs outputs) store).map fun state =>
         (⟨state, finalRegistry program registry, finalRevelations program revelations,
-          history, defaults⟩ : SourceProgram.Config Player L program.terminalCtx)).map
+          history, disqualifications⟩ : SourceProgram.Config Player L program.terminalCtx)).map
           (ProtocolState.terminalState program) := by
   let decoded := decodeSourcePrefix? program refs registry revelations outputs (eventCount program)
-    store history defaults
+    store history disqualifications
   calc
     _ = decoded.bind (fun point => (ProtocolState.readout program point).map
         (ProtocolState.terminalState program)) := by
@@ -609,7 +630,7 @@ theorem decodeSourcePrefix?_terminal_state
       | some point =>
           exact (ProtocolState.terminalState_readout program point
             (decodeSourcePrefix?_terminal program refs registry revelations outputs store
-              history defaults point result)).symm
+              history disqualifications point result)).symm
     _ = (decoded.bind (ProtocolState.readout program)).map
         (ProtocolState.terminalState program) := by cases decoded <;> rfl
     _ = _ := by

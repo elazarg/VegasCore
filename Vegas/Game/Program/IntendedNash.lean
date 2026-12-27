@@ -9,20 +9,20 @@ public import GameTheoryExtensions.Analysis.Protocol.RetainedDeviation
 
 @[expose] public section
 
-/-! # Nash correspondence between intended play and play with defaults
+/-! # Nash correspondence between intended play and play with disqualifications
 
-Defaults are unprofitable when a player that has defaulted receives no more than
+Disqualifications are unprofitable when a player that is disqualified receives no more than
 it would in any completed intended play from the same initial state. Under this
 condition an intended profile and each of its source extensions have the same
 Nash error, for one utility on both sides. The condition concerns the declared
 payoffs only: failure payouts, exit transfers, a forfeit and a fixed exit utility
 are all ways to meet it. The source extension has the intended joint
-readout/payoff law, with no public default or failed reveal.
+readout/payoff law, with no disqualification or failed reveal.
 
 The retained-deviation theorem compares a source deviation with its law
 conditioned on intended actions. Every reached history outside the intended
 game carries the deviator's owed failure. Actual trace provenance makes that
-owner publicly default at every terminal continuation. The initial draw has the
+owner be disqualified at every terminal continuation. The initial draw has the
 same law under every profile, so subtracting a value fixed by the draw changes no
 gain from deviating, and payoffs are compared for each initial state separately.
 -/
@@ -98,9 +98,9 @@ theorem owesFailure_of_extra (admission : CommitmentInterface setup.program)
     (setup.intendedState_trace wellFormed original.trace)
     _ _ spelled missing target realized
 
-/-- A player that has defaulted, and so failed a reveal, receives at most its payoff in
+/-- A player that is disqualified, and so failed a reveal, receives at most its payoff in
 every completed intended play from the same initial state. -/
-def DefaultsUnprofitable (admission : CommitmentInterface setup.program) {Parameter : Type}
+def DisqualificationUnprofitable (admission : CommitmentInterface setup.program) {Parameter : Type}
     (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ) : Prop :=
   ∀ (failing : (setup.executionProtocol admission).History)
@@ -108,7 +108,7 @@ def DefaultsUnprofitable (admission : CommitmentInterface setup.program) {Parame
     setup.protocolReadout failing.state = some failed →
     setup.protocolReadout completing.state = some completed →
     initialState setup.program failed.state = initialState setup.program completed.state →
-    ∀ who ∈ failed.defaulted,
+    ∀ who ∈ failed.disqualified,
       1 ≤ failedReveals setup.program who (publicOutcome setup.program failed) →
       utility (setup.parameterOutcome parameter failed) who ≤
         utility (setup.parameterOutcome parameter completed) who
@@ -187,7 +187,7 @@ theorem expect_intended_drawValue [Finite Player]
   rw [← law, expect_map] at drawn
   exact drawn
 
-/-- A Nash error of a source extension is one of the intended profile. Defaults may be
+/-- A Nash error of a source extension is one of the intended profile. Disqualifications may be
 profitable. -/
 theorem isεNash_of_intended_extension [Finite Player]
     (admission : CommitmentInterface setup.program)
@@ -216,16 +216,16 @@ theorem isεNash_of_intended_extension [Finite Player]
   exact (setup.intendedRestriction admission).isεNash_of_extension intended target agrees _ _ ε
     equilibrium
 
-/-- **Nash correspondence for unprofitable defaults.** In a well-formed setup whose
-defaults are unprofitable, an intended profile is an `ε`-Nash equilibrium exactly when
+/-- **Nash correspondence for unprofitable disqualifications.** In a well-formed setup whose
+disqualifications are unprofitable, an intended profile is an `ε`-Nash equilibrium exactly when
 its source extension is one, for the same utility and under any admission rule. -/
-theorem intended_isεNash_iff_of_defaultsUnprofitable [Finite Player]
+theorem intended_isεNash_iff_of_disqualificationUnprofitable [Finite Player]
     (admission : CommitmentInterface setup.program)
     (finite : setup.program.FiniteBindingTypes) [setup.FiniteInitialSupport]
     (wellFormed : setup.WellFormed) {Parameter : Type}
     (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
-    (unprofitable : setup.DefaultsUnprofitable admission parameter utility)
+    (unprofitable : setup.DisqualificationUnprofitable admission parameter utility)
     (intended : Profile setup.intendedModel.behavioralSignature)
     (target : Profile (setup.informationModel admission).behavioralSignature)
     (agrees : (setup.intendedRestriction admission).ExtendsProfile intended target) (ε : ℝ) :
@@ -250,7 +250,7 @@ theorem intended_isεNash_iff_of_defaultsUnprofitable [Finite Player]
     have separated : ∀ initial who, ∃ value : ℝ,
         (∀ (failing : (setup.executionProtocol admission).History) failed,
           setup.protocolReadout failing.state = some failed →
-          initialState setup.program failed.state = initial → who ∈ failed.defaulted →
+          initialState setup.program failed.state = initial → who ∈ failed.disqualified →
           1 ≤ failedReveals setup.program who (publicOutcome setup.program failed) →
           utility (setup.parameterOutcome parameter failed) who ≤ value) ∧
         ∀ (completing : setup.intendedProtocol.History) completed,
@@ -260,7 +260,7 @@ theorem intended_isεNash_iff_of_defaultsUnprofitable [Finite Player]
       intro initial who
       let lower := {payoff | ∃ (failing : (setup.executionProtocol admission).History) (failed : _),
         setup.protocolReadout failing.state = some failed ∧
-        initialState setup.program failed.state = initial ∧ who ∈ failed.defaulted ∧
+        initialState setup.program failed.state = initial ∧ who ∈ failed.disqualified ∧
         1 ≤ failedReveals setup.program who (publicOutcome setup.program failed) ∧
         setup.readoutUtility parameter utility failing.state who = payoff}
       let upper := {payoff | ∃ (completing : setup.intendedProtocol.History) (completed : _),
@@ -278,14 +278,14 @@ theorem intended_isεNash_iff_of_defaultsUnprofitable [Finite Player]
             rintro _ ⟨completing, _, _, _, rfl⟩
             exact ⟨completing, rfl⟩)
       obtain ⟨value, above, below⟩ := exists_separating finiteLower finiteUpper (by
-        rintro _ ⟨failing, failed, read, start, defaulted, count, rfl⟩ _
+        rintro _ ⟨failing, failed, read, start, disqualified, count, rfl⟩ _
           ⟨completing, completed, readCompleted, startCompleted, rfl⟩
         simp only [readoutUtility, read, readCompleted, Option.elim_some]
         exact unprofitable failing completing failed completed read readCompleted
-          (start.trans startCompleted.symm) who defaulted count)
-      refine ⟨value, fun failing failed read start defaulted count => ?_,
+          (start.trans startCompleted.symm) who disqualified count)
+      refine ⟨value, fun failing failed read start disqualified count => ?_,
         fun completing completed read start => ?_⟩
-      · have bound := above _ ⟨failing, failed, read, start, defaulted, count, rfl⟩
+      · have bound := above _ ⟨failing, failed, read, start, disqualified, count, rfl⟩
         simpa only [readoutUtility, read, Option.elim_some] using bound
       · have bound := below _ ⟨completing, completed, read, start, rfl⟩
         simpa only [readoutUtility, read, Option.elim_some] using bound
@@ -333,13 +333,14 @@ theorem intended_isεNash_iff_of_defaultsUnprofitable [Finite Player]
             ProtocolState.exists_readout_of_terminal setup.program state stopped
           have trace := indebted.trace
           rw [finalState] at trace
-          have defaulted := setup.defaulted_of_owesFailure_trace admission trace who owing read
+          have disqualified := setup.disqualified_of_owesFailure_trace admission trace who owing
+              read
           have failedRead : setup.protocolReadout indebted.state = some failed := by
             rw [finalState]
             exact read
           rw [← finalState]
           simp only [net, readoutUtility, drawValue, failedRead, Option.elim_some]
-          exact sub_nonpos.mpr (above _ who indebted failed failedRead rfl defaulted
+          exact sub_nonpos.mpr (above _ who indebted failed failedRead rfl disqualified
             (ProtocolState.failedReveals_pos_of_owesFailure who setup.program state owing read))
     refine (isεNash_iff_of_expect_sub
       (fun who => expect setup.initialDistribution (value · who))
@@ -373,7 +374,7 @@ theorem intended_extension_distribution [Finite Player]
     (instructionCount setup.program + 1), PMF.map_comp]
   rfl
 
-/-- No player defaults and no reveal fails when a source extension of intended play is
+/-- No player is disqualified and no reveal fails when a source extension of intended play is
 followed. -/
 theorem intended_extension_clean [Finite Player] (admission : CommitmentInterface setup.program)
     (wellFormed : setup.WellFormed)
@@ -383,7 +384,7 @@ theorem intended_extension_clean [Finite Player] (admission : CommitmentInterfac
     ∀ final ∈ ((setup.informationModel admission).runBehavioral
         target (instructionCount setup.program + 1)).support,
       ∀ terminal, setup.protocolReadout final.state = some terminal →
-        terminal.defaulted = ∅ ∧
+        terminal.disqualified = ∅ ∧
           ∀ who, failedReveals setup.program who (publicOutcome setup.program terminal) = 0 := by
   intro final reached terminal read
   rw [← (setup.intendedRestriction admission).initialized_law intended target agrees
@@ -391,7 +392,7 @@ theorem intended_extension_clean [Finite Player] (admission : CommitmentInterfac
   obtain ⟨intendedFinal, _, rfl⟩ := reached
   have known := setup.intendedState_trace wellFormed intendedFinal.trace
   exact ⟨Finset.eq_empty_iff_forall_notMem.mpr fun who =>
-      setup.not_defaulted_of_intendedState known who read,
+      setup.not_disqualified_of_intendedState known who read,
     fun who => setup.failedReveals_eq_zero_of_intendedState known who read⟩
 
 /-- The forfeit is zero on completed intended play. -/
@@ -422,8 +423,8 @@ theorem forfeitUtility_of_intended_readout (wellFormed : setup.WellFormed) {Para
   | some completed =>
       exact setup.forfeitUtility_of_intended wellFormed parameter utility forfeit final read who
 
-/-- A forfeit covering the spread of terminal payoffs makes defaults unprofitable. -/
-theorem defaultsUnprofitable_of_spread (admission : CommitmentInterface setup.program)
+/-- A forfeit covering the spread of terminal payoffs makes disqualifications unprofitable. -/
+theorem disqualificationUnprofitable_of_spread (admission : CommitmentInterface setup.program)
     (wellFormed : setup.WellFormed) {Parameter : Type}
     (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ) (forfeit : ℝ)
@@ -432,37 +433,38 @@ theorem defaultsUnprofitable_of_spread (admission : CommitmentInterface setup.pr
       setup.protocolReadout failing.state = some failed →
       setup.protocolReadout completing.state = some completed →
       initialState setup.program failed.state = initialState setup.program completed.state →
-      ∀ who ∈ failed.defaulted, utility (setup.parameterOutcome parameter failed) who -
+      ∀ who ∈ failed.disqualified, utility (setup.parameterOutcome parameter failed) who -
         utility (setup.parameterOutcome parameter completed) who ≤ forfeit)
     (nonnegative : Player → 0 ≤ forfeit) :
-    setup.DefaultsUnprofitable admission parameter
+    setup.DisqualificationUnprofitable admission parameter
       (forfeitUtility setup.program forfeit utility) := by
-  intro failing completing failed completed read readCompleted start who defaulted count
+  intro failing completing failed completed read readCompleted start who disqualified count
   rw [setup.forfeitUtility_of_intended wellFormed parameter utility forfeit completing
     readCompleted who]
-  have spread := range failing completing failed completed read readCompleted start who defaulted
+  have spread := range failing completing failed completed read readCompleted start who disqualified
   have one : (1 : ℝ) ≤ failedReveals setup.program who
       (setup.parameterOutcome parameter failed).2 := Nat.one_le_cast.mpr count
   have := nonnegative who
   simp only [forfeitUtility]
   nlinarith
 
-/-- A fixed exit utility no larger than any completed intended payoff makes defaults
+/-- A fixed exit utility no larger than any completed intended payoff makes disqualifications
 unprofitable. -/
-theorem defaultsUnprofitable_of_exit (admission : CommitmentInterface setup.program)
+theorem disqualificationUnprofitable_of_exit (admission : CommitmentInterface setup.program)
     (wellFormed : setup.WellFormed) {Parameter : Type}
     (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ) (exit : Player → ℝ)
     (below : ∀ (completing : setup.intendedProtocol.History) completed,
       setup.protocolReadout completing.state = some completed →
         ∀ who, exit who ≤ utility (setup.parameterOutcome parameter completed) who) :
-    setup.DefaultsUnprofitable admission parameter
-      (exclusionUtility setup.program exit utility) := by
-  intro _ completing failed completed _ readCompleted _ who defaulted _
-  rw [exclusionUtility_of_defaulted (outcome := setup.parameterOutcome parameter failed)
-      setup.program exit utility defaulted,
-    exclusionUtility_of_not_defaulted (outcome := setup.parameterOutcome parameter completed)
-      setup.program exit utility (setup.not_defaulted_of_intendedState
+    setup.DisqualificationUnprofitable admission parameter
+      (disqualificationUtility setup.program exit utility) := by
+  intro _ completing failed completed _ readCompleted _ who disqualified _
+  rw [disqualificationUtility_of_disqualified (outcome := setup.parameterOutcome parameter failed)
+      setup.program exit utility disqualified,
+    disqualificationUtility_of_not_disqualified
+      (outcome := setup.parameterOutcome parameter completed)
+      setup.program exit utility (setup.not_disqualified_of_intendedState
         (setup.intendedState_trace wellFormed completing.trace) who readCompleted)]
   exact below completing completed readCompleted who
 
@@ -512,7 +514,7 @@ theorem intended_forfeit_isεNash_preserved [Finite Player]
           fun who => (setup.protocolReadout final.state).elim 0
             (fun state => utility (setup.parameterOutcome parameter state) who))) := by
   have same := setup.forfeitUtility_of_intended_readout wellFormed parameter utility forfeit
-  have unprofitable : setup.DefaultsUnprofitable admission parameter
+  have unprofitable : setup.DisqualificationUnprofitable admission parameter
       (forfeitUtility setup.program forfeit utility) := by
     intro failing completing failed completed read readCompleted
     have stopped {state : setup.ProtocolState} {terminal}
@@ -520,7 +522,8 @@ theorem intended_forfeit_isεNash_preserved [Finite Player]
         (setup.executionProtocol admission).terminal state :=
       setup.terminal_of_protocolReadout admission read
     have nonnegative := range failing failing (stopped read) (stopped read)
-    refine setup.defaultsUnprofitable_of_spread admission wellFormed parameter utility forfeit
+    refine setup.disqualificationUnprofitable_of_spread admission wellFormed parameter utility
+      forfeit
       (fun first last final ending readFinal readEnding _ who _ => ?_)
       (fun who => ?_) failing completing failed completed read readCompleted
     · have spread := range first ((setup.intendedRestriction admission).history last)
@@ -529,7 +532,7 @@ theorem intended_forfeit_isεNash_preserved [Finite Player]
           ((setup.intendedRestriction admission).history last).state = some ending := readEnding
       simpa only [readFinal, readLast, Option.elim_some] using spread
     · simpa only [sub_self] using nonnegative who
-  have correspondence := setup.intended_isεNash_iff_of_defaultsUnprofitable admission finite
+  have correspondence := setup.intended_isεNash_iff_of_disqualificationUnprofitable admission finite
     wellFormed parameter _ unprofitable intended target agrees ε
   have law := setup.intended_extension_distribution admission parameter
     (forfeitUtility setup.program forfeit utility) intended target agrees
@@ -543,7 +546,7 @@ theorem intended_forfeit_isεNash_preserved [Finite Player]
 /-- Every source profile extending an intended ε-Nash equilibrium is an ε-Nash
 source profile with fixed exit utility, under any binding admission interface.
 The exit payoff is compared only with intended terminal readouts; equilibrium
-paths preserve the joint typed-readout/payoff law and have no public defaults
+paths preserve the joint typed-readout/payoff law and have no disqualifications
 or failed reveals. -/
 theorem intended_isεNash_preserved [Finite Player]
     (admission : CommitmentInterface setup.program)
@@ -551,10 +554,10 @@ theorem intended_isεNash_preserved [Finite Player]
     (wellFormed : setup.WellFormed) {Parameter : Type}
     (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
-    (excludedPayoff : Player → ℝ)
+    (disqualifiedPayoff : Player → ℝ)
     (below : ∀ (final : setup.intendedProtocol.History) terminal,
       setup.protocolReadout final.state = some terminal →
-        ∀ who, excludedPayoff who ≤ utility (setup.parameterOutcome parameter terminal) who)
+        ∀ who, disqualifiedPayoff who ≤ utility (setup.parameterOutcome parameter terminal) who)
     (intended : Profile setup.intendedModel.behavioralSignature)
     (target : Profile
       (setup.informationModel admission).behavioralSignature)
@@ -567,40 +570,41 @@ theorem intended_isεNash_preserved [Finite Player]
         admission).toBehavioralGameForm
           (instructionCount setup.program + 1))
       (fun final who => (setup.protocolReadout final.state).elim 0
-        (fun state => exclusionUtility setup.program excludedPayoff utility
+        (fun state => disqualificationUtility setup.program disqualifiedPayoff utility
           (setup.parameterOutcome parameter state) who)) ε target ∧
     (∀ final ∈ ((setup.informationModel admission).runBehavioral
         target (instructionCount setup.program + 1)).support,
       ∀ terminal, setup.protocolReadout final.state = some terminal →
-        terminal.defaulted = ∅ ∧
+        terminal.disqualified = ∅ ∧
           ∀ who, failedReveals setup.program who (publicOutcome setup.program terminal) = 0) ∧
     ((setup.informationModel admission).runBehavioral
         target (instructionCount setup.program + 1)).map
         (fun final => (setup.protocolReadout final.state,
           fun who => (setup.protocolReadout final.state).elim 0
-            (fun state => exclusionUtility setup.program excludedPayoff utility
+            (fun state => disqualificationUtility setup.program disqualifiedPayoff utility
               (setup.parameterOutcome parameter state) who))) =
       (setup.intendedModel.runBehavioral intended (instructionCount setup.program + 1)).map
         (fun final => (setup.protocolReadout final.state,
           fun who => (setup.protocolReadout final.state).elim 0
             (fun state => utility (setup.parameterOutcome parameter state) who))) := by
   have same : (fun (final : setup.intendedProtocol.History) (who : Player) =>
-      (setup.protocolReadout final.state).elim 0 (fun state => exclusionUtility setup.program
-        excludedPayoff utility (setup.parameterOutcome parameter state) who)) =
+      (setup.protocolReadout final.state).elim 0 (fun state => disqualificationUtility setup.program
+        disqualifiedPayoff utility (setup.parameterOutcome parameter state) who)) =
       fun final who => (setup.protocolReadout final.state).elim 0
         (fun state => utility (setup.parameterOutcome parameter state) who) := by
     funext final who
     cases read : setup.protocolReadout final.state with
     | none => rfl
     | some completed =>
-        exact exclusionUtility_of_not_defaulted setup.program excludedPayoff utility
-          (setup.not_defaulted_of_intendedState
+        exact disqualificationUtility_of_not_disqualified setup.program disqualifiedPayoff utility
+          (setup.not_disqualified_of_intendedState
             (setup.intendedState_trace wellFormed final.trace) who read)
-  have correspondence := setup.intended_isεNash_iff_of_defaultsUnprofitable admission finite
-    wellFormed parameter _ (setup.defaultsUnprofitable_of_exit admission wellFormed parameter
-      utility excludedPayoff below) intended target agrees ε
+  have correspondence := setup.intended_isεNash_iff_of_disqualificationUnprofitable admission finite
+    wellFormed parameter _ (setup.disqualificationUnprofitable_of_exit admission wellFormed
+      parameter
+      utility disqualifiedPayoff below) intended target agrees ε
   have law := setup.intended_extension_distribution admission parameter
-    (exclusionUtility setup.program excludedPayoff utility) intended target agrees
+    (disqualificationUtility setup.program disqualifiedPayoff utility) intended target agrees
   refine ⟨correspondence.mp (same ▸ equilibrium),
     setup.intended_extension_clean admission wellFormed intended target agrees, law.trans ?_⟩
   exact congrArg (fun payoff : setup.intendedProtocol.History → Player → ℝ =>

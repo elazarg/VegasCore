@@ -11,7 +11,7 @@ public import GameTheoryExtensions.Analysis.QuasilinearSettlement
 /-! # Strategic utility from executable source payments
 
 A program evaluates its terminal payment instructions on the public outcome.
-A setup replaces a defaulted player's instruction sum by its declared exit
+A setup replaces a disqualified player's instruction sum by its declared exit
 transfer. Private valuation is separate from both payment rules.
 -/
 
@@ -50,13 +50,13 @@ def paymentSumUtility (program : SourceProgram Player L Γ O)
     program.paymentSumUtility valuation outcome who =
       valuation outcome who + program.publicTransfers outcome who := rfl
 
-/-- Actual receipts use the declared exit transfer after public default. -/
+/-- Actual receipts use the declared exit transfer after disqualification. -/
 def Setup.transfers (setup : Setup (Player := Player) (L := L))
     (outcome : PublicOutcome setup.program) (who : Player) : ℝ :=
-  if who ∈ outcome.defaults.defaulted then (setup.exitTransfers who : ℝ)
+  if who ∈ outcome.disqualifications.disqualified then (setup.exitTransfers who : ℝ)
   else setup.program.publicTransfers outcome who
 
-/-- Valuation plus the setup's default-aware executable receipts. -/
+/-- Valuation plus the setup's executable receipts, which take disqualification into account. -/
 def Setup.parameterPaymentUtility {Parameter : Type}
     (setup : Setup (Player := Player) (L := L))
     (valuation : Parameter × PublicOutcome setup.program → Player → ℝ)

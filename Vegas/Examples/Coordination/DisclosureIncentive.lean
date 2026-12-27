@@ -19,7 +19,7 @@ local notation "rt" => OddsEvensService.timeouts
 local notation "wire" => OddsEvensService.scheduler
 local notation "raw" => OddsEvens.bounds.rawMenu rt leaks
 local notation "model" => ReactiveApplication.ResponseMenu.information (raw) initial horizon wire
-local notation "base" => exclusionBase setup rt (fun _ => ()) utility (fun _ => 0) leaks
+local notation "base" => disqualificationBase setup rt (fun _ => ()) utility (fun _ => 0) leaks
 local notation "audit" => (countAudit rt) leaks OddsEvensRaw.evidenceService.sample
 
 /-- The mixed venue clients form an unaudited Nash equilibrium against every physical
@@ -36,17 +36,17 @@ theorem compiled_unaudited_nash :
 
 theorem native_payment_mem (s : app.ProtocolState) (who : Bool) : base s who ∈ Set.Icc 0 20 := by
   have read := OddsEvensRaw.physicalService.zeroExit_eq_readout (fun _ => ()) utility s who
-  change base s who = (sourceReadout setup rt leaks s).elim 0
-    (fun t => exclusionTerminalUtility setup (fun _ => ()) utility (fun _ => 0) t who) at read
+  change base s who = (sourceReadout setup rt leaks s).elim 0 (fun t =>
+    disqualificationTerminalUtility setup (fun _ => ()) utility (fun _ => 0) t who) at read
   rw [read]
   cases sourceReadout setup rt leaks s with
   | none => norm_num
   | some t =>
-    by_cases stopped : who ∈ t.defaulted
-    · rw [Option.elim_some, exclusionTerminalUtility_of_defaulted setup (fun _ => ())
+    by_cases stopped : who ∈ t.disqualified
+    · rw [Option.elim_some, disqualificationTerminalUtility_of_disqualified setup (fun _ => ())
         utility (fun _ => 0) stopped]
       exact ⟨le_rfl, by norm_num⟩
-    · rw [Option.elim_some, exclusionTerminalUtility_of_not_defaulted setup (fun _ => ())
+    · rw [Option.elim_some, disqualificationTerminalUtility_of_not_disqualified setup (fun _ => ())
         utility (fun _ => 0) stopped]
       exact bounds_utility _ who
 
@@ -113,7 +113,8 @@ theorem preserving_sender_payoff_le (deposit : Player → ℝ) (funded : 0 ≤ d
       TerminalAudit.utility (base) app.stateTraffic (audit) deposit h.state even) ≤ 7 / 2 := by
   let : Finite ((raw).protocol initial horizon wire).History := (raw).finite_history ..
   have gross := expected_base_eq_of_source_law (parameter := fun _ => ())
-    (utility := utility) (excludedPayoff := fun _ => 0) wellFormed assessment profile preserves even
+    (utility := utility) (disqualifiedPayoff := fun _ => 0) wellFormed assessment profile preserves
+      even
   refine (expect_mono (fun h _ => ?_) (payoffIntegrable_of_finite ..)
     (payoffIntegrable_of_finite ..)).trans_eq (gross.trans (intended_expected_payoff even))
   exact sub_le_self _ (mul_nonneg (TerminalAudit.charge_mem_Icc ..).1 funded)

@@ -10,7 +10,7 @@ public import GameTheory.Math.Probability.ConditionalObservation
 
 /-! # Recovering earlier source observations
 
-Each instruction extends the immutable environment and public default record.
+Each instruction extends the immutable environment and the record of disqualifications.
 The prior public record determines whether an owned step recorded a real choice.
 Dropping those extensions recovers the previous view at every supported history,
 including automatic completion and histories of probability zero under a policy.
@@ -30,8 +30,8 @@ def DecisionView.back {who : Player} {Γ : SourceCtx Player L} {x : VarId}
     {c : CellTy Player L} (ownStep : Bool) (view : DecisionView who ((x, c) :: Γ)) :
     DecisionView who Γ :=
   ⟨⟨fun _ cell member => view.observation.cells _ cell (.there member)⟩,
-    view.defaults.back,
-    if ownStep && decide (who ∉ view.defaults.back.defaulted) then
+    view.disqualifications.back,
+    if ownStep && decide (who ∉ view.disqualifications.back.disqualified) then
       view.history.dropLast else view.history⟩
 
 omit [IExpr.ResultTypes L] in
@@ -49,13 +49,14 @@ omit [IExpr.ResultTypes L] in
 without a freshness or reachability premise on the incoming record. -/
 @[simp] theorem back_sourceObserve {who : Player} {Γ : SourceCtx Player L} {x : VarId}
     {c : CellTy Player L} (value : CellVal L c) (state : State L Γ)
-    (defaults : DefaultHistory Player) (history : List (OwnAction Player L))
+    (disqualifications : Disqualifications Player) (history : List (OwnAction Player L))
     (ownStep : Bool) (event : Option Player) (action : OwnAction Player L) :
     DecisionView.back ownStep
-      ⟨sourceObserve who (Env.cons (x := x) value state), defaults.record event,
-        if ownStep && decide (who ∉ defaults.defaulted) then history ++ [action] else history⟩ =
-      ⟨sourceObserve who state, defaults, history⟩ := by
-  by_cases active : who ∉ defaults.defaulted <;> cases ownStep <;>
+      ⟨sourceObserve who (Env.cons (x := x) value state), disqualifications.record event,
+        if ownStep && decide (who ∉ disqualifications.disqualified) then history ++ [action] else
+          history⟩ =
+      ⟨sourceObserve who state, disqualifications, history⟩ := by
+  by_cases active : who ∉ disqualifications.disqualified <;> cases ownStep <;>
     simp [DecisionView.back, active]
 
 omit [IExpr.ResultTypes L] in
@@ -73,11 +74,11 @@ omit [IExpr.ResultTypes L] in
       config.view who := by
   by_cases own : owner = who
   · subst who
-    by_cases inactive : owner ∈ config.defaults.defaulted <;>
-      simp [Config.view, commitSuccessor, DecisionView.back, Config.defaulted, inactive]
-  · by_cases inactive : owner ∈ config.defaults.defaulted
-    · simp [Config.view, commitSuccessor, DecisionView.back, Config.defaulted, inactive, own]
-    · simp [Config.view, commitSuccessor, DecisionView.back, Config.defaulted, inactive, own,
+    by_cases inactive : owner ∈ config.disqualifications.disqualified <;>
+      simp [Config.view, commitSuccessor, DecisionView.back, Config.disqualified, inactive]
+  · by_cases inactive : owner ∈ config.disqualifications.disqualified
+    · simp [Config.view, commitSuccessor, DecisionView.back, Config.disqualified, inactive, own]
+    · simp [Config.view, commitSuccessor, DecisionView.back, Config.disqualified, inactive, own,
         Function.update_of_ne (Ne.symm own)]
 
 omit [IExpr.ResultTypes L] in
@@ -89,11 +90,11 @@ omit [IExpr.ResultTypes L] in
         (decide (owner = who)) = config.view who := by
   by_cases own : owner = who
   · subst who
-    by_cases inactive : owner ∈ config.defaults.defaulted <;>
-      simp [Config.view, revealSuccessor, DecisionView.back, Config.defaulted, inactive]
-  · by_cases inactive : owner ∈ config.defaults.defaulted
-    · simp [Config.view, revealSuccessor, DecisionView.back, Config.defaulted, inactive, own]
-    · simp [Config.view, revealSuccessor, DecisionView.back, Config.defaulted, inactive, own,
+    by_cases inactive : owner ∈ config.disqualifications.disqualified <;>
+      simp [Config.view, revealSuccessor, DecisionView.back, Config.disqualified, inactive]
+  · by_cases inactive : owner ∈ config.disqualifications.disqualified
+    · simp [Config.view, revealSuccessor, DecisionView.back, Config.disqualified, inactive, own]
+    · simp [Config.view, revealSuccessor, DecisionView.back, Config.disqualified, inactive, own,
         Function.update_of_ne (Ne.symm own)]
 
 namespace ProtocolView

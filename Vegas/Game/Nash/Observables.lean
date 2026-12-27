@@ -11,7 +11,7 @@ public import GameTheoryExtensions.Math.Probability.TotalVariation
 
 /-! # Client laws and observable guarantees under asynchronous service
 
-The common terminal observation retains the typed cells, public default history,
+The common terminal observation retains the typed cells, record of disqualifications,
 original inputs, public result and entire realized settlement vector. Its joint law is
 within the product deferral error of the source law for every source profile.
 Equilibrium assumptions are unnecessary. Event probabilities and bounded
@@ -35,13 +35,13 @@ def clientSettlementDistribution {turns : Nat}
     (source : Profile (service.sourceModel admission).behavioralSignature)
     (sample : List (SettledEvidence service.setup service.setup.informationDependencies) →
       PMF (List (SettledEvidence service.setup service.setup.informationDependencies)))
-    (utility : State L service.setup.program.terminalCtx × DefaultHistory Player → Player → ℝ)
+    (utility : State L service.setup.program.terminalCtx × Disqualifications Player → Player → ℝ)
     (deposit : Player → ℝ) :
     PMF (TerminalObservation service.setup) :=
   let settle := TerminalAudit.settlement
     (serviceBaseUtility service.setup service.setup.informationDependencies service.duration
       service.leaks
-      (fun config => utility (config.state, config.defaults)))
+      (fun config => utility (config.state, config.disqualifications)))
     ((serviceAuditObservation (serviceTimeouts service.setup service.setup.informationDependencies
       service.duration))
       service.leaks)
@@ -53,16 +53,17 @@ def clientSettlementDistribution {turns : Nat}
           TerminalObservation.read service.setup
             ((serviceSourceReadout service.setup service.setup.informationDependencies
               service.duration service.leaks
-              final.state).map (fun config => (config.state, config.defaults))) payoffs
+              final.state).map (fun config => (config.state, config.disqualifications))) payoffs
 
 /-- The source law uses the same fixed terminal-input and public-result reader. -/
 def sourceSettlementDistribution
     (source : Profile (service.sourceModel admission).behavioralSignature)
-    (utility : State L service.setup.program.terminalCtx × DefaultHistory Player → Player → ℝ) :
+    (utility : State L service.setup.program.terminalCtx × Disqualifications Player → Player → ℝ) :
     PMF (TerminalObservation service.setup) :=
   (service.setup.run (service.setup.decodeBehavioralProfile admission source)).map
     (fun config => TerminalObservation.read service.setup
-      (some (config.state, config.defaults)) (utility (config.state, config.defaults)))
+      (some (config.state, config.disqualifications))
+        (utility (config.state, config.disqualifications)))
 
 /-- Every source profile's raw clients reproduce its joint law within the
 product deferral error. Neither rationality nor a payoff-range premise is needed. -/
@@ -72,7 +73,7 @@ theorem clientSettlementDistribution_withinTV
     (sample : List (SettledEvidence service.setup service.setup.informationDependencies) →
       PMF (List (SettledEvidence service.setup service.setup.informationDependencies)))
     (authentic : ∀ actual observed, observed ∈ (sample actual).support → observed ⊆ actual)
-    (utility : State L service.setup.program.terminalCtx × DefaultHistory Player → Player → ℝ)
+    (utility : State L service.setup.program.terminalCtx × Disqualifications Player → Player → ℝ)
     (deposit : Player → ℝ) :
     PMF.WithinTV timing.deferralError
       (service.clientSettlementDistribution admission timing source sample utility deposit)

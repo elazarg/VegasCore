@@ -243,7 +243,7 @@ theorem play_truthful (penalty : Int) :
       PMF.pure (result penalty (.success (bid 5)) (.success (bid 4))) := by
   simp only [Setup.gameForm, Setup.publicRun, Setup.run, setup, SourceProgram.run,
     program, profile, alicePolicy, bobPolicy, runFrom, commitKernel, revealKernel,
-    afterCommit, afterReveal, PMF.pure_bind, Config.initial_defaulted,
+    afterCommit, afterReveal, PMF.pure_bind, Config.initial_disqualified,
     Finset.notMem_empty, ↓reduceDIte]
   rw [dite_eq_right (by decide), PMF.pure_bind]
   rw [dite_eq_right (by decide), PMF.pure_bind]
@@ -255,7 +255,7 @@ theorem play_misreport (penalty : Int) :
       PMF.pure (result penalty (.success (bid 6)) .failure) := by
   simp only [Setup.gameForm, Setup.publicRun, Setup.run, setup, SourceProgram.run,
     program, profile, alicePolicy, bobPolicy, runFrom, commitKernel, revealKernel,
-    afterCommit, afterReveal, PMF.pure_bind, Config.initial_defaulted,
+    afterCommit, afterReveal, PMF.pure_bind, Config.initial_disqualified,
     Finset.notMem_empty, ↓reduceDIte]
   rw [dite_eq_right (by decide), PMF.pure_bind]
   rw [dite_eq_right (by decide), PMF.pure_bind]

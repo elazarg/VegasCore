@@ -19,7 +19,7 @@ open SourceProgram EventGraphRuntime Interaction GameTheory GameTheory.Protocol
 local notation "rt" => OddsEvensService.timeouts
 local notation "one" => OddsEvens.bounds.onePacketMenu rt leaks
 local notation "wire" => OddsEvensService.scheduler
-local notation "pay" => exclusionBase setup rt (fun _ => ()) sourceUtility (fun _ => 0) leaks
+local notation "pay" => disqualificationBase setup rt (fun _ => ()) sourceUtility (fun _ => 0) leaks
 
 private theorem coversBindings : OddsEvens.bounds.CoversBindingValues := by
   intro event
@@ -75,7 +75,7 @@ theorem fair_unaudited_physical_nash :
   have physical := physicalService.admissible_physical_run (one) players
     (onePacketMenu_admits_client coversBindings (candidateValues_initial (setup := setup)
       inputValues) candidateCapacity _ _)
-  have mapped := congrArg (PMF.map (readoutExclusion setup rt leaks OddsEvens.bounds
+  have mapped := congrArg (PMF.map (readoutDisqualification setup rt leaks OddsEvens.bounds
     initial horizon wire (fun _ => ()) sourceUtility (fun _ => 0))) histories
   let reference := firstTurnOnePacketProfile (timeouts := rt) (leaks := leaks)
     (bounds := OddsEvens.bounds) (horizon := horizon) (scheduler := wire)
@@ -83,7 +83,7 @@ theorem fair_unaudited_physical_nash :
   have same : (fun who => (one).restrictPolicy initial horizon wire who (players who)) =
       reference := rfl
   have carried : ((one).run initial horizon wire reference).map
-      (readoutExclusion setup rt leaks OddsEvens.bounds initial horizon wire (fun _ => ())
+      (readoutDisqualification setup rt leaks OddsEvens.bounds initial horizon wire (fun _ => ())
         sourceUtility (fun _ => 0)) = uniformJointDistribution :=
     mapped.trans (law.trans uniform_source_joint_distribution)
   rw [← same] at carried

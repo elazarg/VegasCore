@@ -119,7 +119,7 @@ theorem SourceProgram.ProtocolState.skips_iff {Γ : SourceCtx Player L} {O : Fin
     {program : SourceProgram Player L Γ O} {state : ProtocolState program} :
     PublicState.Skips program (shown program state) ↔ ∃ event owner,
       event.val + remaining program state = instructionCount program ∧
-        eventOwner? program event = some owner ∧ owner ∈ defaulted program state := by
+        eventOwner? program event = some owner ∧ owner ∈ disqualified program state := by
   have first {count total rest : Nat} {next : Fin count → Option Player} {gone : Finset Player}
       {head : Option Player} (bound : rest = total + 1) {skips : Prop}
       (same : skips ↔ ∃ owner, head = some owner ∧ owner ∈ gone) :
@@ -269,7 +269,7 @@ def pointObservation (point : ProtocolState setup.program) :
   completionOrder := (List.finRange setup.informationGraph.order.eventCount).filter fun event =>
     event.val + ProtocolState.remaining setup.program point < instructionCount setup.program
   store := setup.informationGraph.publicStore (pointStore setup point)
-  defaults := ProtocolState.defaults setup.program point
+  disqualifications := ProtocolState.disqualifications setup.program point
 
 variable {setup} in
 /-- The value that an event opens. -/
@@ -288,7 +288,8 @@ def toOpen (point : ProtocolState setup.program) : Option (Raw L) :=
   ((List.finRange setup.informationGraph.order.eventCount).find? fun event =>
     event.val + ProtocolState.remaining setup.program point = instructionCount setup.program ∧
       ∀ who, setup.informationGraph.actor? event = some who →
-        who ∉ ProtocolState.defaulted setup.program point).bind (openedBy (pointStore setup point))
+        who ∉ ProtocolState.disqualified setup.program point).bind
+          (openedBy (pointStore setup point))
 
 /-- What the public observes, and the value that is opened next. -/
 @[ext] structure Shown where
@@ -313,14 +314,14 @@ theorem toOpen_eq {point : ProtocolState setup.program} {event : setup.informati
     (place : event.val + ProtocolState.remaining setup.program point =
       instructionCount setup.program)
     (active : ∀ who, setup.informationGraph.actor? event = some who →
-      who ∉ ProtocolState.defaulted setup.program point) :
+      who ∉ ProtocolState.disqualified setup.program point) :
     toOpen setup point = openedBy (pointStore setup point) event := by
   classical
   unfold toOpen
   cases first : (List.finRange setup.informationGraph.order.eventCount).find? (fun event =>
       event.val + ProtocolState.remaining setup.program point = instructionCount setup.program ∧
         ∀ who, setup.informationGraph.actor? event = some who →
-          who ∉ ProtocolState.defaulted setup.program point) with
+          who ∉ ProtocolState.disqualified setup.program point) with
   | none =>
       exact (List.find?_eq_none.mp first event (List.mem_finRange event)
         (decide_eq_true ⟨place, active⟩)).elim
@@ -329,7 +330,7 @@ theorem toOpen_eq {point : ProtocolState setup.program} {event : setup.informati
         (p := fun event : setup.informationGraph.EventId => decide (event.val +
           ProtocolState.remaining setup.program point = instructionCount setup.program ∧
             ∀ who, setup.informationGraph.actor? event = some who →
-              who ∉ ProtocolState.defaulted setup.program point)) first)).1
+              who ∉ ProtocolState.disqualified setup.program point)) first)).1
       rw [show other = event from Fin.ext (by omega), Option.bind_some]
 
 theorem openedBy_congr {left right : EventGraph.Store setup.informationGraph.layout}
@@ -423,25 +424,25 @@ theorem toOpen_congr {p q : ProtocolState setup.program}
     (same : ProtocolState.shown setup.program p = ProtocolState.shown setup.program q)
     (finds : ∀ {event who}, event.val + ProtocolState.remaining setup.program p =
       instructionCount setup.program → setup.informationGraph.actor? event = some who →
-        who ∉ ProtocolState.defaulted setup.program p →
+        who ∉ ProtocolState.disqualified setup.program p →
           openedBy (pointStore setup p) event = openedBy (pointStore setup q) event) :
     toOpen setup p = toOpen setup q := by
   classical
   unfold toOpen
-  rw [← ProtocolState.remaining_shown same, show ProtocolState.defaulted setup.program q =
-    ProtocolState.defaulted setup.program p by
-      rw [← ProtocolState.defaulted_shown, ← same, ProtocolState.defaulted_shown]]
+  rw [← ProtocolState.remaining_shown same, show ProtocolState.disqualified setup.program q =
+    ProtocolState.disqualified setup.program p by
+      rw [← ProtocolState.disqualified_shown, ← same, ProtocolState.disqualified_shown]]
   cases found : (List.finRange setup.informationGraph.order.eventCount).find? (fun event =>
       event.val + ProtocolState.remaining setup.program p = instructionCount setup.program ∧
         ∀ who, setup.informationGraph.actor? event = some who →
-          who ∉ ProtocolState.defaulted setup.program p) with
+          who ∉ ProtocolState.disqualified setup.program p) with
   | none => rfl
   | some event =>
       obtain ⟨place, active⟩ := of_decide_eq_true (List.find?_some
         (p := fun event : setup.informationGraph.EventId => decide (event.val +
           ProtocolState.remaining setup.program p = instructionCount setup.program ∧
             ∀ who, setup.informationGraph.actor? event = some who →
-              who ∉ ProtocolState.defaulted setup.program p)) found)
+              who ∉ ProtocolState.disqualified setup.program p)) found)
       rw [Option.bind_some, Option.bind_some]
       cases owned : setup.informationGraph.actor? event with
       | some who => exact finds place owned (active who owned)
@@ -516,7 +517,8 @@ theorem pointObservation_eq_iff {p q : ProtocolState setup.program} :
       exact (ite_eq_left isPublic).symm.trans (here.trans (ite_eq_left isPublic))
     refine ProtocolState.shown_eq_of_cells setup.namesNodup
       (remaining_eq_of_order (congrArg EventPublicObservation.completionOrder same))
-      (congrArg EventPublicObservation.defaults same) (fun {name kind} source isPublic => ?_)
+      (congrArg EventPublicObservation.disqualifications same)
+        (fun {name kind} source isPublic => ?_)
       fun event isPublic => cell?_eq_of_pointStore_eq (stored (field := .inr event) ?_)
     · have cell : fieldCell setup (.inl (inputId source)) = (name, kind) := inputId_get source
       have here := cell?_eq_of_pointStore_eq (stored (field := .inl (inputId source)) (by
@@ -528,7 +530,7 @@ theorem pointObservation_eq_iff {p q : ProtocolState setup.program} :
       rw [layout_fieldCell]
       exact isPublic
   · intro same
-    refine EventPublicObservation.ext ?_ ?_ (ProtocolState.defaults_shown same)
+    refine EventPublicObservation.ext ?_ ?_ (ProtocolState.disqualifications_shown same)
     · simp only [pointObservation, ProtocolState.remaining_shown same]
     · funext field
       simp only [pointObservation, EventGraph.publicStore]
@@ -642,7 +644,7 @@ theorem toOpen_of_ready {config : setup.informationGraph.Config}
     {event : setup.informationGraph.EventId} (ready : config.cut.Ready event)
     {point : ProtocolState setup.program} (decoded : decodedPoint setup config = some point)
     (active : ∀ who, setup.informationGraph.actor? event = some who →
-      who ∉ ProtocolState.defaulted setup.program point) :
+      who ∉ ProtocolState.disqualified setup.program point) :
     toOpen setup point = openedBy config.store event :=
   (toOpen_eq (position_of_ready ready decoded) active).trans
     (openedBy_congr fun field _ => (decodedPoint_store decoded field).symm)
@@ -653,7 +655,7 @@ theorem publicObserve_eq_of_decoded {inputs : setup.informationGraph.Inputs}
     {point : ProtocolState setup.program} (decoded : decodedPoint setup config = some point) :
     setup.informationGraph.publicObserve config = pointObservation setup point := by
   classical
-  refine EventPublicObservation.ext ?_ ?_ (decodedPoint_defaults decoded).symm
+  refine EventPublicObservation.ext ?_ ?_ (decodedPoint_disqualifications decoded).symm
   · refine (EventGraph.rankSort_history_of_reachable (fun prior event earlier =>
       (EventOrder.sequential.mem_predecessors prior event).mpr earlier) reachable).symm.trans ?_
     refine List.filter_congr fun event _ => decide_eq_decide.mpr ?_
@@ -708,7 +710,7 @@ theorem active_of_rests {point : ProtocolState setup.program} (here : x.state = 
     (rests : ¬ O.outline.skips x) {event : setup.informationGraph.EventId} {who : Player}
     (place : event.val + ProtocolState.remaining setup.program point =
       instructionCount setup.program) (owned : setup.informationGraph.actor? event = some who) :
-    who ∉ ProtocolState.defaulted setup.program point := fun gone => rests (O.skips_iff.mpr (by
+    who ∉ ProtocolState.disqualified setup.program point := fun gone => rests (O.skips_iff.mpr (by
   rw [here]
   exact ProtocolState.skips_iff.mpr
     ⟨event, who, place, (eventOwner?_eq_actor _ _).trans owned, gone⟩))

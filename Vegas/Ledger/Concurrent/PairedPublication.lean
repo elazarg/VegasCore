@@ -23,7 +23,7 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 local notation "app" => reactiveApplication timeouts leaks
 
-/-- A successful publication rules out every possible default of a player
+/-- A successful publication rules out every possible disqualification of a player
 whose only owned events are the binding and its resolution. -/
 theorem active_of_paired_publication {inputLaw : PMF graph.Inputs} {horizon : Nat}
     {schedule : (app).Scheduler} (control : (app).Control)
@@ -39,14 +39,15 @@ theorem active_of_paired_publication {inputLaw : PMF graph.Inputs} {horizon : Na
     (value : L.Val payload)
     (published : (⟨.inr reveal, layout⟩ : FieldRef graph.layout (.publication payload)).get?
       control.execution.application.config.store = some (.success value)) :
-    owner ∉ control.execution.application.config.defaulted := by
+    owner ∉ control.execution.application.config.disqualified := by
   have facts := legalFacts timeouts leaks inputLaw horizon schedule control trace
   obtain ⟨_, _, state⟩ := reactive_history_invariant timeouts leaks inputLaw horizon schedule trace
   have stored := state.reachable.publication_binding reveal owner payload ref checks layout
     code value published
   intro inactive
   obtain ⟨event, owned, failed⟩ :=
-    (ExclusionEvidence.history_defaulted_iff timeouts leaks inputLaw horizon schedule trace
+    (DisqualificationEvidence.history_disqualified_iff timeouts leaks inputLaw horizon schedule
+      trace
       owner).mp inactive
   rcases events event owned with rfl | rfl
   · exact (outputSucceeded_of_ref _ _ ref field stored (by intro h; cases h)).not_publicFailure

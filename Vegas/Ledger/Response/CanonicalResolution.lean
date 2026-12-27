@@ -53,8 +53,8 @@ theorem canonicalServiceDecision_resolution_false
     (node : nodeView graph event = .resolve actor payload binding checks outputEq codeEq) :
     canonicalServiceDecision timeouts leaks who past view event
       (cast (congrArg EventField.Action outputEq.symm) false) = ⟨none⟩ := by
-  by_cases inactive : who ∈ view.application.publicView.observation.defaulted
-  · exact canonicalServiceDecision_defaulted timeouts leaks who past view event _ inactive
+  by_cases inactive : who ∈ view.application.publicView.observation.disqualified
+  · exact canonicalServiceDecision_disqualified timeouts leaks who past view event _ inactive
   · rw [canonicalServiceDecision_eq_of_not_bind timeouts leaks who past view event _
       (resolve_not_bind node)]
     simp only [serviceDecision, reactiveDecision, ite_eq_right inactive, node,

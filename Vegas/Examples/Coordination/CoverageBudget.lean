@@ -53,10 +53,10 @@ theorem rareOpera_deposit_at_coverage (t : Set.Ioo (0 : ℝ) 1) (q : Set.Ioc (0 
     obtain ⟨assessment, rational, law⟩ := implements
     refine ⟨assessment, ?_, law⟩
     have same (i : Player) (state : app.ProtocolState) :
-        TerminalAudit.utility (exclusionBase setup rt (fun _ => ())
+        TerminalAudit.utility (disqualificationBase setup rt (fun _ => ())
           (publicationUtility (rareOperaCash t)) (fun _ => 0) leaks) app.stateTraffic
           ((countAudit rt) leaks (rareOperaSpec t).game.evidenceService.sample) converted state i =
-        TerminalAudit.utility (exclusionBase setup rt (fun _ => ())
+        TerminalAudit.utility (disqualificationBase setup rt (fun _ => ())
           (publicationUtility (rareOperaCash t)) (fun _ => 0) leaks) app.stateTraffic
           ((countAudit rt) leaks (rareOperaSpecAtCoverage t q).game.evidenceService.sample)
             deposit state i := by

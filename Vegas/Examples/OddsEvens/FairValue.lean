@@ -76,12 +76,12 @@ theorem source_run_of_commitKernels (profile : BehavioralProfile program)
   rw [PMF.pure_bind]
   change runFrom program profile firstConfig = _
   unfold program
-  rw [runFrom_commit, dite_eq_right (show even ∉ firstConfig.defaulted by decide),
+  rw [runFrom_commit, dite_eq_right (show even ∉ firstConfig.disqualified by decide),
     firstLaw, PMF.bind_map]
   apply congrArg (PMF.bind first)
   funext e
   change runFrom _ (afterCommit profile) (secondConfig e) = _
-  have activeOdd : odd ∉ (secondConfig e).defaulted := by
+  have activeOdd : odd ∉ (secondConfig e).disqualified := by
     change odd ∉ (∅ : Finset Player)
     decide
   have kernelEq : commitKernel (afterCommit profile) ((secondConfig e).view odd) activeOdd =

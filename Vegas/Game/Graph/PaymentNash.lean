@@ -11,7 +11,7 @@ public import Vegas.Game.Program.ProtocolNash
 /-! # Nash correspondence for executable program payments
 
 Graph receipts evaluate compiled payment instructions and apply the setup's
-declared exit transfer after public default. Initial parameters can enter
+declared exit transfer after disqualification. Initial parameters can enter
 valuation through a derived outcome reader, without changing source policies,
 observations or execution. A separate instruction-sum theorem serves analyses
 that deliberately omit the setup's exit override.
@@ -52,10 +52,10 @@ theorem eventGame_paymentSum_approximate_nash_iff
   exact setup.eventGame_approximate_nash_iff finite scheduler
     (setup.program.paymentSumUtility valuation) ε profile
 
-/-- Actual graph receipts replace the instruction sum after public default. -/
+/-- Actual graph receipts replace the instruction sum after disqualification. -/
 def eventTransfers (setup : Setup (Player := Player) (L := L))
     (outcome : setup.informationGraph.gameSignature.Outcome) (who : Player) : ℝ :=
-  if who ∈ outcome.1.defaulted then (setup.exitTransfers who : ℝ)
+  if who ∈ outcome.1.disqualified then (setup.exitTransfers who : ℝ)
   else (transferAmount (terminalPayouts setup.program outcome) who : ℝ)
 
 @[simp] theorem eventTransfers_eq_transfers (setup : Setup (Player := Player) (L := L))

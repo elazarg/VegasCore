@@ -14,7 +14,7 @@ public import Vegas.EventGraph.BindingPrefixObservation
 
 An existing source residual transports debt through arbitrary supported graph
 continuations. At completion this produces an owned failed reveal. A matching
-initialized source trace also supplies public-default provenance, yielding the
+initialized source trace also supplies provenance of disqualifications, yielding the
 fixed-exit branch. Debt can be transferred from another source point through
 its own observation without identifying hidden foreign values.
 -/
@@ -87,36 +87,38 @@ private theorem decodeSourcePrefix?_replace_history {Field : Type} [DecidableEq 
       (registry : Registry Γ) (revelations : Revelations Γ)
       (outputs : ∀ event, EventGraph.FieldRef layout (outputLayout program event))
       (store : EventGraph.Store layout) (history replacement : History Player L)
-      (defaults nextDefaults : DefaultHistory Player) (point : ProtocolState program),
-      decodeSourcePrefix? program refs registry revelations outputs count store history defaults =
+      (disqualifications nextDisqualifications : Disqualifications Player)
+        (point : ProtocolState program),
+      decodeSourcePrefix? program refs registry revelations outputs count store history
+        disqualifications =
         some point →
       ∃ changed, decodeSourcePrefix? program refs registry revelations outputs count store
-          replacement nextDefaults = some changed ∧
+          replacement nextDisqualifications = some changed ∧
         ProtocolState.SameCells program point changed
   | 0, _, _, program, refs, registry, revelations, outputs, store, history, replacement,
-      defaults, nextDefaults, point, decoded => by
+      disqualifications, nextDisqualifications, point, decoded => by
       simp only [decodeSourcePrefix?] at decoded
       obtain ⟨state, read, rfl⟩ := Option.map_eq_some_iff.mp decoded
       refine ⟨ProtocolState.entry program
-        ⟨state, registry, revelations, replacement, nextDefaults⟩, ?_, ?_⟩
+        ⟨state, registry, revelations, replacement, nextDisqualifications⟩, ?_, ?_⟩
       · simp only [decodeSourcePrefix?, read, Option.map_some]
       · cases program <;> rfl
   | _ + 1, _, _, .ret _, _, _, _, _, _, _, _, _, _, _, decoded => by
       cases decoded
   | count + 1, _, _, .sample _ _ _ next, refs, registry, revelations, outputs, store, history,
-      replacement, defaults, nextDefaults, point, decoded
+      replacement, disqualifications, nextDisqualifications, point, decoded
   | count + 1, _, _, .commit _ _ _ _ next, refs, registry, revelations, outputs, store, history,
-      replacement, defaults, nextDefaults, point, decoded
+      replacement, disqualifications, nextDisqualifications, point, decoded
   | count + 1, _, _, .reveal _ _ _ _ _ _ next, refs, registry, revelations, outputs, store,
-      history, replacement, defaults, nextDefaults, point, decoded => by
+      history, replacement, disqualifications, nextDisqualifications, point, decoded => by
       simp only [decodeSourcePrefix?] at decoded
       obtain ⟨rest, read, rfl⟩ := Option.map_eq_some_iff.mp decoded
       obtain ⟨changed, changedRead, same⟩ := decodeSourcePrefix?_replace_history count next
-        _ _ _ _ store history replacement defaults nextDefaults rest read
+        _ _ _ _ store history replacement disqualifications nextDisqualifications rest read
       exact ⟨.inr changed, congrArg (Option.map Sum.inr) changedRead, same⟩
 
 /-- Debt at a decoded program position depends only on the masked store. Own-action
-and public-default histories may differ, including defaults of unrelated players. -/
+and records of disqualifications may differ, including disqualifications of unrelated players. -/
 theorem owesFailure_of_decoded_playerStore_eq {graph : EventGraph Player L} (who : Player)
     {Γ : SourceCtx Player L} {names : Finset VarId}
     (program : SourceProgram Player L Γ names) (refs : ContextRefs graph.layout Γ)
@@ -124,29 +126,31 @@ theorem owesFailure_of_decoded_playerStore_eq {graph : EventGraph Player L} (who
     (outputs : ∀ event, EventGraph.FieldRef graph.layout (outputLayout program event))
     (count : Nat) (left right : EventGraph.Store graph.layout)
     (leftHistory rightHistory : History Player L)
-    (leftDefaults rightDefaults : DefaultHistory Player) (first last : ProtocolState program)
+    (leftDisqualifications rightDisqualifications : Disqualifications Player)
+      (first last : ProtocolState program)
     (firstRead : decodeSourcePrefix? program refs registry revelations outputs count left
-      leftHistory leftDefaults = some first)
+      leftHistory leftDisqualifications = some first)
     (lastRead : decodeSourcePrefix? program refs registry revelations outputs count right
-      rightHistory rightDefaults = some last)
+      rightHistory rightDisqualifications = some last)
     (same : graph.playerStore who left = graph.playerStore who right)
     (owed : ProtocolState.OwesFailure who program first) :
     ProtocolState.OwesFailure who program last := by
   obtain ⟨changed, changedRead, cells⟩ := decodeSourcePrefix?_replace_history count program refs
-    registry revelations outputs left leftHistory rightHistory leftDefaults rightDefaults first
+    registry revelations outputs left leftHistory rightHistory leftDisqualifications
+      rightDisqualifications first
     firstRead
   have firstStatic := decodeSourcePrefix?_staticAt count program refs registry revelations outputs
-    left leftHistory leftDefaults first firstRead
+    left leftHistory leftDisqualifications first firstRead
   have changedStatic := decodeSourcePrefix?_staticAt count program refs registry revelations
-    outputs left rightHistory rightDefaults changed changedRead
+    outputs left rightHistory rightDisqualifications changed changedRead
   have lastStatic := decodeSourcePrefix?_staticAt count program refs registry revelations outputs
-    right rightHistory rightDefaults last lastRead
+    right rightHistory rightDisqualifications last lastRead
   have changedOwed := (ProtocolState.owesFailure_iff_of_sameCells who program registry revelations
     first changed firstStatic changedStatic cells).mp owed
   have leftView := decodeViewPrefix?_eq_observe who count program refs registry revelations outputs
-    left rightHistory rightDefaults changed changedRead
+    left rightHistory rightDisqualifications changed changedRead
   have rightView := decodeViewPrefix?_eq_observe who count program refs registry revelations outputs
-    right rightHistory rightDefaults last lastRead
+    right rightHistory rightDisqualifications last lastRead
   have viewEq : ProtocolState.observe who program changed =
       ProtocolState.observe who program last := by
     apply Option.some.inj
@@ -256,7 +260,8 @@ theorem SourceResidual.failedReveals_of_matching_binding_records
     (Revelations.initial setup.context) (outputRef setup.program) rank
     sourceGhost.store replay.store
     (decodeHistory setup.program sourceGhost.history) (decodeHistory setup.program replay.history)
-    sourceGhost.defaults replay.defaults _ _ residual.decode nextResidual.decode maskedSource owed
+    sourceGhost.disqualifications replay.disqualifications _ _ residual.decode nextResidual.decode
+      maskedSource owed
   exact nextResidual.failedReveals_of_owesFailure_path suffixPath
     (rankedConfig_terminal (graph := G) final terminal) focal _ nextResidual.decode replayOwed
 

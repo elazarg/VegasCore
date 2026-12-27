@@ -225,7 +225,7 @@ def decodeCompletions {Γ : SourceCtx Player L} {openNames : Finset VarId}
   simp [decodeCompletions, List.filterMap_append]
 
 /-- Compile one source policy into a table indexed by every event in the
-current source suffix. The complete public default history is retained, and
+current source suffix. The complete record of disqualifications is retained, and
 own recall contains only actual decoded decisions. -/
 def compilePolicyTable {Field : Type}
     {layout : Field → Vegas.EventGraph.EventField Player L} :
@@ -236,47 +236,47 @@ def compilePolicyTable {Field : Type}
       (outputLayout program event)) →
     (who : Player) → BehavioralPolicy who program →
     (event : Fin (eventCount program)) → Vegas.EventGraph.Store layout →
-    DefaultHistory Player → List (OwnAction Player L) →
+    Disqualifications Player → List (OwnAction Player L) →
       PMF (Vegas.EventGraph.EventField.Action (outputLayout program event))
   | _, _, .ret _, _, _, _, _, event, _, _, _ => nomatch event
   | _, _, .sample name fresh law next, refs, outputs,
-      who, policy, event, store, defaults, history =>
+      who, policy, event, store, disqualifications, history =>
       let headRef : Vegas.EventGraph.FieldRef layout (.publicData _) := by
         simpa [outputLayout, eventCount] using
           outputs ⟨0, by simp [eventCount]⟩
       Fin.cases (fun _ _ _ => PMF.pure PUnit.unit)
         (compilePolicyTable next (refs.cons headRef)
-          (fun tail => outputs (Fin.succ tail)) who policy) event store defaults history
+          (fun tail => outputs (Fin.succ tail)) who policy) event store disqualifications history
   | _, _, .commit (payload := payload) name owner fresh guard next, refs,
-      outputs, who, policy, event, store, defaults, history =>
+      outputs, who, policy, event, store, disqualifications, history =>
       let headRef : Vegas.EventGraph.FieldRef layout (.binding owner payload) := by
         simpa [outputLayout, eventCount] using
           outputs ⟨0, by simp [eventCount]⟩
       Fin.cases
-        (fun store defaults history =>
-          if inactive : who ∈ defaults.defaulted then PMF.pure none
+        (fun store disqualifications history =>
+          if inactive : who ∈ disqualifications.disqualified then PMF.pure none
           else if same : owner = who then
             match decodeObservation? who refs store with
-            | some observation => policy.1 same ⟨observation, defaults, history⟩ inactive
+            | some observation => policy.1 same ⟨observation, disqualifications, history⟩ inactive
             | none => PMF.pure none
           else PMF.pure none)
         (compilePolicyTable next (refs.cons headRef)
-          (fun tail => outputs (Fin.succ tail)) who policy.2) event store defaults history
+          (fun tail => outputs (Fin.succ tail)) who policy.2) event store disqualifications history
   | Γ, _, .reveal (payload := payload) published owner name fresh selected unresolved
-      next, refs, outputs, who, policy, event, store, defaults, history =>
+      next, refs, outputs, who, policy, event, store, disqualifications, history =>
       let headRef : Vegas.EventGraph.FieldRef layout (.publication payload) := by
         simpa [outputLayout, eventCount] using
           outputs ⟨0, by simp [eventCount]⟩
       Fin.cases
-        (fun store defaults history =>
-          if inactive : who ∈ defaults.defaulted then PMF.pure false
+        (fun store disqualifications history =>
+          if inactive : who ∈ disqualifications.disqualified then PMF.pure false
           else if same : owner = who then
             match decodeObservation? who refs store with
-            | some observation => policy.1 same ⟨observation, defaults, history⟩ inactive
+            | some observation => policy.1 same ⟨observation, disqualifications, history⟩ inactive
             | none => PMF.pure true
           else PMF.pure false)
         (compilePolicyTable next (refs.cons headRef)
-          (fun tail => outputs (Fin.succ tail)) who policy.2) event store defaults history
+          (fun tail => outputs (Fin.succ tail)) who policy.2) event store disqualifications history
 
 /-- At an active decoded commit observation, the compiled head kernel is exactly
 the source kernel. -/
@@ -294,18 +294,18 @@ theorem compilePolicyTable_commit_of_decode {Field : Type}
     (policy : BehavioralPolicy who
       (.commit (payload := payload) name owner fresh guard next))
     (same : owner = who) (store : Vegas.EventGraph.Store layout)
-    (defaults : DefaultHistory Player) (active : who ∉ defaults.defaulted)
+    (disqualifications : Disqualifications Player) (active : who ∉ disqualifications.disqualified)
     (history : List (OwnAction Player L)) (observation : SourceObservation L who Γ)
     (decoded : decodeObservation? who refs store = some observation) :
     compilePolicyTable (.commit (payload := payload) name owner fresh guard next)
         refs outputs who policy
-        ⟨0, Nat.zero_lt_succ (eventCount next)⟩ store defaults history =
-      policy.1 same ⟨observation, defaults, history⟩ active := by
-  change (if inactive : who ∈ defaults.defaulted then PMF.pure none
+        ⟨0, Nat.zero_lt_succ (eventCount next)⟩ store disqualifications history =
+      policy.1 same ⟨observation, disqualifications, history⟩ active := by
+  change (if inactive : who ∈ disqualifications.disqualified then PMF.pure none
     else if same' : owner = who then
       match decodeObservation? who refs store with
       | some observation =>
-          policy.1 same' ⟨observation, defaults, history⟩ inactive
+          policy.1 same' ⟨observation, disqualifications, history⟩ inactive
       | none => PMF.pure none
     else PMF.pure none) = _
   simp [same, decoded, active]
@@ -327,18 +327,18 @@ theorem compilePolicyTable_reveal_of_decode {Field : Type}
     (policy : BehavioralPolicy who
       (.reveal (payload := payload) published owner name fresh selected unresolved next))
     (same : owner = who) (store : Vegas.EventGraph.Store layout)
-    (defaults : DefaultHistory Player) (active : who ∉ defaults.defaulted)
+    (disqualifications : Disqualifications Player) (active : who ∉ disqualifications.disqualified)
     (history : List (OwnAction Player L)) (observation : SourceObservation L who Γ)
     (decoded : decodeObservation? who refs store = some observation) :
     compilePolicyTable
         (.reveal (payload := payload) published owner name fresh selected unresolved next)
         refs outputs who policy
-        ⟨0, Nat.zero_lt_succ (eventCount next)⟩ store defaults history =
-      policy.1 same ⟨observation, defaults, history⟩ active := by
-  change (if inactive : who ∈ defaults.defaulted then PMF.pure false
+        ⟨0, Nat.zero_lt_succ (eventCount next)⟩ store disqualifications history =
+      policy.1 same ⟨observation, disqualifications, history⟩ active := by
+  change (if inactive : who ∈ disqualifications.disqualified then PMF.pure false
     else if same' : owner = who then
       match decodeObservation? who refs store with
-      | some observation => policy.1 same' ⟨observation, defaults, history⟩ inactive
+      | some observation => policy.1 same' ⟨observation, disqualifications, history⟩ inactive
       | none => PMF.pure true
     else PMF.pure false) = _
   simp [same, decoded, active]
@@ -360,18 +360,18 @@ theorem compilePolicyTable_reveal_of_decode_none {Field : Type}
     (policy : BehavioralPolicy who
       (.reveal (payload := payload) published owner name fresh selected unresolved next))
     (same : owner = who) (store : Vegas.EventGraph.Store layout)
-    (defaults : DefaultHistory Player) (active : who ∉ defaults.defaulted)
+    (disqualifications : Disqualifications Player) (active : who ∉ disqualifications.disqualified)
     (history : List (OwnAction Player L))
     (decoded : decodeObservation? who refs store = none) :
     compilePolicyTable
         (.reveal (payload := payload) published owner name fresh selected unresolved next)
         refs outputs who policy
-        ⟨0, Nat.zero_lt_succ (eventCount next)⟩ store defaults history =
+        ⟨0, Nat.zero_lt_succ (eventCount next)⟩ store disqualifications history =
       PMF.pure true := by
-  change (if inactive : who ∈ defaults.defaulted then PMF.pure false
+  change (if inactive : who ∈ disqualifications.disqualified then PMF.pure false
     else if same' : owner = who then
       match decodeObservation? who refs store with
-      | some observation => policy.1 same' ⟨observation, defaults, history⟩ inactive
+      | some observation => policy.1 same' ⟨observation, disqualifications, history⟩ inactive
       | none => PMF.pure true
     else PMF.pure false) = _
   simp [same, decoded, active]
@@ -386,7 +386,7 @@ def compileEventPolicy {Γ : SourceCtx Player L} {openNames : Finset VarId}
   fun event _actor observation _active =>
     compilePolicyTable program
       (ContextRefs.initial Γ (outputLayout program))
-      (outputRef program) who policy event observation.store observation.defaults
+      (outputRef program) who policy event observation.store observation.disqualifications
       (decodeCompletions program observation.ownActions)
 
 /-- Compile a complete source behavioral profile playerwise. -/

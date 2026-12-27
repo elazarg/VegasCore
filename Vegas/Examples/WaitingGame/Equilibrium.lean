@@ -10,12 +10,12 @@ public import Vegas.Examples.WaitingGame.Subgame
 
 @[expose] public section
 
-/-! # Every equilibrium of the ledger excludes a player
+/-! # Every equilibrium of the ledger disqualifies a player
 
 If the reward is larger than the loss, then in every subgame-perfect equilibrium of the ledger
-nobody publishes before the last block, and so some player is excluded, with probability one
-(`Vegas.Examples.WaitingGame.perfect_excludes`). In particular this holds in every sequential
-equilibrium (`Vegas.Examples.WaitingGame.equilibrium_excludes`), and there is one
+nobody publishes before the last block, and so some player is disqualified, with probability one
+(`Vegas.Examples.WaitingGame.perfect_disqualifies`). In particular this holds in every sequential
+equilibrium (`Vegas.Examples.WaitingGame.equilibrium_disqualifies`), and there is one
 (`Vegas.Examples.WaitingGame.equilibrium_exists`). The observation rule of the network and the
 deposits do not matter.
 -/
@@ -323,9 +323,9 @@ def execution (profile : ∀ who, ((menu leaks).information (initial leaks) hori
   (app leaks).roundsFrom (initial leaks) (scheduler leaks)
     ((menu leaks).decodeProfile (initial leaks) horizon (scheduler leaks) profile) horizon
 
-/-- **In every subgame-perfect equilibrium the contract excludes a player, with probability
+/-- **In every subgame-perfect equilibrium the contract disqualifies a player, with probability
 one.** -/
-theorem perfect_excludes [leaks.FiniteSupport] (positive : 0 < loss) (ordered : loss < reward)
+theorem perfect_disqualifies [leaks.FiniteSupport] (positive : 0 < loss) (ordered : loss < reward)
     (fair : ∀ who, 0 ≤ deposit who)
     (profile : ∀ who, ((menu leaks).information (initial leaks) horizon
       (scheduler leaks)).BehavioralPolicy who)
@@ -333,7 +333,7 @@ theorem perfect_excludes [leaks.FiniteSupport] (positive : 0 < loss) (ordered : 
       (scheduler leaks)).IsBehavioralSubgamePerfect
         ((menu leaks).bounded (initial leaks) horizon (scheduler leaks)) profile
         fun h who => payoff leaks loss reward deposit h.state who) :
-    ∀ e ∈ (execution profile).support, e.application.config.defaulted.Nonempty := by
+    ∀ e ∈ (execution profile).support, e.application.config.disqualified.Nonempty := by
   have optimal := (menu leaks).finish_le_of_subgamePerfect (initial leaks) horizon
     (scheduler leaks) profile (payoff leaks loss reward deposit) perfect
   have admitted := (menu leaks).decodeProfile_admissible (initial leaks) horizon
@@ -356,16 +356,16 @@ theorem perfect_excludes [leaks.FiniteSupport] (positive : 0 < loss) (ordered : 
   rw [execution, roundsFrom_begin] at reached
   obtain ⟨who, failed⟩ := somebody_fails admitted positive ordered fair best later e reached
   have schedule : OnSchedule ⟨0, none, e⟩ := support_position onSchedule_start reached
-  exact ⟨who, (schedule.kept.excluded who).mpr failed⟩
+  exact ⟨who, (schedule.kept.disqualified who).mpr failed⟩
 
-/-- **In every sequential equilibrium the contract excludes a player, with probability one.** -/
-theorem equilibrium_excludes [leaks.FiniteSupport] (positive : 0 < loss)
+/-- **In every sequential equilibrium the contract disqualifies a player, with probability one.** -/
+theorem equilibrium_disqualifies [leaks.FiniteSupport] (positive : 0 < loss)
     (ordered : loss < reward) (fair : ∀ who, 0 ≤ deposit who)
     {assessment : ((menu leaks).information (initial leaks) horizon
       (scheduler leaks)).BehavioralAssessment}
     (equilibrium : IsEquilibrium leaks loss reward deposit assessment) :
-    ∀ e ∈ (execution assessment.strategy).support, e.application.config.defaulted.Nonempty :=
-  perfect_excludes positive ordered fair _
+    ∀ e ∈ (execution assessment.strategy).support, e.application.config.disqualified.Nonempty :=
+  perfect_disqualifies positive ordered fair _
     (assessment.isBehavioralSubgamePerfect
       ((menu leaks).decisionRecall (initial leaks) horizon (scheduler leaks))
       ((menu leaks).bounded (initial leaks) horizon (scheduler leaks)) _ equilibrium

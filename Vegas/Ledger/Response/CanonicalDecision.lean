@@ -73,7 +73,7 @@ def canonicalReactiveDecision (timeouts : EventTimeouts graph)
     (who : Player) (event : graph.EventId)
     (action : graph.Action event) (view : PlayerView graph) :
     (reactiveApplication timeouts leaks).Action where
-  transmission := if who ∈ view.publicView.observation.defaulted then none else
+  transmission := if who ∈ view.publicView.observation.disqualified then none else
     match nodeView graph event with
     | .sample .. => none
     | .bind _owner payload outputEq _codeEq =>
@@ -112,18 +112,18 @@ theorem canonicalReactiveDecision_eq_of_not_bind (timeouts : EventTimeouts graph
   | bind owner payload outputEq codeEq => exact (notBind owner payload outputEq codeEq node).elim
   | resolve => rfl
 
-/-- A canonical client sends no traffic after its public default. -/
-theorem canonicalServiceDecision_defaulted (timeouts : EventTimeouts graph)
+/-- A canonical client sends no traffic after its disqualification. -/
+theorem canonicalServiceDecision_disqualified (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (who : Player) (past : List (reactiveApplication timeouts leaks).PlayerEntry)
     (view : (reactiveApplication timeouts leaks).PlayerView)
     (event : graph.EventId) (choice : graph.Action event)
-    (inactive : who ∈ view.application.publicView.observation.defaulted) :
+    (inactive : who ∈ view.application.publicView.observation.disqualified) :
     canonicalServiceDecision timeouts leaks who past view event choice = ⟨none⟩ := by
   simp only [canonicalServiceDecision, canonicalReactiveDecision, ite_eq_left inactive]
   rfl
 
-/-- A transmitted canonical decision belongs to an owner who has not publicly defaulted. -/
+/-- A transmitted canonical decision belongs to an owner who has not disqualified. -/
 theorem canonicalServiceDecision_active (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (who : Player) (past : List (reactiveApplication timeouts leaks).PlayerEntry)
@@ -132,9 +132,9 @@ theorem canonicalServiceDecision_active (timeouts : EventTimeouts graph)
     (material : (reactiveApplication timeouts leaks).Submission)
     (submits : (canonicalServiceDecision timeouts leaks who past view event choice).transmission =
       some material) :
-    who ∉ view.application.publicView.observation.defaulted := by
+    who ∉ view.application.publicView.observation.disqualified := by
   intro inactive
-  rw [canonicalServiceDecision_defaulted timeouts leaks who past view event choice inactive]
+  rw [canonicalServiceDecision_disqualified timeouts leaks who past view event choice inactive]
     at submits
   cases submits
 
@@ -161,7 +161,7 @@ theorem canonicalServiceDecision_binding (timeouts : EventTimeouts graph)
     (codeEq : cast (congrArg (EventCode graph.layout) outputEq)
       (graph.nodes event) = .bind who payload)
     (node : nodeView graph event = .bind who payload outputEq codeEq)
-    (active : who ∉ view.application.publicView.observation.defaulted)
+    (active : who ∉ view.application.publicView.observation.disqualified)
     (serial : Nat) (selected : canonicalFreshSlot who view.application = some serial)
     (result : PublicationResult (L.Val payload)) :
     canonicalServiceDecision timeouts leaks who past view event
@@ -208,7 +208,7 @@ theorem canonicalServiceDecision_openable (timeouts : EventTimeouts graph)
     (codeEq : cast (congrArg (EventCode graph.layout) outputEq) (graph.nodes event) =
       .resolve owner payload binding checks)
     (node : nodeView graph event = .resolve owner payload binding checks outputEq codeEq)
-    (active : who ∉ view.application.publicView.observation.defaulted)
+    (active : who ∉ view.application.publicView.observation.disqualified)
     (value : L.Val payload)
     (stored : binding.get? view.application.observation.store = some (.success value))
     (candidate : Handle graph)

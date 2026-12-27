@@ -72,7 +72,7 @@ def prefixReplayPolicy (profile : graph.BehavioralProfile)
           ∃ ready : config.cut.Ready event,
             assignedSelection assignment config ready.not_terminal = event ∧
             graph.prefixObservation who event (graph.playerObserve who config) = observation ∧
-            who ∉ (graph.playerObserve who config).defaulted then
+            who ∉ (graph.playerObserve who config).disqualified then
       policy event actor (graph.playerObserve who found.choose_spec.choose)
         found.choose_spec.choose_spec.2.choose_spec.2.2
     else policy event actor observation active
@@ -128,7 +128,7 @@ theorem prefixProfile_update (profile : graph.BehavioralProfile) (who : Player)
 private theorem policy_congr {who : Player} (policy : graph.BehavioralPolicy who)
     (event : graph.EventId) (actor : graph.actor? event = some who)
     {left right : graph.PlayerObservation who} (same : left = right)
-    (leftActive : who ∉ left.defaulted) (rightActive : who ∉ right.defaulted) :
+    (leftActive : who ∉ left.disqualified) (rightActive : who ∉ right.disqualified) :
     policy event actor left leftActive = policy event actor right rightActive := by
   subst same
   rfl
@@ -159,7 +159,7 @@ theorem runPolicies_prefixReplay (relaxed : graph.RevealRelaxedOrdered)
     ownerEq]
   | some owner =>
     rw [actionDistribution_of_actor _ _ ownerEq, actionDistribution_of_actor _ _ ownerEq]
-    by_cases inactive : owner ∈ config.defaulted
+    by_cases inactive : owner ∈ config.disqualified
     · rw [dite_eq_left inactive, dite_eq_left inactive]
     rw [dite_eq_right inactive, dite_eq_right inactive]
     by_cases same : owner = who
@@ -177,7 +177,7 @@ theorem runPolicies_prefixReplay (relaxed : graph.RevealRelaxedOrdered)
                 assignedSelection assignment other ready.not_terminal = selected.1 ∧
                 graph.prefixObservation who selected.1 (graph.playerObserve who other) =
                   graph.prefixObservation who selected.1 (graph.playerObserve who config) ∧
-                who ∉ (graph.playerObserve who other).defaulted :=
+                who ∉ (graph.playerObserve who other).disqualified :=
           ⟨inputs, config, reach, ready, selectedEq, rfl, inactive⟩
         rw [dite_eq_left found]
         have otherReach := found.choose_spec.choose_spec.1
@@ -186,10 +186,13 @@ theorem runPolicies_prefixReplay (relaxed : graph.RevealRelaxedOrdered)
         have observed := found.choose_spec.choose_spec.2.choose_spec.2.1
         have observations := assigned_playerObserve_eq_of_prefix reach otherReach relaxed who
           selected.1 ownerEq publication ready otherReady selectedEq otherSelected
-          (noBindingDefaults_of_planReachable profile submits (assignedScheduler assignment) inputs
-            config reach).defaultOf_private
-          (noBindingDefaults_of_planReachable profile submits (assignedScheduler assignment)
-            found.choose found.choose_spec.choose otherReach).defaultOf_private observed.symm
+          (noBindingDisqualifications_of_planReachable profile submits
+            (assignedScheduler assignment) inputs
+            config reach).disqualificationOf_private
+          (noBindingDisqualifications_of_planReachable profile submits
+            (assignedScheduler assignment)
+            found.choose found.choose_spec.choose otherReach).disqualificationOf_private
+              observed.symm
         exact policy_congr (profile who) selected.1 ownerEq observations _ _
     · rw [Profile.update_of_ne _ _ same]
 

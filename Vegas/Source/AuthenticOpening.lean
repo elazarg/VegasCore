@@ -164,7 +164,8 @@ private theorem protocolAction_openingFrom {who : Player} :
             ProtocolState.observe, Sum.elim_inl, PMF.pure_map]
           by_cases own : owner = who
           · subst who
-            have active : owner ∉ (config.view owner).defaulted := intended.1.not_defaulted owner
+            have active : owner ∉ (config.view owner).disqualified := intended.1.not_disqualified
+                owner
             rw [dite_eq_left (show owner = owner from rfl),
               dite_eq_left (show owner = owner from rfl), dite_eq_left active, dite_eq_left active,
               effective, eq_pure_true_of_false_not_mem

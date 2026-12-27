@@ -10,7 +10,7 @@ public import Vegas.Game.Program.Payments
 /-! # Program payments on the audited asynchronous service
 
 Monetary settlement evaluates the setup's actual receipts on the typed terminal
-readout, using its declared exit transfer after public default, and subtracts
+readout, using its declared exit transfer after disqualification, and subtracts
 collectible deposits. Valuation is separate analysis data. An absent readout
 gives both components zero before any audit deduction.
 -/
@@ -140,7 +140,7 @@ theorem payment_firstTurnClientProfile_isεNash_iff {Parameter : Type}
     nonnegative turns ε source
 
 /-- For every admitted source profile, the runtime preserves the joint typed
-terminal cells, public default history and monetary receipt vector. This cash law
+terminal cells, record of disqualifications and monetary receipt vector. This cash law
 precedes valuation
 and does not assume equilibrium or independent audit verdicts. -/
 theorem payment_firstTurnClientProfile_settlement_distribution_eq
@@ -157,9 +157,9 @@ theorem payment_firstTurnClientProfile_settlement_distribution_eq
         (service.paymentSettlement sample deposit final.state).map fun receipts =>
           ((serviceSourceReadout service.setup service.setup.informationDependencies
             service.duration service.leaks
-            final.state).map (fun config => (config.state, config.defaults)), receipts)) =
+            final.state).map (fun config => (config.state, config.disqualifications)), receipts)) =
       (service.setup.run (service.setup.decodeBehavioralProfile admission source)).map
-        (fun terminal => (some (terminal.state, terminal.defaults), fun who =>
+        (fun terminal => (some (terminal.state, terminal.disqualifications), fun who =>
           service.setup.transfers (service.setup.program.publicOutcome terminal) who)) := by
   exact service.firstTurnClientProfile_settlement_distribution admission
     (fun _ => ()) (fun outcome => service.setup.transfers outcome.2)

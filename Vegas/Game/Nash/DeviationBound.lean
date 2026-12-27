@@ -19,7 +19,7 @@ satisfying the asynchronous contract, every native policy of one player has the
 typed outcome law of a source deviation that may bind failure
 (`Vegas.asyncDeviation_readout_distribution`). Binding failure buys a pure policy
 nothing when its value-binding normalization preserves the joint initial
-parameter and public-default outcome law. Every policy
+law of parameter, outcome and disqualifications. Every policy
 is a mixture of pure ones (`Vegas.SourceProgram.exists_pureMixture_run`). With a
 nonnegative deposit, audit charges only lower the realized payoff. Hence every
 native policy against the first-turn clients has audited expected payoff at
@@ -112,13 +112,13 @@ theorem firstTurn_deviation_bound {Parameter : Type}
   let value := fun outcome : Option (Config Player L service.setup.program.terminalCtx) =>
     outcome.elim 0 (fun config => utility (service.setup.parameterOutcome parameter config) who)
   let pairValue := fun outcome : Option (State L service.setup.program.terminalCtx ×
-      DefaultHistory Player) => outcome.elim 0 fun result =>
+      Disqualifications Player) => outcome.elim 0 fun result =>
     utility (parameter (initialState service.setup.program result.1),
       ⟨sourcePublicEnv result.1, result.2⟩) who
   let readPair := fun final : app.ProtocolState =>
     (serviceSourceReadout service.setup service.setup.informationDependencies service.duration
       service.leaks final).map
-      (fun config => (config.state, config.defaults))
+      (fun config => (config.state, config.disqualifications))
   let native := ((app.roundsFrom (serviceInitialDistribution service.setup
     service.setup.informationDependencies) service.scheduler
     (Function.update (serviceTurnPolicy service.setup service.setup.informationDependencies
@@ -129,7 +129,7 @@ theorem firstTurn_deviation_bound {Parameter : Type}
     service.contract service.timely turns decoded who alternative
   let original := service.setup.run (Function.update decoded who policy)
   have nativeDistribution : native.map readPair =
-      original.map (fun config => some (config.state, config.defaults)) := by
+      original.map (fun config => some (config.state, config.disqualifications)) := by
     simpa only [native, readPair, original, decoded, clients, PMF.map_comp, Function.comp_def]
       using law
   have finite : service.setup.program.FiniteBindingTypes :=

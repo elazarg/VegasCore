@@ -58,7 +58,7 @@ theorem outcomeDistribution_actor {Outcome : Type*} (profile : graph.BehavioralP
     (read : graph.Config → Outcome) (config : graph.Config) (event : graph.EventId)
     (ready : config.cut.Ready event)
     (least : ∀ other, other ∉ config.cut.completed → event.val ≤ other.val)
-    (who : Player) (actor : graph.actor? event = some who) (active : who ∉ config.defaulted) :
+    (who : Player) (actor : graph.actor? event = some who) (active : who ∉ config.disqualified) :
     outcomeDistribution profile read config =
       (profile who event actor (graph.playerObserve who config) active).bind fun action =>
         (config.step event ready action).bind (outcomeDistribution profile read) := by

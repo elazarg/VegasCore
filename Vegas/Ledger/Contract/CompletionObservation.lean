@@ -61,7 +61,7 @@ theorem State.acceptHandle_playerView_congr (left right : State graph) (focal : 
   congr 1
   exact congrArg (fun accepted => Function.update accepted field (some candidate)) acceptedEq
 
-/-- A completion's public result, default entry and own action determine its
+/-- A completion's public result, disqualification entry and own action determine its
 observation effect. Native clocks add no dependence on foreign hidden bindings. -/
 theorem State.complete_playerView_congr (left right : State graph) (focal : Player)
     (publicEq : left.publicView = right.publicView)
@@ -77,9 +77,9 @@ theorem State.complete_playerView_congr (left right : State graph) (focal : Play
     (actions : graph.actor? event = some focal → leftAction = rightAction)
     (publicEffect :
       (EventGraph.completion graph event
-        (left.config.actualDecision event leftAction) leftValue).defaultEvent =
+        (left.config.actualDecision event leftAction) leftValue).newlyDisqualified =
       (EventGraph.completion graph event
-        (right.config.actualDecision event rightAction) rightValue).defaultEvent) :
+        (right.config.actualDecision event rightAction) rightValue).newlyDisqualified) :
     (left.complete event leftReady leftAction leftValue).playerView focal =
       (right.complete event rightReady rightAction rightValue).playerView focal := by
   have observed := playerObserve_complete_congr focal left.config right.config observationEq
@@ -119,17 +119,17 @@ open Interaction EventGraph
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L}
 
-/-- Automatic eligibility depends only on the publicly retained frontier and defaults. -/
+/-- Automatic eligibility depends only on the publicly retained frontier and disqualifications. -/
 theorem automaticReady_congr (left right : State graph) (focal : Player)
     (views : left.playerView focal = right.playerView focal) (event : graph.EventId) :
     left.AutomaticReady event ↔ right.AutomaticReady event := by
   have observations := left.playerView_observation_eq right focal views
   have cuts := cut_eq_of_completionOrder_eq left.config right.config
     (congrArg EventPlayerObservation.completionOrder observations)
-  have defaults : left.config.defaulted = right.config.defaulted :=
-    congrArg EventPlayerObservation.defaulted observations
+  have disqualifications : left.config.disqualified = right.config.disqualified :=
+    congrArg EventPlayerObservation.disqualified observations
   unfold AutomaticReady
-  rw [cuts, defaults]
+  rw [cuts, disqualifications]
 
 /-- Paired mechanical failure completions reveal no extra hidden information. -/
 theorem completeFailure_playerView_congr (left right : State graph) (focal : Player)
@@ -140,8 +140,8 @@ theorem completeFailure_playerView_congr (left right : State graph) (focal : Pla
   have publicEq := congrArg PlayerView.publicView views
   have observations := left.playerView_observation_eq right focal views
   have candidatesEq := congrArg PlayerView.candidates views
-  have defaults : left.config.defaulted = right.config.defaulted :=
-    congrArg EventPlayerObservation.defaulted observations
+  have disqualifications : left.config.disqualified = right.config.disqualified :=
+    congrArg EventPlayerObservation.disqualified observations
   cases node : nodeView graph event with
   | bind owner payload outputEq codeEq =>
       simp only [completeFailure, node]
@@ -149,18 +149,18 @@ theorem completeFailure_playerView_congr (left right : State graph) (focal : Pla
         event leftReady rightReady
       · exact fun _ => rfl
       · exact fun _ => rfl
-      · rw [left.config.completion_bind_none_defaultEvent event owner payload outputEq codeEq,
-          right.config.completion_bind_none_defaultEvent event owner payload outputEq codeEq,
-          defaults]
+      · rw [left.config.completion_bind_none_newlyDisqualified event owner payload outputEq codeEq,
+          right.config.completion_bind_none_newlyDisqualified event owner payload outputEq codeEq,
+          disqualifications]
   | resolve owner payload binding checks outputEq codeEq =>
       simp only [completeFailure, node]
       apply complete_playerView_congr left right focal publicEq observations candidatesEq
         event leftReady rightReady
       · exact fun _ => rfl
       · exact fun _ => rfl
-      · rw [left.config.completion_resolve_defaultEvent event owner payload binding checks
-          outputEq codeEq, right.config.completion_resolve_defaultEvent event owner payload
-          binding checks outputEq codeEq, defaults]
+      · rw [left.config.completion_resolve_newlyDisqualified event owner payload binding checks
+          outputEq codeEq, right.config.completion_resolve_newlyDisqualified event owner payload
+          binding checks outputEq codeEq, disqualifications]
   | sample payload law outputEq codeEq =>
       simpa only [completeFailure, node] using views
 

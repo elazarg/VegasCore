@@ -7,9 +7,9 @@ public import Vegas.Expr.Simple
 
 @[expose] public section
 
-/-! # Binding omission, unusable admission and public default records -/
+/-! # Binding omission, unusable admission and the record of disqualifications -/
 
-namespace VegasTests.EventGraphDefault
+namespace VegasTests.EventGraphDisqualification
 
 open Vegas Vegas.EventGraph GameTheory.Math.Probability
 
@@ -21,8 +21,8 @@ def bindingCode : EventCode bindingLayout (.binding () .bool) :=
 /-- Both choices store an unusable binding, but only omission is a public failure. -/
 example : bindingCode.eval? none (fun _ => none) =
       bindingCode.eval? (some .failure) (fun _ => none) ∧
-    bindingCode.defaultEvent none .failure = some () ∧
-    bindingCode.defaultEvent (some .failure) .failure = none :=
+    bindingCode.newlyDisqualified none .failure = some () ∧
+    bindingCode.newlyDisqualified (some .failure) .failure = none :=
   ⟨rfl, rfl, rfl⟩
 
 def twoBindings : Vegas.EventGraph Unit simpleExpr where
@@ -44,23 +44,25 @@ def automatic : twoBindings.Completion :=
   EventGraph.completion twoBindings ⟨1, by decide⟩ none .failure
 
 /-- Original unusable admission and deliberate omission remain distinguishable. -/
-example : admitted.defaultEvent = none ∧ omitted.defaultEvent = some () ∧
+example : admitted.newlyDisqualified = none ∧ omitted.newlyDisqualified = some () ∧
     admitted.decision = some (some .failure) ∧ omitted.decision = some none :=
   ⟨rfl, rfl, rfl, rfl⟩
 
-/-- A mechanical completion adds neither a choice nor a new public default. -/
-example : automatic.decision = none ∧ automatic.defaultEvent = none := ⟨rfl, rfl⟩
+/-- A mechanical completion adds neither a choice nor a new disqualification. -/
+example : automatic.decision = none ∧ automatic.newlyDisqualified = none := ⟨rfl, rfl⟩
 
-/-- The chronological record determines both public timing and the current default set. -/
-example : (EventCompletion.defaults [admitted, omitted]).events = [some (), none] ∧
-    (EventCompletion.defaults [admitted, omitted]).defaulted = {()} := by
-  exact ⟨rfl, by simp [EventCompletion.defaults, DefaultHistory.defaulted, admitted, omitted,
-    EventGraph.completion, EventCode.defaultEvent, EventCode.causesDefault, EventCode.actor,
-    twoBindings]⟩
+/-- The chronological record determines both public timing and the current set of disqualified
+players. -/
+example : (EventCompletion.disqualifications [admitted, omitted]).events = [some (), none] ∧
+    (EventCompletion.disqualifications [admitted, omitted]).disqualified = {()} := by
+  exact ⟨rfl, by
+    simp [EventCompletion.disqualifications, Disqualifications.disqualified, admitted, omitted,
+      EventGraph.completion, EventCode.newlyDisqualified, EventCode.disqualifies, EventCode.actor,
+      twoBindings]⟩
 
-end VegasTests.EventGraphDefault
+end VegasTests.EventGraphDisqualification
 
-namespace VegasTests.EventGraphDefault
+namespace VegasTests.EventGraphDisqualification
 
 open Vegas Vegas.EventGraph GameTheory.Math.Probability
 
@@ -101,12 +103,12 @@ example : bindingInitial.step ⟨0, by decide⟩ firstBinding_ready (some .failu
 
 def bindingExecutionSummary (config : twoBindings.Config) :=
   (config.outputs ⟨0, by decide⟩, config.outputs ⟨1, by decide⟩,
-    config.defaulted, config.defaults.events,
+    config.disqualified, config.disqualifications.events,
     config.history.map (fun completion =>
       (completion.decision : Option (Option (PublicationResult Bool)))))
 
 /-- A requested successful binding after public omission is forced to fail;
-the mechanical completion records no actual decision and no repeated default. -/
+the mechanical completion records no actual decision and no repeated disqualification. -/
 example : (afterOmission.step ⟨1, by decide⟩ secondBinding_ready_afterOmission
       (some (.success true))).map bindingExecutionSummary =
     PMF.pure (some PublicationResult.failure, some PublicationResult.failure,
@@ -127,11 +129,11 @@ example : (afterUnusable.step ⟨1, by decide⟩ secondBinding_ready_afterUnusab
   rw [PMF.pure_map, PMF.pure_map]
   rfl
 
-/-- Public default timing remains visible, while automatic completion contributes
+/-- Public disqualification timing remains visible, while automatic completion contributes
 no action to the player's actual recall. -/
 example : (afterOmission.step ⟨1, by decide⟩ secondBinding_ready_afterOmission
       (some (.success true))).map (fun final =>
-        ((twoBindings.publicObserve final).defaults.events,
+        ((twoBindings.publicObserve final).disqualifications.events,
           (twoBindings.playerObserve () final).ownActions.map fun completion =>
             (completion.decision : Option (Option (PublicationResult Bool))))) =
     PMF.pure ([none, some ()], [some none]) := by
@@ -172,4 +174,4 @@ example :
     (fun law : PMF (Option (PublicationResult Bool)) => law (some .failure)) same
   simp at contradiction
 
-end VegasTests.EventGraphDefault
+end VegasTests.EventGraphDisqualification

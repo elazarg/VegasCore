@@ -24,33 +24,33 @@ open Vegas.EventGraph GameTheory GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
-/-- A player's payoff under the supplied dependencies: the exclusion utility of the
-outcome read with default entries in instruction order, or the excluded payoff
+/-- A player's payoff under the supplied dependencies: the disqualification utility of the outcome
+read with disqualification entries in instruction order, or the payoff of a disqualified player
 before the run ends. -/
 def graphPayoff (setup : Setup (Player := Player) (L := L))
     (deps : setup.dataflowGraph.Dependencies) {Parameter : Type}
     (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
-    (excludedPayoff : Player → ℝ) (who : Player) (config : (setup.dataflowGraph.withDependencies
+    (disqualifiedPayoff : Player → ℝ) (who : Player) (config : (setup.dataflowGraph.withDependencies
       deps).Config) :
     ℝ :=
   if terminal : config.cut.Terminal then
-    exclusionUtility setup.program excludedPayoff utility
+    disqualificationUtility setup.program disqualifiedPayoff utility
       (setup.eventParameterOutcome parameter
         ⟨rankedConfig (graph := (setup.dataflowGraph.withDependencies deps)) config terminal,
           rankedConfig_terminal
             (graph := (setup.dataflowGraph.withDependencies deps)) config terminal⟩) who
-  else excludedPayoff who
+  else disqualifiedPayoff who
 
 theorem graphPayoff_factors (setup : Setup (Player := Player) (L := L))
     (deps : setup.dataflowGraph.Dependencies) {Parameter : Type}
     (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
-    (excludedPayoff : Player → ℝ) (who : Player) (left right :
+    (disqualifiedPayoff : Player → ℝ) (who : Player) (left right :
       (setup.dataflowGraph.withDependencies deps).Config)
     (same : runKey left = runKey right) :
-    setup.graphPayoff deps parameter utility excludedPayoff who left =
-      setup.graphPayoff deps parameter utility excludedPayoff who right := by
+    setup.graphPayoff deps parameter utility disqualifiedPayoff who left =
+      setup.graphPayoff deps parameter utility disqualifiedPayoff who right := by
   have cut : left.cut = right.cut := congrArg Prod.fst same
   unfold graphPayoff
   by_cases terminal : left.cut.Terminal
@@ -71,33 +71,35 @@ theorem graphPayoff_factors (setup : Setup (Player := Player) (L := L))
   · have rightTerminal : ¬ right.cut.Terminal := cut ▸ terminal
     rw [dite_eq_right terminal, dite_eq_right rightTerminal]
 
-theorem graphPayoff_of_defaulted (setup : Setup (Player := Player) (L := L))
+theorem graphPayoff_of_disqualified (setup : Setup (Player := Player) (L := L))
     (deps : setup.dataflowGraph.Dependencies)
     {Parameter : Type} (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
-    (excludedPayoff : Player → ℝ) (who : Player) (config : (setup.dataflowGraph.withDependencies
+    (disqualifiedPayoff : Player → ℝ) (who : Player) (config : (setup.dataflowGraph.withDependencies
       deps).Config)
-    (defaulted : who ∈ config.defaulted) :
-    setup.graphPayoff deps parameter utility excludedPayoff who config = excludedPayoff who := by
+    (disqualified : who ∈ config.disqualified) :
+    setup.graphPayoff deps parameter utility disqualifiedPayoff who config = disqualifiedPayoff who
+      := by
   unfold graphPayoff
   by_cases terminal : config.cut.Terminal
   · rw [dite_eq_left terminal]
-    apply exclusionUtility_of_defaulted
+    apply disqualificationUtility_of_disqualified
     change who ∈ (rankedConfig (graph := (setup.dataflowGraph.withDependencies deps)) config
-      terminal).defaulted
-    rw [defaulted_rankedConfig]
-    exact defaulted
+      terminal).disqualified
+    rw [disqualified_rankedConfig]
+    exact disqualified
   · rw [dite_eq_right terminal]
 
 theorem le_graphPayoff (setup : Setup (Player := Player) (L := L))
     (deps : setup.dataflowGraph.Dependencies) {Parameter : Type}
     (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
-    (excludedPayoff : Player → ℝ) (who : Player)
-    (low : ∀ outcome, excludedPayoff who ≤ utility outcome who)
+    (disqualifiedPayoff : Player → ℝ) (who : Player)
+    (low : ∀ outcome, disqualifiedPayoff who ≤ utility outcome who)
     (config : (setup.dataflowGraph.withDependencies deps).Config) :
-    excludedPayoff who ≤ setup.graphPayoff deps parameter utility excludedPayoff who config := by
-  unfold graphPayoff exclusionUtility
+    disqualifiedPayoff who ≤ setup.graphPayoff deps parameter utility disqualifiedPayoff who config
+      := by
+  unfold graphPayoff disqualificationUtility
   split
   · split
     · exact le_rfl
@@ -131,7 +133,8 @@ def graphObservation (setup : Setup (Player := Player) (L := L))
     (deps : setup.dataflowGraph.Dependencies) {Parameter : Type}
     (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
-    (excludedPayoff : Player → ℝ) (config : (setup.dataflowGraph.withDependencies deps).Config) :
+    (disqualifiedPayoff : Player → ℝ) (config : (setup.dataflowGraph.withDependencies deps).Config)
+      :
     Option (Config Player L setup.program.terminalCtx) × (Player → ℝ) :=
   (if terminal : config.cut.Terminal then
       some (terminalConfig setup.program
@@ -139,20 +142,21 @@ def graphObservation (setup : Setup (Player := Player) (L := L))
           rankedConfig_terminal
             (graph := (setup.dataflowGraph.withDependencies deps)) config terminal⟩)
     else none,
-    fun who => setup.graphPayoff deps parameter utility excludedPayoff who config)
+    fun who => setup.graphPayoff deps parameter utility disqualifiedPayoff who config)
 
 theorem graphObservation_factors (setup : Setup (Player := Player) (L := L))
     (deps : setup.dataflowGraph.Dependencies)
     {Parameter : Type} (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
-    (excludedPayoff : Player → ℝ) (left right : (setup.dataflowGraph.withDependencies deps).Config)
+    (disqualifiedPayoff : Player → ℝ) (left right :
+      (setup.dataflowGraph.withDependencies deps).Config)
     (same : runKey left = runKey right) :
-    setup.graphObservation deps parameter utility excludedPayoff left =
-      setup.graphObservation deps parameter utility excludedPayoff right := by
+    setup.graphObservation deps parameter utility disqualifiedPayoff left =
+      setup.graphObservation deps parameter utility disqualifiedPayoff right := by
   have cut : left.cut = right.cut := congrArg Prod.fst same
   unfold graphObservation
   refine Prod.ext ?_ (funext fun who =>
-    setup.graphPayoff_factors deps parameter utility excludedPayoff who left right same)
+    setup.graphPayoff_factors deps parameter utility disqualifiedPayoff who left right same)
   by_cases terminal : left.cut.Terminal
   · have rightTerminal : right.cut.Terminal := cut ▸ terminal
     simp only [dite_eq_left terminal, dite_eq_left rightTerminal]
@@ -178,21 +182,21 @@ theorem canonical_graphObservation_distribution (setup : Setup (Player := Player
     (deps : setup.dataflowGraph.Dependencies)
     {Parameter : Type} (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
-    (excludedPayoff : Player → ℝ) (profile : setup.informationGraph.BehavioralProfile) :
+    (disqualifiedPayoff : Player → ℝ) (profile : setup.informationGraph.BehavioralProfile) :
     ((setup.graphInputs deps).bind ((setup.dataflowGraph.withDependencies deps).runPolicies
         (setup.dataflowGraph.withDependencies deps).canonicalScheduler profile)).map
-        (setup.graphObservation deps parameter utility excludedPayoff) =
+        (setup.graphObservation deps parameter utility disqualifiedPayoff) =
       (setup.canonicalEventGame.play profile).map fun outcome =>
         (some (terminalConfig setup.program outcome), fun who =>
-          exclusionUtility setup.program excludedPayoff utility
+          disqualificationUtility setup.program disqualifiedPayoff utility
             (setup.eventParameterOutcome parameter outcome) who) := by
   let readout : setup.informationGraph.Config →
       Option (Config Player L setup.program.terminalCtx) × (Player → ℝ) := fun config =>
     if terminal : config.cut.Terminal then
       (some (terminalConfig setup.program ⟨config, terminal⟩), fun who =>
-        exclusionUtility setup.program excludedPayoff utility
+        disqualificationUtility setup.program disqualifiedPayoff utility
           (setup.eventParameterOutcome parameter ⟨config, terminal⟩) who)
-    else (none, fun who => excludedPayoff who)
+    else (none, fun who => disqualifiedPayoff who)
   have play : setup.canonicalEventGame.play profile = (setup.graphInputs deps).bind
       (setup.informationGraph.terminalOutcomes setup.informationGraph.canonicalScheduler profile)
         := rfl
@@ -205,7 +209,7 @@ theorem canonical_graphObservation_distribution (setup : Setup (Player := Player
   have outcomes : (setup.informationGraph.terminalOutcomes
       setup.informationGraph.canonicalScheduler profile initial).map
         (fun outcome => (some (terminalConfig setup.program outcome), fun who =>
-          exclusionUtility setup.program excludedPayoff utility
+          disqualificationUtility setup.program disqualifiedPayoff utility
             (setup.eventParameterOutcome parameter outcome) who)) =
       (setup.informationGraph.runPolicies setup.informationGraph.canonicalScheduler profile
         initial).map readout := by
@@ -238,18 +242,19 @@ theorem expect_graphPayoff_canonical
     (deps : setup.dataflowGraph.Dependencies) {Parameter : Type}
     (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
-    (excludedPayoff : Player → ℝ) (who : Player)
+    (disqualifiedPayoff : Player → ℝ) (who : Player)
     (profile : setup.informationGraph.BehavioralProfile) :
     expect ((setup.graphInputs deps).bind ((setup.dataflowGraph.withDependencies deps).runPolicies
         (setup.dataflowGraph.withDependencies deps).canonicalScheduler profile))
-        (setup.graphPayoff deps parameter utility excludedPayoff who) =
+        (setup.graphPayoff deps parameter utility disqualifiedPayoff who) =
       expect (setup.canonicalEventGame.play profile) fun outcome =>
-        exclusionUtility setup.program excludedPayoff utility
+        disqualificationUtility setup.program disqualifiedPayoff utility
           (setup.eventParameterOutcome parameter outcome) who := by
   let project : Option (Config Player L setup.program.terminalCtx) × (Player → ℝ) → ℝ :=
     fun observation => observation.2 who
   have law := congrArg (fun law => expect law project)
-    (setup.canonical_graphObservation_distribution deps parameter utility excludedPayoff profile)
+    (setup.canonical_graphObservation_distribution deps parameter utility disqualifiedPayoff
+      profile)
   simp only [expect_map, Function.comp_def, graphObservation, project] at law
   exact law
 

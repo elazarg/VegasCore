@@ -36,7 +36,7 @@ private def recordedProfile (final : graph.Config) : graph.BehavioralProfile := 
 
 private theorem recordedProfile_at_record (final : graph.Config) (owner : Player)
     (event : graph.EventId) (actor : graph.actor? event = some owner)
-    (observation : graph.PlayerObservation owner) (active : owner ∉ observation.defaulted)
+    (observation : graph.PlayerObservation owner) (active : owner ∉ observation.disqualified)
     (action : graph.Action event) (default : Option Player)
     (member : (⟨event, some action, default⟩ : graph.Completion) ∈ final.history) :
     graph.recordedProfile final owner event actor observation active = PMF.pure action := by
@@ -47,9 +47,9 @@ private theorem recordedProfile_at_record (final : graph.Config) (owner : Player
   unfold recordedProfile
   rw [dite_eq_left found]
   congr 1
-  obtain ⟨chosenDefault, chosenMember⟩ := found.choose_spec
+  obtain ⟨chosenDisqualified, chosenMember⟩ := found.choose_spec
   have chosenRecord := (completionOf_eq_some_iff final event
-    ⟨event, some found.choose, chosenDefault⟩).mpr ⟨chosenMember, rfl⟩
+    ⟨event, some found.choose, chosenDisqualified⟩).mpr ⟨chosenMember, rfl⟩
   have actualRecord := (completionOf_eq_some_iff final event
     ⟨event, some action, default⟩).mpr ⟨member, rfl⟩
   have same := Option.some.inj (chosenRecord.symm.trans actualRecord)
@@ -84,10 +84,10 @@ private theorem recordedProfile_eventStep_of_step (final before after : graph.Co
           (EventCode.actionOfActorNone (graph.nodes event) owned) action] using moved
   | some owner =>
       rw [actionDistribution_of_actor _ _ owned]
-      by_cases inactive : owner ∈ before.defaulted
+      by_cases inactive : owner ∈ before.disqualified
       · rw [dite_eq_left inactive]
         refine ⟨(graph.nodes event).failureAction owner owned, by simp, ?_⟩
-        rwa [before.step_eq_of_defaulted event ready owner owned inactive
+        rwa [before.step_eq_of_disqualified event ready owner owned inactive
           ((graph.nodes event).failureAction owner owned) action]
       · rw [dite_eq_right inactive]
         obtain ⟨value, _output, history⟩ := before.step_completion event ready action after moved
@@ -97,7 +97,7 @@ private theorem recordedProfile_eventStep_of_step (final before after : graph.Co
           simp
         have policy := recordedProfile_at_record final owner event owned
           (graph.playerObserve owner before) inactive action
-          ((graph.nodes event).defaultEvent action value) member
+          ((graph.nodes event).newlyDisqualified action value) member
         rw [policy]
         exact ⟨action, by simp, moved⟩
 
@@ -171,8 +171,8 @@ theorem ActorSerial.exists_canonical_replay
           inputs).support :=
   ⟨graph.recordedProfile final, serial.rankedConfig_mem_canonical inputs final reach terminal⟩
 
-/-- Rank reconstruction of an actual terminal path is genuinely reachable under the
-sequential dependencies. Actions, omissions, outputs and per-event defaults are unchanged. -/
+/-- Rank reconstruction of an actual terminal path is genuinely reachable under the sequential
+dependencies. Actions, omissions, outputs and per-event disqualifications are unchanged. -/
 theorem ActorSerial.rankedConfig_reachable
     (serial : graph.ActorSerial) (inputs : graph.Inputs) (final : graph.Config)
     (reach : final.Reachable inputs) (terminal : final.cut.Terminal) :

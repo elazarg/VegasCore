@@ -16,7 +16,7 @@ public import Vegas.Compile.EventGraphPolicyBacktranslation
 /-! # Reconstructing native checkpoint observations
 
 At active-player checkpoints, source observation equality determines the masked
-semantic store, public default record and owner's original completion actions.
+semantic store, record of disqualifications and owner's original completion actions.
 Sequential reachability determines completion order.
 The remaining service and network fields are stated separately as operational
 equalities; no information-fiber or posterior correspondence is assumed.
@@ -114,7 +114,7 @@ theorem ownCompletions_eq_of_decoded_eq (who : Player)
     (left right : (serviceGraph setup deps).Config)
     {leftInputs rightInputs : (serviceGraph setup deps).Inputs}
     (leftReachable : left.Reachable leftInputs) (rightReachable : right.Reachable rightInputs)
-    (leftActive : who ∉ left.defaulted) (rightActive : who ∉ right.defaulted)
+    (leftActive : who ∉ left.disqualified) (rightActive : who ∉ right.disqualified)
     (order : left.history.map EventCompletion.event =
       right.history.map EventCompletion.event)
     (decoded : decodeHistory setup.program
@@ -125,7 +125,7 @@ theorem ownCompletions_eq_of_decoded_eq (who : Player)
       (serviceGraph setup deps).ownCompletions who right.history := by
   have encoding (config : (serviceGraph setup deps).Config)
       {inputs : (serviceGraph setup deps).Inputs} (reachable : config.Reachable inputs)
-      (active : who ∉ config.defaulted) :
+      (active : who ∉ config.disqualified) :
       encodeCompletions? setup.program
           (((serviceGraph setup deps).ownCompletions who config.history).map
             EventCompletion.event)
@@ -147,15 +147,15 @@ theorem ownCompletions_eq_of_decoded_eq (who : Player)
       cases decoded : decodeEventAction setup.program completion.event action with
       | none => simp [decoded] at ownerLaw
       | some sourceAction => exact ⟨action, sourceAction, chosen, decoded⟩
-    have noDefault : ∀ completion ∈ own, completion.defaultEvent = none := by
+    have noneDisqualified : ∀ completion ∈ own, completion.newlyDisqualified = none := by
       intro completion member
       change completion ∈ setup.informationGraph.ownCompletions who (config.history)
         at member
       have filtered := List.mem_filter.mp member
-      exact reachable.owned_defaultEvent_eq_none_of_active who active completion filtered.1
+      exact reachable.owned_newlyDisqualified_eq_none_of_active who active completion filtered.1
         (of_decide_eq_true filtered.2).1
     have restored := encodeCompletions?_decodeCompletions_eq_some setup.program own
-      strategic noDefault
+      strategic noneDisqualified
     change encodeCompletions? setup.program (own.map EventCompletion.event)
       (decodeCompletions setup.program own) = some own at restored
     exact restored
@@ -175,7 +175,7 @@ theorem ownCompletions_eq_of_decoded_eq (who : Player)
 
 /-- At active source checkpoints with the same completion order, equal source
 views determine the entire native semantic observation, including original owner
-actions and public default history. Initialized secrets may be correlated. -/
+actions and the record of disqualifications. Initialized secrets may be correlated. -/
 theorem checkpoint_playerObservation_eq_of_order {Γ : SourceCtx Player L}
     (refs : ContextRefs (graphLayout setup.program) Γ) (offset : Nat)
     (covered : refs.CoversPrefix setup.program offset) (who : Player)
@@ -184,7 +184,7 @@ theorem checkpoint_playerObservation_eq_of_order {Γ : SourceCtx Player L}
     {leftInputs rightInputs : (serviceGraph setup deps).Inputs}
     (leftReachable : nativeLeft.Reachable leftInputs)
     (rightReachable : nativeRight.Reachable rightInputs)
-    (leftActive : who ∉ nativeLeft.defaulted) (rightActive : who ∉ nativeRight.defaulted)
+    (leftActive : who ∉ nativeLeft.disqualified) (rightActive : who ∉ nativeRight.disqualified)
     (order : nativeLeft.history.map EventCompletion.event =
       nativeRight.history.map EventCompletion.event)
     (leftPrefix : nativeLeft.cut.IsPrefix offset)
@@ -195,8 +195,8 @@ theorem checkpoint_playerObservation_eq_of_order {Γ : SourceCtx Player L}
         (nativeLeft.history) = left.history)
     (rightHistory : decodeHistory setup.program
         (nativeRight.history) = right.history)
-    (leftDefaults : nativeLeft.defaults = left.defaults)
-    (rightDefaults : nativeRight.defaults = right.defaults)
+    (leftDisqualifications : nativeLeft.disqualifications = left.disqualifications)
+    (rightDisqualifications : nativeRight.disqualifications = right.disqualifications)
     (same : left.view who = right.view who) :
     (serviceGraph setup deps).playerObserve who nativeLeft =
       (serviceGraph setup deps).playerObserve who nativeRight := by
@@ -212,7 +212,8 @@ theorem checkpoint_playerObservation_eq_of_order {Γ : SourceCtx Player L}
       leftReachable rightReachable leftActive rightActive order
     rw [leftHistory, rightHistory]
     exact congrArg DecisionView.history same
-  · exact leftDefaults.trans ((congrArg DecisionView.defaults same).trans rightDefaults.symm)
+  · exact leftDisqualifications.trans ((congrArg DecisionView.disqualifications same).trans
+      rightDisqualifications.symm)
 
 end Vegas
 
@@ -247,11 +248,12 @@ theorem sourceView_eq_of_playerObserve
   have sourceHistory : left.history who = right.history who := by
     rw [← leftCheck.history, ← rightCheck.history]
     exact histories
-  have defaults : left.defaults = right.defaults :=
-    leftCheck.defaults.symm.trans ((congrArg EventPlayerObservation.defaults same).trans
-      rightCheck.defaults)
+  have disqualifications : left.disqualifications = right.disqualifications :=
+    leftCheck.disqualifications.symm.trans ((congrArg EventPlayerObservation.disqualifications
+      same).trans
+      rightCheck.disqualifications)
   change DecisionView.mk _ _ _ = DecisionView.mk _ _ _
-  rw [observations, defaults, sourceHistory]
+  rw [observations, disqualifications, sourceHistory]
 
 /-- Source information prefixes with the same covered source view have the same
 complete graph observation, including event order, at terminal ranks as well. -/
@@ -261,7 +263,7 @@ theorem playerObserve_eq_of_sourceView
     (left right : Config Player L Γ) (nativeLeft nativeRight : setup.informationGraph.Config)
     {leftInputs rightInputs : setup.informationGraph.Inputs}
     (leftReach : nativeLeft.Reachable leftInputs) (rightReach : nativeRight.Reachable rightInputs)
-    (leftActive : who ∉ nativeLeft.defaulted) (rightActive : who ∉ nativeRight.defaulted)
+    (leftActive : who ∉ nativeLeft.disqualified) (rightActive : who ∉ nativeRight.disqualified)
     (leftCheck : SourceCheckpoint setup left refs rank nativeLeft)
     (rightCheck : SourceCheckpoint setup right refs rank nativeRight)
     (same : left.view who = right.view who) :
@@ -278,7 +280,7 @@ theorem playerObserve_eq_of_sourceView
   exact checkpoint_playerObservation_eq_of_order setup refs rank covered who left right
     nativeLeft nativeRight leftReach rightReach leftActive rightActive order leftCheck.ordered
     rightCheck.ordered leftCheck.agrees rightCheck.agrees leftCheck.history rightCheck.history
-    leftCheck.defaults rightCheck.defaults same
+    leftCheck.disqualifications rightCheck.disqualifications same
 
 /-- The complete covered source successor view recovers the earlier source view
 along genuine source information-graph paths. No native intermediate cut is used. -/
@@ -293,7 +295,7 @@ theorem sourceView_reflects_at_path_end
     (leftReach : leftStart.Reachable leftInputs) (rightReach : rightStart.Reachable rightInputs)
     (leftPath : Relation.ReflTransGen Config.Step leftStart leftEnd)
     (rightPath : Relation.ReflTransGen Config.Step rightStart rightEnd)
-    (leftActive : who ∉ leftEnd.defaulted) (rightActive : who ∉ rightEnd.defaulted)
+    (leftActive : who ∉ leftEnd.disqualified) (rightActive : who ∉ rightEnd.disqualified)
     (leftCheck : SourceCheckpoint setup left beforeRefs start leftStart)
     (rightCheck : SourceCheckpoint setup right beforeRefs start rightStart)
     (leftEndCheck : SourceCheckpoint setup leftAfter afterRefs finish leftEnd)
@@ -323,7 +325,7 @@ theorem keyView_eq_of_sourceView
     (left right : Config Player L Γ) (nativeLeft nativeRight : setup.informationGraph.Config)
     {leftInputs rightInputs : setup.informationGraph.Inputs}
     (leftReach : nativeLeft.Reachable leftInputs) (rightReach : nativeRight.Reachable rightInputs)
-    (leftActive : who ∉ nativeLeft.defaulted) (rightActive : who ∉ nativeRight.defaulted)
+    (leftActive : who ∉ nativeLeft.disqualified) (rightActive : who ∉ nativeRight.disqualified)
     (leftCheck : SourceCheckpoint setup left refs rank nativeLeft)
     (rightCheck : SourceCheckpoint setup right refs rank nativeRight)
     (same : left.view who = right.view who) :

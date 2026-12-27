@@ -9,11 +9,11 @@ public import Vegas.EventGraph.Information
 
 /-! # Commutation of ready events with different actors
 
-Completing an event can make only its own actor default. Two distinct ready
+Completing an event can make only its own actor disqualification. Two distinct ready
 events whose actors differ therefore leave each other's effective action and
 recorded decision unchanged, and fixed actions at them commute after projecting
 a configuration to its typed store and the completion recorded for each event.
-The order of the two completions, and of their defaults, remains observable and
+The order of the two completions, and of their disqualifications, remains observable and
 is not part of the projection.
 -/
 
@@ -36,34 +36,35 @@ theorem ActorsDiffer.symm {left right : graph.EventId} (differ : graph.ActorsDif
     graph.ActorsDiffer right left :=
   fun who rightActor leftActor => differ who leftActor rightActor
 
-/-- The default recorded by a completion, if any, belongs to the completed event's actor. -/
-theorem completion_defaultEvent_actor (config : graph.Config) (event : graph.EventId)
+/-- The disqualification recorded by a completion, if any, belongs to the completed event's actor.
+-/
+theorem completion_newlyDisqualified_actor (config : graph.Config) (event : graph.EventId)
     (action : graph.Action event) (value : (graph.outputLayout event).Value) (who : Player)
     (recorded : (EventGraph.completion graph event (config.actualDecision event action)
-      value).defaultEvent = some who) :
+      value).newlyDisqualified = some who) :
     graph.actor? event = some who := by
   simp only [EventGraph.completion, Option.bind_eq_some_iff] at recorded
   obtain ⟨_, _, recorded⟩ := recorded
-  unfold EventCode.defaultEvent at recorded
+  unfold EventCode.newlyDisqualified at recorded
   split at recorded
   · exact recorded
   · exact absurd recorded (by simp)
 
-/-- Completing an event changes no default of a player other than its actor. -/
-theorem mem_defaulted_complete_of_actor_ne (config : graph.Config) (event : graph.EventId)
+/-- Completing an event changes no disqualification of a player other than its actor. -/
+theorem mem_disqualified_complete_of_actor_ne (config : graph.Config) (event : graph.EventId)
     (ready : config.cut.Ready event) (action : graph.Action event)
     (value : (graph.outputLayout event).Value) (who : Player)
     (notActor : graph.actor? event ≠ some who) :
-    who ∈ (config.complete event ready action value).defaulted ↔ who ∈ config.defaulted := by
-  change who ∈ (config.complete event ready action value).defaults.defaulted ↔
-    who ∈ config.defaults.defaulted
-  rw [Config.complete_defaults]
+    who ∈ (config.complete event ready action value).disqualified ↔ who ∈ config.disqualified := by
+  change who ∈ (config.complete event ready action value).disqualifications.disqualified ↔
+    who ∈ config.disqualifications.disqualified
+  rw [Config.complete_disqualifications]
   cases recorded : (EventGraph.completion graph event (config.actualDecision event action)
-      value).defaultEvent with
-  | none => rw [DefaultHistory.defaulted_record_none]
+      value).newlyDisqualified with
+  | none => rw [Disqualifications.disqualified_record_none]
   | some owner =>
-      rw [DefaultHistory.defaulted_record_some, Finset.mem_insert]
-      have owned := completion_defaultEvent_actor config event action value owner recorded
+      rw [Disqualifications.disqualified_record_some, Finset.mem_insert]
+      have owned := completion_newlyDisqualified_actor config event action value owner recorded
       constructor
       · rintro (same | previous)
         · subst who
@@ -82,9 +83,9 @@ theorem effectiveAction_complete_of_actorsDiffer (config : graph.Config)
   unfold Config.effectiveAction EventCode.effectiveAction
   split
   · next owner owned =>
-      have member := mem_defaulted_complete_of_actor_ne config completed ready action value
+      have member := mem_disqualified_complete_of_actor_ne config completed ready action value
         owner (fun completedActor => differ owner completedActor owned)
-      by_cases inactive : owner ∈ config.defaulted
+      by_cases inactive : owner ∈ config.disqualified
       · rw [ite_eq_left (member.mpr inactive), ite_eq_left inactive]
       · rw [ite_eq_right (fun active => inactive (member.mp active)), ite_eq_right inactive]
   · rfl
@@ -100,9 +101,9 @@ theorem actualDecision_complete_of_actorsDiffer (config : graph.Config)
   unfold Config.actualDecision EventCode.actualDecision
   split
   · next owner owned =>
-      have member := mem_defaulted_complete_of_actor_ne config completed ready action value
+      have member := mem_disqualified_complete_of_actor_ne config completed ready action value
         owner (fun completedActor => differ owner completedActor owned)
-      by_cases inactive : owner ∈ config.defaulted
+      by_cases inactive : owner ∈ config.disqualified
       · rw [ite_eq_left (member.mpr inactive), ite_eq_left inactive]
       · rw [ite_eq_right (fun active => inactive (member.mp active)), ite_eq_right inactive]
   · rfl
@@ -113,7 +114,7 @@ def completionOf (config : graph.Config) (event : graph.EventId) : Option graph.
   config.history.find? fun completion => completion.event = event
 
 /-- The configuration projection kept by commutation: the typed store and the
-completion recorded for each event. Defaults and every player's own completions
+completion recorded for each event. Disqualifications and every player's own completions
 are read from these records; completion order is not. -/
 def storeRecall (graph : Vegas.EventGraph Player L) (config : graph.Config) :=
   (config.store, completionOf config)

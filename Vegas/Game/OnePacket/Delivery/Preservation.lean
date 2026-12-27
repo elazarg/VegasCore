@@ -22,7 +22,7 @@ decisions, beliefs, results and payoffs. This holds for both kinds of program.
   failed irrelevant for the payoffs of the others.
 * If players may not omit actions, then the initial state may be drawn from any distribution, but
   the program has to pay at least the exit payoff
-  (`Vegas.intended_onePacket_sequentialEquilibrium_preserved`). Then nobody defaults, and the
+  (`Vegas.intended_onePacket_sequentialEquilibrium_preserved`). Then nobody is disqualified, and the
   packets and later results are kept too.
 -/
 
@@ -41,7 +41,7 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr} [IExp
   {scheduler : (application setup timeouts leaks).Scheduler}
   [(application setup timeouts leaks).FiniteNature (initialDistribution setup) scheduler]
   {Parameter : Type} (parameter : State L setup.context → Parameter)
-  (utility : Parameter × PublicOutcome setup.program → Player → ℝ) (excludedPayoff : Player → ℝ)
+  (utility : Parameter × PublicOutcome setup.program → Player → ℝ) (disqualifiedPayoff : Player → ℝ)
 
 local notation "Initial" => initialDistribution setup
 local notation "Menu" => bounds.onePacketMenu timeouts leaks
@@ -56,31 +56,33 @@ theorem delivery_sequentialEquilibrium [Finite (setup.offeredProtocol omits).His
     (irrelevant : omits = true → setup.FailedInputsIrrelevant parameter utility)
     (below : omits = false → ∀ (final : (setup.offeredProtocol omits).History),
       (setup.offeredProtocol omits).terminal final.state → ∀ who,
-        excludedPayoff who ≤ programPayoff parameter utility excludedPayoff who final)
+        disqualifiedPayoff who ≤ programPayoff parameter utility disqualifiedPayoff who final)
     {assessment : (setup.offeredModel omits).BehavioralAssessment}
     (equilibrium : assessment.IsSequentialEquilibrium
       (setup.offeredModel_decisionRecall omits).decisionInformationAntichain
       (setup.offered_bounded omits).wellFoundedHistories
-      (programPayoff parameter utility excludedPayoff)) :
+      (programPayoff parameter utility disqualifiedPayoff)) :
     ∃ (native : (N).BehavioralAssessment) (lottery : _) (hidden : _),
       Delivery.Follows _ laws assessment native lottery hidden ∧
       native.IsSequentialEquilibriumFor
         ((Menu).decisionInformationAntichain Initial horizon scheduler)
         (fun who site => native.truncatedContinuationContext site
-          (fun final => exclusionBase setup timeouts parameter utility excludedPayoff leaks
+          (fun final => disqualificationBase setup timeouts parameter utility disqualifiedPayoff
+            leaks
             final.state who) (2 * horizon + 1)) ∧
       ((N).runBehavioral native.strategy (2 * horizon + 1)).map
-        (readoutExclusion setup timeouts leaks bounds Initial horizon scheduler parameter utility
-          excludedPayoff) =
+        (readoutDisqualification setup timeouts leaks bounds Initial horizon scheduler parameter
+          utility
+          disqualifiedPayoff) =
         ((setup.offeredModel omits).runBehavioral assessment.strategy
           (instructionCount setup.program + 1)).map
-            (programReadoutExclusion setup parameter utility excludedPayoff) := by
+            (programReadoutDisqualification setup parameter utility disqualifiedPayoff) := by
   classical
   have : Finite ((Menu).protocol Initial horizon scheduler).History :=
     (Menu).finite_history Initial horizon scheduler
   have bounded := (Menu).bounded Initial horizon scheduler
   obtain ⟨native, lottery, hidden, follows, optimal⟩ := laws.exists_sequentialEquilibrium
-    (delivery_stakes parameter utility excludedPayoff completes irrelevant below)
+    (delivery_stakes parameter utility disqualifiedPayoff completes irrelevant below)
     (setup.offeredModel_decisionRecall omits) ((Menu).decisionRecall Initial horizon scheduler)
     (setup.offered_bounded omits).wellFoundedHistories bounded.wellFoundedHistories equilibrium
   refine ⟨native, lottery, hidden, follows,
@@ -91,7 +93,7 @@ theorem delivery_sequentialEquilibrium [Finite (setup.offeredProtocol omits).His
       (setup.offered_bounded omits).wellFoundedHistories _ (setup.offered_bounded omits)]
   exact laws.terminal_map _ _ follows.plays follows.prompt delivery_start rfl
     fun placed over => Prod.ext (delivery_readout completes placed over)
-      (funext fun who => delivery_pays parameter utility excludedPayoff completes placed over)
+      (funext fun who => delivery_pays parameter utility disqualifiedPayoff completes placed over)
 
 /-- **Sequential equilibria of a program in which players may omit actions are played with one
 packet per event**, with the decisions and beliefs of the program. A player that omits an action
@@ -110,25 +112,27 @@ theorem offered_onePacket_sequentialEquilibrium_preserved
     (equilibrium : assessment.IsSequentialEquilibrium
       (setup.offeredModel_decisionRecall true).decisionInformationAntichain
       (setup.offered_bounded true).wellFoundedHistories
-      (programPayoff parameter utility excludedPayoff)) :
+      (programPayoff parameter utility disqualifiedPayoff)) :
     ∃ native : (N).BehavioralAssessment,
       AssessmentFidelity (.exits independent finite wellFormed) timeouts leaks bounds horizon
         scheduler (Menu) assessment native ∧
       native.IsSequentialEquilibriumFor
         ((Menu).decisionInformationAntichain Initial horizon scheduler)
         (fun who site => native.truncatedContinuationContext site
-          (fun final => exclusionBase setup timeouts parameter utility excludedPayoff leaks
+          (fun final => disqualificationBase setup timeouts parameter utility disqualifiedPayoff
+            leaks
             final.state who) (2 * horizon + 1)) ∧
       ((N).runBehavioral native.strategy (2 * horizon + 1)).map
-        (readoutExclusion setup timeouts leaks bounds Initial horizon scheduler parameter utility
-          excludedPayoff) =
+        (readoutDisqualification setup timeouts leaks bounds Initial horizon scheduler parameter
+          utility
+          disqualifiedPayoff) =
         ((setup.offeredModel true).runBehavioral assessment.strategy
           (instructionCount setup.program + 1)).map
-            (programReadoutExclusion setup parameter utility excludedPayoff) := by
+            (programReadoutDisqualification setup parameter utility disqualifiedPayoff) := by
   have laws := delivery_laws (O := .exits independent finite wellFormed) covers capacity opportunity
     inclusion completes timely
   obtain ⟨native, _, _, follows, optimal, same⟩ := delivery_sequentialEquilibrium parameter utility
-    excludedPayoff laws completes (fun _ => irrelevant) nofun equilibrium
+    disqualifiedPayoff laws completes (fun _ => irrelevant) nofun equilibrium
   obtain ⟨_, regular, -⟩ := equilibrium.2
   exact ⟨native, delivery_fidelity covers capacity laws follows fun who site =>
     (regular 0).1 who site, optimal, same⟩
@@ -143,7 +147,7 @@ theorem intended_onePacket_sequentialEquilibrium_preserved [Finite setup.intende
     (timely : AsyncTimely timeouts delay bound)
     (below : ∀ (final : setup.intendedProtocol.History) terminal,
       setup.protocolReadout final.state = some terminal →
-        ∀ who, excludedPayoff who ≤ utility (setup.parameterOutcome parameter terminal) who)
+        ∀ who, disqualifiedPayoff who ≤ utility (setup.parameterOutcome parameter terminal) who)
     (intended : setup.intendedModel.BehavioralAssessment)
     (equilibrium : setup.IntendedSequentialEquilibrium parameter utility intended)
     (covers : bounds.CoversOutputValues)
@@ -153,27 +157,30 @@ theorem intended_onePacket_sequentialEquilibrium_preserved [Finite setup.intende
       native.IsSequentialEquilibriumFor
         ((Menu).decisionInformationAntichain Initial horizon scheduler)
         (fun who site => native.truncatedContinuationContext site
-          (fun final => exclusionBase setup timeouts parameter utility excludedPayoff leaks
+          (fun final => disqualificationBase setup timeouts parameter utility disqualifiedPayoff
+            leaks
             final.state who) (2 * horizon + 1)) ∧
       (∀ final ∈ ((N).runBehavioral native.strategy (2 * horizon + 1)).support,
         ∀ control, final.state = some control →
-          control.execution.application.config.defaulted = ∅) ∧
+          control.execution.application.config.disqualified = ∅) ∧
       ((N).runBehavioral native.strategy (2 * horizon + 1)).map
-        (readoutExclusion setup timeouts leaks bounds Initial horizon scheduler parameter utility
-          excludedPayoff) =
+        (readoutDisqualification setup timeouts leaks bounds Initial horizon scheduler parameter
+          utility
+          disqualifiedPayoff) =
         (setup.intendedModel.runBehavioral intended.strategy
           (instructionCount setup.program + 1)).map
-          (programReadoutExclusion setup parameter utility excludedPayoff) := by
+          (programReadoutDisqualification setup parameter utility disqualifiedPayoff) := by
   classical
   have laws := delivery_laws (O := .whole wellFormed) covers capacity opportunity inclusion
     completes timely
-  have pays : programPayoff parameter utility excludedPayoff =
+  have pays : programPayoff parameter utility disqualifiedPayoff =
       fun who (final : setup.intendedProtocol.History) => (setup.protocolReadout final.state).elim 0
         fun terminal => utility (setup.parameterOutcome parameter terminal) who :=
     funext fun who => funext fun final =>
-      setup.intended_exclusionReadoutUtility wellFormed parameter utility excludedPayoff final who
+      setup.intended_disqualificationReadoutUtility wellFormed parameter utility disqualifiedPayoff
+        final who
   obtain ⟨native, _, _, follows, optimal, same⟩ := delivery_sequentialEquilibrium parameter utility
-    excludedPayoff laws completes nofun (fun _ final over who => by
+    disqualifiedPayoff laws completes nofun (fun _ final over who => by
       obtain ⟨terminal, read⟩ := setup.exists_protocolReadout_of_terminal
         (CommitmentInterface.values setup.program) over
       exact (below final terminal read who).trans_eq ((congrFun (congrFun pays who) final).trans

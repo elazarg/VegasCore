@@ -13,7 +13,7 @@ public import Vegas.Ledger.Outcome.Publication
 
 The existing source restriction and compiler continuation laws determine the
 complete prescribed readout from every genuine intended history. In particular,
-the canonical public-phase continuation potential has empty default set. Neither
+the canonical public-phase continuation potential has no disqualified player. Neither
 positive reach probability nor an equilibrium hypothesis is needed.
 -/
 
@@ -33,23 +33,23 @@ theorem SourceResidual.clear_of_intended_history
     {origin : setup.informationGraph.Config}
     (residual : SourceResidual setup profile rank origin)
     (wellFormed : setup.WellFormed) (history : setup.intendedProtocol.History)
-    (state : history.state = sourceServicePrefix? setup rank origin) : origin.defaulted = ∅ := by
+    (state : history.state = sourceServicePrefix? setup rank origin) : origin.disqualified = ∅ := by
   let point := residual.point.lift (ProtocolState.entry residual.program residual.source)
   have decoded : sourceServicePrefix? setup rank origin = some point := residual.decode
   have historyState : history.state = some point := state.trans decoded
   have intended := setup.intendedState_trace wellFormed history.trace
   rw [historyState] at intended
-  have defaults := decodeSourcePrefix?_defaults rank setup.program
+  have disqualifications := decodeSourcePrefix?_disqualifications rank setup.program
     (ContextRefs.initial setup.context (outputLayout setup.program)) []
     (Revelations.initial setup.context) (outputRef setup.program) origin.store
-    (decodeHistory setup.program origin.history) origin.defaults point decoded
-  change origin.defaults.defaulted = ∅
-  rw [← defaults]
+    (decodeHistory setup.program origin.history) origin.disqualifications point decoded
+  change origin.disqualifications.disqualified = ∅
+  rw [← disqualifications]
   exact Finset.eq_empty_iff_forall_notMem.mpr fun who =>
-    ProtocolState.not_excluded_of_intended who setup.program point intended
+    ProtocolState.not_disqualified_of_intended who setup.program point intended
 
-/-- The canonical prescribed continuation from a genuine intended history has
-the intended full source readout, including its source action and default history. -/
+/-- The canonical prescribed continuation from a genuine intended history has the intended full
+source readout, including its source action and the record of disqualifications. -/
 theorem SourceResidual.prescribed_readout_distribution_of_intended_history [Finite Player]
     (wellFormed : setup.WellFormed)
     (admission : CommitmentInterface setup.program)
@@ -74,7 +74,7 @@ theorem SourceResidual.prescribed_readout_distribution_of_intended_history [Fini
         final.store final.history) =
       (setup.continuationDistribution (setup.intendedOpeningProfile intended) history.state).map
         some := by
-  have clean := Config.NoBindingDefaults.of_clear
+  have clean := Config.NoBindingDisqualifications.of_clear
     (residual.clear_of_intended_history wellFormed history state)
   have repaired : setup.informationGraph.runPlan
       (setup.informationGraph.policyPlan
@@ -98,7 +98,7 @@ theorem SourceResidual.prescribed_readout_distribution_of_intended_history [Fini
 
 /-- The public-phase canonical potential is derived from a genuine intended
 history and the existing compiler continuation law. It is not a caller premise. -/
-theorem SourceResidual.prescribed_defaultDistribution_of_intended_history [Finite Player]
+theorem SourceResidual.prescribed_disqualificationDistribution_of_intended_history [Finite Player]
     (wellFormed : setup.WellFormed)
     (admission : CommitmentInterface setup.program)
     (intended : GameTheory.Profile setup.intendedModel.behavioralSignature)
@@ -113,7 +113,7 @@ theorem SourceResidual.prescribed_defaultDistribution_of_intended_history [Finit
     (state : history.state = sourceServicePrefix? setup rank origin) :
     EventGraphRuntime.outcomeDistribution
       (compilePrescribedProfile setup.program setup.informationDependencies
-        (setup.decodeBehavioralProfile admission target)) EventGraph.Config.defaulted origin =
+        (setup.decodeBehavioralProfile admission target)) EventGraph.Config.disqualified origin =
         PMF.pure ∅ := by
   let profile := compilePrescribedProfile setup.program setup.informationDependencies
     (setup.decodeBehavioralProfile admission target)
@@ -130,7 +130,7 @@ theorem SourceResidual.prescribed_defaultDistribution_of_intended_history [Finit
     intended target agrees submits reachable history state
   change run.map read = _ at sourceDistribution
   have finalClear (final : setup.informationGraph.Config) (member : final ∈ run.support) :
-      final.defaulted = ∅ := by
+      final.disqualified = ∅ := by
     have terminal := setup.informationGraph.runPlan_terminal
       (setup.informationGraph.policyPlan profile setup.informationGraph.canonicalScheduler)
       origin.remaining origin final le_rfl member
@@ -151,14 +151,14 @@ theorem SourceResidual.prescribed_defaultDistribution_of_intended_history [Finit
       exact supported
     exact (setup.continuation_clean_of_intended_extension wellFormed admission intended target
       agrees history output targetMember).1
-  change run.map EventGraph.Config.defaulted = PMF.pure ∅
+  change run.map EventGraph.Config.disqualified = PMF.pure ∅
   calc
     _ = run.map (fun _ => ∅) := map_congr_on_support run finalClear
     _ = _ := pmf_map_fun_const _ _
 
 /-- Forgetting additional source-order prerequisites preserves the canonical
 clean continuation potential at a genuine intended source prefix. -/
-theorem SourceResidual.prescribed_defaultDistribution_fromSequential [Finite Player]
+theorem SourceResidual.prescribed_disqualificationDistribution_fromSequential [Finite Player]
     (deps : setup.dataflowGraph.Dependencies)
     (wellFormed : setup.WellFormed)
     (admission : CommitmentInterface setup.program)
@@ -174,17 +174,19 @@ theorem SourceResidual.prescribed_defaultDistribution_fromSequential [Finite Pla
     (state : history.state = sourceServicePrefix? setup rank origin) :
     EventGraphRuntime.outcomeDistribution
       (compilePrescribedProfile setup.program deps
-        (setup.decodeBehavioralProfile admission target)) EventGraph.Config.defaulted
+        (setup.decodeBehavioralProfile admission target)) EventGraph.Config.disqualified
       ((setup.dataflowGraph.withDependencies deps).fromSequentialConfig origin) = PMF.pure ∅ := by
   let graph := setup.dataflowGraph.withDependencies deps
   let profile := compilePrescribedProfile setup.program deps
     (setup.decodeBehavioralProfile admission target)
-  have law := residual.prescribed_defaultDistribution_of_intended_history wellFormed admission
+  have law := residual.prescribed_disqualificationDistribution_of_intended_history wellFormed
+      admission
     intended
     target agrees submits reachable history state
-  have transported := congrArg (PMF.map EventGraph.Config.defaulted)
+  have transported := congrArg (PMF.map EventGraph.Config.disqualified)
     (graph.runPlan_canonical_fromSequential profile origin.remaining origin)
-  simp only [PMF.map_comp, Function.comp_def, graph.fromSequentialConfig_defaulted] at transported
+  simp only
+    [PMF.map_comp, Function.comp_def, graph.fromSequentialConfig_disqualified] at transported
   exact transported.symm.trans law
 
 end Vegas

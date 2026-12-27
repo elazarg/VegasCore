@@ -135,34 +135,36 @@ theorem initialState_fixed_at_decision [Finite Player]
       exact ⟨result, read,
         (ProtocolState.initialState_of_readout setup.program next pointRead).trans holds⟩
 
-/-- A defaulted owner takes its outside option at the original parameter. An active owner
+/-- A disqualified owner takes its outside option at the original parameter. An active owner
 receives its ordinary utility at the same terminal configuration. -/
 def initialExitBase (state : (app).ProtocolState) (who : Player) : ℝ :=
   (sourceReadout setup timeouts leaks state).elim 0 fun result =>
     let outcome := setup.parameterOutcome parameter result
-    if who ∈ result.defaulted then exit outcome.1 who else utility outcome who
+    if who ∈ result.disqualified then exit outcome.1 who else utility outcome who
 
 private theorem initialExitBase_eq_add (state : (app).ProtocolState) (who : Player) :
     initialExitBase parameter utility exit state who =
-      exclusionBase setup timeouts parameter (netOfInitialExit utility exit) (fun _ => 0)
+      disqualificationBase setup timeouts parameter (netOfInitialExit utility exit) (fun _ => 0)
         leaks state who + (sourceReadout setup timeouts leaks state).elim 0
           (fun result => exit (setup.parameterOutcome parameter result).1 who) := by
   cases read : sourceReadout setup timeouts leaks state with
   | none =>
     cases state with
-    | none => simp only [initialExitBase, exclusionBase, read, Option.elim_none, add_zero]
+    | none => simp only [initialExitBase, disqualificationBase, read, Option.elim_none, add_zero]
     | some control =>
-      simp only [initialExitBase, exclusionBase, read, exclusionReadoutUtility,
+      simp only [initialExitBase, disqualificationBase, read, disqualificationReadoutUtility,
         Option.elim_none, add_zero, ite_self]
   | some result =>
-    rw [exclusionBase_eq_readout_of_readout setup timeouts parameter (netOfInitialExit utility exit)
+    rw [disqualificationBase_eq_readout_of_readout setup timeouts parameter
+      (netOfInitialExit utility exit)
       (fun _ => 0) leaks state result read who]
-    simp only [initialExitBase, read, exclusionReadoutUtility, Option.elim_some]
-    by_cases excluded : who ∈ result.defaulted
-    · rw [ite_eq_left excluded, exclusionTerminalUtility_of_defaulted setup parameter _ _ excluded,
+    simp only [initialExitBase, read, disqualificationReadoutUtility, Option.elim_some]
+    by_cases disqualified : who ∈ result.disqualified
+    · rw [ite_eq_left disqualified, disqualificationTerminalUtility_of_disqualified setup parameter
+        _ _ disqualified,
         zero_add]
-    · rw [ite_eq_right excluded,
-        exclusionTerminalUtility_of_not_defaulted setup parameter _ _ excluded]
+    · rw [ite_eq_right disqualified,
+        disqualificationTerminalUtility_of_not_disqualified setup parameter _ _ disqualified]
       exact (sub_add_cancel _ _).symm
 
 variable [Fintype Player] (spec : ClientSpec setup timeouts leaks bounds horizon scheduler parameter
@@ -234,12 +236,13 @@ theorem intended_raw_sequentialEquilibrium_initialExit
       refine Prod.ext ?_ ?_
       · rfl
       funext who
-      change exclusionReadoutUtility setup parameter (netOfInitialExit utility exit) (fun _ => 0)
+      change disqualificationReadoutUtility setup parameter (netOfInitialExit utility exit)
+        (fun _ => 0)
         (setup.protocolReadout final.state) who + (setup.protocolReadout final.state).elim 0
           (fun result => exit (setup.parameterOutcome parameter result).1 who) =
           (setup.protocolReadout final.state).elim 0
             (fun result => utility (setup.parameterOutcome parameter result) who)
-      rw [setup.intended_exclusionReadoutUtility spec.wellFormed]
+      rw [setup.intended_disqualificationReadoutUtility spec.wellFormed]
       cases setup.protocolReadout final.state <;> simp [netOfInitialExit]
 
 end Vegas

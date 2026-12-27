@@ -204,7 +204,7 @@ theorem encodeEventAction?_decodeEventAction_eq_some :
           sourceAction decoded
 
 /-- Encode an active player's actions against their source-ranked events.
-Every retained choice has a decision and introduces no default of that player. -/
+Every retained choice has a decision and introduces no disqualification of that player. -/
 def encodeCompletions? {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames) :
     List (Fin (eventCount program)) → List (OwnAction Player L) →
@@ -225,23 +225,24 @@ theorem encodeCompletions?_decodeCompletions_eq_some
     (strategic : ∀ completion ∈ completions,
       ∃ action sourceAction, completion.decision = some action ∧
         decodeEventAction program completion.event action = some sourceAction)
-    (noDefault : ∀ completion ∈ completions, completion.defaultEvent = none) :
+    (noneDisqualified : ∀ completion ∈ completions, completion.newlyDisqualified = none) :
     encodeCompletions? program (completions.map (·.event))
         (decodeCompletions program completions) = some completions := by
   induction completions with
   | nil => rfl
   | cons completion completions ih =>
       obtain ⟨action, sourceAction, chosen, decoded⟩ := strategic completion (by simp)
-      have noNew := noDefault completion (by simp)
+      have noNew := noneDisqualified completion (by simp)
       have tailStrategic : ∀ candidate ∈ completions,
           ∃ action sourceAction, candidate.decision = some action ∧
             decodeEventAction program candidate.event action = some sourceAction := by
         intro candidate member
         exact strategic candidate (by simp [member])
-      have tailNoDefault : ∀ candidate ∈ completions, candidate.defaultEvent = none := by
+      have tailNoneDisqualified : ∀ candidate ∈ completions, candidate.newlyDisqualified = none :=
+          by
         intro candidate member
-        exact noDefault candidate (by simp [member])
-      have tailEncoded := ih tailStrategic tailNoDefault
+        exact noneDisqualified candidate (by simp [member])
+      have tailEncoded := ih tailStrategic tailNoneDisqualified
       simp only [decodeCompletions, List.filterMap_cons, chosen, Option.bind_some, decoded]
       change encodeCompletions? program
           (completion.event :: completions.map (·.event))

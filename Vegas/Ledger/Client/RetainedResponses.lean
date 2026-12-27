@@ -121,8 +121,8 @@ theorem canonicalServiceDecision_of_counted_slot
     inputs horizon scheduler boundedTrace
   have readyView := (PublicView.ownTurn?_spec _ who event turn).1
   have owned := (PublicView.ownTurn?_spec _ who event turn).2
-  by_cases inactive : who ∈ execution.application.config.defaulted
-  · rw [canonicalServiceDecision_defaulted timeouts leaks who
+  by_cases inactive : who ∈ execution.application.config.disqualified
+  · rw [canonicalServiceDecision_disqualified timeouts leaks who
       (execution.logs who) (execution.observe (app) who)
       event choice inactive]
     exact bounds.silence_canonical timeouts leaks who _ _

@@ -16,7 +16,7 @@ open SourceProgram EventGraphRuntime Interaction GameTheory.Math.Probability
 
 local notation "rt" => OddsEvensService.timeouts
 local notation "raw" => OddsEvens.bounds.rawMenu rt leaks
-local notation "base" => exclusionBase setup rt (fun _ => ()) utility (fun _ => 0) leaks
+local notation "base" => disqualificationBase setup rt (fun _ => ()) utility (fun _ => 0) leaks
 
 def fixedVenueClients (bit : Bool) : Player → app.Policy :=
   serviceClientPolicy setup setup.informationDependencies (rt).duration leaks (fun _ => 2)
@@ -34,11 +34,11 @@ theorem fixedVenue_admissible (bit who : Bool) :
     candidateCapacity firstTurnTiming _ who
 
 /-- From initialization either player can secure its selected publication and
-avoid default against any physical opponent, including early certified traffic. -/
+avoid disqualification against any opponent, including early certified traffic. -/
 theorem fixedVenue_publication (bit who : Bool) (p : Player → app.Policy)
     (honest : p who = fixedVenueClients bit who) (e : app.Execution)
     (member : e ∈ (app.roundsFrom initial scheduler p horizon).support) :
-    ∃ t, sourceReadout setup rt leaks (app.finished e) = some t ∧ who ∉ t.defaulted ∧
+    ∃ t, sourceReadout setup rt leaks (app.finished e) = some t ∧ who ∉ t.disqualified ∧
       (if who then t.state.get .here else t.state.get (.there .here)) = .success bit := by
   let orig := sourceBitProfile (PMF.pure bit) (PMF.pure bit)
   have same : Function.update (fixedVenueClients bit) (!who) (p (!who)) = p := by
@@ -50,12 +50,12 @@ theorem fixedVenue_publication (bit who : Bool) (p : Player → app.Policy)
       subst i
       rw [Function.update_of_ne eq, honest]
   let good := fun (state : Vegas.State simpleExpr program.terminalCtx)
-      (defaults : DefaultHistory Bool) =>
-    who ∉ defaults.defaulted ∧
+      (disqualifications : Disqualifications Bool) =>
+    who ∉ disqualifications.disqualified ∧
       (if who then state.get .here else state.get (.there .here)) = .success bit
   have closed (policy : BehavioralPolicy (!who) program) (s : Config Player simpleExpr
       program.terminalCtx) (src : s ∈ (setup.run (Function.update orig (!who) policy)).support) :
-      good s.state s.defaults :=
+      good s.state s.disqualifications :=
     fixed_bit_publication bit who _ (Function.update_of_ne (by cases who <;> decide) _ _) s src
   obtain ⟨policy, law⟩ := asyncClientDeviation_readout_distribution setup leaks contract
     OddsEvensRaw.specification.timely horizon orig (!who) (p (!who))
@@ -63,7 +63,7 @@ theorem fixedVenue_publication (bit who : Bool) (p : Player → app.Policy)
   let read := fun x : app.Execution => sourceReadout setup rt leaks (app.finished x)
   let source := setup.run (Function.update orig (!who) policy)
   change (run (Function.update (fixedVenueClients bit) (!who) (p (!who)))).map
-    (fun x => (read x).map (fun t => (t.state, t.defaults))) = source.map _ at law
+    (fun x => (read x).map (fun t => (t.state, t.disqualifications))) = source.map _ at law
   rw [same] at law
   exact sourceReadout_support_of_map (run p) source read law good (closed policy) e member
 
@@ -85,10 +85,11 @@ theorem receiver_settlement (bit : Bool) (p : Player → app.Policy)
     change (if odd = even ∧ past = [] then _ else p odd past view) = _
     rw [ite_eq_right (fun h => (by decide : odd ≠ even) h.1), honest]
   obtain ⟨s, read, active, bob⟩ := fixedVenue_publication bit odd _ follows e member
-  have settle := exclusionBase_eq_readout_of_readout setup rt (fun _ => ()) utility
+  have settle := disqualificationBase_eq_readout_of_readout setup rt (fun _ => ()) utility
     (fun _ => 0) leaks (app.finished e) s read odd
-  rw [read, exclusionReadoutUtility, Option.elim_some,
-    exclusionTerminalUtility_of_not_defaulted setup (fun _ => ()) utility (fun _ => 0) active]
+  rw [read, disqualificationReadoutUtility, Option.elim_some,
+    disqualificationTerminalUtility_of_not_disqualified setup (fun _ => ()) utility (fun _ => 0)
+      active]
     at settle
   change s.state.get .here = .success bit at bob
   change base (app.finished e) odd =

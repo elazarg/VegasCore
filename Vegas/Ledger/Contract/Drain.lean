@@ -74,13 +74,13 @@ theorem drain_eq_completeAutomatic_of_unique (state : State graph) (event : grap
     rfl
   · exact False.elim (‹¬ ∃ other, state.AutomaticReady other› ⟨event, eligible⟩)
 
-/-- A ready defaulted event with no competing ready event is complete after
+/-- A ready disqualified event with no competing ready event is complete after
 the automatic drain. -/
-theorem drainConfig_completed_of_defaulted (config : graph.Config) (event : graph.EventId)
+theorem drainConfig_completed_of_disqualified (config : graph.Config) (event : graph.EventId)
     (ready : config.cut.Ready event)
     (unique : ∀ other, config.cut.Ready other → other = event)
     (owner : Player) (owned : graph.actor? event = some owner)
-    (inactive : owner ∈ config.defaulted) :
+    (inactive : owner ∈ config.disqualified) :
     event ∈ (drainConfig config).cut.completed := by
   let state := ofConfig config
   have eligible : state.AutomaticReady event := by
@@ -95,14 +95,14 @@ theorem drainConfig_completed_of_defaulted (config : graph.Config) (event : grap
   rw [state.config.step_cut event eligible.1 action _ taken, EventOrder.Cut.mem_complete]
   exact Or.inl rfl
 
-/-- A defaulted solitary head can be advanced in the graph after the ledger has
+/-- A disqualified solitary head can be advanced in the graph after the ledger has
 already drained it. The graph step followed by another drain recovers the
 same exact native configuration, for every requested action. -/
-theorem step_drainConfig_of_defaulted (config : graph.Config)
+theorem step_drainConfig_of_disqualified (config : graph.Config)
     (event : graph.EventId) (ready : config.cut.Ready event)
     (unique : ∀ other, config.cut.Ready other → other = event)
     (owner : Player) (owned : graph.actor? event = some owner)
-    (inactive : owner ∈ config.defaulted) (action : graph.Action event) :
+    (inactive : owner ∈ config.disqualified) (action : graph.Action event) :
     (config.step event ready action).map drainConfig = PMF.pure (drainConfig config) := by
   let state := ofConfig config
   have eligible : state.AutomaticReady event := by
@@ -116,7 +116,7 @@ theorem step_drainConfig_of_defaulted (config : graph.Config)
       (config.step event ready forced).support at supported
     rwa [step, PMF.mem_support_pure_iff] at supported
   have drained := state.drain_eq_completeAutomatic_of_unique event eligible unique
-  rw [config.step_eq_of_defaulted event ready owner owned inactive action forced, step,
+  rw [config.step_eq_of_disqualified event ready owner owned inactive action forced, step,
     PMF.pure_map, ← realized, ← drain_config_eq, ← drained, drain_config_eq]
   rfl
 

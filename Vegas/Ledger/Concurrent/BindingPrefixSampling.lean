@@ -42,7 +42,7 @@ theorem turnPolicy_callback_of_binding_paths
     (owned : graph.actor? event = some who)
     (notPublication : ¬ (graph.outputLayout event).IsPublication)
     (currentReady : current.application.config.cut.Ready event)
-    (ghostReady : ghost.cut.Ready event) (ghostActive : who ∉ ghost.defaulted)
+    (ghostReady : ghost.cut.Ready event) (ghostActive : who ∉ ghost.disqualified)
     (bindings : ∀ prior : graph.EventId,
       start ≤ prior.val → prior.val < event.val →
       ∃ owner payload, graph.outputLayout prior = .binding owner payload)
@@ -61,7 +61,7 @@ theorem turnPolicy_callback_of_binding_paths
         (canonicalServiceDecision timeouts leaks who
           (current.logs who) (current.observe (app) who)
           event) := by
-  have currentActive : who ∉ current.application.config.defaulted :=
+  have currentActive : who ∉ current.application.config.disqualified :=
     current.application.active_of_ready_owned
       (legalFacts timeouts leaks inputs horizon scheduler _ trace).quiescent currentReady owned
   have turn := current.application.ownTurn?_of_ready (relaxed.actorSerial event) currentReady owned
@@ -95,7 +95,7 @@ theorem turnPolicy_binding_prefix_mixture
     (start : Nat) (ordered : execution.application.config.cut.IsPrefix start)
     (ghost : graph.Config)
     (ghostPath : Relation.ReflTransGen Config.Step execution.application.config ghost)
-    (ghostReady : ghost.cut.Ready event) (ghostActive : owner ∉ ghost.defaulted)
+    (ghostReady : ghost.cut.Ready event) (ghostActive : owner ∉ ghost.disqualified)
     (bindings : ∀ prior : graph.EventId,
       start ≤ prior.val → prior.val < event.val →
       ∃ actor payload, graph.outputLayout prior = .binding actor payload)
@@ -146,7 +146,7 @@ theorem turnPolicy_binding_prefix_mixture
         (middle.application.publicView.ownTurn?_spec owner event turn).1
     have currentReady : current.application.config.cut.Ready event := by
       rwa [sameApplication] at middleReady
-    have currentActive : owner ∉ current.application.config.defaulted :=
+    have currentActive : owner ∉ current.application.config.disqualified :=
       current.application.active_of_ready_owned
         (legalFacts timeouts leaks inputs horizon scheduler _ currentTrace).quiescent currentReady
           owned

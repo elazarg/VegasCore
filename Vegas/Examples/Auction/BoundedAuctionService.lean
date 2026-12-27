@@ -110,7 +110,7 @@ def fundedSpecification (prior : PMF (Player → Bid)) (rt : EventTimeouts graph
   funded compliant deviating who := by
     have compared := ClientSpec.basePayoffGap_le_of_readoutBounds
       (setup := setup prior) (timeouts := rt) (parameter := values) (utility := utility)
-      (excludedPayoff := fun _ => -6) (leaks := leaks) (fun _ => -6) (fun _ => 6)
+      (disqualifiedPayoff := fun _ => -6) (leaks := leaks) (fun _ => -6) (fun _ => 6)
       (fun _ i => utility_bounds _ i) compliant.1.state deviating.1.state who
     norm_num [halfRate] at compared ⊢
     exact compared
@@ -143,7 +143,7 @@ theorem withholding_equilibrium_preserved
           (fun final => specification.game.observation final.state) =
         ((game.offeredModel true).runBehavioral assessment.strategy
           (instructionCount program + 1)).map
-          (programReadoutExclusion game values utility (fun _ => -6)) := by
+          (programReadoutDisqualification game values utility (fun _ => -6)) := by
   obtain ⟨target, fidelity, rational, _, law⟩ := Vegas.offered_raw_sequentialEquilibrium_preserved
     specification.toLedgerSpec independentInputs (failedInputsIrrelevant uniformPrior) equilibrium
   exact ⟨target, fidelity, rational, law⟩
@@ -158,9 +158,9 @@ theorem shifted_utility_deposit (who : Player)
       scheduler).TerminalHistory) :
     let shifted := specification.addUtilityConstant (fun _ => 100)
     shifted.game.deposit who = 48 ∧
-    exclusionBase game timeouts values (fun outcome i => utility outcome i + 100)
+    disqualificationBase game timeouts values (fun outcome i => utility outcome i + 100)
       (fun _ => -6 + 100) leaks deviating.1.state who -
-    exclusionBase game timeouts values (fun outcome i => utility outcome i + 100)
+    disqualificationBase game timeouts values (fun outcome i => utility outcome i + 100)
       (fun _ => -6 + 100) leaks compliant.1.state who ≤
         shifted.observationRate who * shifted.deliveryRate who * shifted.game.deposit who ∧
     ∀ lower upper : ℝ,
@@ -189,7 +189,7 @@ abbrev raw := bounds.rawMenu timeouts leaks
 
 abbrev model := raw.information initialDistribution horizon scheduler
 
-/-- A bidder incurs a default cost of six plus its private initial valuation. -/
+/-- A bidder incurs a disqualification cost of six plus its private initial valuation. -/
 def valuationExit (types : Player → Bid) (who : Player) : ℝ := -6 - (types who).val
 
 /-- Bounds on every terminal payoff relative to this bidder’s own outside option. -/
@@ -212,14 +212,14 @@ def valuationExitSpecification : ClientSpec game timeouts leaks bounds horizon s
   funded compliant deviating who := by
     have compared := ClientSpec.basePayoffGap_le_of_readoutBounds
       (setup := game) (timeouts := timeouts) (parameter := values)
-      (utility := netOfInitialExit utility valuationExit) (excludedPayoff := fun _ => 0)
+      (utility := netOfInitialExit utility valuationExit) (disqualifiedPayoff := fun _ => 0)
       (leaks := leaks) (fun _ => 0) (fun _ => 18) (fun _ i => netValuationExit_bounds _ i)
       compliant.1.state deviating.1.state who
     change _ ≤ halfRate.val * halfRate.val * 72
     norm_num [halfRate] at compared ⊢
     exact compared
 
-/-- Truthful bidding has a ledger equilibrium with the valuation-dependent default cost.
+/-- Truthful bidding has a ledger equilibrium with the valuation-dependent disqualification cost.
 Its actual audited settlement has the truthful joint law in the auction's original units. -/
 theorem truthful_valuationExit_equilibrium :
     let base := initialExitBase (setup := game) (timeouts := timeouts) (leaks := leaks)
@@ -255,7 +255,7 @@ def rawJointDistribution :
 private theorem intended_jointDistribution (prior : PMF (Player → Bid)) :
     (((setup prior).intendedModel.runBehavioral (truthfulAssessment prior).strategy
       (instructionCount program + 1)).map
-      (programReadoutExclusion (setup prior) values utility (fun _ => -6))) =
+      (programReadoutDisqualification (setup prior) values utility (fun _ => -6))) =
         prior.map (fun types => (some (finalConfig types (types .alice) (types .bob)),
           surplus types (types .alice) (types .bob))) := by
   have law := truthfulAssessment_joint_distribution prior
@@ -263,7 +263,7 @@ private theorem intended_jointDistribution (prior : PMF (Player → Bid)) :
   apply map_congr_on_support _
   intro final _supported
   refine Prod.ext rfl (funext fun who => ?_)
-  exact (setup prior).intended_exclusionReadoutUtility (wellFormed prior) values utility
+  exact (setup prior).intended_disqualificationReadoutUtility (wellFormed prior) values utility
     (fun _ => -6) final who
 
 /-- For every joint valuation prior, including priors with missing type pairs,
@@ -306,7 +306,7 @@ private theorem raw_readout_distribution :
         (fun _ => sourceReadout game timeouts leaks final.state) =
       PMF.pure (sourceReadout game timeouts leaks final.state) := PMF.map_const _ _
   simp only [ClientGame.observation, PMF.map_bind, PMF.map_comp, Function.comp_def,
-    programReadoutExclusion] at projected
+    programReadoutDisqualification] at projected
   simp_rw [constant] at projected
   exact projected
 
@@ -317,7 +317,7 @@ private theorem raw_clean
     ∃ (control : app.Control) (terminal : Config Player simpleExpr program.terminalCtx),
       final.state = some control ∧ control.execution.application.config.cut.Terminal ∧
       sourceReadout game timeouts leaks final.state = some terminal ∧
-      control.execution.application.config.defaulted = ∅ ∧
+      control.execution.application.config.disqualified = ∅ ∧
       (∀ who, failedReveals program who (publicOutcome program terminal) = 0) ∧
       ∀ who, TerminalAudit.charge app.stateTraffic
         (countAudit timeouts leaks evidenceService.sample) final.state who = 0 := by
@@ -348,7 +348,7 @@ private theorem raw_clean
           unfinished, ite_false] at readAt
         cases readAt
       refine ⟨control, _, rfl, terminal, readAt,
-        compilation.noDefaults final supported control current,
+        compilation.noneDisqualified final supported control current,
         game.intended_no_failed_reveals (wellFormed uniformPrior) source sourceRead, ?_⟩
       have evidenceSame : specification.game.evidenceService = evidenceService := rfl
       simpa only [current, evidenceSame] using compilation.noCharges final supported
@@ -359,7 +359,7 @@ private theorem physical_clean (state : app.ProtocolState)
     ∃ (control : app.Control) (terminal : Config Player simpleExpr program.terminalCtx),
       state = some control ∧ control.execution.application.config.cut.Terminal ∧
       sourceReadout game timeouts leaks state = some terminal ∧
-      control.execution.application.config.defaulted = ∅ ∧
+      control.execution.application.config.disqualified = ∅ ∧
       (∀ who, failedReveals program who (publicOutcome program terminal) = 0) ∧
       ∀ who, TerminalAudit.charge app.stateTraffic
         (countAudit timeouts leaks evidenceService.sample) state who = 0 := by
@@ -394,7 +394,7 @@ theorem native_equilibrium :
       ∃ (control : app.Control) (terminal : Config Player simpleExpr program.terminalCtx),
         final.state = some control ∧ control.execution.application.config.cut.Terminal ∧
         sourceReadout game timeouts leaks final.state = some terminal ∧
-        control.execution.application.config.defaulted = ∅ ∧
+        control.execution.application.config.disqualified = ∅ ∧
         (∀ who, failedReveals program who (publicOutcome program terminal) = 0) ∧
         ∀ who, TerminalAudit.charge app.stateTraffic
           (countAudit timeouts leaks evidenceService.sample) final.state who = 0) ∧
@@ -402,7 +402,7 @@ theorem native_equilibrium :
       ∃ (control : app.Control) (terminal : Config Player simpleExpr program.terminalCtx),
         state = some control ∧ control.execution.application.config.cut.Terminal ∧
         sourceReadout game timeouts leaks state = some terminal ∧
-        control.execution.application.config.defaulted = ∅ ∧
+        control.execution.application.config.disqualified = ∅ ∧
         (∀ who, failedReveals program who (publicOutcome program terminal) = 0) ∧
         ∀ who, TerminalAudit.charge app.stateTraffic
           (countAudit timeouts leaks evidenceService.sample) state who = 0) ∧

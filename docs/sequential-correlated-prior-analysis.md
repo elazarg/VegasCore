@@ -29,14 +29,14 @@ payoff is
 
 $$ e + (1-f)(v-e), $$
 
-where $e$ is the payoff after a default, $f$ the probability of failure, and $v$
+where $e$ is the payoff after a disqualification, $f$ the probability of failure, and $v$
 the expected payoff from the program's continuation. Private information changes
 $v$, but $v\ge e$, so it does not change which option is best. The probability $f$
 depends only on the record, and the law of the record is the same at all decisions
 with one key.
 
 This uses that commitments hide their values, and that the player prefers finishing
-to a default.
+to a disqualification.
 
 ## Where correlation matters
 

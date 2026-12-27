@@ -76,16 +76,16 @@ theorem sound {x : (setup.offeredProtocol omits).History} {point : ProtocolState
 
 include O in
 /-- If players may not omit actions, then nobody fails. -/
-theorem defaulted_eq_empty (never : omits = false) {x : (setup.offeredProtocol omits).History}
+theorem disqualified_eq_empty (never : omits = false) {x : (setup.offeredProtocol omits).History}
     {point : ProtocolState setup.program} (here : x.state = some point) :
-    ProtocolState.defaulted setup.program point = ∅ := by
+    ProtocolState.disqualified setup.program point = ∅ := by
   obtain ⟨_, trace⟩ := x
   subst here
   cases O with
   | exits => cases never
   | whole wellFormed =>
       exact Finset.eq_empty_of_forall_notMem fun who =>
-        ProtocolState.not_excluded_of_intended who _ _
+        ProtocolState.not_disqualified_of_intended who _ _
           (setup.intended_of_history wellFormed trace point rfl)
 
 /-- The turns that do not matter are those of players who have failed. -/
@@ -100,18 +100,18 @@ theorem skips_iff {x : (setup.offeredProtocol omits).History} :
       | some point =>
           rw [here] at skips
           obtain ⟨who, gone⟩ := PublicState.Skips.exists_failed skips
-          rw [ProtocolState.defaulted_shown,
-            (ProgramOutline.whole wellFormed).defaulted_eq_empty rfl here] at gone
+          rw [ProtocolState.disqualified_shown,
+            (ProgramOutline.whole wellFormed).disqualified_eq_empty rfl here] at gone
           exact Finset.notMem_empty who gone
 
 /-- As long as nobody has failed, every turn matters. -/
 theorem rests_of_clear {x : (setup.offeredProtocol omits).History}
     {point : ProtocolState setup.program} (here : x.state = some point)
-    (clear : ProtocolState.defaulted setup.program point = ∅) : ¬ O.outline.skips x := by
+    (clear : ProtocolState.disqualified setup.program point = ∅) : ¬ O.outline.skips x := by
   rw [O.skips_iff, here]
   intro skips
   obtain ⟨who, gone⟩ := PublicState.Skips.exists_failed skips
-  rw [ProtocolState.defaulted_shown, clear] at gone
+  rw [ProtocolState.disqualified_shown, clear] at gone
   exact Finset.notMem_empty who gone
 
 theorem shown_congr {x y : (setup.offeredProtocol omits).History}
@@ -154,7 +154,7 @@ theorem failed_step {x : (setup.offeredProtocol omits).History}
       | none => exact gone.elim
       | some point =>
           rw [Setup.mem_out] at gone
-          exact (ProtocolState.not_excluded_of_intended who _ point (setup.intended_of_history
+          exact (ProtocolState.not_disqualified_of_intended who _ point (setup.intended_of_history
             wellFormed (x.extend legal reached).trace point rfl) gone).elim
 
 theorem out_settle (x : (setup.offeredProtocol omits).History) :
@@ -298,7 +298,7 @@ theorem out_of_reachesWithin {n : Nat} {x y : (setup.offeredProtocol omits).Hist
           | none => rw [here] at gone; exact gone.elim
           | some point =>
               rw [here, Setup.mem_out,
-                (ProgramOutline.whole wellFormed).defaulted_eq_empty rfl here] at gone
+                (ProgramOutline.whole wellFormed).disqualified_eq_empty rfl here] at gone
               exact (Finset.notMem_empty who gone).elim
 
 /-- To leave is a step that matters. -/

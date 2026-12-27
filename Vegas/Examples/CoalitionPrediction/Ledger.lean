@@ -224,7 +224,8 @@ private theorem unilateral_result (prior : PMF Bool) (guess : Bool) (who : Playe
     (builder_contract _) builder_timely 0 (instructions guess) who deviation
   refine ⟨policy, ?_⟩
   have projected := congrArg (PMF.map (Option.map
-    (fun x : State simpleExpr program.terminalCtx × DefaultHistory Player => result x.1))) matched
+    (fun x : State simpleExpr program.terminalCtx × Disqualifications Player => result x.1)))
+      matched
   simp only [PMF.map_comp, Function.comp_def, Option.map_map, Option.map_some] at projected
   exact projected
 

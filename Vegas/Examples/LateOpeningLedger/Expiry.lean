@@ -81,7 +81,7 @@ theorem deadline_steps (bit : Bool) (label : Fin 3) (slot : Fin 2) (included : B
     cases included
     · exact beforeLottery_physical ..
     · exact acceptedLottery_physical ..
-  have clear : start.application.config.defaulted = ∅ := by rw [source]; cases included <;> rfl
+  have clear : start.application.config.disqualified = ∅ := by rw [source]; cases included <;> rfl
   refine ⟨recorded_clock start clear, ?_⟩
   have e : app.environment (atDeadline start).application (.expire aliceEvent) =
       PMF.pure (if included then (atDeadline start).application else failedPhysical bit label) := by

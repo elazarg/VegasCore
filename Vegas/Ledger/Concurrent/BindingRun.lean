@@ -15,7 +15,7 @@ public import Vegas.Ledger.Outcome.Publication
 /-! # Exact native completion of a private binding block
 
 A fixed submitted binding stays within its protected inclusion window. Fixed
-binding clients therefore finish a private interval without defaults and recover
+binding clients therefore finish a private interval without disqualifications and recover
 the complete sampled graph key, even when physical completions have another order.
 The original raw anchor may come from a different reference profile. A selected
 compiled subfamily can finish the interval after the remaining owners' records
@@ -85,7 +85,7 @@ theorem fixedBinding_withinDeadline_runRounds {horizon remaining count : Nat}
     not_false_eq_true, and_self]
 
 /-- Once all bindings outside the compiled subfamily have completed, live clients finish the
-remaining private interval without a default. Every deadline is justified from
+remaining private interval without a disqualification. Every deadline is justified from
 the original block anchor, rather than from a newly initialized frozen profile. -/
 theorem fixedBinding_block_endpoint
     {horizon budget used turns : Nat}
@@ -128,7 +128,7 @@ theorem fixedBinding_block_endpoint
     (current : (app).Execution)
     (counted : used ≤ budget)
     (supported : current ∈ ((app).runRounds scheduler players used anchor).support)
-    (clear : current.application.config.defaulted = ∅)
+    (clear : current.application.config.disqualified = ∅)
     (inside : InBlock start finish current.application.config)
     (completed : ∀ event : graph.EventId,
       start ≤ event.val → event.val < finish → ∀ owner,
@@ -137,7 +137,7 @@ theorem fixedBinding_block_endpoint
     (final : (app).Execution)
     (reached : final ∈ ((app).runUntil scheduler players
       (fun next => BlockDone finish next.application.config) (budget - used) current).support) :
-    final.application.config.defaulted = ∅ ∧
+    final.application.config.disqualified = ∅ ∧
       final.application.config.cut.IsPrefix finish ∧
       ∃ extra, used + extra ≤ budget ∧
         final ∈ ((app).runRounds scheduler players (used + extra) anchor).support := by
@@ -146,7 +146,7 @@ theorem fixedBinding_block_endpoint
   let holds := fun (remaining : Nat) (next : (app).Execution) =>
     ∃ extra, used + extra + remaining = budget ∧
       next ∈ ((app).runRounds scheduler players (used + extra) anchor).support ∧
-      next.application.config.defaulted = ∅ ∧ next.application.config.cut.Within start finish ∧
+      next.application.config.disqualified = ∅ ∧ next.application.config.cut.Within start finish ∧
       ∀ event : graph.EventId, start ≤ event.val → event.val < finish → ∀ owner,
         graph.actor? event = some owner → ¬ compiled owner →
           event ∈ next.application.config.cut.completed
@@ -274,7 +274,7 @@ theorem fixedBinding_block_key
     (current : (app).Execution)
     (counted : used ≤ budget)
     (supported : current ∈ ((app).runRounds scheduler players used anchor).support)
-    (clear : current.application.config.defaulted = ∅)
+    (clear : current.application.config.disqualified = ∅)
     (inside : InBlock start finish current.application.config)
     (completed : ∀ event : graph.EventId,
       start ≤ event.val → event.val < finish → ∀ owner,
@@ -287,7 +287,7 @@ theorem fixedBinding_block_key
     (final : (app).Execution)
     (reached : final ∈ ((app).runUntil scheduler players
       (fun next => BlockDone finish next.application.config) (budget - used) current).support) :
-    final.application.config.defaulted = ∅ ∧ final.application.config.cut.IsPrefix finish ∧
+    final.application.config.disqualified = ∅ ∧ final.application.config.cut.IsPrefix finish ∧
       runKey final.application.config = runKey ghost ∧
       ∃ extra, used + extra ≤ budget ∧
         final ∈ ((app).runRounds scheduler players (used + extra) anchor).support := by
@@ -332,8 +332,8 @@ theorem fixedBinding_block_key
             event actor payload binding result constant players (follows owner selected) anchor
             trace (truthful owner selected)
             (untouched owner selected event (by omega) upper actor) unfinished
-            (used + extra) final finalSupport done with defaulted | ⟨actual, _⟩
-        · simp only [finalClear, Finset.notMem_empty] at defaulted
+            (used + extra) final finalSupport done with disqualified | ⟨actual, _⟩
+        · simp only [finalClear, Finset.notMem_empty] at disqualified
         · exact actual.trans expected.symm
       · obtain ⟨record, found⟩ := Option.isSome_iff_exists.mp
           ((completionOf_isSome_iff current.application.config event).mpr
@@ -382,7 +382,7 @@ theorem native_binding_block_key_distribution
     (start count : Nat)
     (bounded : start + count ≤ graph.order.eventCount)
     (ordered : origin.application.config.cut.IsPrefix start)
-    (clear : origin.application.config.defaulted = ∅)
+    (clear : origin.application.config.disqualified = ∅)
     (bindings : ∀ event : graph.EventId,
       start ≤ event.val → event.val < start + count →
       ∃ owner payload, graph.outputLayout event = .binding owner payload)
@@ -521,7 +521,7 @@ theorem native_binding_block_outcomeDistribution
     (start count : Nat)
     (bounded : start + count ≤ graph.order.eventCount)
     (ordered : origin.application.config.cut.IsPrefix start)
-    (clear : origin.application.config.defaulted = ∅)
+    (clear : origin.application.config.disqualified = ∅)
     (bindings : ∀ event : graph.EventId,
       start ≤ event.val → event.val < start + count →
       ∃ owner payload, graph.outputLayout event = .binding owner payload)
@@ -612,15 +612,15 @@ theorem fixedBinding_runUntil_clear_of_active
     (current : (app).Execution)
     (counted : used ≤ budget)
     (supported : current ∈ ((app).runRounds scheduler players used anchor).support)
-    (clear : current.application.config.defaulted = ∅)
+    (clear : current.application.config.disqualified = ∅)
     (inside : InBlock start finish current.application.config)
     (stop : (app).Execution → Prop)
     [DecidablePred stop]
     (completedStops : ∀ next, BlockDone finish next.application.config → stop next)
     (final : (app).Execution)
     (reached : final ∈ ((app).runUntil scheduler players stop (budget - used) current).support)
-    (active : focal ∉ final.application.config.defaulted) :
-    final.application.config.defaulted = ∅ ∧
+    (active : focal ∉ final.application.config.disqualified) :
+    final.application.config.disqualified = ∅ ∧
       final.application.config.cut.Within start finish ∧ stop final ∧
       ∃ extra, used + extra ≤ budget ∧
         final ∈ ((app).runRounds scheduler players (used + extra) anchor).support := by
@@ -628,8 +628,9 @@ theorem fixedBinding_runUntil_clear_of_active
   let holds := fun (remaining : Nat) (next : (app).Execution) =>
     ∃ extra, used + extra + remaining = budget ∧
       next ∈ ((app).runRounds scheduler players (used + extra) anchor).support ∧
-      (focal ∈ next.application.config.defaulted ∨
-        (next.application.config.defaulted = ∅ ∧ next.application.config.cut.Within start finish))
+      (focal ∈ next.application.config.disqualified ∨
+        (next.application.config.disqualified = ∅ ∧ next.application.config.cut.Within start
+          finish))
   have preserved : ∀ remaining next, holds (remaining + 1) next → ¬ stop next →
       ∀ later ∈ ((app).round scheduler players next).support, holds remaining later := by
     intro remaining next valid running later moved
@@ -642,7 +643,7 @@ theorem fixedBinding_runUntil_clear_of_active
         simpa only [ReactiveApplication.runRounds, PMF.bind_pure] using moved⟩
     refine ⟨extra + 1, by omega, supportedLater, ?_⟩
     rcases safe with failed | ⟨clearNext, within⟩
-    · exact Or.inl (Config.Step.path_defaulted_mono
+    · exact Or.inl (Config.Step.path_disqualified_mono
         (reactive_round_graph_steps timeouts leaks scheduler players next later moved) failed)
     · have unfinished : ¬ BlockDone finish next.application.config :=
         fun done => running (completedStops next done)
@@ -669,7 +670,7 @@ theorem fixedBinding_runUntil_clear_of_active
           traceBudget (truthful owner foreign) answered (calls owner foreign) (once owner foreign)
           (untouched owner foreign event (readyBounds event ready).1
             (readyBounds event ready).2 owned) supportedNext ready
-      rcases reactive_round_bindings_clear_or_focal_default
+      rcases reactive_round_bindings_clear_or_focal_disqualified
           timeouts leaks scheduler players next later focal
           clearNext currentBindings deadlines moved with failed | ⟨clearLater, primary⟩
       · exact Or.inl failed

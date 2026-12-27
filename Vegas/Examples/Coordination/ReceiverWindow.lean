@@ -21,7 +21,7 @@ local notation "raw" => OddsEvens.bounds.rawMenu rt leaks
 local notation "model" =>
   ReactiveApplication.ResponseMenu.information (raw) initial horizon scheduler
 local notation "bound" => ReactiveApplication.ResponseMenu.bounded (raw) initial horizon scheduler
-local notation "base" => exclusionBase setup rt (fun _ => ()) utility (fun _ => 0) leaks
+local notation "base" => disqualificationBase setup rt (fun _ => ()) utility (fun _ => 0) leaks
 local notation "audit" => (countAudit rt) leaks OddsEvensRaw.evidenceService.sample
 
 /-- Bob observes the disclosure while he can still bind and open a matching
@@ -32,7 +32,7 @@ structure ReceiverWindow (past : List app.PlayerEntry) (view : app.PlayerView) :
   accepted : view.application.publicView.accepted (venueBinding even).field =
     some (even, .prepared 0)
   ready : view.application.publicView.EventReady (bindingEvent odd)
-  active : odd ∉ view.application.publicView.observation.defaulted
+  active : odd ∉ view.application.publicView.observation.disqualified
   fits : view.application.publicView.InclusionFitsDeadline rt (fun _ => 1) (bindingEvent odd)
   capacity : view.application.publicView.clock / 2 < 2
   earlier : app.outputs past = [] ∨ ∃ msg ∈ app.outputs past,

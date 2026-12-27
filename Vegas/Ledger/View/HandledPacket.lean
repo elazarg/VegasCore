@@ -24,7 +24,7 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
 
 /-- An authentic opening of the same stored value has the same public and
-focal private effect, including public default control. -/
+focal private effect, including disqualification control. -/
 theorem handle_opening_playerView_congr
     {event : graph.EventId} {owner : Player} {payload : L.Ty}
     {binding : FieldRef graph.layout (.binding owner payload)}
@@ -49,13 +49,13 @@ theorem handle_opening_playerView_congr
   classical
   have publics := congrArg PlayerView.publicView views
   have accepted : left.accepted = right.accepted := congrArg PublicView.accepted publics
-  have status : left.config.defaulted = right.config.defaulted :=
-    congrArg (fun view : PublicView graph => view.observation.defaulted) publics
+  have status : left.config.disqualified = right.config.disqualified :=
+    congrArg (fun view : PublicView graph => view.observation.disqualified) publics
   have clocks : left.clock = right.clock := congrArg PublicView.clock publics
   have activations : left.activatedAt = right.activatedAt := congrArg PublicView.activatedAt publics
-  by_cases inactive : id.1 ∈ left.config.defaulted
+  by_cases inactive : id.1 ∈ left.config.disqualified
   · simp only [handle, Message.sender, inactive, ← status, ite_true, Option.map_none]
-  have rightActive : id.1 ∉ right.config.defaulted := by rwa [← status]
+  have rightActive : id.1 ∉ right.config.disqualified := by rwa [← status]
   by_cases timely : left.WithinDeadline timeouts event
   · have rightTimely : right.WithinDeadline timeouts event := by
       unfold State.WithinDeadline at timely ⊢
@@ -111,9 +111,9 @@ theorem handle_opening_playerView_congr
               (left.playerView_observation_eq right focal views)
               (congrArg PlayerView.candidates views)
               event leftReady rightReady _ _ _ _ (fun _ => rfl) (fun _ => rfl)
-            rw [left.config.completion_defaultEvent_of_code event outputEq
+            rw [left.config.completion_newlyDisqualified_of_code event outputEq
               (.resolve owner payload binding checks) codeEq,
-              right.config.completion_defaultEvent_of_code event outputEq
+              right.config.completion_newlyDisqualified_of_code event outputEq
                 (.resolve owner payload binding checks) codeEq, status]
           · have leftFalse : left.candidates.verify candidate raw = false := by
               apply Bool.eq_false_of_not_eq_true

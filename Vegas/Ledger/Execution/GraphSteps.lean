@@ -8,7 +8,7 @@ public import Interaction.ReactiveStopping
 public import Vegas.Ledger.Execution.Application
 public import Vegas.EventGraph.OwnedStep
 public import Vegas.EventGraph.BarrierBlocks
-public import Vegas.EventGraph.DefaultFailure
+public import Vegas.EventGraph.DisqualificationFailure
 
 @[expose] public section
 
@@ -233,7 +233,7 @@ theorem reactive_environmentStep_native (timeouts : EventTimeouts graph)
     obtain ⟨native, moved, rfl⟩ := PMF.support_map .. ▸ changed
     exact Or.inr ⟨native, rfl, Or.inr ⟨operation, moved⟩⟩
 
-/-- A native command ending before any public default stutters or performs
+/-- A native command ending before any disqualification stutters or performs
 one supported graph step. Automatic tails are empty in this internally clear region. -/
 theorem reactive_environmentStep_config_eq_or_step (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
@@ -241,7 +241,7 @@ theorem reactive_environmentStep_config_eq_or_step (timeouts : EventTimeouts gra
     (command : (reactiveApplication timeouts leaks).Command)
     (reached : next ∈ (execution.environmentStep (reactiveApplication timeouts leaks)
       command).support)
-    (clear : next.application.config.defaulted = ∅) :
+    (clear : next.application.config.disqualified = ∅) :
     next.application.config = execution.application.config ∨
       ∃ (event : graph.EventId) (ready : execution.application.config.cut.Ready event)
         (action : graph.Action event),
@@ -250,7 +250,7 @@ theorem reactive_environmentStep_config_eq_or_step (timeouts : EventTimeouts gra
   rcases reactive_environmentStep_native timeouts leaks execution next command reached with
     same | ⟨native, same, transition⟩
   · exact Or.inl same
-  rw [same, native.drain_defaulted] at clear
+  rw [same, native.drain_disqualified] at clear
   rw [same, native.drain_eq_of_empty clear]
   rcases transition with ⟨message, handled⟩ | ⟨operation, moved⟩
   · obtain ⟨event, _, ready, action, member⟩ :=
@@ -286,7 +286,7 @@ theorem reactive_protocol_graph_steps (timeouts : EventTimeouts graph)
   (reactiveApplication_graphSteps timeouts leaks).transition
     initial horizon scheduler before after joint supported
 
-/-- A native protocol transition ending with no public defaults either stutters
+/-- A native protocol transition ending with no disqualifications either stutters
 or performs one supported graph step. Automatic tails are empty in this region. -/
 theorem reactive_protocol_config_eq_or_step_of_clear (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
@@ -296,7 +296,7 @@ theorem reactive_protocol_config_eq_or_step_of_clear (timeouts : EventTimeouts g
     (joint : Player → Option (reactiveApplication timeouts leaks).Action)
     (supported : some after ∈ ((reactiveApplication timeouts leaks).transition
       initial horizon scheduler (some before) joint).support)
-    (clear : after.execution.application.config.defaulted = ∅) :
+    (clear : after.execution.application.config.disqualified = ∅) :
     after.execution.application.config = before.execution.application.config ∨
       ∃ (event : graph.EventId) (ready : before.execution.application.config.cut.Ready event)
         (action : graph.Action event), after.execution.application.config ∈
@@ -319,8 +319,8 @@ theorem reactive_protocol_config_eq_or_step_of_clear (timeouts : EventTimeouts g
           exact reactive_environmentStep_config_eq_or_step timeouts leaks execution next command
             reached clear
 
-/-- No physical transition can restore a publicly defaulted player. -/
-theorem reactive_protocol_defaulted_mono (timeouts : EventTimeouts graph)
+/-- No physical transition can restore a disqualified player. -/
+theorem reactive_protocol_disqualified_mono (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (initial : PMF (State graph)) (horizon : Nat)
     (scheduler : (reactiveApplication timeouts leaks).Scheduler)
@@ -328,8 +328,9 @@ theorem reactive_protocol_defaulted_mono (timeouts : EventTimeouts graph)
     (joint : Player → Option (reactiveApplication timeouts leaks).Action)
     (supported : some after ∈ ((reactiveApplication timeouts leaks).transition
       initial horizon scheduler (some before) joint).support) :
-    before.execution.application.config.defaulted ⊆ after.execution.application.config.defaulted :=
-  EventGraph.Config.Step.path_defaulted_mono
+    before.execution.application.config.disqualified ⊆
+      after.execution.application.config.disqualified :=
+  EventGraph.Config.Step.path_disqualified_mono
     (reactive_protocol_graph_steps timeouts leaks initial horizon scheduler before after joint
       supported)
 
@@ -433,13 +434,13 @@ theorem runUntil_completed_primary_drain (timeouts : EventTimeouts graph)
         refine ⟨action, native, ?_, drained⟩
         simpa only [same] using primary
 
-private theorem handle_binding_defaulted
+private theorem handle_binding_disqualified
     {graph : Vegas.EventGraph Player L} (timeouts : EventTimeouts graph)
     (state next : EventGraphRuntime.State graph) (message : Message Player (Payload graph))
     (bindings : ∀ event, state.config.cut.Ready event →
       ∃ owner payload, graph.outputLayout event = .binding owner payload)
     (accepted : handle timeouts state message = some next) :
-    next.config.defaulted = state.config.defaulted := by
+    next.config.disqualified = state.config.disqualified := by
   rcases message with ⟨id, packet⟩
   cases packet with
   | malformed raw => simp [handle] at accepted
@@ -452,9 +453,11 @@ private theorem handle_binding_defaulted
         (cast (congrArg EventField.Action outputEq.symm)
           (some (state.bindingResult candidate payload)))
         (cast (congrArg EventField.Value outputEq.symm)
-          (state.bindingResult candidate payload))).defaults.defaulted = state.config.defaulted
-      rw [EventGraph.Config.complete_defaults, state.config.completion_bind_some_defaultEvent
-        event owner payload outputEq codeEq, DefaultHistory.defaulted_record_none]
+          (state.bindingResult candidate payload))).disqualifications.disqualified =
+            state.config.disqualified
+      rw [EventGraph.Config.complete_disqualifications,
+        state.config.completion_bind_some_newlyDisqualified
+        event owner payload outputEq codeEq, Disqualifications.disqualified_record_none]
       rfl
   | opening event candidate raw =>
       obtain ⟨_active, ready, _timely, owner, payload, binding, checks, outputEq, _codeEq,
@@ -472,7 +475,7 @@ theorem reactive_round_config_eq_or_step_of_clear
     (players : Player → (reactiveApplication timeouts leaks).Policy)
     (before after : (reactiveApplication timeouts leaks).Execution)
     (reached : after ∈ ((reactiveApplication timeouts leaks).round scheduler players
-      before).support) (clear : after.application.config.defaulted = ∅) :
+      before).support) (clear : after.application.config.disqualified = ∅) :
     after.application.config = before.application.config ∨
       ∃ (event : graph.EventId) (ready : before.application.config.cut.Ready event)
         (action : graph.Action event), after.application.config ∈
@@ -598,58 +601,58 @@ theorem reactive_round_owned_iff (timeouts : EventTimeouts graph)
         · simpa only [late, ↓reduceDIte] using initial
     · simpa only [expire, dite_eq_right ready] using initial
 
-/-- At a binding frontier, every property of the default set that holds initially
+/-- At a binding frontier, every property of the set of disqualified players that holds initially
 survives all schedulers exactly when it survives adding each due binding's owner. -/
-theorem reactive_round_binding_defaults_iff (timeouts : EventTimeouts graph)
+theorem reactive_round_binding_disqualifications_iff (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (players : Player → (reactiveApplication timeouts leaks).Policy)
     (execution : (reactiveApplication timeouts leaks).Execution)
     (bindings : ∀ event, execution.application.config.cut.Ready event →
       ∃ owner payload, graph.outputLayout event = .binding owner payload)
-    (P : Finset Player → Prop) (initial : P execution.application.config.defaulted) :
+    (P : Finset Player → Prop) (initial : P execution.application.config.disqualified) :
     (∀ scheduler next, next ∈ ((reactiveApplication timeouts leaks).round scheduler players
-      execution).support → P next.application.config.defaulted) ↔
+      execution).support → P next.application.config.disqualified) ↔
     ∀ event owner, execution.application.Due timeouts event → graph.actor? event = some owner →
-      P (insert owner execution.application.config.defaulted) := by
+      P (insert owner execution.application.config.disqualified) := by
   have owned event (ready : execution.application.config.cut.Ready event) :
       ∃ owner, graph.actor? event = some owner := by
     obtain ⟨owner, _, kind⟩ := bindings event ready
     exact ⟨owner, (graph.nodes event).actor_eq_of_binding kind⟩
   rw [reactive_round_owned_iff timeouts leaks players execution owned
-    (fun config => P config.defaulted) initial (fun state => by rw [state.drain_defaulted])
+    (fun config => P config.disqualified) initial (fun state => by rw [state.drain_disqualified])
     (fun native message handled => by
-      rwa [handle_binding_defaulted timeouts _ native message bindings handled])]
+      rwa [handle_binding_disqualified timeouts _ native message bindings handled])]
   constructor
   · intro all event owner due actor
-    rw [← State.completeFailure_defaulted _ event due.ready owner actor]
+    rw [← State.completeFailure_disqualified _ event due.ready owner actor]
     exact all event due
   · intro all event due
     obtain ⟨owner, actor⟩ := owned event due.ready
-    rw [State.completeFailure_defaulted _ event due.ready owner actor]
+    rw [State.completeFailure_disqualified _ event due.ready owner actor]
     exact all event owner due actor
 
 /-- If every currently ready event is a binding within its deadline, one native round
-creates no public default and performs at most one graph completion. -/
+creates no disqualification and performs at most one graph completion. -/
 theorem reactive_round_bindings_clear
     {graph : Vegas.EventGraph Player L} (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (scheduler : (reactiveApplication timeouts leaks).Scheduler)
     (players : Player → (reactiveApplication timeouts leaks).Policy)
     (execution next : (reactiveApplication timeouts leaks).Execution)
-    (clear : execution.application.config.defaulted = ∅)
+    (clear : execution.application.config.disqualified = ∅)
     (bindings : ∀ event, execution.application.config.cut.Ready event →
       ∃ owner payload, graph.outputLayout event = .binding owner payload)
     (timely : ∀ event, execution.application.config.cut.Ready event →
       execution.application.WithinDeadline timeouts event)
     (reached : next ∈ ((reactiveApplication timeouts leaks).round scheduler players
       execution).support) :
-    next.application.config.defaulted = ∅ ∧
+    next.application.config.disqualified = ∅ ∧
       (next.application.config = execution.application.config ∨
         ∃ (event : graph.EventId) (ready : execution.application.config.cut.Ready event)
           (action : graph.Action event), next.application.config ∈
             (execution.application.config.step event ready action).support) := by
-  have empty : next.application.config.defaulted = ∅ := by
-    refine (reactive_round_binding_defaults_iff timeouts leaks players execution bindings
+  have empty : next.application.config.disqualified = ∅ := by
+    refine (reactive_round_binding_disqualifications_iff timeouts leaks players execution bindings
       (· = ∅) clear).mpr ?_ scheduler next reached
     intro event owner due _
     exact (due.not_within (timely event due.ready)).elim
@@ -670,7 +673,7 @@ theorem blockRun_within_of_clear
       origin.application.config.cut.Within start finish →
       final ∈ ((reactiveApplication timeouts leaks).runUntil scheduler players
         stop count origin).support →
-      final.application.config.defaulted = ∅ →
+      final.application.config.disqualified = ∅ →
       final.application.config.cut.Within start finish := by
   classical
   let app := reactiveApplication timeouts leaks
@@ -694,10 +697,10 @@ theorem blockRun_within_of_clear
         obtain ⟨middle, moved, rest⟩ := (PMF.mem_support_bind_iff _ _ _).mp reached
         have tailPath := reactive_runUntil_graph_steps timeouts leaks scheduler players stop
           count middle final rest
-        have middleClear : middle.application.config.defaulted = ∅ := by
+        have middleClear : middle.application.config.disqualified = ∅ := by
           apply Finset.eq_empty_iff_forall_notMem.mpr
           intro owner member
-          have later := Config.Step.path_defaulted_mono tailPath member
+          have later := Config.Step.path_disqualified_mono tailPath member
           simp only [clear, Finset.notMem_empty] at later
         have inside : InBlock start finish origin.application.config :=
           ⟨within.1, fun event late completed => Nat.not_lt.mpr late (within.2 event completed)⟩
@@ -724,7 +727,7 @@ theorem reactive_runUntil_dependent_pending_of_clear
       target ∉ origin.application.config.cut.completed →
       final ∈ ((reactiveApplication timeouts leaks).runUntil scheduler players
         (fun current => target ∈ current.application.config.cut.completed) count origin).support →
-      final.application.config.defaulted = ∅ →
+      final.application.config.disqualified = ∅ →
       later ∉ final.application.config.cut.completed := by
   classical
   let app := reactiveApplication timeouts leaks
@@ -762,14 +765,14 @@ theorem reactive_runUntil_dependent_pending_of_clear
           exact not_or.mpr ⟨different, future pending⟩
       · exact ih middle final stopped rest clear
 
-/-- Protected foreign bindings leave only the focal owner exposed to default in a round. -/
-theorem reactive_round_bindings_clear_or_focal_default
+/-- Protected foreign bindings leave only the focal owner exposed to disqualification in a round. -/
+theorem reactive_round_bindings_clear_or_focal_disqualified
     (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (scheduler : (reactiveApplication timeouts leaks).Scheduler)
     (players : Player → (reactiveApplication timeouts leaks).Policy)
     (execution next : (reactiveApplication timeouts leaks).Execution) (focal : Player)
-    (clear : execution.application.config.defaulted = ∅)
+    (clear : execution.application.config.disqualified = ∅)
     (bindings : ∀ event, execution.application.config.cut.Ready event →
       ∃ owner payload, graph.outputLayout event = .binding owner payload)
     (timely : ∀ event owner, execution.application.config.cut.Ready event →
@@ -777,17 +780,17 @@ theorem reactive_round_bindings_clear_or_focal_default
       execution.application.WithinDeadline timeouts event)
     (reached : next ∈ ((reactiveApplication timeouts leaks).round scheduler players
       execution).support) :
-    focal ∈ next.application.config.defaulted ∨
-      (next.application.config.defaulted = ∅ ∧
+    focal ∈ next.application.config.disqualified ∨
+      (next.application.config.disqualified = ∅ ∧
         (next.application.config = execution.application.config ∨
           ∃ (event : graph.EventId) (ready : execution.application.config.cut.Ready event)
             (action : graph.Action event), next.application.config ∈
               (execution.application.config.step event ready action).support)) := by
-  by_cases failed : focal ∈ next.application.config.defaulted
+  by_cases failed : focal ∈ next.application.config.disqualified
   · exact Or.inl failed
-  have nextClear : next.application.config.defaulted = ∅ := by
-    refine (reactive_round_binding_defaults_iff timeouts leaks players execution bindings
-      (fun defaults => focal ∉ defaults → defaults = ∅)
+  have nextClear : next.application.config.disqualified = ∅ := by
+    refine (reactive_round_binding_disqualifications_iff timeouts leaks players execution bindings
+      (fun disqualifications => focal ∉ disqualifications → disqualifications = ∅)
       (fun _ => clear)).mpr ?_ scheduler next reached failed
     intro event owner due actor live
     exact (due.not_within (timely event owner due.ready actor (by

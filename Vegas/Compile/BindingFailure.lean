@@ -12,7 +12,7 @@ public import Vegas.EventGraph.RankedConfig
 /-! # Failed compiled bindings cannot be repaired
 
 Every source binding has its actual subject reveal. A stored binding failure
-therefore forces an owned failed publication and public default at completion,
+therefore forces an owned failed publication and disqualification at completion,
 under every valid dependency choice and arbitrary later strategic actions.
 -/
 
@@ -50,8 +50,8 @@ theorem failed_publication_of_failed_compiled_binding
     (reach.failed_publication_read_of_failed_subject terminal reveal owner payload subject checks
       outputEq codeEq failed)
 
-/-- Every terminal continuation after a stored failed binding publicly excludes its owner. -/
-theorem defaulted_of_failed_compiled_binding
+/-- Every terminal continuation after a stored failed binding disqualifies its owner. -/
+theorem disqualified_of_failed_compiled_binding
     {Γ : SourceCtx Player L} {O : Finset VarId}
     (program : SourceProgram Player L Γ O) (deps : (toEventGraph program).Dependencies)
     {inputs : ((toEventGraph program).withDependencies deps).Inputs}
@@ -62,11 +62,11 @@ theorem defaulted_of_failed_compiled_binding
     (failed : (⟨.inr event, binding⟩ : FieldRef
       ((toEventGraph program).withDependencies deps).layout (.binding owner payload)).get?
         config.store = some .failure) :
-    owner ∈ config.defaulted := by
+    owner ∈ config.disqualified := by
   obtain ⟨reveal, actor, publication, failedOutput⟩ :=
     failed_publication_of_failed_compiled_binding program deps reach terminal event owner payload
       binding failed
-  exact reach.defaulted_of_failed_publication reveal owner actor publication failedOutput
+  exact reach.disqualified_of_failed_publication reveal owner actor publication failedOutput
 
 /-- A stored failed binding incurs at least one own failed reveal in the full source readout. -/
 theorem failedReveals_pos_of_failed_compiled_binding

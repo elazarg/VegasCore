@@ -19,7 +19,7 @@ local notation "wire" => OddsEvensService.scheduler
 local notation "raw" => OddsEvens.bounds.rawMenu rt leaks
 local notation "ledgerModel" =>
   ReactiveApplication.ResponseMenu.information (raw) initial horizon wire
-local notation "pay" => exclusionBase setup rt (fun _ => ()) sourceUtility (fun _ => 0) leaks
+local notation "pay" => disqualificationBase setup rt (fun _ => ()) sourceUtility (fun _ => 0) leaks
 local notation "coins" => sourceBitProfile (uniformLaw Bool) (uniformLaw Bool)
 local notation "normalized" => normalizeDisclosureProfile program (coins)
 
@@ -31,7 +31,7 @@ private theorem normalized_run :
   rw [PMF.pure_bind]
   change runFrom program (normalized) firstConfig = _
   unfold program
-  rw [runFrom_commit, dite_eq_right (show even ∉ firstConfig.defaulted by decide)]
+  rw [runFrom_commit, dite_eq_right (show even ∉ firstConfig.disqualified by decide)]
   change ((uniformLaw Bool).map (some ∘ PublicationResult.success)).bind _ = _
   rw [PMF.bind_map]
   apply congrArg (PMF.bind (uniformLaw Bool))
@@ -62,7 +62,7 @@ private theorem fairRaw_readout :
   let read := sourceReadout setup rt leaks
   let joint := fun s : app.ProtocolState => (read s, pay s)
   let record := fun result : Option (Config Player simpleExpr program.terminalCtx) =>
-    (result, exclusionReadoutUtility setup (fun _ => ()) sourceUtility (fun _ => 0) result)
+    (result, disqualificationReadoutUtility setup (fun _ => ()) sourceUtility (fun _ => 0) result)
   have physical := (raw).run_restrict_eq_roundsFrom initial horizon wire fairOpeningClients
     fairOpening_admissible
   change ((raw).run initial horizon wire fairRaw).map (fun h => h.state) =

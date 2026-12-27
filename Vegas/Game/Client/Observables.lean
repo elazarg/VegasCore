@@ -28,9 +28,9 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player]
   {scheduler : (application setup timeouts leaks).Scheduler}
   {Parameter : Type} {parameter : State L setup.context → Parameter}
   {utility : Parameter × PublicOutcome setup.program → Player → ℝ}
-  {excludedPayoff : Player → ℝ}
+  {disqualifiedPayoff : Player → ℝ}
   {spec : ClientSpec setup timeouts leaks bounds horizon scheduler
-    parameter utility excludedPayoff}
+    parameter utility disqualifiedPayoff}
 
 local notation "Initial" => initialDistribution setup
 local notation "app" => application setup timeouts leaks
@@ -52,7 +52,8 @@ theorem clients_postprocessDistribution {Result : Type}
       (setup.intendedModel.runBehavioral intended.strategy
         (instructionCount setup.program + 1)).bind
         (fun final =>
-          read (programReadoutExclusion setup parameter utility excludedPayoff final)) := by
+          read (programReadoutDisqualification setup parameter utility disqualifiedPayoff final)) :=
+            by
   have same := congrArg (fun law => law.bind read) compiled.clients_outcomeDistribution
   simpa only [PMF.bind_bind, PMF.bind_map, Function.comp_def] using same
 
@@ -64,7 +65,8 @@ theorem ledgerClients_postprocessDistribution (unobserved : leaks.DeliversNothin
       (setup.intendedModel.runBehavioral intended.strategy
         (instructionCount setup.program + 1)).bind
         (fun final =>
-          read (programReadoutExclusion setup parameter utility excludedPayoff final)) := by
+          read (programReadoutDisqualification setup parameter utility disqualifiedPayoff final)) :=
+            by
   rw [compiled.ledgerClients_finish_eq_clients unobserved]
   exact compiled.clients_postprocessDistribution read
 
@@ -73,14 +75,14 @@ end ClientCompilation
 namespace ClientSpec
 
 /-- Every intended sequential-equilibrium joint law has a runtime equilibrium
-implementation with no public defaults or audit charges on its supported paths. -/
+implementation with no disqualifications or audit charges on its supported paths. -/
 theorem intended_outcomeDistributions_subset (spec : ClientSpec setup timeouts leaks bounds
-    horizon scheduler parameter utility excludedPayoff) :
+    horizon scheduler parameter utility disqualifiedPayoff) :
     {law | ∃ intended : setup.intendedModel.BehavioralAssessment,
       setup.IntendedSequentialEquilibrium parameter utility intended ∧
         (setup.intendedModel.runBehavioral intended.strategy
           (instructionCount setup.program + 1)).map
-          (programReadoutExclusion setup parameter utility excludedPayoff) = law} ⊆
+          (programReadoutDisqualification setup parameter utility disqualifiedPayoff) = law} ⊆
     {law | ∃ target : (model).BehavioralAssessment,
       target.IsSequentialEquilibrium
       ((raw).decisionInformationAntichain Initial horizon scheduler)
@@ -88,7 +90,7 @@ theorem intended_outcomeDistributions_subset (spec : ClientSpec setup timeouts l
       (fun who final => spec.game.payoff who final.state) ∧
       (∀ final ∈ ((raw).run Initial horizon scheduler target.strategy).support,
         ∀ control, final.state = some control →
-          control.execution.application.config.defaulted = ∅) ∧
+          control.execution.application.config.disqualified = ∅) ∧
       (∀ final ∈ ((raw).run Initial horizon scheduler target.strategy).support,
         ∀ who, TerminalAudit.charge (app).stateTraffic
           (countAudit timeouts leaks spec.game.evidenceService.sample) final.state who = 0) ∧
@@ -96,7 +98,7 @@ theorem intended_outcomeDistributions_subset (spec : ClientSpec setup timeouts l
         (fun final => spec.game.observation final.state) = law} := by
   rintro law ⟨intended, equilibrium, rfl⟩
   let compiled := spec.compile intended equilibrium
-  exact ⟨compiled.assessment, compiled.equilibrium, compiled.noDefaults,
+  exact ⟨compiled.assessment, compiled.equilibrium, compiled.noneDisqualified,
     compiled.noCharges, compiled.outcomeDistribution_eq⟩
 
 end ClientSpec

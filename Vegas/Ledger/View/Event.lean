@@ -57,7 +57,7 @@ theorem automatic_checkpoint_native_stutter
   obtain ⟨owner, owned, inactive⟩ := eligible.owned
   have completed : event ∈ execution.application.config.cut.completed := by
     rw [aligned]
-    exact State.drainConfig_completed_of_defaulted config event eligible.1 unique owner owned
+    exact State.drainConfig_completed_of_disqualified config event eligible.1 unique owner owned
       inactive
   refine ⟨?_, ?_⟩
   · exact (reactiveApplication timeouts leaks).runUntil_of_stop scheduler players _ _ execution

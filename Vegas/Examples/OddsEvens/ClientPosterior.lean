@@ -378,7 +378,7 @@ theorem fixedFirstCommitmentRun_config (bit : Bool) (execution : app.Execution)
     have law := start.application.config.step_eq_map_of_code event ready
       (output := (.binding even BaseTy.bool : EventGraph.EventField Player simpleExpr))
       rfl code rfl (some (.success bit)) (PMF.pure (.success bit)) (by
-        have active : even ∉ start.application.config.defaulted := by decide
+        have active : even ∉ start.application.config.disqualified := by decide
         simp [code, EventGraph.EventCode.effectiveAction, EventGraph.EventCode.actor,
           EventGraph.EventCode.eval?, active])
     rw [PMF.pure_map] at law
@@ -390,8 +390,8 @@ theorem fixedFirstCommitmentRun_config (bit : Bool) (execution : app.Execution)
       (EventGraphRuntime.State.ofConfig (afterFirstCommitment bit))
     intro next eligible
     obtain ⟨owner, _, inactive⟩ := eligible.owned
-    have clear : (afterFirstCommitment bit).defaulted = ∅ := by cases bit <;> decide
-    change owner ∈ (afterFirstCommitment bit).defaulted at inactive
+    have clear : (afterFirstCommitment bit).disqualified = ∅ := by cases bit <;> decide
+    change owner ∈ (afterFirstCommitment bit).disqualified at inactive
     rw [clear] at inactive
     exact Finset.notMem_empty owner inactive
   have progress := runUntilHorizon_event_progress contract.completes event start execution

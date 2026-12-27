@@ -63,15 +63,15 @@ The [formal version](../Vegas/Examples/WaitingGame.lean) has a loss and a reward
 0 < loss < reward, any nonnegative deposits and any rule for who sees which pending packets. Both
 players may send any packet at each of their turns, including malformed ones. A sequential
 equilibrium exists (`Vegas.Examples.WaitingGame.equilibrium_exists`), and in every one of them
-the contract excludes a player with probability one
-(`Vegas.Examples.WaitingGame.equilibrium_excludes`). The same holds for every subgame-perfect
-equilibrium (`Vegas.Examples.WaitingGame.perfect_excludes`), so beliefs play no part in this
+the contract disqualifies a player with probability one
+(`Vegas.Examples.WaitingGame.equilibrium_disqualifies`). The same holds for every subgame-perfect
+equilibrium (`Vegas.Examples.WaitingGame.perfect_disqualifies`), so beliefs play no part in this
 failure: it is enough that late play is rational.
 
 The builder is timely after every history, whatever the players sent
 (`Vegas.Examples.WaitingGame.contract`), so the Nash theorem applies to this very ledger. For the
 same payoffs, without deposits, the compiled clients are a Nash equilibrium in which nobody is
-excluded, while every sequential equilibrium excludes a player
+disqualified, while every sequential equilibrium disqualifies a player
 (`Vegas.Examples.WaitingGame.nash_but_not_sequential`).
 
 The proof does not solve the ledger game. It uses four deviations, each a client that sends one

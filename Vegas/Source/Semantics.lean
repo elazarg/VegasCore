@@ -3,21 +3,21 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Source.Basic
-public import Vegas.Foundation.DefaultHistory
+public import Vegas.Foundation.Disqualifications
 public import GameTheory.Core.Form
 
 @[expose] public section
 
 /-! # Source policies and exact execution
 
-Policies decide only while their owner has not publicly defaulted.
+Policies decide only while their owner has not disqualified.
 Execution follows source order and interprets chance through the exact finite
 law carried by source syntax. Each retained guard obligation is checked once, at
 the reveal that publishes the last of its inputs; a rejected check makes that
 publication fail. Execution produces the detailed terminal state, which is what
 the laws below are stated over. The public game interpretation projects to
 public results; the parameter interpretation additionally retains initial types.
-The public terminal projection retains both typed values and default status.
+The public terminal projection retains both typed values and disqualification status.
 Executable transfers are evaluated separately from policy execution.
 -/
 
@@ -123,15 +123,15 @@ inductive OwnAction (Player : Type) (L : IExpr) where
   | reveal (owner : Player) (name : VarId) (disclose : Bool)
 
 abbrev History (Player : Type) (L : IExpr) := Player → List (OwnAction Player L)
-/-- The cells, public default status and actual own choices visible to a player. -/
+/-- The cells, disqualification status and actual own choices visible to a player. -/
 structure DecisionView (who : Player) (Γ : SourceCtx Player L) where
   observation : SourceObservation L who Γ
-  defaults : DefaultHistory Player
+  disqualifications : Disqualifications Player
   history : List (OwnAction Player L)
 
-/-- The current public default set, derived from its complete public history. -/
-def DecisionView.defaulted {who : Player} (view : DecisionView who Γ) : Finset Player :=
-  view.defaults.defaulted
+/-- The current set of disqualified players, derived from its complete public history. -/
+def DecisionView.disqualified {who : Player} (view : DecisionView who Γ) : Finset Player :=
+  view.disqualifications.disqualified
 
 /-- A policy prescribing a law over actions at every decision point this player
 owns. Reducible on purpose: its projections have to line up at reducible
@@ -141,10 +141,10 @@ abbrev BehavioralPolicy (who : Player) : {Γ : SourceCtx Player L} → {O : Fins
   | _, _, .ret _ => PUnit
   | _, _, .sample _ _ _ k => BehavioralPolicy who k
   | Γ, _, .commit (payload := payload) _ owner _ _ k =>
-      ((owner = who) → (view : DecisionView who Γ) → who ∉ view.defaulted →
+      ((owner = who) → (view : DecisionView who Γ) → who ∉ view.disqualified →
         PMF (Option (PublicationResult (L.Val payload)))) × BehavioralPolicy who k
   | Γ, _, .reveal _ owner _ _ _ _ k =>
-      ((owner = who) → (view : DecisionView who Γ) → who ∉ view.defaulted → PMF Bool) ×
+      ((owner = who) → (view : DecisionView who Γ) → who ∉ view.disqualified → PMF Bool) ×
         BehavioralPolicy who k
 
 /-- One policy per player. A profile here is a plain function, so a deviation
@@ -168,11 +168,12 @@ abbrev PurePolicy (who : Player) : {Γ : SourceCtx Player L} → {O : Finset Var
   | _, _, .ret _ => PUnit
   | _, _, .sample _ _ _ k => PurePolicy who k
   | Γ, _, .commit (payload := payload) _ owner _ _ k =>
-      ((owner = who) → (view : DecisionView who Γ) → who ∉ view.defaulted →
+      ((owner = who) → (view : DecisionView who Γ) → who ∉ view.disqualified →
         Option (PublicationResult (L.Val payload))) ×
         PurePolicy who k
   | Γ, _, .reveal _ owner _ _ _ _ k =>
-      ((owner = who) → (view : DecisionView who Γ) → who ∉ view.defaulted → Bool) × PurePolicy who k
+      ((owner = who) → (view : DecisionView who Γ) → who ∉ view.disqualified → Bool) × PurePolicy
+        who k
 
 /-- Read a pure policy as a behavioral one. -/
 def PurePolicy.toBehavioral {who : Player} : {Γ : SourceCtx Player L} → {O : Finset VarId} →
@@ -221,7 +222,7 @@ def commitKernel {Γ : SourceCtx Player L} {O : Finset VarId} {name : VarId} {ow
     {payload : L.Ty} {fresh : name ∉ Γ.map Prod.fst} {g : SourceGuard L Γ owner name payload}
     {k : SourceProgram Player L ((name, .commitment owner payload) :: Γ) (insert name O)}
     (p : BehavioralProfile (SourceProgram.commit name owner fresh g k)) :
-    (view : DecisionView owner Γ) → owner ∉ view.defaulted →
+    (view : DecisionView owner Γ) → owner ∉ view.disqualified →
       PMF (Option (PublicationResult (L.Val payload))) :=
   (p owner).1 rfl
 
@@ -230,7 +231,7 @@ def revealKernel {Γ : SourceCtx Player L} {O : Finset VarId} {published name : 
     {source : HasVar Γ name (.commitment owner payload)} {unresolved : name ∈ O}
     {k : SourceProgram Player L ((published, .publication payload) :: Γ) (O.erase name)}
     (p : BehavioralProfile (SourceProgram.reveal published owner name fresh source unresolved k)) :
-    (view : DecisionView owner Γ) → owner ∉ view.defaulted → PMF Bool :=
+    (view : DecisionView owner Γ) → owner ∉ view.disqualified → PMF Bool :=
   (p owner).1 rfl
 
 @[reducible] def terminalCtx : {Γ : SourceCtx Player L} → {O : Finset VarId} →
@@ -349,60 +350,60 @@ def _root_.Vegas.SourceGuard.obligations {owner : Player} {subject : VarId} {pay
     Registry (Player := Player) (L := L) ((subject, .commitment owner payload) :: Γ) :=
   guard.clauses.map fun clause => ⟨owner, subject, payload, .here, clause.weaken⟩
 
-/-- The authoritative execution configuration, including public absorbing default. -/
+/-- The authoritative execution configuration, including public absorbing disqualification. -/
 structure Config (Player : Type) (L : IExpr) (Γ : SourceCtx Player L) where
   state : State L Γ
   registry : Registry Γ
   revelations : Revelations Γ
   history : History Player L
-  defaults : DefaultHistory Player
+  disqualifications : Disqualifications Player
 
-/-- The authoritative public default set is derived from the event record. -/
-def Config.defaulted (config : Config Player L Γ) : Finset Player :=
-  config.defaults.defaulted
+/-- The set of disqualified players is derived from the event record. -/
+def Config.disqualified (config : Config Player L Γ) : Finset Player :=
+  config.disqualifications.disqualified
 
-/-- Initial hidden binding failure is not public default. -/
+/-- Initial hidden binding failure is not disqualification. -/
 def Config.initial (state : State L Γ) : Config Player L Γ :=
   ⟨state, [], Revelations.initial Γ, fun _ => [], ⟨[]⟩⟩
 
-/-- Every player sees the same public default status and its own action recall. -/
+/-- Every player sees the same disqualification status and its own action recall. -/
 def Config.view (who : Player) (config : Config Player L Γ) : DecisionView who Γ :=
-  ⟨sourceObserve who config.state, config.defaults, config.history who⟩
+  ⟨sourceObserve who config.state, config.disqualifications, config.history who⟩
 
 omit resultTypes in
-@[simp] theorem Config.view_defaulted (who : Player) (config : Config Player L Γ) :
-    (config.view who).defaulted = config.defaulted := rfl
+@[simp] theorem Config.view_disqualified (who : Player) (config : Config Player L Γ) :
+    (config.view who).disqualified = config.disqualified := rfl
 
-/-- A public sample records a non-default step while preserving the defaulted
+/-- A public sample records a non-default step while preserving the disqualified
 player set and strategic recall. -/
 def sampleSuccessor (name : VarId) (config : Config Player L Γ) (value : L.Val payload) :
     Config Player L ((name, .publicData payload) :: Γ) :=
   ⟨Env.cons value config.state, Registry.weaken config.registry,
-    Revelations.weaken config.revelations, config.history, config.defaults.record none⟩
+    Revelations.weaken config.revelations, config.history, config.disqualifications.record none⟩
 
-/-- A missing binding publicly defaults its owner; an accepted unopenable
-binding stays hidden. Already defaulted owners make no new strategic choice. -/
+/-- A missing binding publicly disqualifies its owner; an accepted unopenable
+binding stays hidden. Already disqualified owners make no new strategic choice. -/
 def commitSuccessor {owner : Player} (name : VarId)
     (guard : SourceGuard L Γ owner name payload) (config : Config Player L Γ)
     (choice : Option (PublicationResult (L.Val payload))) :
     Config Player L ((name, .commitment owner payload) :: Γ) :=
-  let effective := if owner ∈ config.defaulted then none else choice
+  let effective := if owner ∈ config.disqualified then none else choice
   ⟨Env.cons (effective.getD .failure) config.state,
     guard.obligations ++ Registry.weaken config.registry,
     Revelations.weaken config.revelations,
-    if owner ∈ config.defaulted then config.history else
+    if owner ∈ config.disqualified then config.history else
       Function.update config.history owner
         (config.history owner ++ [OwnAction.commit owner name payload effective]),
-    config.defaults.record
-      (if owner ∈ config.defaulted then none else if effective.isNone then some owner else none)⟩
+    config.disqualifications.record
+      (if owner ∈ config.disqualified then none else if effective.isNone then some owner else none)⟩
 
 /-- A publication runs all newly completed checks on the actual proposal.
-Failure defaults its owner; automatic failure retains guard bookkeeping. -/
+Failure disqualifies its owner; automatic failure retains guard bookkeeping. -/
 def revealSuccessor {owner : Player} (published : VarId)
     (source : HasVar Γ name (.commitment owner payload))
     (config : Config Player L Γ) (disclose : Bool) :
     Config Player L ((published, .publication payload) :: Γ) :=
-  let effective := if owner ∈ config.defaulted then false else disclose
+  let effective := if owner ∈ config.disqualified then false else disclose
   let proposal : PublicationResult (L.Val payload) :=
     if effective then config.state.get source else .failure
   let revealed : Revelations ((published, .publication payload) :: Γ) :=
@@ -412,14 +413,15 @@ def revealSuccessor {owner : Player} (published : VarId)
         source).all (·.accepts revealed (Env.cons proposal config.state))
       then proposal else .failure
   ⟨Env.cons accepted config.state, Registry.weaken config.registry, revealed,
-    if owner ∈ config.defaulted then config.history else
+    if owner ∈ config.disqualified then config.history else
       Function.update config.history owner
         (config.history owner ++ [OwnAction.reveal owner name effective]),
-    config.defaults.record
-      (if owner ∈ config.defaulted then none else if accepted.isFailure then some owner else none)⟩
+    config.disqualifications.record
+      (if owner ∈ config.disqualified then none else if accepted.isFailure then some owner else
+        none)⟩
 
 /-- Execute exactly one authoritative source semantics, retaining its complete
-terminal configuration. No callback exists at a defaulted owner's instruction. -/
+terminal configuration. No callback exists at a disqualified owner's instruction. -/
 def runFrom : {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → BehavioralProfile program → Config Player L Γ →
       PMF (Config Player L program.terminalCtx)
@@ -428,15 +430,15 @@ def runFrom : {Γ : SourceCtx Player L} → {O : Finset VarId} →
       (L.evalDist law (sourcePublicEnv config.state)).bind fun value =>
         runFrom next (afterSample profile) (sampleSuccessor name config value)
   | _, _, .commit name owner _ guard next, profile, config =>
-      (if inactive : owner ∈ config.defaulted then PMF.pure none
+      (if inactive : owner ∈ config.disqualified then PMF.pure none
         else commitKernel profile (config.view owner) inactive).bind fun choice =>
           runFrom next (afterCommit profile) (commitSuccessor name guard config choice)
   | _, _, .reveal published owner _ _ source _ next, profile, config =>
-      (if inactive : owner ∈ config.defaulted then PMF.pure false
+      (if inactive : owner ∈ config.disqualified then PMF.pure false
         else revealKernel profile (config.view owner) inactive).bind fun disclose =>
           runFrom next (afterReveal profile) (revealSuccessor published source config disclose)
 
-/-- Start with no public defaults, regardless of hidden input binding results. -/
+/-- Start with no disqualifications, regardless of hidden input binding results. -/
 def run (program : SourceProgram Player L Γ O) (profile : BehavioralProfile program)
     (state : State L Γ) : PMF (Config Player L program.terminalCtx) :=
   runFrom program profile (Config.initial state)
@@ -447,66 +449,70 @@ omit [IExpr.ResultTypes L]
 
 variable {Γ : SourceCtx Player L} {O : Finset VarId} {name : VarId} {payload : L.Ty}
 
-@[simp] theorem Config.initial_defaulted (state : State L Γ) :
-    (Config.initial state).defaulted = (∅ : Finset Player) := rfl
+@[simp] theorem Config.initial_disqualified (state : State L Γ) :
+    (Config.initial state).disqualified = (∅ : Finset Player) := rfl
 
-@[simp] theorem sampleSuccessor_defaulted (sampleName : VarId) (config : Config Player L Γ)
+@[simp] theorem sampleSuccessor_disqualified (sampleName : VarId) (config : Config Player L Γ)
     (value : L.Val payload) :
-    (sampleSuccessor sampleName config value).defaulted = config.defaulted := rfl
+    (sampleSuccessor sampleName config value).disqualified = config.disqualified := rfl
 
-/-- No binding decision restores an already defaulted player. -/
-theorem commitSuccessor_defaulted_mono {owner : Player} (bindingName : VarId)
+/-- No binding decision restores an already disqualified player. -/
+theorem commitSuccessor_disqualified_mono {owner : Player} (bindingName : VarId)
     (guard : SourceGuard L Γ owner bindingName payload) (config : Config Player L Γ)
     (choice : Option (PublicationResult (L.Val payload))) :
-    config.defaulted ⊆ (commitSuccessor bindingName guard config choice).defaulted := by
-  exact config.defaults.defaulted_mono _
+    config.disqualified ⊆ (commitSuccessor bindingName guard config choice).disqualified := by
+  exact config.disqualifications.disqualified_mono _
 
-/-- Accepting any hidden binding result leaves public default status unchanged. -/
-theorem commitSuccessor_defaulted_of_accepted {owner : Player} (bindingName : VarId)
+/-- Accepting any hidden binding result leaves disqualification status unchanged. -/
+theorem commitSuccessor_disqualified_of_accepted {owner : Player} (bindingName : VarId)
     (guard : SourceGuard L Γ owner bindingName payload) (config : Config Player L Γ)
     (value : PublicationResult (L.Val payload)) :
-    (commitSuccessor bindingName guard config (some value)).defaulted = config.defaulted := by
-  by_cases inactive : owner ∈ config.defaulted <;> simp_all [commitSuccessor, Config.defaulted]
+    (commitSuccessor bindingName guard config (some value)).disqualified = config.disqualified := by
+  by_cases inactive : owner ∈ config.disqualified <;> simp_all
+    [commitSuccessor, Config.disqualified]
 
 /-- An accepted unopenable binding does not reveal itself through exclusion. -/
 theorem commitSuccessor_unopenable_opaque {owner : Player} (bindingName : VarId)
     (guard : SourceGuard L Γ owner bindingName payload) (config : Config Player L Γ) :
-    (commitSuccessor bindingName guard config (some .failure)).defaulted = config.defaulted :=
-  commitSuccessor_defaulted_of_accepted bindingName guard config .failure
+    (commitSuccessor bindingName guard config (some .failure)).disqualified = config.disqualified :=
+  commitSuccessor_disqualified_of_accepted bindingName guard config .failure
 
-/-- Omitting an owned binding publicly defaults that owner. -/
-theorem commitSuccessor_defaulted_of_omission {owner : Player} (bindingName : VarId)
+/-- Omitting an owned binding publicly disqualifications that owner. -/
+theorem commitSuccessor_disqualified_of_omission {owner : Player} (bindingName : VarId)
     (guard : SourceGuard L Γ owner bindingName payload) (config : Config Player L Γ) :
-    (commitSuccessor bindingName guard config none).defaulted = insert owner config.defaulted := by
-  by_cases inactive : owner ∈ config.defaulted <;> simp_all [commitSuccessor, Config.defaulted]
+    (commitSuccessor bindingName guard config none).disqualified = insert owner config.disqualified
+      := by
+  by_cases inactive : owner ∈ config.disqualified <;> simp_all
+    [commitSuccessor, Config.disqualified]
 
-/-- Every publication preserves prior defaults, independently of the guard verdict. -/
-theorem revealSuccessor_defaulted_mono {owner : Player} (published : VarId)
+/-- Every publication preserves prior disqualifications, independently of the guard verdict. -/
+theorem revealSuccessor_disqualified_mono {owner : Player} (published : VarId)
     (source : HasVar Γ name (.commitment owner payload)) (config : Config Player L Γ)
     (disclose : Bool) :
-    config.defaulted ⊆ (revealSuccessor published source config disclose).defaulted := by
-  exact config.defaults.defaulted_mono _
+    config.disqualified ⊆ (revealSuccessor published source config disclose).disqualified := by
+  exact config.disqualifications.disqualified_mono _
 
-/-- Each publication records its first public default, or an empty completion entry. -/
-theorem revealSuccessor_defaults {owner : Player} (published : VarId)
+/-- Each publication records its first disqualification, or an empty completion entry. -/
+theorem revealSuccessor_disqualifications {owner : Player} (published : VarId)
     (source : HasVar Γ name (.commitment owner payload)) (config : Config Player L Γ)
     (disclose : Bool) :
-    (revealSuccessor published source config disclose).defaults = config.defaults.record
-      (if owner ∈ config.defaulted then none else
+    (revealSuccessor published source config disclose).disqualifications =
+      config.disqualifications.record
+      (if owner ∈ config.disqualified then none else
         if ((revealSuccessor published source config disclose).state.get .here).isFailure then
           some owner else none) := rfl
 
-/-- A failed accepted publication inserts its owner in public default status. -/
-theorem revealSuccessor_defaulted_of_failure {owner : Player} (published : VarId)
+/-- A failed accepted publication inserts its owner in disqualification status. -/
+theorem revealSuccessor_disqualified_of_failure {owner : Player} (published : VarId)
     (source : HasVar Γ name (.commitment owner payload)) (config : Config Player L Γ)
     (disclose : Bool)
     (failed : (revealSuccessor published source config disclose).state.get .here = .failure) :
-    (revealSuccessor published source config disclose).defaulted =
-      insert owner config.defaulted := by
-  unfold Config.defaulted
-  rw [revealSuccessor_defaults, failed]
-  by_cases inactive : owner ∈ config.defaulted <;>
-    simp_all [Config.defaulted, PublicationResult.isFailure]
+    (revealSuccessor published source config disclose).disqualified =
+      insert owner config.disqualified := by
+  unfold Config.disqualified
+  rw [revealSuccessor_disqualifications, failed]
+  by_cases inactive : owner ∈ config.disqualified <;>
+    simp_all [Config.disqualified, PublicationResult.isFailure]
 
 /-- Withholding fails a publication under arbitrary guards and prior state. -/
 theorem revealSuccessor_result_of_withholding {owner : Player} (published : VarId)
@@ -514,21 +520,22 @@ theorem revealSuccessor_result_of_withholding {owner : Player} (published : VarI
     (revealSuccessor published source config false).state.get .here = .failure := by
   simp [revealSuccessor]
 
-/-- Withholding publicly defaults its owner. -/
-theorem revealSuccessor_defaulted_of_withholding {owner : Player} (published : VarId)
+/-- Withholding publicly disqualifies its owner. -/
+theorem revealSuccessor_disqualified_of_withholding {owner : Player} (published : VarId)
     (source : HasVar Γ name (.commitment owner payload)) (config : Config Player L Γ) :
-    (revealSuccessor published source config false).defaulted = insert owner config.defaulted :=
-  revealSuccessor_defaulted_of_failure published source config false
+    (revealSuccessor published source config false).disqualified = insert owner config.disqualified
+      :=
+  revealSuccessor_disqualified_of_failure published source config false
     (revealSuccessor_result_of_withholding published source config)
 
-/-- A defaulted owner's publication fails under every requested action. -/
-theorem revealSuccessor_result_of_defaulted {owner : Player} (published : VarId)
+/-- A disqualified owner's publication fails under every requested action. -/
+theorem revealSuccessor_result_of_disqualified {owner : Player} (published : VarId)
     (source : HasVar Γ name (.commitment owner payload)) (config : Config Player L Γ)
-    (inactive : owner ∈ config.defaulted) (disclose : Bool) :
+    (inactive : owner ∈ config.disqualified) (disclose : Bool) :
     (revealSuccessor published source config disclose).state.get .here = .failure := by
   simp [revealSuccessor, inactive]
 
-/-- A defaulted owner's publication still resolves the outstanding binding. -/
+/-- A disqualified owner's publication still resolves the outstanding binding. -/
 theorem revealSuccessor_revelations {owner : Player} (published : VarId)
     (source : HasVar Γ name (.commitment owner payload)) (config : Config Player L Γ)
     (disclose : Bool) :
@@ -537,7 +544,7 @@ theorem revealSuccessor_revelations {owner : Player} (published : VarId)
       (@Revelations.reveal Player L Γ owner payload name published
         (@Config.revelations Player L Γ config) source) := rfl
 
-/-- A defaulted owner's publication retains the guard registry with correct weakening. -/
+/-- A disqualified owner's publication retains the guard registry with correct weakening. -/
 theorem revealSuccessor_registry {owner : Player} (published : VarId)
     (source : HasVar Γ name (.commitment owner payload)) (config : Config Player L Γ)
     (disclose : Bool) :
@@ -560,7 +567,7 @@ theorem runFrom_commit {owner : Player} {fresh : name ∉ Γ.map Prod.fst}
     (profile : BehavioralProfile (SourceProgram.commit name owner fresh guard next))
     (config : Config Player L Γ) :
     runFrom (SourceProgram.commit name owner fresh guard next) profile config =
-      (if inactive : owner ∈ config.defaulted then PMF.pure none
+      (if inactive : owner ∈ config.disqualified then PMF.pure none
         else commitKernel profile (config.view owner) inactive).bind fun choice =>
           runFrom next (afterCommit profile) (commitSuccessor name guard config choice) := rfl
 
@@ -573,7 +580,7 @@ theorem runFrom_reveal {published : VarId} {owner : Player}
     (config : Config Player L Γ) :
     runFrom (SourceProgram.reveal published owner name fresh source unresolved next)
         profile config =
-      (if inactive : owner ∈ config.defaulted then PMF.pure false
+      (if inactive : owner ∈ config.disqualified then PMF.pure false
         else revealKernel profile (config.view owner) inactive).bind fun disclose =>
           runFrom next (afterReveal profile)
             (revealSuccessor published source config disclose) := rfl
@@ -623,23 +630,24 @@ theorem afterReveal_update {published : VarId} {owner : Player}
 
 end Steps
 
-/-- The public terminal result retains both expression-readable values and default status. -/
+/-- The public terminal result retains both expression-readable values and disqualification status.
+-/
 structure PublicOutcome (program : SourceProgram Player L Γ O) where
   values : Env L.Val (SourcePublicCtx L program.terminalCtx)
-  defaults : DefaultHistory Player
+  disqualifications : Disqualifications Player
 
-/-- Current public defaults are read from the public terminal history. -/
-def PublicOutcome.defaulted {program : SourceProgram Player L Γ O}
-    (outcome : PublicOutcome program) : Finset Player := outcome.defaults.defaulted
+/-- Current disqualifications are read from the public terminal history. -/
+def PublicOutcome.disqualified {program : SourceProgram Player L Γ O}
+    (outcome : PublicOutcome program) : Finset Player := outcome.disqualifications.disqualified
 
-/-- Public default status is never discarded by the terminal projection. -/
+/-- Disqualification status is never discarded by the terminal projection. -/
 def publicOutcome (program : SourceProgram Player L Γ O)
     (config : Config Player L program.terminalCtx) : PublicOutcome program :=
-  ⟨sourcePublicEnv config.state, config.defaults⟩
+  ⟨sourcePublicEnv config.state, config.disqualifications⟩
 
-@[simp] theorem publicOutcome_defaulted (program : SourceProgram Player L Γ O)
+@[simp] theorem publicOutcome_disqualified (program : SourceProgram Player L Γ O)
     (config : Config Player L program.terminalCtx) :
-    (publicOutcome program config).defaulted = config.defaulted := rfl
+    (publicOutcome program config).disqualified = config.disqualified := rfl
 
 def gameSignature (p : SourceProgram Player L Γ O) : GameSignature Player where
   Strategy := fun who => BehavioralPolicy who p

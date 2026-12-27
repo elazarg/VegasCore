@@ -13,10 +13,10 @@ public import Vegas.Source.FailedBindingDeviation
 /-! # Step-closed properties at actual native endpoints
 
 Every supported native transition follows a finite path of the sole graph
-executor, including automatic completions after public default. Source residuals
+executor, including automatic completions after disqualification. Source residuals
 transport every step-closed source property along that path to the decoding of
 its actual endpoint. Initialization and all subsequent transitions retain the
-full source configuration and public default history without a second reader.
+full source configuration and the record of disqualifications without a second reader.
 -/
 
 noncomputable section

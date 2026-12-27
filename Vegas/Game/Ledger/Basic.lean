@@ -15,7 +15,7 @@ public import Vegas.Source.ProtocolTermination
 
 The constructors share the existing event graph and reactive application.
 A dependency choice selects the graph order; a configured deadline counts from
-an event's readiness. The default graph retains the total source order.
+an event's readiness. The graph in program order retains the total source order.
 -/
 
 noncomputable section
@@ -49,7 +49,7 @@ abbrev serviceGraph (setup : Setup (Player := Player) (L := L))
     (deps : setup.dataflowGraph.Dependencies) : EventGraph Player L :=
   setup.dataflowGraph.withDependencies deps
 
-/-- The default roster timeout: an event may stay ready for its index plus one
+/-- The roster timeout in program order: an event may stay ready for its index plus one
 clock ticks. -/
 abbrev rankDuration (setup : Setup (Player := Player) (L := L))
     (deps : setup.dataflowGraph.Dependencies)
@@ -70,7 +70,7 @@ abbrev serviceTimeouts (setup : Setup (Player := Player) (L := L))
     (duration : (serviceGraph setup deps).EventId → Nat) :
     (serviceTimeouts setup deps duration).duration = duration := rfl
 
-/-- The default service timeout durations: the sequential graph with `rankDuration`. -/
+/-- The timeout durations in program order, with `rankDuration`. -/
 abbrev timeouts (setup : Setup (Player := Player) (L := L)) :
     EventTimeouts setup.informationGraph :=
   serviceTimeouts setup setup.informationDependencies
@@ -130,7 +130,7 @@ abbrev application (timeouts : EventTimeouts setup.informationGraph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)) :=
   reactiveApplication timeouts leaks
 
-/-- The initial law of the default sequential graph. -/
+/-- The initial law of the graph in program order. -/
 abbrev initialDistribution : PMF (EventGraphRuntime.State setup.informationGraph) :=
   serviceInitialDistribution setup setup.informationDependencies
 

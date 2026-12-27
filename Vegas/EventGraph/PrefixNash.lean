@@ -55,8 +55,9 @@ theorem RevealRelaxedOrdered.deviation_le_of_canonical (relaxed : graph.RevealRe
     (who : Player) (decisive : graph.OpensDecisively who (graph.prefixPolicy who (profile who)))
     (value : graph.order.Cut × EventGraph.Store graph.layout ×
       (graph.EventId → Option graph.Completion) → ℝ)
-    (excluded : ℝ) (low : ∀ config, excluded ≤ value (runKey config))
-    (atDefault : ∀ config, who ∈ config.defaulted → value (runKey config) = excluded)
+    (disqualifiedPayoff : ℝ) (low : ∀ config, disqualifiedPayoff ≤ value (runKey config))
+    (atDisqualified : ∀ config, who ∈ config.disqualified → value (runKey config) =
+      disqualifiedPayoff)
     (inputs : PMF graph.Inputs) (finiteInputs : inputs.support.Finite) (bound : ℝ)
     (canonical : ∀ policy : graph.BehavioralPolicy who,
       graph.PolicySubmitsBindings who policy →
@@ -103,9 +104,9 @@ theorem RevealRelaxedOrdered.deviation_le_of_canonical (relaxed : graph.RevealRe
     intro initial _
     rw [runValue_initial]
   have lowerOf (chosen : graph.BehavioralProfile) (chosenScheduler : graph.PublicScheduler) :
-      excluded ≤ expect (inputs.bind (graph.runPolicies chosenScheduler chosen))
+      disqualifiedPayoff ≤ expect (inputs.bind (graph.runPolicies chosenScheduler chosen))
         (value ∘ runKey) := by
-    have bound := expect_mono (f := fun _ => excluded) (g := value ∘ runKey)
+    have bound := expect_mono (f := fun _ => disqualifiedPayoff) (g := value ∘ runKey)
       (μ := inputs.bind (graph.runPolicies chosenScheduler chosen))
       (fun config _ => low config) (payoffIntegrable_constant _ _)
       (payoffIntegrable_of_finite_support _ _ (runFinite chosen chosenScheduler))
@@ -119,7 +120,7 @@ theorem RevealRelaxedOrdered.deviation_le_of_canonical (relaxed : graph.RevealRe
     apply expect_mono _ (payoffIntegrable_of_finite_support _ _ finiteInputs)
       (payoffIntegrable_of_finite_support _ _ finiteInputs)
     intro initial _
-    have step := submitPolicy_runValue_le finite deviating who scheduler low atDefault
+    have step := submitPolicy_runValue_le finite deviating who scheduler low atDisqualified
       (Config.initial initial)
     simpa only [deviating, submitted, Profile.update_same, update_twice, Function.comp_def]
       using step
@@ -134,7 +135,8 @@ theorem RevealRelaxedOrdered.deviation_le_of_canonical (relaxed : graph.RevealRe
     intro initial _
     have step := honestAtPublications_runValue_le finite
       (Profile.update (sig := graph.gameSignature) (graph.prefixProfile profile) who submitted)
-      who honest decisive scheduler (payoff := value ∘ runKey) (excluded := excluded) low atDefault
+      who honest decisive scheduler (payoff := value ∘ runKey)
+        (disqualifiedPayoff := disqualifiedPayoff) low atDisqualified
       _ (Config.initial initial) rfl
     simpa only [Profile.update_same, update_twice] using step
   refine coupled.trans ?_
@@ -160,7 +162,7 @@ theorem RevealRelaxedOrdered.deviation_le_of_canonical (relaxed : graph.RevealRe
   · intro assignment _
     rw [expect_map]
     exact canonicalPrefix _ (replayedSubmits assignment) (replayedOblivious assignment)
-  · apply payoffIntegrable_of_bounded_on_support (C := |excluded| + |bound|)
+  · apply payoffIntegrable_of_bounded_on_support (C := |disqualifiedPayoff| + |bound|)
     intro assignment _
     rw [expect_map]
     have upper := canonicalPrefix (replayed assignment) (replayedSubmits assignment)
@@ -168,7 +170,7 @@ theorem RevealRelaxedOrdered.deviation_le_of_canonical (relaxed : graph.RevealRe
     have lower := lowerOf (graph.prefixProfile (Profile.update (sig := graph.gameSignature)
       profile who (replayed assignment))) graph.canonicalScheduler
     rw [abs_le]
-    constructor <;> cases abs_cases excluded <;> cases abs_cases bound <;> linarith
+    constructor <;> cases abs_cases disqualifiedPayoff <;> cases abs_cases bound <;> linarith
 
 /-- The every-scheduler deviation bound applies to any payoff determined by the final run key. -/
 theorem RevealRelaxedOrdered.deviation_le_of_canonical_of_factors
@@ -178,8 +180,8 @@ theorem RevealRelaxedOrdered.deviation_le_of_canonical_of_factors
     (decisive : graph.OpensDecisively who (graph.prefixPolicy who (profile who)))
     (payoff : graph.Config → ℝ)
     (factors : ∀ left right : graph.Config, runKey left = runKey right → payoff left = payoff right)
-    (excluded : ℝ) (low : ∀ config, excluded ≤ payoff config)
-    (atDefault : ∀ config, who ∈ config.defaulted → payoff config = excluded)
+    (disqualifiedPayoff : ℝ) (low : ∀ config, disqualifiedPayoff ≤ payoff config)
+    (atDisqualified : ∀ config, who ∈ config.disqualified → payoff config = disqualifiedPayoff)
     (inputs : PMF graph.Inputs) (finiteInputs : inputs.support.Finite) (bound : ℝ)
     (canonical : ∀ policy : graph.BehavioralPolicy who,
       graph.PolicySubmitsBindings who policy →
@@ -193,7 +195,7 @@ theorem RevealRelaxedOrdered.deviation_le_of_canonical_of_factors
       payoff ≤ bound := by
   obtain ⟨value, rfl⟩ := exists_value_of_factors payoff factors
   exact relaxed.deviation_le_of_canonical finite profile submits oblivious who decisive value
-    excluded low atDefault inputs finiteInputs bound canonical scheduler policy
+    disqualifiedPayoff low atDisqualified inputs finiteInputs bound canonical scheduler policy
 
 /-- Intended prefix-oblivious play retains its Nash error under every public scheduler once
 canonical submitting deviations are bounded. Arbitrary deviations may omit or withhold. -/
@@ -204,8 +206,10 @@ theorem RevealRelaxedOrdered.isεNash_prefixProfile (relaxed : graph.RevealRelax
     (payoff : Player → graph.Config → ℝ)
     (factors : ∀ who (left right : graph.Config), runKey left = runKey right →
       payoff who left = payoff who right)
-    (excluded : Player → ℝ) (low : ∀ who config, excluded who ≤ payoff who config)
-    (atDefault : ∀ who config, who ∈ config.defaulted → payoff who config = excluded who)
+    (disqualifiedPayoff : Player → ℝ) (low : ∀ who config,
+      disqualifiedPayoff who ≤ payoff who config)
+    (atDisqualified : ∀ who config, who ∈ config.disqualified → payoff who config =
+      disqualifiedPayoff who)
     (inputs : PMF graph.Inputs) (finiteInputs : inputs.support.Finite) (ε : ℝ)
     (canonical : ∀ who (policy : graph.BehavioralPolicy who),
       graph.PolicySubmitsBindings who policy →
@@ -253,7 +257,8 @@ theorem RevealRelaxedOrdered.isεNash_prefixProfile (relaxed : graph.RevealRelax
         (canonical_prefixProfile_bind profile submits inputs)
   rw [honest]
   exact relaxed.deviation_le_of_canonical_of_factors finite profile submits oblivious who
-    (decisive who) (payoff who) (factors who) (excluded who) (low who) (atDefault who) inputs
+    (decisive who) (payoff who) (factors who) (disqualifiedPayoff who) (low who)
+      (atDisqualified who) inputs
     finiteInputs _ (canonical who) scheduler deviation
 
 /-- Honest prefix play has the canonical law of every readout of its final

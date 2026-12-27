@@ -14,8 +14,8 @@ public import Vegas.Ledger.Execution.StateInvariant
 The contract keeps a result for each commitment and for each reveal, once it is over. A packet can
 only give a result to an event of its sender, and a reveal succeeds only with the committed value
 (`Vegas.Examples.GuessingGame.handle_result`). When the time of an event is over, it gets a failure
-(`Vegas.Examples.GuessingGame.expire_result`). When a player is excluded, its reveal fails without
-any packet (`Vegas.Examples.GuessingGame.Drained`). A result never changes.
+(`Vegas.Examples.GuessingGame.expire_result`). When a player is disqualified, its reveal fails
+without any packet (`Vegas.Examples.GuessingGame.Drained`). A result never changes.
 -/
 
 noncomputable section
@@ -87,8 +87,9 @@ structure Kept (state : EventGraphRuntime.State graph) : Prop where
   /-- After two ticks no event becomes ready any more. -/
   timed : ∀ event time, state.activatedAt event = some time → time ≤ 2
   settled : 2 < state.clock → ∀ who, result state.config (commit who) ≠ none
-  /-- A player is excluded only after a failure. -/
-  excluded : ∀ who ∈ state.config.defaulted, result state.config (commit who) = some .failure ∨
+  /-- A player is disqualified only after a failure. -/
+  disqualified : ∀ who ∈ state.config.disqualified, result state.config (commit who) = some .failure
+    ∨
     result state.config (reveal who) = some .failure
   /-- A published value is the committed value. -/
   faithful : ∀ who value, result state.config (reveal who) = some (.success value) →
@@ -99,8 +100,8 @@ theorem Kept.complete {state : EventGraphRuntime.State graph} (kept : Kept state
     (value : (graph.outputLayout event).Value)
     (honest : ∀ who bit, event = reveal who → cast (value_eq event) value = .success bit →
       result state.config (commit who) = some (.success bit))
-    (fault : ∀ who ∈ (state.complete event ready action value).config.defaulted,
-      who ∈ state.config.defaulted ∨
+    (fault : ∀ who ∈ (state.complete event ready action value).config.disqualified,
+      who ∈ state.config.disqualified ∨
         graph.actor? event = some who ∧ cast (value_eq event) value = .failure) :
     Kept (state.complete event ready action value) := by
   have update : result (state.complete event ready action value).config = _ :=
@@ -125,7 +126,7 @@ theorem Kept.complete {state : EventGraphRuntime.State graph} (kept : Kept state
       exact ⟨same, open_⟩
   refine ⟨fun who open_ => ?_, fun other otherReady => ?_, fun other time activated => ?_,
     fun late who open_ => kept.settled late who (before open_).2,
-    fun who excluded => ?_, fun who bit known => ?_⟩
+    fun who disqualified => ?_, fun who bit known => ?_⟩
   · have after := commit_ready (result_eq_none.mp open_)
     change State.refreshActivated _ state.clock state.activatedAt (commit who) = some 0
     unfold State.refreshActivated
@@ -165,8 +166,8 @@ theorem Kept.complete {state : EventGraphRuntime.State graph} (kept : Kept state
             cases activated
             exact kept.timed other time prior
     · cases activated
-  · rcases fault who excluded with old | ⟨acting, failed⟩
-    · exact (kept.excluded who old).imp keeps keeps
+  · rcases fault who disqualified with old | ⟨acting, failed⟩
+    · exact (kept.disqualified who old).imp keeps keeps
     · obtain ⟨owner, rfl | rfl⟩ := event_cases event
       · obtain rfl := Option.some.inj ((actor_commit owner).symm.trans acting)
         exact .inl (by rw [update, Function.update_self, failed])
@@ -202,7 +203,7 @@ theorem completeFailure_result (state : EventGraphRuntime.State graph) (event : 
     · rw [cast_cast]
       rfl
 
-/-- An event whose time is over, or whose owner is excluded, gets a failure. -/
+/-- An event whose time is over, or whose owner is disqualified, gets a failure. -/
 theorem Kept.completeFailure {state : EventGraphRuntime.State graph} (kept : Kept state)
     (event : graph.EventId) (ready : state.config.cut.Ready event) :
     Kept (state.completeFailure event ready) ∧
@@ -210,14 +211,15 @@ theorem Kept.completeFailure {state : EventGraphRuntime.State graph} (kept : Kep
       result (state.completeFailure event ready).config =
         Function.update (result state.config) event (some .failure) := by
   obtain ⟨owner, acting⟩ := actor_event event
-  have faults := state.completeFailure_defaulted event ready owner acting
+  have faults := state.completeFailure_disqualified event ready owner acting
   obtain ⟨action, value, same, failed⟩ := completeFailure_result state event ready
   rw [same] at faults ⊢
-  refine ⟨kept.complete event ready action value (fun _ _ _ success => ?_) fun who excluded => ?_,
+  refine ⟨kept.complete event ready action value (fun _ _ _ success => ?_) fun who disqualified =>
+    ?_,
     rfl, ?_⟩
   · cases failed.symm.trans success
-  · rw [faults] at excluded
-    rcases Finset.mem_insert.mp excluded with same | old
+  · rw [faults] at disqualified
+    rcases Finset.mem_insert.mp disqualified with same | old
     · exact .inr ⟨by rw [same]; exact acting, failed⟩
     · exact .inl old
   · rw [← failed]
@@ -243,10 +245,10 @@ theorem Drained.keeps {before after : graph.EventId → Option (PublicationResul
     · exact same.trans known
     · cases open_.symm.trans known
 
-/-- No player that is excluded has an event left. -/
+/-- No player that is disqualified has an event left. -/
 def Quiet (state : EventGraphRuntime.State graph) : Prop := ∀ event, ¬ state.AutomaticReady event
 
-/-- When a player is excluded, the contract closes its reveal. -/
+/-- When a player is disqualified, the contract closes its reveal. -/
 theorem Kept.drain {state : EventGraphRuntime.State graph} (kept : Kept state) :
     Kept state.drain ∧ Quiet state.drain ∧ state.drain.clock = state.clock ∧
       Drained (result state.config) (result state.drain.config) := by
@@ -259,12 +261,12 @@ theorem Kept.drain {state : EventGraphRuntime.State graph} (kept : Kept state) :
       refine ⟨after, same.trans clock, ?_⟩
       change Drained _ (result (before.completeFailure event eligible.1).config)
       rw [update]
-      obtain ⟨owner, acting, excluded⟩ := eligible.owned
+      obtain ⟨owner, acting, disqualified⟩ := eligible.owned
       have fresh : result before.config event = none := result_eq_none.mpr eligible.1.1
       obtain ⟨who, rfl | rfl⟩ := event_cases event
       · have own : who = owner := Option.some.inj ((actor_commit who).symm.trans acting)
         exfalso
-        rcases kept.excluded who (own ▸ excluded) with failed | failed
+        rcases kept.disqualified who (own ▸ disqualified) with failed | failed
         · cases fresh.symm.trans failed
         · have over := result_ne_none.mp (failed ▸ Option.some_ne_none _)
           exact eligible.1.1 (before.config.cut.predecessor_closed over
@@ -281,7 +283,7 @@ theorem Kept.drain {state : EventGraphRuntime.State graph} (kept : Kept state) :
               · exact unchanged.symm.trans fresh
               · exact open_
             · refine (drained.commits p).symm.trans
-                ((kept.excluded p (own ▸ excluded)).resolve_right ?_)
+                ((kept.disqualified p (own ▸ disqualified)).resolve_right ?_)
               exact fun failed => nomatch fresh.symm.trans failed
           · rw [Function.update_of_ne (reveal_injective.ne same)]
             exact drained.reveals p)
@@ -353,15 +355,17 @@ theorem native_handle {state next : EventGraphRuntime.State graph} (kept : Kept 
           (cast (congrArg EventField.Action outputEq.symm)
             (some (state.bindingResult candidate .bool)))
           (cast (congrArg EventField.Value outputEq.symm) (state.bindingResult candidate .bool))
-          (fun p _ impossible => absurd impossible (commit_ne_reveal _ _)) fun p excluded => by
+          (fun p _ impossible => absurd impossible (commit_ne_reveal _ _)) fun p disqualified => by
             left
-            change p ∈ (state.config.complete (commit id.1) ready _ _).defaults.defaulted
-              at excluded
-            rw [Config.complete_defaults, state.config.completion_bind_some_defaultEvent
-              (commit id.1) id.1 .bool outputEq codeEq, DefaultHistory.defaulted_record_none]
-              at excluded
-            exact excluded
-        exact ⟨after.started, after.live, after.timed, after.settled, after.excluded,
+            change p ∈ (state.config.complete (commit id.1) ready _
+              _).disqualifications.disqualified
+              at disqualified
+            rw [Config.complete_disqualifications,
+              state.config.completion_bind_some_newlyDisqualified
+              (commit id.1) id.1 .bool outputEq codeEq, Disqualifications.disqualified_record_none]
+              at disqualified
+            exact disqualified
+        exact ⟨after.started, after.live, after.timed, after.settled, after.disqualified,
           after.faithful⟩
       · refine (result_complete state.config (commit id.1) ready _ _).trans ?_
         rw [cast_cast]
@@ -388,17 +392,18 @@ theorem native_handle {state next : EventGraphRuntime.State graph} (kept : Kept 
       refine ⟨reveal id.1, _, .reveal candidate value committed, result_eq_none.mpr ready.1, ?_,
         rfl, ?_⟩
       · refine kept.complete (reveal id.1) ready _ _ (fun p bit same success => ?_)
-          fun p excluded => ?_
+          fun p disqualified => ?_
         · obtain rfl := reveal_injective same
           rw [cast_cast] at success
           exact (committed.trans (congrArg some success))
         · left
-          change p ∈ (state.config.complete (reveal id.1) ready _ _).defaults.defaulted at excluded
-          rw [Config.complete_defaults, state.config.completion_resolve_defaultEvent
+          change p ∈ (state.config.complete (reveal id.1) ready _ _).disqualifications.disqualified
+            at disqualified
+          rw [Config.complete_disqualifications, state.config.completion_resolve_newlyDisqualified
             (reveal id.1) id.1 .bool (commitment id.1) [] outputEq codeEq, ite_eq_right active,
             ite_eq_right (by simp [PublicationResult.isFailure]),
-            DefaultHistory.defaulted_record_none] at excluded
-          exact excluded
+            Disqualifications.disqualified_record_none] at disqualified
+          exact disqualified
       · refine (result_complete state.config (reveal id.1) ready _ _).trans ?_
         rw [cast_cast]
         rfl
@@ -478,7 +483,7 @@ theorem submit_result {state : (app leaks).State} (kept : Kept state) (quiet : Q
   · rw [config, timers]; exact kept.live
   · rw [timers]; exact kept.timed
   · rw [clock, config]; exact kept.settled
-  · rw [config]; exact kept.excluded
+  · rw [config]; exact kept.disqualified
   · rw [config]; exact kept.faithful
   · unfold Quiet State.AutomaticReady
     rw [config]

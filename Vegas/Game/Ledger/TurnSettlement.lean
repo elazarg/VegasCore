@@ -18,7 +18,7 @@ public import Interaction.ReactiveAuditCollection
 
 Authentic traffic from prescribed clients passes the protocol audit, including
 source omissions and authentic openings whose public guards reject. Such source
-defaults retain their declared game payoff. The first-turn source law therefore
+disqualifications retain their declared game payoff. The first-turn source law therefore
 preserves the joint source configuration and settlement law. Other turn timings
 are within their product deferral error in total variation.
 -/
@@ -34,7 +34,7 @@ section
 The service samples authentic signed traffic and checks each packet against the
 native contract's settled record. The resulting audit charges protocol
 violations. Source omissions and authentic openings whose public guards reject
-retain the game payoff declared for their public default history.
+retain the game payoff declared for their record of disqualifications.
 -/
 
 open SourceProgram
@@ -137,7 +137,7 @@ variable (setup : Setup (Player := Player) (L := L)) {deps : setup.dataflowGraph
 
 variable {setup} {leaks}
 /-- Prescribed clients incur no protocol-audit charge under any turn timing.
-Source defaults are game actions and retain their declared payoff. -/
+Source disqualifications are game actions and retain their declared payoff. -/
 theorem sourceServiceTurnPolicy_charge_zero
     (serial : (serviceGraph setup deps).ActorSerial)
     {scheduler : (serviceApplication setup deps duration leaks).Scheduler} {horizon turns : Nat}
@@ -309,11 +309,11 @@ theorem sourceServiceClients_clientPolicy_settlement_distributionError_readout
         (normalizeDisclosureProfile setup.program original) who))
     (sample : List (SettledEvidence setup deps) → PMF (List (SettledEvidence setup deps)))
     (authentic : ∀ actual observed, observed ∈ (sample actual).support → observed ⊆ actual)
-    (utility : State L setup.program.terminalCtx × DefaultHistory Player → Player → ℝ)
+    (utility : State L setup.program.terminalCtx × Disqualifications Player → Player → ℝ)
     (deposit : Player → ℝ) :
     let settle := TerminalAudit.settlement
       (readoutBaseUtility reader
-        (fun final => utility (final.state, final.defaults)))
+        (fun final => utility (final.state, final.disqualifications)))
       ((serviceAuditObservation (serviceTimeouts setup deps duration)) leaks)
       (serviceSourceAudit setup deps duration leaks sample) deposit
     PMF.WithinTV timing.deferralError
@@ -325,10 +325,11 @@ theorem sourceServiceClients_clientPolicy_settlement_distributionError_readout
         (2 * horizon + 1)).bind (fun final =>
           (settle final.state).map fun payoffs =>
             ((reader final.state).map
-              (fun terminal => (terminal.state, terminal.defaults)), payoffs)))
+              (fun terminal => (terminal.state, terminal.disqualifications)), payoffs)))
       ((setup.run original).map
         (fun final =>
-          (some (final.state, final.defaults), utility (final.state, final.defaults)))) := by
+          (some (final.state, final.disqualifications),
+            utility (final.state, final.disqualifications)))) := by
   intro settle
   let app := serviceApplication setup deps duration leaks
   let clients := normalizeDisclosureProfile setup.program original
@@ -355,12 +356,13 @@ theorem sourceServiceClients_clientPolicy_settlement_distributionError_readout
     (sourceServiceTurnPolicy_execution_settlement_distributionError_readout serial reader contract
       timing
       clients terminal sample authentic
-      (fun final => utility (final.state, final.defaults)) deposit).map
-        (fun outcome => (outcome.1.map (fun final => (final.state, final.defaults)), outcome.2))
+      (fun final => utility (final.state, final.disqualifications)) deposit).map
+        (fun outcome => (outcome.1.map (fun final => (final.state, final.disqualifications)),
+          outcome.2))
   rw [← sourceServiceClientPolicy_roundsFrom] at compared
   have observedNative := congrArg
     (PMF.map (fun outcome =>
-      (outcome.1.map (fun final => (final.state, final.defaults)), outcome.2))) native
+      (outcome.1.map (fun final => (final.state, final.disqualifications)), outcome.2))) native
   have normalizedLaw := congrArg
     (PMF.map (fun outcome => (some outcome, utility outcome)))
     (setup.run_normalizeDisclosures_eq original)
@@ -389,11 +391,11 @@ theorem sourceServiceClients_clientPolicy_settlement_distributionError
         (normalizeDisclosureProfile setup.program original) who))
     (sample : List (SettledEvidence setup deps) → PMF (List (SettledEvidence setup deps)))
     (authentic : ∀ actual observed, observed ∈ (sample actual).support → observed ⊆ actual)
-    (utility : State L setup.program.terminalCtx × DefaultHistory Player → Player → ℝ)
+    (utility : State L setup.program.terminalCtx × Disqualifications Player → Player → ℝ)
     (deposit : Player → ℝ) :
     let settle := TerminalAudit.settlement
       (serviceBaseUtility setup deps duration leaks
-        (fun final => utility (final.state, final.defaults)))
+        (fun final => utility (final.state, final.disqualifications)))
       ((serviceAuditObservation (serviceTimeouts setup deps duration)) leaks)
       (serviceSourceAudit setup deps duration leaks sample) deposit
     PMF.WithinTV timing.deferralError
@@ -405,10 +407,11 @@ theorem sourceServiceClients_clientPolicy_settlement_distributionError
         (2 * horizon + 1)).bind (fun final =>
           (settle final.state).map fun payoffs =>
             ((serviceSourceReadout setup deps duration leaks final.state).map
-              (fun terminal => (terminal.state, terminal.defaults)), payoffs)))
+              (fun terminal => (terminal.state, terminal.disqualifications)), payoffs)))
       ((setup.run original).map
         (fun final =>
-          (some (final.state, final.defaults), utility (final.state, final.defaults)))) :=
+          (some (final.state, final.disqualifications),
+            utility (final.state, final.disqualifications)))) :=
   sourceServiceClients_clientPolicy_settlement_distributionError_readout serial
     (serviceSourceReadout setup
     deps

@@ -43,7 +43,7 @@ theorem eq_of_step {Γ : SourceCtx Player L} {O : Finset VarId}
       (static' : second.registry = registry ∧ @second.revelations = @revelations)
       (histories : ∀ who, first.history who = second.history who)
       (cells : first.state = second.state)
-      (failures : first.defaults = second.defaults) : first = second := by
+      (failures : first.disqualifications = second.disqualifications) : first = second := by
     obtain ⟨_, _, _, history, _⟩ := first
     obtain ⟨_, _, _, history', _⟩ := second
     obtain ⟨rfl, rfl⟩ := static
@@ -57,9 +57,9 @@ theorem eq_of_step {Γ : SourceCtx Player L} {O : Finset VarId}
       (same : (Env.cons value first : State L ((x, cell) :: Γ)) = Env.cons value' second) :
       first = second := funext fun _ => funext fun _ => funext fun member =>
     congrArg (fun env : State L ((x, cell) :: Γ) => env.get (.there member)) same
-  have records {first second : DefaultHistory Player} {event event' : Option Player}
+  have records {first second : Disqualifications Player} {event event' : Option Player}
       (same : first.record event = second.record event') : first = second :=
-    congrArg DefaultHistory.back same
+    congrArg Disqualifications.back same
   induction program with
   | ret =>
       exact ((PMF.mem_support_pure_iff _ _).mp reached).symm.trans
@@ -70,7 +70,8 @@ theorem eq_of_step {Γ : SourceCtx Player L} {O : Finset VarId}
         obtain ⟨_, _, same⟩ := (PMF.mem_support_map_iff _ _ _).mp reached'
         have same := entry_injective next (Sum.inr.inj same)
         exact congrArg Sum.inl (configs static static' histories
-          (tail (congrArg Config.state same)).symm (records (congrArg Config.defaults same)).symm)
+          (tail (congrArg Config.state same)).symm
+            (records (congrArg Config.disqualifications same)).symm)
       · exact absurd level (Nat.lt_succ_of_le (remaining_le next _)).ne'
       · exact absurd level (Nat.lt_succ_of_le (remaining_le next _)).ne
       · obtain ⟨_, possible, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp reached
@@ -83,7 +84,7 @@ theorem eq_of_step {Γ : SourceCtx Player L} {O : Finset VarId}
           ((PMF.mem_support_pure_iff _ _).mp reached')
         have same := entry_injective next (Sum.inr.inj same)
         exact congrArg Sum.inl (configs static static' histories
-          (tail (congrArg Config.state same)) (records (congrArg Config.defaults same)))
+          (tail (congrArg Config.state same)) (records (congrArg Config.disqualifications same)))
       · exact absurd level (Nat.lt_succ_of_le (remaining_le next _)).ne'
       · exact absurd level (Nat.lt_succ_of_le (remaining_le next _)).ne
       · obtain ⟨_, possible, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp reached

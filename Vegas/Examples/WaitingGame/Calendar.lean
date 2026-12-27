@@ -88,7 +88,7 @@ theorem kept_start : Kept opened where
     unfold State.refreshActivated
     rw [dite_eq_left ready, actor_reveal]
     rfl
-  excluded who := ⟨fun impossible => absurd impossible (Finset.notMem_empty _),
+  disqualified who := ⟨fun impossible => absurd impossible (Finset.notMem_empty _),
     fun impossible => by cases impossible⟩
 
 theorem onSchedule_start : OnSchedule (leaks := leaks)
@@ -186,7 +186,7 @@ theorem ordinary_moves {e next : (app leaks).Execution} (kept : Kept e.applicati
       obtain ⟨state, stepped, rfl⟩ := (PMF.mem_support_map_iff ..).mp reached
       rw [tick_result kept] at stepped
       cases (PMF.mem_support_pure_iff _ _).mp stepped
-      exact ⟨⟨kept.handle, kept.bit, kept.stored, kept.entered, kept.excluded⟩,
+      exact ⟨⟨kept.handle, kept.bit, kept.stored, kept.entered, kept.disqualified⟩,
         fun _ => .inl rfl, rfl, rfl, List.Subset.refl _⟩
 
 theorem includeLatest_passive (who : Player) (view : (app leaks).EnvironmentView) :

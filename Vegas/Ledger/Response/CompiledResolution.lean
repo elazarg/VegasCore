@@ -11,7 +11,7 @@ public import Vegas.Ledger.Response.DecisionFacts
 A prescribed disclosure sends the stored successful binding and its accepted
 owned handle, with normalized evidence. The handler evaluates the public guards;
 authentic transmission does not assert that the publication succeeds. Withholding,
-defaulted owners and unavailable opening material produce silence.
+disqualified owners and unavailable opening material produce silence.
 -/
 
 noncomputable section
@@ -47,7 +47,7 @@ theorem serviceDecision_resolution_cases
       response =
         ⟨some ⟨⟨.opening event candidate ⟨payload, value⟩, none⟩, evidence⟩⟩ := by
   let action := cast (congrArg EventField.Action outputEq.symm) choice
-  by_cases inactive : who ∈ view.application.publicView.observation.defaulted
+  by_cases inactive : who ∈ view.application.publicView.observation.disqualified
   · left
     simp only [serviceDecision, reactiveDecision, ite_eq_left inactive]
     rfl

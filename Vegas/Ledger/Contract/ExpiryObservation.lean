@@ -34,8 +34,8 @@ theorem environmentStep_expire_playerView_congr
   have views : left.playerView focal = right.playerView focal := by
     unfold State.playerView
     congr 1
-  have statusEq : left.config.defaulted = right.config.defaulted :=
-    congrArg EventPlayerObservation.defaulted observationEq
+  have statusEq : left.config.disqualified = right.config.disqualified :=
+    congrArg EventPlayerObservation.disqualified observationEq
   have cuts := cut_eq_of_completionOrder_eq left.config right.config
     (congrArg EventPlayerObservation.completionOrder observationEq)
   have clockEq : left.clock = right.clock := congrArg PublicView.clock publicEq
@@ -83,8 +83,8 @@ theorem environmentStep_expire_playerView_congr
               exact State.complete_playerView_congr left right focal publicEq observationEq
                 candidatesEq event leftReady rightReady _ _ _ _
                 (fun _ => rfl) (fun _ => rfl) (by
-                  rw [left.config.completion_bind_none_defaultEvent event owner payload
-                    outputEq codeEq, right.config.completion_bind_none_defaultEvent event
+                  rw [left.config.completion_bind_none_newlyDisqualified event owner payload
+                    outputEq codeEq, right.config.completion_bind_none_newlyDisqualified event
                     owner payload outputEq codeEq, statusEq])
           | resolve owner payload binding checks outputEq codeEq =>
               rw [environmentStep_expire_resolve_eq timeouts left event leftReady entered
@@ -98,8 +98,8 @@ theorem environmentStep_expire_playerView_congr
               exact State.complete_playerView_congr left right focal publicEq observationEq
                 candidatesEq event leftReady rightReady _ _ _ _
                 (fun _ => rfl) (fun _ => rfl) (by
-                  rw [left.config.completion_resolve_defaultEvent event owner payload binding
-                    checks outputEq codeEq, right.config.completion_resolve_defaultEvent event
+                  rw [left.config.completion_resolve_newlyDisqualified event owner payload binding
+                    checks outputEq codeEq, right.config.completion_resolve_newlyDisqualified event
                     owner payload binding checks outputEq codeEq, statusEq])
         · have rightNotDue : ¬timeouts.duration event ≤ right.clock - entered := by
             rw [← clockEq]; exact due

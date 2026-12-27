@@ -256,7 +256,7 @@ theorem settleLate_guess_rewards_total (A : (settleLateModel G late).BehavioralA
 
 /-- The reward of guessing a label whose histories all have belief zero is
 minus the packet cost. -/
-theorem settleLate_guess_reward_excluded (A : (settleLateModel G late).BehavioralAssessment)
+theorem settleLate_guess_reward_disqualified (A : (settleLateModel G late).BehavioralAssessment)
     (site : (settleLateModel G late).InformationSite .listener) (report : SettleLateReport)
     (at_report : site.1 = .asked report) (success : report.included.isSome = true)
     (label : LateLeakLabel)
@@ -308,7 +308,7 @@ theorem settleLate_rational_guesses {A : (settleLateModel G late).BehavioralAsse
       settleLate_listener_support_maximal rational site answers .safe (.guess other)
         (menu _ rfl) (menu _ rfl) supported
   have total := settleLate_guess_rewards_total A site report at_report success
-  have zero := settleLate_guess_reward_excluded A site report at_report success label excluded
+  have zero := settleLate_guess_reward_disqualified A site report at_report success label excluded
   have ba := bound .a
   have bb := bound .b
   have bc := bound .c

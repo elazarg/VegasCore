@@ -23,11 +23,11 @@ open SourceProgram EventGraph EventGraphRuntime Interaction GameTheory GameTheor
 instance : Finite (setup 3).intendedProtocol.History :=
   (setup 3).intended_finite_history (finiteBindingTypes 3)
 
-/-- A player that defaults receives its exit transfer of zero, and nobody receives less. -/
+/-- A player that is disqualified receives its exit transfer of zero, and nobody receives less. -/
 theorem failures_unprofitable : (setup 3).FailuresUnprofitable (fun _ => ()) utility := by
-  intro failing completing _ who defaulted _ _
+  intro failing completing _ who disqualified _ _
   have exit : utility ((setup 3).parameterOutcome (fun _ => ()) failing) who = 0 :=
-    (ite_eq_left defaulted).trans Int.cast_zero
+    (ite_eq_left disqualified).trans Int.cast_zero
   exact exit.trans_le (utility_bounds _ who).1
 
 /-- The clients compiled from an intended profile, for a choice of dependencies. -/
@@ -45,7 +45,7 @@ abbrev clients (deps : (setup 3).dataflowGraph.Dependencies)
           intended))))
 
 /-- The compiled clients of `intended` are a Nash equilibrium of the ledger for the money received,
-nobody defaults when all of them play, and outcomes and payoffs have their intended law. -/
+nobody is disqualified when all of them play, and outcomes and payoffs have their intended law. -/
 def Preserved (deps : (setup 3).dataflowGraph.Dependencies)
     (duration : (serviceGraph (setup 3) deps).EventId → Nat)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph (setup 3) deps)))
@@ -58,7 +58,7 @@ def Preserved (deps : (setup 3).dataflowGraph.Dependencies)
   let payoff := (setup 3).graphConfigPayoff deps (fun _ => ()) utility
   IsεNash (serviceGame (setup 3) deps duration leaks scheduler horizon) payoff 0 players ∧
     (∀ final ∈ native.support, final.application.config.cut.Terminal ∧
-      final.application.config.defaulted = ∅) ∧
+      final.application.config.disqualified = ∅) ∧
     native.map (fun final =>
       (serviceRankedReadout (setup 3) deps duration leaks (app.finished final),
         payoff final.application.config)) =

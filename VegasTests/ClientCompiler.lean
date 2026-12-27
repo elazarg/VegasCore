@@ -50,10 +50,10 @@ example (intended : Vegas.Examples.OddsEvens.setup.intendedModel.BehavioralAsses
     (supported : state ∈ (app.finish initial horizon scheduler
       (compiled intended equilibrium).clients none).support)
     (control : app.Control) (current : state = some control) :
-    control.execution.application.config.defaulted = ∅ := by
+    control.execution.application.config.disqualified = ∅ := by
   unfold initial at supported
   with_reducible
-    exact (compiled intended equilibrium).clients_noDefaults state supported control current
+    exact (compiled intended equilibrium).clients_noneDisqualified state supported control current
 
 example (intended : Vegas.Examples.OddsEvens.setup.intendedModel.BehavioralAssessment)
     (equilibrium : Vegas.Examples.OddsEvens.setup.IntendedSequentialEquilibrium
@@ -73,7 +73,7 @@ example (intended : Vegas.Examples.OddsEvens.setup.intendedModel.BehavioralAsses
       (specification.game.observation) =
     (Vegas.Examples.OddsEvens.setup.intendedModel.runBehavioral intended.strategy
       (instructionCount Vegas.Examples.OddsEvens.setup.program + 1)).map
-      (Vegas.programReadoutExclusion Vegas.Examples.OddsEvens.setup (fun _ => ())
+      (Vegas.programReadoutDisqualification Vegas.Examples.OddsEvens.setup (fun _ => ())
         Vegas.Examples.OddsEvens.sourceUtility (fun _ => 0)) :=
   (compiled intended equilibrium).ledgerClients_outcomeDistribution (by intro _ _; rfl)
 

@@ -9,7 +9,7 @@ public import Vegas.Source.InitialState
 /-! # Common terminal observations and monetary receipt readouts
 
 The fixed reader retains original inputs, optional typed terminal cells and
-public default history, the public result and the whole realized vector.
+record of disqualifications, the public result and the whole realized vector.
 Valuation inversion changes only that vector and keeps the same input reader.
 -/
 
@@ -21,11 +21,11 @@ open SourceProgram
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
-/-- The compiler observation retains the terminal cells, public default history
+/-- The compiler observation retains the terminal cells, record of disqualifications
 and realized payoff vector, with their fixed input and public-result readers. -/
 structure TerminalObservation (setup : Setup (Player := Player) (L := L)) where
   initialInputs : Option (State L setup.context)
-  terminal : Option (State L setup.program.terminalCtx × DefaultHistory Player)
+  terminal : Option (State L setup.program.terminalCtx × Disqualifications Player)
   publicResult : Option (PublicOutcome setup.program)
   netPayoffs : Player → ℝ
 
@@ -34,7 +34,7 @@ namespace TerminalObservation
 /-- Both games use this same fixed reader; no alternative input decoder is a
 parameter of the preservation proposition. -/
 def read (setup : Setup (Player := Player) (L := L))
-    (terminal : Option (State L setup.program.terminalCtx × DefaultHistory Player))
+    (terminal : Option (State L setup.program.terminalCtx × Disqualifications Player))
     (netPayoffs : Player → ℝ) :
     TerminalObservation setup where
   initialInputs := terminal.map (fun final => initialState setup.program final.1)

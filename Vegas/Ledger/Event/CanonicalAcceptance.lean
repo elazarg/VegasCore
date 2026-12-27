@@ -67,7 +67,7 @@ theorem canonicalServiceDecision_freshServiceAcceptable {horizon : Nat}
     who (control.execution.logs who)
     (control.execution.observe (app) who)
     event action material submits
-  have active : who ∉ control.execution.application.config.defaulted := activeView
+  have active : who ∉ control.execution.application.config.disqualified := activeView
   have inTime : (match control.execution.application.activatedAt event with
       | none => False
       | some entered => control.execution.application.clock - entered <

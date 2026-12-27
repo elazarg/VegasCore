@@ -70,10 +70,10 @@ private theorem refusalValue (forfeit : ℝ) :
     expect (refusalLaw withholdRefusal) (refusalReward forfeit) = 1 - forfeit ∧
     expect (refusalLaw (BehavioralPolicy.forceDisclose refusalPays withholdRefusal))
       (refusalReward forfeit) = 0 := by
-  simp only [refusalPays, Finset.insert_empty, gameForm, run, runFrom, Config.defaulted,
-    DefaultHistory.defaulted, id_eq, Config.initial, List.filterMap_nil, List.toFinset_nil,
+  simp only [refusalPays, Finset.insert_empty, gameForm, run, runFrom, Config.disqualified,
+    Disqualifications.disqualified, id_eq, Config.initial, List.filterMap_nil, List.toFinset_nil,
     Finset.notMem_empty, ↓dreduceDIte, commitKernel, commitSuccessor, ↓dreduceIte,
-    List.nil_append, ↓reduceIte, Option.isNone_iff_eq_none, DefaultHistory.record,
+    List.nil_append, ↓reduceIte, Option.isNone_iff_eq_none, Disqualifications.record,
     List.mem_toFinset, List.mem_filterMap, ↓existsAndEq, List.mem_cons, left_eq_ite_iff,
     reduceCtorEq, imp_false, Decidable.not_not, List.not_mem_nil, or_false, and_true,
     revealKernel, afterCommit, refusalLaw, withholdRefusal, dite_eq_ite, ite_self,

@@ -10,7 +10,7 @@ public import Vegas.EventGraph.BarrierInformation
 /-! # Source-rank dependency specialization
 
 Adding every source-earlier event as a predecessor preserves the complete
-chronological source prefix, including public default metadata. This is an
+chronological source prefix, including disqualification metadata. This is an
 explicit information-order policy on the same typed event graph.
 -/
 

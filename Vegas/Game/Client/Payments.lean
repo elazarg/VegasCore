@@ -11,7 +11,7 @@ public import Vegas.Game.Program.Payments
 
 /-! # Monetary sequential preservation
 
-The complete source readout and absence of public defaults and audit charges
+The complete source readout and absence of disqualifications and audit charges
 determine the realized executable receipts, independently of the utility used
 to prove equilibrium.
 -/
@@ -22,9 +22,9 @@ namespace Vegas
 
 section
 
-/-! ## The valuation part of the payoff without public defaults
+/-! ## The valuation part of the payoff without disqualifications
 
-On states in which no player has defaulted, the valuation component of the payoff is a function of
+On states in which no player is disqualified, the valuation component of the payoff is a function of
 the typed terminal state of the program.
 -/
 
@@ -37,16 +37,16 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
   {Parameter : Type} (parameter : State L setup.context → Parameter)
 
-/-- On native support without public defaults, valuation factors through the
+/-- On native support without disqualifications, valuation factors through the
 full typed source readout, even when the readout is absent. -/
-theorem exclusionBase_valuation_factors
+theorem disqualificationBase_valuation_factors
     (valuation : Parameter × PublicOutcome setup.program → Player → ℝ)
     (exitValuation : Player → ℝ)
     (law : PMF (application setup timeouts leaks).ProtocolState)
     (clear : ∀ control, some control ∈ law.support →
-      control.execution.application.config.defaulted = ∅) :
+      control.execution.application.config.disqualified = ∅) :
     ∀ state ∈ law.support,
-      exclusionBase setup timeouts parameter valuation exitValuation leaks state =
+      disqualificationBase setup timeouts parameter valuation exitValuation leaks state =
         fun who => (sourceReadout setup timeouts leaks state).elim 0
           (fun terminal => valuation (setup.parameterOutcome parameter terminal) who) := by
   intro state supported
@@ -54,17 +54,19 @@ theorem exclusionBase_valuation_factors
   cases state with
   | none => rfl
   | some control =>
-      have active : who ∉ control.execution.application.config.defaulted := by
+      have active : who ∉ control.execution.application.config.disqualified := by
         rw [clear control supported]
         exact Finset.notMem_empty _
-      rw [exclusionBase_of_not_defaulted setup timeouts parameter valuation exitValuation leaks
+      rw [disqualificationBase_of_not_disqualified setup timeouts parameter valuation exitValuation
+        leaks
         control who active]
       cases read : sourceReadout setup timeouts leaks (some control) with
       | none => rfl
       | some terminal =>
-          apply exclusionTerminalUtility_of_not_defaulted
-          change who ∉ terminal.defaults.defaulted
-          rw [serviceSourceReadout_defaults setup setup.informationDependencies timeouts.duration
+          apply disqualificationTerminalUtility_of_not_disqualified
+          change who ∉ terminal.disqualifications.disqualified
+          rw [serviceSourceReadout_disqualifications setup setup.informationDependencies
+            timeouts.duration
             leaks control
             terminal read]
           exact active
@@ -102,20 +104,22 @@ def ClientSpec.programPaymentObservation
     (spec : ClientSpec setup timeouts leaks bounds horizon scheduler parameter utility exitPayoff)
     (state : (app).ProtocolState) : PMF (TerminalObservation setup) :=
   (TerminalAudit.settlement
-    (exclusionBase setup timeouts parameter (fun outcome who => setup.transfers outcome.2 who)
+    (disqualificationBase setup timeouts parameter
+      (fun outcome who => setup.transfers outcome.2 who)
       (fun who => (setup.exitTransfers who : ℝ)) leaks)
     (app).stateTraffic (countAudit timeouts leaks spec.game.evidenceService.sample)
     spec.game.deposit state).map fun receipts =>
       TerminalObservation.read setup
         ((sourceReadout setup timeouts leaks state).map
-          (fun config => (config.state, config.defaults))) receipts
+          (fun config => (config.state, config.disqualifications))) receipts
 
 /-- Intended source play, read jointly with the setup's executable receipts. -/
 def SourceProgram.Setup.intendedPaymentDistribution
     (intended : setup.intendedModel.BehavioralAssessment) : PMF (TerminalObservation setup) :=
   (setup.intendedModel.runBehavioral intended.strategy (instructionCount setup.program + 1)).map
     fun final => TerminalObservation.read setup
-      ((setup.protocolReadout final.state).map (fun config => (config.state, config.defaults)))
+      ((setup.protocolReadout final.state).map
+        (fun config => (config.state, config.disqualifications)))
       (fun who => (setup.protocolReadout final.state).elim 0 (fun terminal =>
         setup.transfers (setup.program.publicOutcome terminal) who))
 
@@ -141,7 +145,8 @@ theorem intended_raw_programPayments_preserved
     fun outcome who => setup.transfers outcome.2 who
   let exit := fun who => (setup.exitTransfers who : ℝ)
   let reader := fun terminal : Option (Config Player L setup.program.terminalCtx) =>
-    TerminalObservation.read setup (terminal.map (fun config => (config.state, config.defaults)))
+    TerminalObservation.read setup (terminal.map
+      (fun config => (config.state, config.disqualifications)))
       (fun who => terminal.elim 0 (fun config => setup.transfers
         (setup.program.publicOutcome config) who))
   have readLaw : native.map (fun final => read final.state) =
@@ -151,15 +156,15 @@ theorem intended_raw_programPayments_preserved
         (spec.game.settlement final.state).map (fun _ => read final.state) =
           PMF.pure (read final.state) := PMF.map_const _ _
     simp only [ClientGame.observation, PMF.map_bind, PMF.map_comp, Function.comp_def,
-      programReadoutExclusion] at projected
+      programReadoutDisqualification] at projected
     simp_rw [constant] at projected
     exact projected
   have clear : ∀ control, some control ∈ states.support →
-      control.execution.application.config.defaulted = ∅ := by
+      control.execution.application.config.disqualified = ∅ := by
     intro control supported
     obtain ⟨final, reached, same⟩ := (PMF.mem_support_map_iff _ _ _).mp supported
-    exact compiled.noDefaults final reached control same
-  have factors := exclusionBase_valuation_factors (timeouts := timeouts) (leaks := leaks)
+    exact compiled.noneDisqualified final reached control same
+  have factors := disqualificationBase_valuation_factors (timeouts := timeouts) (leaks := leaks)
     parameter cash exit states clear
   have cleanObservation (final) (supported : final ∈ native.support) :
       spec.programPaymentObservation final.state = PMF.pure (reader (read final.state)) := by

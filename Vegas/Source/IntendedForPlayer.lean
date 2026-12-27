@@ -46,7 +46,7 @@ revealed commitments publishing their bindings, and every retained guard of the
 player predicted to accept its subject's binding. -/
 structure IntendedFor (who : Player) (unresolved : Finset VarId) (config : Config Player L Γ) :
     Prop where
-  active : who ∉ config.defaulted
+  active : who ∉ config.disqualified
   unique : (Γ.map Prod.fst).Nodup
   accounted : Accounted config.revelations unresolved
   bound : ∀ {x : VarId} {payload : L.Ty} (cell : HasVar Γ x (.commitment who payload)),
@@ -62,7 +62,7 @@ omit [IExpr.ResultTypes L] in
 /-- An intended configuration is intended for every player. -/
 theorem Intended.intendedFor (intended : config.Intended unresolved) (who : Player) :
     config.IntendedFor who unresolved where
-  active := intended.not_defaulted who
+  active := intended.not_disqualified who
   unique := intended.unique
   accounted := intended.accounted
   bound cell := intended.bound cell
@@ -112,11 +112,11 @@ theorem IntendedFor.commit_other {name : VarId} {owner : Player} {payload : L.Ty
   active := by
     cases choice with
     | none =>
-        rw [commitSuccessor_defaulted_of_omission]
+        rw [commitSuccessor_disqualified_of_omission]
         exact fun member => (Finset.mem_insert.mp member).elim
           (Ne.symm different) intended.active
     | some value =>
-        rw [commitSuccessor_defaulted_of_accepted]
+        rw [commitSuccessor_disqualified_of_accepted]
         exact intended.active
   unique := unique_cons' fresh intended.unique
   accounted := Accounted.commit fresh intended.accounted
@@ -141,7 +141,7 @@ theorem IntendedFor.commit_own {name : VarId} {payload : L.Ty}
     (accepted : guard.predicts (sourceObserve who config.state) value = true) :
     (commitSuccessor name guard config (some (.success value))).IntendedFor who
       (insert name unresolved) where
-  active := by rw [commitSuccessor_defaulted_of_accepted]; exact intended.active
+  active := by rw [commitSuccessor_disqualified_of_accepted]; exact intended.active
   unique := unique_cons' fresh intended.unique
   accounted := Accounted.commit fresh intended.accounted
   bound cell := by
@@ -226,10 +226,10 @@ theorem IntendedFor.reveal_own {payload : L.Ty} {name published : VarId}
             predicted := ?_ }, value, ?_⟩
   · have opened : (revealSuccessor published source config true).state.get .here =
           .success value := by rw [state]; exact bound
-    unfold Config.defaulted
-    rw [revealSuccessor_defaults, opened]
+    unfold Config.disqualified
+    rw [revealSuccessor_disqualifications, opened]
     simpa only [PublicationResult.isFailure, Bool.false_eq_true, ite_false, ite_self,
-      DefaultHistory.defaulted_record_none, Config.defaulted] using intended.active
+      Disqualifications.disqualified_record_none, Config.disqualified] using intended.active
   · intro x σ cell
     cases cell with
     | there cell =>
@@ -251,11 +251,11 @@ theorem IntendedFor.reveal_other {owner : Player} {payload : L.Ty} {name publish
     (revealSuccessor published source config disclose).IntendedFor who
       (unresolved.erase name) where
   active := by
-    unfold Config.defaulted
-    rw [revealSuccessor_defaults]
-    have active : who ∉ config.defaults.defaulted := intended.active
-    split_ifs <;> simp only [DefaultHistory.defaulted_record_none,
-      DefaultHistory.defaulted_record_some, Finset.mem_insert, not_or]
+    unfold Config.disqualified
+    rw [revealSuccessor_disqualifications]
+    have active : who ∉ config.disqualifications.disqualified := intended.active
+    split_ifs <;> simp only [Disqualifications.disqualified_record_none,
+      Disqualifications.disqualified_record_some, Finset.mem_insert, not_or]
     all_goals first | exact active | exact ⟨Ne.symm different, active⟩
   unique := unique_cons' fresh intended.unique
   accounted := Accounted.reveal source intended.unique intended.accounted

@@ -101,11 +101,11 @@ private theorem realizesPureMixtures_commit {who : Player} {Γ : SourceCtx Playe
   · subst who
     let choose (view : DecisionView owner Γ) :
         PMF (Option (PublicationResult (L.Val payload))) :=
-      if inactive : owner ∈ view.defaulted then PMF.pure none
+      if inactive : owner ∈ view.disqualified then PMF.pure none
       else policy.1 rfl view inactive
     have chooseFinite : ∀ view : DecisionView owner Γ, (choose view).support.Finite := by
       intro view
-      by_cases inactive : owner ∈ view.defaulted
+      by_cases inactive : owner ∈ view.disqualified
       · simpa only [choose, dite_eq_left inactive, PMF.support_pure] using
           Set.finite_singleton (none : Option (PublicationResult (L.Val payload)))
       · simpa only [choose, dite_eq_right inactive] using policyFinite.1 rfl view inactive
@@ -142,7 +142,7 @@ private theorem realizesPureMixtures_commit {who : Player} {Γ : SourceCtx Playe
     have hsnd : ∀ choice : PurePolicy owner (.commit name owner fresh guard next),
         (PurePolicy.toBehavioral (.commit name owner fresh guard next) choice).2 =
           PurePolicy.toBehavioral next choice.2 := fun _ => rfl
-    by_cases inactive : owner ∈ config.defaulted
+    by_cases inactive : owner ∈ config.disqualified
     · simp only [runFrom_commit, hkernel, hpure, hsnd, afterCommit_update, inactive,
         dite_true, PMF.bind_bind, PMF.pure_bind]
       rw [htail _ (hmember none (by simp [choose, inactive]))]
@@ -154,12 +154,12 @@ private theorem realizesPureMixtures_commit {who : Player} {Γ : SourceCtx Playe
         (fun choice => tail.bind fun rest =>
           runFrom next (Function.update (afterCommit (k := next) profile) owner
             (PurePolicy.toBehavioral next rest)) (commitSuccessor name guard config choice))]
-      simp only [choose, Config.view_defaulted, inactive, dite_false]
+      simp only [choose, Config.view_disqualified, inactive, dite_false]
       exact bind_congr_on_support _ fun choice hchoice =>
         htail _ (hmember choice (by simpa [choose, inactive] using hchoice))
   · let choose (config : Config Player L Γ) :
         PMF (Option (PublicationResult (L.Val payload))) :=
-      if inactive : owner ∈ config.defaulted then PMF.pure none
+      if inactive : owner ∈ config.disqualified then PMF.pure none
       else commitKernel profile (config.view owner) inactive
     have chooseFinite (config : Config Player L Γ) : (choose config).support.Finite := by
       unfold choose
@@ -206,7 +206,7 @@ private theorem realizesPureMixtures_reveal {who : Player} {Γ : SourceCtx Playe
   by_cases hown : owner = who
   · subst who
     let choose (view : DecisionView owner Γ) :=
-      if inactive : owner ∈ view.defaulted then PMF.pure false
+      if inactive : owner ∈ view.disqualified then PMF.pure false
       else policy.1 rfl view inactive
     obtain ⟨tail, tailFinite, htail⟩ :=
       ih (afterReveal profile) policy.2 profileFinite policyFinite
@@ -240,7 +240,7 @@ private theorem realizesPureMixtures_reveal {who : Player} {Γ : SourceCtx Playe
         (PurePolicy.toBehavioral
           (.reveal published owner name fresh source unresolved next) choice).2 =
           PurePolicy.toBehavioral next choice.2 := fun _ => rfl
-    by_cases inactive : owner ∈ config.defaulted
+    by_cases inactive : owner ∈ config.disqualified
     · simp only [runFrom_reveal, hkernel, hpure, hsnd, afterReveal_update, inactive,
         dite_true, PMF.bind_bind, PMF.pure_bind]
       rw [htail _ (hmember false (by simp [choose, inactive]))]
@@ -253,11 +253,11 @@ private theorem realizesPureMixtures_reveal {who : Player} {Γ : SourceCtx Playe
           runFrom next (Function.update (afterReveal profile) owner
             (PurePolicy.toBehavioral next rest))
             (revealSuccessor published source config disclose))]
-      simp only [choose, Config.view_defaulted, inactive, dite_false]
+      simp only [choose, Config.view_disqualified, inactive, dite_false]
       exact bind_congr_on_support _ fun disclose hdisclose =>
         htail _ (hmember disclose (by simpa [choose, inactive] using hdisclose))
   · let choose (config : Config Player L Γ) :=
-      if inactive : owner ∈ config.defaulted then PMF.pure false
+      if inactive : owner ∈ config.disqualified then PMF.pure false
       else revealKernel profile (config.view owner) inactive
     obtain ⟨tail, tailFinite, htail⟩ :=
       ih (afterReveal profile) policy.2 profileFinite policyFinite

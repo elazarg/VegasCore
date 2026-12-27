@@ -18,7 +18,7 @@ ledger certificate opens Even's accepted handle, in which case Odd chooses
 the opposite bit. Both players request their ordinary successful openings.
 Canonical service decisions handle packet allocation. Own submission recall
 suppresses repeat packets for the same event.
-Public default stops the client. All pending observations are erased
+Disqualification stops the client. All pending observations are erased
 before computing decisions, including observations in the player's recall.
 
 The policy is explicit; its full sequential rationality is a separate result.
@@ -56,7 +56,7 @@ def ordinaryResponse (who : Player) (past : List app.PlayerEntry)
   (canonicalServiceDecision timeouts) OddsEvensService.leaks who past view event choice
 
 def respond (who : Player) : app.Policy := fun past view =>
-  if who ∈ view.application.publicView.observation.defaulted then PMF.pure ⟨none⟩
+  if who ∈ view.application.publicView.observation.disqualified then PMF.pure ⟨none⟩
   else match view.application.publicView.ownTurn? who with
     | none => PMF.pure ⟨none⟩
     | some event =>
@@ -78,12 +78,12 @@ theorem policy_ignoresLeakedFields (who : Player) :
     ReactiveApplication.Policy.IgnoresLeakedFields app (policy who) :=
   app.ledgerPolicy_ignoresLeakedFields (respond who)
 
-theorem policy_of_defaulted (who : Player) (past : List app.PlayerEntry)
+theorem policy_of_disqualified (who : Player) (past : List app.PlayerEntry)
     (view : app.PlayerView)
-    (defaulted : who ∈ view.application.publicView.observation.defaulted) :
+    (disqualified : who ∈ view.application.publicView.observation.disqualified) :
     policy who past view = PMF.pure ⟨none⟩ := by
   simp only [policy, ReactiveApplication.ledgerPolicy, respond,
-    ReactiveApplication.PlayerView.ledgerOnly, defaulted, ↓reduceIte]
+    ReactiveApplication.PlayerView.ledgerOnly, disqualified, ↓reduceIte]
 
 theorem oddBitDistribution_of_known (view : app.PlayerView) (bit : Bool)
     (known : acceptedBit? view = some bit) : oddBitDistribution view = PMF.pure (!bit) := by
@@ -98,7 +98,7 @@ theorem acceptedBit?_ledgerOnly (view : app.PlayerView) :
 
 /-- At Odd's unsent commitment, an accepted ledger opening fixes the response. -/
 theorem policy_at_informed_commitment (past : List app.PlayerEntry) (view : app.PlayerView)
-    (included : odd ∉ view.application.publicView.observation.defaulted)
+    (included : odd ∉ view.application.publicView.observation.disqualified)
     (turn : view.application.publicView.ownTurn? odd = some (eventId 1))
     (unsent : (eventRecorded timeouts) OddsEvensService.leaks
       (past.map (ReactiveApplication.PlayerEntry.ledgerOnly app)) (eventId 1) =

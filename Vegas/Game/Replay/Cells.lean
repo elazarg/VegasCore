@@ -35,18 +35,20 @@ theorem SourceProgram.decodeSourcePrefix?_base_agrees {Field : Type} [DecidableE
       (registry : Registry Γ) (revelations : Revelations Γ)
       (outputs : ∀ event, EventGraph.FieldRef layout (outputLayout program event))
       (store : EventGraph.Store layout) (history : History Player L)
-      (defaults : DefaultHistory Player)
+      (disqualifications : Disqualifications Player)
       (point : ProtocolState program),
       decodeSourcePrefix? program refs registry revelations outputs count
-        store history defaults =
+        store history disqualifications =
         some point → refs.Agrees (ProtocolState.base program point) store
-  | 0, _, _, program, refs, registry, revelations, outputs, store, history, defaults, point,
+  | 0, _, _, program, refs, registry, revelations, outputs, store, history, disqualifications,
+    point,
       decoded => by
       simp only [decodeSourcePrefix?] at decoded
       obtain ⟨cells, cellsDecoded, rfl⟩ := Option.map_eq_some_iff.mp decoded
       rw [ProtocolState.base_entry]
       exact decodeState?_agrees refs store cells cellsDecoded
-  | count + 1, _, _, program, refs, registry, revelations, outputs, store, history, defaults, point,
+  | count + 1, _, _, program, refs, registry, revelations, outputs, store, history,
+    disqualifications, point,
       decoded => by
       cases program with
       | ret _ => simp [decodeSourcePrefix?] at decoded
@@ -54,19 +56,22 @@ theorem SourceProgram.decodeSourcePrefix?_base_agrees {Field : Type} [DecidableE
           simp only [decodeSourcePrefix?] at decoded
           obtain ⟨rest, restDecoded, rfl⟩ := Option.map_eq_some_iff.mp decoded
           intro source
-          exact decodeSourcePrefix?_base_agrees count next _ _ _ _ store history defaults rest
+          exact decodeSourcePrefix?_base_agrees count next _ _ _ _ store history disqualifications
+            rest
             restDecoded (.there source)
       | commit _ _ _ _ next =>
           simp only [decodeSourcePrefix?] at decoded
           obtain ⟨rest, restDecoded, rfl⟩ := Option.map_eq_some_iff.mp decoded
           intro source
-          exact decodeSourcePrefix?_base_agrees count next _ _ _ _ store history defaults rest
+          exact decodeSourcePrefix?_base_agrees count next _ _ _ _ store history disqualifications
+            rest
             restDecoded (.there source)
       | reveal _ _ _ _ _ _ next =>
           simp only [decodeSourcePrefix?] at decoded
           obtain ⟨rest, restDecoded, rfl⟩ := Option.map_eq_some_iff.mp decoded
           intro source
-          exact decodeSourcePrefix?_base_agrees count next _ _ _ _ store history defaults rest
+          exact decodeSourcePrefix?_base_agrees count next _ _ _ _ store history disqualifications
+            rest
             restDecoded (.there source)
 
 /-- The names an event binds are fresh in the program's context. -/
@@ -101,20 +106,22 @@ theorem decodeSourcePrefix?_remaining : ∀ (count : Nat)
     (refs : ContextRefs layout Γ) (registry : Registry Γ) (revelations : Revelations Γ)
     (outputs : ∀ event, EventGraph.FieldRef layout (outputLayout program event))
     (store : EventGraph.Store layout) (history : History Player L)
-    (defaults : DefaultHistory Player) (state : ProtocolState program),
-    decodeSourcePrefix? program refs registry revelations outputs count store history defaults =
+    (disqualifications : Disqualifications Player) (state : ProtocolState program),
+    decodeSourcePrefix? program refs registry revelations outputs count store history
+      disqualifications =
       some state →
     ProtocolState.remaining program state + count = instructionCount program
   | 0, _, _, program, _, _, _, _, _, _, _, _, decoded => by
       rw [decodeSourcePrefix?] at decoded
       obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp decoded
       rw [ProtocolState.remaining_entry, Nat.add_zero]
-  | count + 1, _, _, program, _, _, _, _, store, history, defaults, _, decoded => by
+  | count + 1, _, _, program, _, _, _, _, store, history, disqualifications, _, decoded => by
       cases program with
       | ret _ => cases decoded
       | sample _ _ _ next | commit _ _ _ _ next | reveal _ _ _ _ _ _ next =>
           obtain ⟨rest, restDecoded, rfl⟩ := Option.map_eq_some_iff.mp decoded
-          have after := decodeSourcePrefix?_remaining count next _ _ _ _ store history defaults
+          have after := decodeSourcePrefix?_remaining count next _ _ _ _ store history
+              disqualifications
             rest restDecoded
           change ProtocolState.remaining next rest + (count + 1) = instructionCount next + 1
           omega
@@ -127,8 +134,9 @@ theorem decodeSourcePrefix?_cell_of_lt : ∀ (count : Nat)
     (refs : ContextRefs layout Γ) (registry : Registry Γ) (revelations : Revelations Γ)
     (outputs : ∀ event, EventGraph.FieldRef layout (outputLayout program event))
     (store : EventGraph.Store layout) (history : History Player L)
-    (defaults : DefaultHistory Player) (state : ProtocolState program),
-    decodeSourcePrefix? program refs registry revelations outputs count store history defaults =
+    (disqualifications : Disqualifications Player) (state : ProtocolState program),
+    decodeSourcePrefix? program refs registry revelations outputs count store history
+      disqualifications =
       some state →
     (Γ.map Prod.fst).Nodup → ∀ event : Fin (eventCount program), event.val < count →
     ∃ value, ProtocolState.cell? program state (eventCell program event).1
@@ -136,7 +144,8 @@ theorem decodeSourcePrefix?_cell_of_lt : ∀ (count : Nat)
       (outputs event).get? store = some (cast (congrArg EventGraph.EventField.Value
         (outputLayout_eventCell program event).symm) (cellValue value))
   | 0, _, _, _, _, _, _, _, _, _, _, _, _, _, _, below => absurd below (Nat.not_lt_zero _)
-  | count + 1, _, _, program, refs, registry, revelations, outputs, store, history, defaults,
+  | count + 1, _, _, program, refs, registry, revelations, outputs, store, history,
+    disqualifications,
       state, decoded, distinct, event, below => by
       cases program with
       | ret _ => cases decoded
@@ -146,10 +155,12 @@ theorem decodeSourcePrefix?_cell_of_lt : ∀ (count : Nat)
           cases event using Fin.cases with
           | zero =>
               refine ⟨_, ProtocolState.cell?_eq_of_base _ _ next rest distinctNext .here, ?_⟩
-              exact decodeSourcePrefix?_base_agrees count next _ _ _ _ store history defaults
+              exact decodeSourcePrefix?_base_agrees count next _ _ _ _ store history
+                disqualifications
                 rest restDecoded HasVar.here
           | succ event =>
-              exact decodeSourcePrefix?_cell_of_lt count next _ _ _ _ store history defaults
+              exact decodeSourcePrefix?_cell_of_lt count next _ _ _ _ store history
+                disqualifications
                 rest restDecoded distinctNext event (by simpa using below)
 
 /-- **The cell of an event after the decoded prefix is not found.** -/
@@ -158,8 +169,9 @@ theorem decodeSourcePrefix?_cell_of_le : ∀ (count : Nat)
     (refs : ContextRefs layout Γ) (registry : Registry Γ) (revelations : Revelations Γ)
     (outputs : ∀ event, EventGraph.FieldRef layout (outputLayout program event))
     (store : EventGraph.Store layout) (history : History Player L)
-    (defaults : DefaultHistory Player) (state : ProtocolState program),
-    decodeSourcePrefix? program refs registry revelations outputs count store history defaults =
+    (disqualifications : Disqualifications Player) (state : ProtocolState program),
+    decodeSourcePrefix? program refs registry revelations outputs count store history
+      disqualifications =
       some state →
     ∀ event : Fin (eventCount program), count ≤ event.val →
     ProtocolState.cell? program state (eventCell program event).1 (eventCell program event).2 =
@@ -172,7 +184,8 @@ theorem decodeSourcePrefix?_cell_of_le : ∀ (count : Nat)
       | none => rfl
       | some value =>
           exact (eventCell_fresh program event (State.mem_of_cell?_eq_some found)).elim
-  | count + 1, _, _, program, _, _, _, _, store, history, defaults, _, decoded, event, above => by
+  | count + 1, _, _, program, _, _, _, _, store, history, disqualifications, _, decoded, event,
+    above => by
       cases program with
       | ret _ => cases decoded
       | sample _ _ _ next | commit _ _ _ _ next | reveal _ _ _ _ _ _ next =>
@@ -180,7 +193,8 @@ theorem decodeSourcePrefix?_cell_of_le : ∀ (count : Nat)
           cases event using Fin.cases with
           | zero => simp at above
           | succ event =>
-              exact decodeSourcePrefix?_cell_of_le count next _ _ _ _ store history defaults
+              exact decodeSourcePrefix?_cell_of_le count next _ _ _ _ store history
+                disqualifications
                 rest restDecoded event (by simpa using above)
 
 end Decode
@@ -275,11 +289,11 @@ theorem decodedPoint_store {config : setup.informationGraph.Config}
 
 omit [DecidableEq (CellTy Player L)] in
 /-- The players that have failed in the program have failed in the contract. -/
-theorem mem_defaulted_of_decoded {config : setup.informationGraph.Config}
+theorem mem_disqualified_of_decoded {config : setup.informationGraph.Config}
     {point : ProtocolState setup.program} (decoded : decodedPoint setup config = some point)
     {who : Player} :
-    who ∈ ProtocolState.defaulted setup.program point ↔ who ∈ config.defaulted := by
-  rw [ProtocolState.defaulted_eq_defaults, decodedPoint_defaults decoded]
+    who ∈ ProtocolState.disqualified setup.program point ↔ who ∈ config.disqualified := by
+  rw [ProtocolState.disqualified_eq_disqualifications, decodedPoint_disqualifications decoded]
   rfl
 
 open Classical in

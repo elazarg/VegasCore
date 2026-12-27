@@ -27,7 +27,7 @@ variable {L : IExpr} [R : IExpr.ResultTypes L]
 player, from the player's actual graph observation. -/
 def BehavioralPolicy (graph : Vegas.EventGraph Player L) (who : Player) : Type :=
   ∀ (event : graph.EventId), graph.actor? event = some who →
-    (observation : graph.PlayerObservation who) → who ∉ observation.defaulted →
+    (observation : graph.PlayerObservation who) → who ∉ observation.disqualified →
       PMF (graph.Action event)
 
 /-- A playerwise behavioral profile. -/
@@ -89,14 +89,14 @@ section
 
 variable {graph : Vegas.EventGraph Player L}
 
-/-- The action law a profile supplies at one event: a defaulted owner's forced
+/-- The action law a profile supplies at one event: a disqualified owner's forced
 failure, the owner's policy at its actual observation, or a chance node's unit
 action. -/
 def actionDistribution (profile : graph.BehavioralProfile) (config : graph.Config)
     (event : graph.EventId) : PMF (graph.Action event) :=
   match ownerEq : (graph.nodes event).actor with
   | some owner =>
-      if inactive : owner ∈ config.defaulted then
+      if inactive : owner ∈ config.disqualified then
         PMF.pure ((graph.nodes event).failureAction owner ownerEq)
       else profile owner event ownerEq (graph.playerObserve owner config) inactive
   | none => PMF.pure (EventCode.actionOfActorNone (graph.nodes event) ownerEq)
@@ -105,7 +105,7 @@ def actionDistribution (profile : graph.BehavioralProfile) (config : graph.Confi
 theorem actionDistribution_of_actor (profile : graph.BehavioralProfile) (config : graph.Config)
     {event : graph.EventId} {owner : Player} (ownerEq : (graph.nodes event).actor = some owner) :
     actionDistribution profile config event =
-      if inactive : owner ∈ config.defaulted then
+      if inactive : owner ∈ config.disqualified then
         PMF.pure ((graph.nodes event).failureAction owner ownerEq)
       else profile owner event ownerEq (graph.playerObserve owner config) inactive := by
   unfold actionDistribution

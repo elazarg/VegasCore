@@ -199,7 +199,7 @@ private theorem round_accepted_result
     refine Or.inr ⟨completed, ?_⟩
     obtain ⟨actualReady, _decision, continuation⟩ :=
       witness.reactive_continuation timeouts leaks continuation drained sameConfig handled
-    have active : owner ∉ sent.defaulted := by
+    have active : owner ∉ sent.disqualified := by
       rw [← sameConfig]
       exact execution.application.active_of_ready_owned facts.quiescent readyBefore owned
     have supported := witness.complete_mem_step sameConfig ready owner owned active

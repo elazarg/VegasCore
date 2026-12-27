@@ -22,7 +22,7 @@ $16-d_A/4 \le 7/2$, or $d_A \ge 50$.
 
 The proof also quantifies how often a continuation would have to mismatch
 to deter this deviation. Alice earns one if Bob publishes the contrary
-venue, sixteen if he matches, and twenty if he defaults. Consequently a
+venue, sixteen if he matches, and twenty if he is disqualified. Consequently a
 preserving assessment would need a contrary publication with probability
 at least $(50-d_A)/60$. At zero deposit this would require five mismatches
 in six. Sequential rationality instead gives matching with probability one.
@@ -50,7 +50,7 @@ in six. Sequential rationality instead gives matching with probability one.
    opens it at his last useful callback. It adds zero audit charge when he
    previously stayed silent. If he sent an early packet, his whole-batch
    charge is already fixed. Matching therefore achieves the maximum possible
-   net payoff on his information set. Any contrary publication or default
+   net payoff on his information set. Any contrary publication or disqualification
    earns strictly less. Every continuation from a history he gives positive
    belief must match.
    [Binding and opening repair](../Vegas/Examples/Coordination/BindingRepair.lean) ·

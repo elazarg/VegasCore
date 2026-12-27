@@ -197,7 +197,7 @@ private def BindingRecordsFixed (owner : Player) (event : graph.EventId)
     (action : graph.Action event)
     (output : (graph.outputLayout event).Value)
     (execution : (app).Execution) : Prop :=
-  owner ∉ execution.application.config.defaulted →
+  owner ∉ execution.application.config.disqualified →
     event ∈ execution.application.config.cut.completed →
       completionOf execution.application.config event =
           some (EventGraph.completion graph event (some action) output) ∧
@@ -222,7 +222,7 @@ private theorem BindingCallsFixed.environment
       execution next command reached)).binding_rebase binding
 
 omit [DecidableEq Player] in
-/-- At a commitment, an expired action is the default. -/
+/-- At a commitment, an expired action is the disqualification. -/
 theorem expired_binding_action {event : graph.EventId}
     {action : graph.Action event} (expired : ExpiredAction event action)
     (owner : Player) (payload : L.Ty)
@@ -253,8 +253,8 @@ private theorem BindingRecordsFixed.environment
   intro active completed
   have path := (reactiveApplication_graphSteps timeouts leaks).environmentStep execution next
     command reached
-  have beforeActive : owner ∉ execution.application.config.defaulted :=
-    fun inactive => active (Config.Step.path_defaulted_mono path inactive)
+  have beforeActive : owner ∉ execution.application.config.disqualified :=
+    fun inactive => active (Config.Step.path_disqualified_mono path inactive)
   by_cases previous : event ∈ execution.application.config.cut.completed
   · have saved := records beforeActive previous
     exact ⟨Config.Step.path_completionOf_of_some path event _ saved.1,
@@ -292,21 +292,21 @@ private theorem BindingRecordsFixed.environment
       have codeEq : cast (congrArg (EventCode graph.layout) binding)
           (graph.nodes record.event) = .bind owner payload :=
         EventCode.cast_eq_bind _ binding
-      have defaultEq := congrArg EventCompletion.defaultEvent recordEq
-      rw [expiredEq] at defaultEq
-      have omitted := execution.application.config.completion_bind_none_defaultEvent
+      have disqualifiedEq := congrArg EventCompletion.newlyDisqualified recordEq
+      rw [expiredEq] at disqualifiedEq
+      have omitted := execution.application.config.completion_bind_none_newlyDisqualified
         record.event owner payload binding codeEq (cast (congrArg EventField.Value binding) value)
       simp only [cast_cast, cast_eq, ite_eq_right beforeActive] at omitted
-      rw [omitted] at defaultEq
-      exact (active ((mem_defaulted_iff_completionOf next.application.config owner).mpr
-        ⟨record.event, by rw [found]; exact defaultEq⟩)).elim
+      rw [omitted] at disqualifiedEq
+      exact (active ((mem_disqualified_iff_completionOf next.application.config owner).mpr
+        ⟨record.event, by rw [found]; exact disqualifiedEq⟩)).elim
     · rw [owned] at ownerless
       cases ownerless
     · obtain ⟨native, drained, _, _, _, _, actor, acting, inactive⟩ := automatic
       have same : actor = owner := Option.some.inj (acting.symm.trans owned)
       subst actor
       apply (active ?_).elim
-      rw [← drained, native.drain_defaulted]
+      rw [← drained, native.drain_disqualified]
       exact inactive
 
 private theorem fixed_binding_policyInvariant
@@ -348,7 +348,7 @@ private theorem fixed_binding_policyInvariant
 
 /-- A fixed graph binding kernel fixes every later active physical binding record.
 The event need not be ready initially, other clients remain arbitrary, and own
-expiry is retained in the public-default alternative. -/
+expiry is retained in the alternative with a disqualification. -/
 theorem fixed_reference_binding_record_runRounds
     (scheduler : (app).Scheduler)
     (bound : graph.EventId → Nat) (turns : Nat)
@@ -374,7 +374,7 @@ theorem fixed_reference_binding_record_runRounds
     (count : Nat) (next : (app).Execution)
     (reached : next ∈ ((app).runRounds scheduler players count execution).support)
     (completed : event ∈ next.application.config.cut.completed) :
-    owner ∈ next.application.config.defaulted ∨
+    owner ∈ next.application.config.disqualified ∨
       (completionOf next.application.config event = some
           (EventGraph.completion graph event
             (some (cast (congrArg EventField.Action binding.symm) (some result)))
@@ -411,7 +411,7 @@ theorem fixed_reference_binding_record_runRounds
   have valid := (fixed_binding_policyInvariant bound turns reference owner event owned
     payload binding result _ rfl fixed players follows).runRounds scheduler count execution next
       initial reached
-  by_cases inactive : owner ∈ next.application.config.defaulted
+  by_cases inactive : owner ∈ next.application.config.disqualified
   · exact Or.inl inactive
   · exact Or.inr (valid.2.2 inactive completed)
 

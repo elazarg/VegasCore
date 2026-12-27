@@ -44,12 +44,12 @@ settled payoffs and its complete normalized state law. Nobody is charged. -/
 theorem raw_sequentialEquilibrium_of_onePacket {Parameter : Type}
     (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
-    (excludedPayoff : Player → ℝ)
+    (disqualifiedPayoff : Player → ℝ)
     (native : (N).BehavioralAssessment)
     (equilibrium : native.IsSequentialEquilibriumFor
       ((menu).decisionInformationAntichain initial horizon scheduler)
       (fun who site => native.truncatedContinuationContext site
-        (fun final => exclusionBase setup timeouts parameter utility excludedPayoff leaks
+        (fun final => disqualificationBase setup timeouts parameter utility disqualifiedPayoff leaks
           final.state who)
         (2 * horizon + 1)))
     (service : EvidenceReportService (CountEvidence setup.informationGraph))
@@ -59,12 +59,14 @@ theorem raw_sequentialEquilibrium_of_onePacket {Parameter : Type}
     (deposit : Player → ℝ) (deposit_nonnegative : ∀ who, 0 ≤ deposit who)
     (sufficient : ∀ (compliant : ((menu).protocol initial horizon scheduler).TerminalHistory)
       (deviating : ((raw).protocol initial horizon scheduler).TerminalHistory) who,
-      exclusionBase setup timeouts parameter utility excludedPayoff leaks deviating.1.state who -
-        exclusionBase setup timeouts parameter utility excludedPayoff leaks compliant.1.state who ≤
+      disqualificationBase setup timeouts parameter utility disqualifiedPayoff leaks
+        deviating.1.state who -
+        disqualificationBase setup timeouts parameter utility disqualifiedPayoff leaks
+          compliant.1.state who ≤
         observationRate who * deliveryRate who * deposit who) :
     let observe := (reactiveApplication timeouts leaks).stateTraffic
     let audit := countAudit timeouts leaks service.sample
-    let base := exclusionBase setup timeouts parameter utility excludedPayoff leaks
+    let base := disqualificationBase setup timeouts parameter utility disqualifiedPayoff leaks
     let payoff := TerminalAudit.utility base observe audit deposit
     let settle := TerminalAudit.settlement base observe audit deposit
     ∃ target : (R).BehavioralAssessment,
@@ -82,8 +84,9 @@ theorem raw_sequentialEquilibrium_of_onePacket {Parameter : Type}
         (fun final => (settle final.state).map fun payoffs =>
           (sourceReadout setup timeouts leaks final.state, payoffs)) =
         ((N).runBehavioral native.strategy (2 * horizon + 1)).map
-          (readoutExclusion setup timeouts leaks bounds initial horizon scheduler parameter utility
-            excludedPayoff) := by
+          (readoutDisqualification setup timeouts leaks bounds initial horizon scheduler parameter
+            utility
+            disqualifiedPayoff) := by
   intro observe audit base payoff settle
   have nativeSE := (native.isSequentialEquilibrium_iff_truncated_of_bounded (N)
     ((menu).decisionInformationAntichain initial horizon scheduler)
@@ -93,7 +96,7 @@ theorem raw_sequentialEquilibrium_of_onePacket {Parameter : Type}
   obtain ⟨target, refinement, targetSE, clean, states, joint⟩ :=
     bounds.onePacket_raw_sequentialEquilibrium timeouts leaks initial horizon
       scheduler service observationRate deliveryRate delivery_nonnegative coverage base
-      (exclusionBase_normalization setup timeouts parameter utility excludedPayoff leaks)
+      (disqualificationBase_normalization setup timeouts parameter utility disqualifiedPayoff leaks)
       deposit deposit_nonnegative sufficient native nativeSE
   refine ⟨target, refinement, targetSE, clean, states, ?_⟩
   let read := fun state : (reactiveApplication timeouts leaks).ProtocolState =>

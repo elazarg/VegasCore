@@ -8,16 +8,16 @@ public import Vegas.Ledger.Audit.OnePacketMenu
 
 @[expose] public section
 
-/-! # The exclusion payoff on the supplied runtime
+/-! # The disqualification payoff on the supplied runtime
 
 The payoff of a program in which a failed player gets a fixed amount
-(`Vegas.exclusionReadoutUtility`) is read here on native protocol states of the supplied runtime
-(`Vegas.exclusionBase`). Public default fixes the native payoff even when the service horizon ends
-without a terminal readout. Both sides share the typed readout of the program
+(`Vegas.disqualificationReadoutUtility`) is read here on native protocol states of the supplied
+runtime (`Vegas.disqualificationBase`). Disqualification fixes the native payoff even when the
+service horizon ends without a terminal readout. Both sides share the typed readout of the program
 (`Vegas.SourceProgram.Setup.protocolReadout`, `Vegas.sourceReadout`).
 
 Bounds on an actual readout bound the native payoff
-(`Vegas.exclusionBase_mem_Icc`).
+(`Vegas.disqualificationBase_mem_Icc`).
 -/
 
 noncomputable section
@@ -38,89 +38,98 @@ variable (setup : Setup (Player := Player) (L := L))
   (timeouts : EventTimeouts setup.informationGraph) {Parameter : Type}
   (parameter : State L setup.context → Parameter)
   (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
-  (excludedPayoff : Player → ℝ)
+  (disqualifiedPayoff : Player → ℝ)
 
 variable (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
 
-/-- Public default fixes the native exit payoff immediately. Active players
+/-- Disqualification fixes the native exit payoff immediately. Active players
 receive their terminal readout utility, or zero while no readout is available. -/
-def exclusionBase : (application setup timeouts leaks).ProtocolState → Player → ℝ
+def disqualificationBase : (application setup timeouts leaks).ProtocolState → Player → ℝ
   | none, _ => 0
   | some control, who =>
-      if who ∈ control.execution.application.config.defaulted then excludedPayoff who
-      else exclusionReadoutUtility setup parameter utility excludedPayoff
+      if who ∈ control.execution.application.config.disqualified then disqualifiedPayoff who
+      else disqualificationReadoutUtility setup parameter utility disqualifiedPayoff
         (sourceReadout setup timeouts leaks (some control)) who
 
-/-- Public default fixes exit utility without a source-completion premise. -/
-theorem exclusionBase_of_defaulted
+/-- Disqualification fixes exit utility without a source-completion premise. -/
+theorem disqualificationBase_of_disqualified
     (control : (application setup timeouts leaks).Control)
-    (who : Player) (defaulted : who ∈ control.execution.application.config.defaulted) :
-    exclusionBase setup timeouts parameter utility excludedPayoff leaks (some control) who =
-      excludedPayoff who := by
-  simp only [exclusionBase, defaulted, ite_true]
+    (who : Player) (disqualified : who ∈ control.execution.application.config.disqualified) :
+    disqualificationBase setup timeouts parameter utility disqualifiedPayoff leaks (some control)
+      who =
+      disqualifiedPayoff who := by
+  simp only [disqualificationBase, disqualified, ite_true]
 
 /-- Active players use the utility of the actual terminal source readout. -/
-theorem exclusionBase_of_not_defaulted
+theorem disqualificationBase_of_not_disqualified
     (control : (application setup timeouts leaks).Control)
-    (who : Player) (active : who ∉ control.execution.application.config.defaulted) :
-    exclusionBase setup timeouts parameter utility excludedPayoff leaks (some control) who =
-      exclusionReadoutUtility setup parameter utility excludedPayoff
+    (who : Player) (active : who ∉ control.execution.application.config.disqualified) :
+    disqualificationBase setup timeouts parameter utility disqualifiedPayoff leaks (some control)
+      who =
+      disqualificationReadoutUtility setup parameter utility disqualifiedPayoff
         (sourceReadout setup timeouts leaks (some control)) who := by
-  simp only [exclusionBase, active, ite_false]
+  simp only [disqualificationBase, active, ite_false]
 
 /-- A successful full readout makes native and source exit utility agree. -/
-theorem exclusionBase_eq_readout_of_readout
+theorem disqualificationBase_eq_readout_of_readout
     (state : (application setup timeouts leaks).ProtocolState)
     (terminal : Config Player L setup.program.terminalCtx)
     (read : sourceReadout setup timeouts leaks state = some terminal) (who : Player) :
-    exclusionBase setup timeouts parameter utility excludedPayoff leaks state who =
-      exclusionReadoutUtility setup parameter utility excludedPayoff
+    disqualificationBase setup timeouts parameter utility disqualifiedPayoff leaks state who =
+      disqualificationReadoutUtility setup parameter utility disqualifiedPayoff
         (sourceReadout setup timeouts leaks state) who := by
   cases state with
   | none => cases read
   | some control =>
-      by_cases defaulted : who ∈ control.execution.application.config.defaulted
-      · rw [exclusionBase_of_defaulted setup timeouts parameter utility excludedPayoff leaks
-          control who defaulted, read]
+      by_cases disqualified : who ∈ control.execution.application.config.disqualified
+      · rw [disqualificationBase_of_disqualified setup timeouts parameter utility disqualifiedPayoff
+          leaks
+          control who disqualified, read]
         symm
-        apply exclusionTerminalUtility_of_defaulted
-        change who ∈ terminal.defaults.defaulted
-        rw [serviceSourceReadout_defaults setup setup.informationDependencies timeouts.duration
+        apply disqualificationTerminalUtility_of_disqualified
+        change who ∈ terminal.disqualifications.disqualified
+        rw [serviceSourceReadout_disqualifications setup setup.informationDependencies
+          timeouts.duration
           leaks control
           terminal read]
-        exact defaulted
-      · exact exclusionBase_of_not_defaulted setup timeouts parameter utility excludedPayoff
-          leaks control who defaulted
+        exact disqualified
+      · exact disqualificationBase_of_not_disqualified setup timeouts parameter utility
+          disqualifiedPayoff
+          leaks control who disqualified
 
 /-- Submission normalization retains the configuration and its native exit utility. -/
-theorem exclusionBase_normalization (state : (application setup timeouts leaks).ProtocolState) :
-    exclusionBase setup timeouts parameter utility excludedPayoff leaks
+theorem disqualificationBase_normalization (state :
+    (application setup timeouts leaks).ProtocolState) :
+    disqualificationBase setup timeouts parameter utility disqualifiedPayoff leaks
         ((reactiveNormalization timeouts leaks).state state) =
-      exclusionBase setup timeouts parameter utility excludedPayoff leaks state := by
+      disqualificationBase setup timeouts parameter utility disqualifiedPayoff leaks state := by
   cases state <;> rfl
 
 /-- Bounds on an actual native readout suffice to bound its fixed-exit base utility. -/
-theorem exclusionBase_mem_Icc (lower upper : Player → ℝ)
+theorem disqualificationBase_mem_Icc (lower upper : Player → ℝ)
     (state : (application setup timeouts leaks).ProtocolState)
     (lower_le : ∀ terminal, sourceReadout setup timeouts leaks state = some terminal →
       ∀ who, lower who ≤ utility (setup.parameterOutcome parameter terminal) who)
     (le_upper : ∀ terminal, sourceReadout setup timeouts leaks state = some terminal →
       ∀ who, utility (setup.parameterOutcome parameter terminal) who ≤ upper who)
     (who : Player) :
-    exclusionBase setup timeouts parameter utility excludedPayoff leaks state who ∈
-      Set.Icc (min 0 (min (excludedPayoff who) (lower who)))
-        (max 0 (max (excludedPayoff who) (upper who))) := by
+    disqualificationBase setup timeouts parameter utility disqualifiedPayoff leaks state who ∈
+      Set.Icc (min 0 (min (disqualifiedPayoff who) (lower who)))
+        (max 0 (max (disqualifiedPayoff who) (upper who))) := by
   cases state with
   | none => exact ⟨min_le_left _ _, le_max_left _ _⟩
   | some control =>
-      by_cases defaulted : who ∈ control.execution.application.config.defaulted
-      · rw [exclusionBase_of_defaulted setup timeouts parameter utility excludedPayoff leaks
-          control who defaulted]
+      by_cases disqualified : who ∈ control.execution.application.config.disqualified
+      · rw [disqualificationBase_of_disqualified setup timeouts parameter utility disqualifiedPayoff
+          leaks
+          control who disqualified]
         exact ⟨(min_le_right _ _).trans (min_le_left _ _),
           (le_max_left _ _).trans (le_max_right _ _)⟩
-      · rw [exclusionBase_of_not_defaulted setup timeouts parameter utility excludedPayoff leaks
-          control who defaulted]
-        exact exclusionReadoutUtility_mem_Icc setup parameter utility excludedPayoff lower upper
+      · rw [disqualificationBase_of_not_disqualified setup timeouts parameter utility
+          disqualifiedPayoff leaks
+          control who disqualified]
+        exact disqualificationReadoutUtility_mem_Icc setup parameter utility disqualifiedPayoff
+          lower upper
           _ lower_le le_upper who
 
 end Payoff
@@ -135,16 +144,16 @@ variable [Fintype Player] (setup : Setup (Player := Player) (L := L))
   (scheduler : (application setup timeouts leaks).Scheduler)
   {Parameter : Type} (parameter : State L setup.context → Parameter)
   (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
-  (excludedPayoff : Player → ℝ)
+  (disqualifiedPayoff : Player → ℝ)
 
 /-- A native history's optional terminal source configuration and actual
-fixed-exit payoff, including defaults before a terminal readout is available. -/
-def readoutExclusion
+fixed-exit payoff, including disqualifications before a terminal readout is available. -/
+def readoutDisqualification
     (final : ((bounds.onePacketMenu timeouts leaks).protocol initial horizon
       scheduler).History) :
     Option (Config Player L setup.program.terminalCtx) × (Player → ℝ) :=
   (sourceReadout setup timeouts leaks final.state,
-    exclusionBase setup timeouts parameter utility excludedPayoff leaks final.state)
+    disqualificationBase setup timeouts parameter utility disqualifiedPayoff leaks final.state)
 
 end Outcome
 

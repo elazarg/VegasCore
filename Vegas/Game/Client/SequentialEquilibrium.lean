@@ -22,7 +22,7 @@ charged. Sequential rationality covers whole continuation policies in the suppli
 * If players may omit actions, this holds for every equilibrium, also one in which players
   withhold (`Vegas.offered_raw_sequentialEquilibrium_preserved`). The private inputs are
   independent, and those of a player that has failed are irrelevant for the payoffs of the others.
-* If everyone has to follow the rules, the initial law is arbitrary, and nobody defaults
+* If everyone has to follow the rules, the initial law is arbitrary, and nobody is disqualified
   (`Vegas.intended_raw_sequentialEquilibrium_preserved`).
 -/
 
@@ -46,12 +46,12 @@ local notation "Initial" => initialDistribution setup
 
 variable {Parameter : Type} {parameter : State L setup.context → Parameter}
   {utility : Parameter × PublicOutcome setup.program → Player → ℝ}
-  {excludedPayoff : Player → ℝ}
+  {disqualifiedPayoff : Player → ℝ}
 
 /-- The wire catalogue covers every binding value, so there are finitely many. -/
 theorem LedgerSpec.finiteBindingTypes
     (spec : LedgerSpec setup timeouts leaks bounds horizon scheduler
-      parameter utility excludedPayoff) : setup.program.FiniteBindingTypes :=
+      parameter utility disqualifiedPayoff) : setup.program.FiniteBindingTypes :=
   sourceService_finiteBindingTypes setup (deps := setup.informationDependencies) bounds (by
     intro event
     have allValues := spec.outputValues event
@@ -62,7 +62,7 @@ theorem LedgerSpec.finiteBindingTypes
 bounds the entire history tree of the program, including off-path decisions. -/
 theorem LedgerSpec.finiteSource
     (spec : LedgerSpec setup timeouts leaks bounds horizon scheduler
-      parameter utility excludedPayoff) (omits : Bool) :
+      parameter utility disqualifiedPayoff) (omits : Bool) :
     Finite (setup.offeredProtocol omits).History := by
   have imageFinite := spec.finiteNature.initial_finite
   rw [initialDistribution, serviceInitialDistribution, PMF.map_comp, PMF.support_map] at imageFinite
@@ -78,14 +78,14 @@ its exit payoff. The joint law of source configurations and settled payoffs is t
 is charged. -/
 theorem offered_raw_sequentialEquilibrium_preserved
     (spec : LedgerSpec setup timeouts leaks bounds horizon scheduler
-      parameter utility excludedPayoff)
+      parameter utility disqualifiedPayoff)
     (independent : setup.IndependentInputs)
     (irrelevant : setup.FailedInputsIrrelevant parameter utility)
     {assessment : (setup.offeredModel true).BehavioralAssessment}
     (equilibrium : assessment.IsSequentialEquilibrium
       (setup.offeredModel_decisionRecall true).decisionInformationAntichain
       (setup.offered_bounded true).wellFoundedHistories
-      (programPayoff parameter utility excludedPayoff)) :
+      (programPayoff parameter utility disqualifiedPayoff)) :
     ∃ target : ((bounds.rawMenu timeouts leaks).information Initial horizon
         scheduler).BehavioralAssessment,
       AssessmentFidelity (.exits independent spec.finiteBindingTypes spec.wellFormed) timeouts leaks
@@ -102,15 +102,16 @@ theorem offered_raw_sequentialEquilibrium_preserved
           (fun final => spec.game.observation final.state) =
         ((setup.offeredModel true).runBehavioral assessment.strategy
           (instructionCount setup.program + 1)).map
-          (programReadoutExclusion setup parameter utility excludedPayoff) := by
+          (programReadoutDisqualification setup parameter utility disqualifiedPayoff) := by
   have := spec.finiteNature
   have := spec.finiteSource true
   obtain ⟨native, fidelity, rational, law⟩ := offered_onePacket_sequentialEquilibrium_preserved
-    parameter utility excludedPayoff independent irrelevant spec.finiteBindingTypes spec.wellFormed
+    parameter utility disqualifiedPayoff independent irrelevant spec.finiteBindingTypes
+      spec.wellFormed
     spec.opportunity spec.inclusion spec.completes spec.timely spec.outputValues spec.capacity
     equilibrium
   obtain ⟨target, extension, sequential, clean, -, joint⟩ :=
-    raw_sequentialEquilibrium_of_onePacket parameter utility excludedPayoff native rational
+    raw_sequentialEquilibrium_of_onePacket parameter utility disqualifiedPayoff native rational
       spec.game.evidenceService spec.observationRate spec.deliveryRate spec.delivery_nonnegative
       spec.coverage spec.game.deposit spec.deposit_nonnegative spec.funded
   exact ⟨target, fidelity.raw extension,
@@ -125,7 +126,7 @@ that is sequentially rational against every policy in the supplied bounded raw
 menu and preserves the joint complete source configuration and settled payoff. -/
 theorem intended_raw_sequentialEquilibrium_preserved
     (spec : ClientSpec setup timeouts leaks bounds horizon scheduler
-      parameter utility excludedPayoff)
+      parameter utility disqualifiedPayoff)
     (intended : setup.intendedModel.BehavioralAssessment)
     (equilibrium : setup.IntendedSequentialEquilibrium parameter utility intended) :
     Nonempty (ClientCompilation spec intended) := by
@@ -133,12 +134,12 @@ theorem intended_raw_sequentialEquilibrium_preserved
   let := spec.finiteSource false
   obtain ⟨native, fidelity, nativeSE, nativeClear, nativeDistribution⟩ :=
     intended_onePacket_sequentialEquilibrium_preserved (timeouts := timeouts) parameter utility
-      excludedPayoff spec.wellFormed spec.opportunity
+      disqualifiedPayoff spec.wellFormed spec.opportunity
       spec.inclusion spec.completes spec.timely spec.exitBelow intended equilibrium
       spec.outputValues spec.capacity
   obtain ⟨target, refinement, targetSE, clean, states, joint⟩ :=
     raw_sequentialEquilibrium_of_onePacket (timeouts := timeouts) (initial := Initial)
-      parameter utility excludedPayoff native nativeSE spec.game.evidenceService
+      parameter utility disqualifiedPayoff native nativeSE spec.game.evidenceService
       spec.observationRate spec.deliveryRate spec.delivery_nonnegative spec.coverage
       spec.game.deposit spec.deposit_nonnegative spec.funded
   have fullSE := (target.isSequentialEquilibrium_iff_truncated_of_bounded _ _

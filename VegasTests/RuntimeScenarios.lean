@@ -25,7 +25,7 @@ expected 100, and both of the recipient's packets satisfy the count verdict.
 
 Relative expiry is inert before six ticks and excludes the missing owner at
 six. The survivor can still open and collect 200; automatic service fails the
-excluded owner's later opening. The excluded owner's base utility is fixed.
+disqualified owner's later opening. The disqualified owner's base utility is fixed.
 These are checked operations and payoff comparisons. A scheduler realizing
 every prefix under an all-history service contract and a complete sequentially
 rational client require separate results.
@@ -88,7 +88,7 @@ private theorem boundDrain (bit : Bool) : (bound bit).drain = bound bit := by
   apply State.drain_eq_of_clear
   intro named eligible
   obtain ⟨owner, _acting, inactive⟩ := eligible.owned
-  have empty : (bound bit).config.defaulted = ∅ := by rfl
+  have empty : (bound bit).config.disqualified = ∅ := by rfl
   simp [empty] at inactive
 
 private theorem firstNativeAccepted (bit : Bool) (evidence : Option (OpeningFact compiled)) :
@@ -304,7 +304,7 @@ private theorem beforeTimeoutDrain (e : Bool) (clock : Nat) :
   apply State.drain_eq_of_clear
   intro named eligible
   obtain ⟨owner, _acting, inactive⟩ := eligible.owned
-  have empty : (beforeTimeout e clock).config.defaulted = ∅ := by rfl
+  have empty : (beforeTimeout e clock).config.disqualified = ∅ := by rfl
   simp [empty] at inactive
 
 example (e : Bool) (clock : Nat) :
@@ -385,11 +385,11 @@ example (e : Bool) :
   refine ⟨rfl, rfl, ?_, ?_⟩ <;> cases e <;> decide
 
 example (e : Bool) (remaining : Nat) (actor : Option Player) :
-    exclusionBase setup timeouts (fun _ => ()) sourceUtility (fun _ => 0)
+    disqualificationBase setup timeouts (fun _ => ()) sourceUtility (fun _ => 0)
       Vegas.Examples.OddsEvensService.leaks
       (some ⟨remaining, actor, {initial with application := timedOut e}⟩) odd = 0 := by
-  apply exclusionBase_of_defaulted
-  change odd ∈ (timedOut e).config.defaulted
+  apply disqualificationBase_of_disqualified
+  change odd ∈ (timedOut e).config.disqualified
   cases e <;> decide
 
 def oddCommitPacket : Message Player (WitnessedPacket compiled) :=
@@ -529,7 +529,7 @@ example (bit : Bool) : client odd [] ((disclosedIncluded bit).observe app odd) =
       (((disclosedIncluded bit).observe app odd).ledgerOnly app)
       (event 1) (some (PublicationResult.success (!bit)))) := by
   apply Vegas.Examples.OddsEvensLedgerClient.policy_at_informed_commitment
-  · change odd ∉ (disclosedIncluded bit).application.config.defaulted
+  · change odd ∉ (disclosedIncluded bit).application.config.disqualified
     rw [disclosed_application]
     cases bit <;> decide
   · change (disclosedIncluded bit).application.publicView.ownTurn? odd = some (event 1)
@@ -547,8 +547,8 @@ example (bit choice : Bool) : Vegas.Examples.OddsEvensLedgerClient.ordinaryRespo
       ((disclosedIncluded bit).application.playerView odd) = some 0
     rw [disclosed_application]
     exact canonicalFreshSlot_canonical odd _ rfl
-  have active : odd ∉ nativeView.application.publicView.observation.defaulted := by
-    change odd ∉ (disclosedIncluded bit).application.config.defaulted
+  have active : odd ∉ nativeView.application.publicView.observation.disqualified := by
+    change odd ∉ (disclosedIncluded bit).application.config.disqualified
     rw [disclosed_application]
     cases bit <;> decide
   have correct := (canonicalServiceDecision_binding timeouts)

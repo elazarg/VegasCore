@@ -11,7 +11,7 @@ public import Vegas.Examples.ProgramPayments.RuntimeService
 
 noncomputable section
 
-namespace VegasTests.PaymentDefaults
+namespace VegasTests.PaymentDisqualifications
 
 open Vegas Vegas.SourceProgram Vegas.EventGraphRuntime Interaction
   GameTheory GameTheory.Protocol GameTheory.Math.Probability
@@ -120,18 +120,18 @@ private theorem authentic (exit : Int) :
   subst observed
   exact List.nil_subset actual
 
-private theorem omission_defaulted : Player.alice ∈ (finished none false).defaulted := by
+private theorem omission_disqualified : Player.alice ∈ (finished none false).disqualified := by
   decide
 
-private theorem success_not_defaulted :
-    Player.alice ∉ (finished (some (.success true)) true).defaulted := by
+private theorem success_not_disqualified :
+    Player.alice ∉ (finished (some (.success true)) true).disqualified := by
   decide
 
 private theorem omission_transfers (exit : Int) : (cashSetup exit).transfers
     (cashProgram.publicOutcome (finished none false)) .alice = (exit : ℝ) := by
-  change (if Player.alice ∈ (finished none false).defaulted then (exit : ℝ)
+  change (if Player.alice ∈ (finished none false).disqualified then (exit : ℝ)
     else cashProgram.publicTransfers (cashProgram.publicOutcome (finished none false)) .alice) = _
-  exact ite_eq_left omission_defaulted
+  exact ite_eq_left omission_disqualified
 
 private theorem literal_transfers (outcome : PublicOutcome cashProgram) :
     cashProgram.publicTransfers outcome .alice = 5 := by
@@ -179,10 +179,10 @@ example :
 /-- The same contract retains the ordinary five-unit receipt on successful play. -/
 example : (cashSetup 0).transfers
     (cashProgram.publicOutcome (finished (some (.success true)) true)) .alice = 5 := by
-  change (if Player.alice ∈ (finished (some (.success true)) true).defaulted
+  change (if Player.alice ∈ (finished (some (.success true)) true).disqualified
     then ((0 : Int) : ℝ) else cashProgram.publicTransfers
       (cashProgram.publicOutcome (finished (some (.success true)) true)) .alice) = 5
-  rw [ite_eq_right success_not_defaulted]
+  rw [ite_eq_right success_not_disqualified]
   exact literal_transfers _
 
 /-- The ordinary compiler realizes that exact exit receipt on the actual bounded ledger. -/
@@ -209,4 +209,4 @@ example (exit : Int) :
   erw [PMF.pure_bind, run_profile, PMF.pure_map]
   congr 1
 
-end VegasTests.PaymentDefaults
+end VegasTests.PaymentDisqualifications

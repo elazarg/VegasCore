@@ -67,7 +67,7 @@ theorem effectiveOpening_of_resolve (base : graph.BehavioralProfile) {who : Play
       .resolve owner payload binding checks}
     (node : nodeView graph event = .resolve owner payload binding checks outputEq codeEq)
     (actor : (graph.nodes event).actor = some who) (observation : graph.PlayerObservation who)
-    (active : who ∉ observation.defaulted) :
+    (active : who ∉ observation.disqualified) :
     effectiveOpening base who event actor observation active =
       PMF.pure (cast (congrArg EventField.Action outputEq.symm)
         (openingAccepted event observation.store)) := by
@@ -77,7 +77,7 @@ theorem effectiveOpening_of_resolve (base : graph.BehavioralProfile) {who : Play
 theorem effectiveOpening_of_not_publication (base : graph.BehavioralProfile) {who : Player}
     {event : graph.EventId} (notPublication : ¬ (graph.outputLayout event).IsPublication)
     (actor : (graph.nodes event).actor = some who) (observation : graph.PlayerObservation who)
-    (active : who ∉ observation.defaulted) :
+    (active : who ∉ observation.disqualified) :
     effectiveOpening base who event actor observation active =
       base who event actor observation active := by
   unfold effectiveOpening
@@ -204,7 +204,7 @@ without changing either profile's nonpublication kernels. -/
 theorem erasureTwins_effectiveOpening_honest (base : graph.BehavioralProfile)
     (opens : ∀ owner event (actor : (graph.nodes event).actor = some owner)
       (publication : (graph.outputLayout event).IsPublication)
-      (observation : graph.PlayerObservation owner) (active : owner ∉ observation.defaulted),
+      (observation : graph.PlayerObservation owner) (active : owner ∉ observation.disqualified),
       base owner event actor observation active =
         PMF.pure (EventField.openAction _ publication)) :
     ErasureTwins (effectiveOpening base) base := by
@@ -215,7 +215,7 @@ theorem erasureTwins_effectiveOpening_honest (base : graph.BehavioralProfile)
       left
       rw [actionDistribution_of_ownerless _ _ ownerEq, actionDistribution_of_ownerless _ _ ownerEq]
   | some owner =>
-      by_cases inactive : owner ∈ config.defaulted
+      by_cases inactive : owner ∈ config.disqualified
       · left
         rw [actionDistribution_of_actor _ _ ownerEq, actionDistribution_of_actor _ _ ownerEq,
           dite_eq_left inactive,
@@ -245,9 +245,10 @@ theorem erasureTwins_effectiveOpening_honest (base : graph.BehavioralProfile)
             step_of_opening_rejected config event ready node accepted, PMF.pure_map,
             PMF.pure_map]
           apply congrArg PMF.pure
-          exact Config.erase_complete_of_defaulting config event ready owner ownerEq inactive _ _ _
-            (defaultEvent_of_failed_publication event outputEq codeEq _)
-            (defaultEvent_of_failed_publication event outputEq codeEq _)
+          exact Config.erase_complete_of_disqualifying config event ready owner ownerEq inactive _ _
+            _
+            (newlyDisqualified_of_failed_publication event outputEq codeEq _)
+            (newlyDisqualified_of_failed_publication event outputEq codeEq _)
         · left
           rw [effective, always, accepted]
       · left
@@ -265,7 +266,7 @@ private theorem actionDistribution_effectiveOpening_of_not_publication
     actor]
   | some owner =>
       rw [actionDistribution_of_actor _ _ actor, actionDistribution_of_actor _ _ actor]
-      by_cases inactive : owner ∈ config.defaulted
+      by_cases inactive : owner ∈ config.disqualified
       · rw [dite_eq_left inactive, dite_eq_left inactive]
       · rw [dite_eq_right inactive, dite_eq_right inactive]
         exact effectiveOpening_of_not_publication base plain actor _ _
@@ -289,9 +290,9 @@ theorem _root_.Vegas.EventGraph.ReadyIndependent.effectiveOpening
         have foreign : graph.actor? other ≠ some owner :=
           fun same => independent.actorsDiffer config ready otherReady different.symm owner actor
             same
-        have member := mem_defaulted_complete_of_actor_ne config other otherReady action value
+        have member := mem_disqualified_complete_of_actor_ne config other otherReady action value
           owner foreign
-        by_cases inactive : owner ∈ config.defaulted
+        by_cases inactive : owner ∈ config.disqualified
         · rw [dite_eq_left (member.mpr inactive), dite_eq_left inactive]
         · rw [dite_eq_right (fun present => inactive (member.mp present)), dite_eq_right inactive]
           exact effectiveOpening_footprint base owner trivial event actor publication _ _ _ _
@@ -304,15 +305,15 @@ theorem _root_.Vegas.EventGraph.ReadyIndependent.effectiveOpening
       exact independent.congr same event
     have stores : left.store = right.store := congrArg (fun key => key.2.1) same
     have records : completionOf left = completionOf right := congrArg (fun key => key.2.2) same
-    have defaults := defaulted_eq_of_completionOf_eq records
+    have disqualifications := disqualified_eq_of_completionOf_eq records
     cases actor : (graph.nodes event).actor with
     | none => rw [actionDistribution_of_ownerless _ _ actor, actionDistribution_of_ownerless _ _
       actor]
     | some owner =>
         rw [actionDistribution_of_actor _ _ actor, actionDistribution_of_actor _ _ actor]
-        by_cases inactive : owner ∈ left.defaulted
-        · rw [dite_eq_left inactive, dite_eq_left (defaults ▸ inactive)]
-        · rw [dite_eq_right inactive, dite_eq_right (defaults ▸ inactive)]
+        by_cases inactive : owner ∈ left.disqualified
+        · rw [dite_eq_left inactive, dite_eq_left (disqualifications ▸ inactive)]
+        · rw [dite_eq_right inactive, dite_eq_right (disqualifications ▸ inactive)]
           apply effectiveOpening_footprint base owner trivial event actor publication
           intro field _read
           change graph.playerStore owner left.store field =

@@ -61,7 +61,7 @@ completion of the source game still requires the stated service contract.
   environment steps and pending-observation kernels;
 * a finite response catalogue and candidate capacity;
 * all-history opportunity, protected inclusion, completion and deadline margins;
-* an exclusion floor and evidence coverage that funds each player's terminal
+* a floor for the payoff of a disqualified player and evidence coverage that funds each player's terminal
   raw payoff gain over any terminal one-packet payoff.
 
 `FiniteNature` is the finite-support premise on nature kernels. Finite menus
@@ -92,8 +92,8 @@ specification is fixed before selecting the source equilibrium.
   history and retaining its source decision laws and actual replay posteriors;
 * whole-continuation sequential rationality against that menu's behavioral
   policies, including off-path decisions;
-* no public defaults or audit charges on its supported paths;
-* the exact joint full source-configuration/default-history and settled-payoff law;
+* no disqualifications or audit charges on its supported paths;
+* the exact joint full source configuration, record of disqualifications and settled-payoff law;
 * actual settled continuation laws at every represented legal history, with
   source correctness and clean play from represented intended boundaries.
 
@@ -130,7 +130,7 @@ the native continuation has the intended full configuration law. The
 retains the complete normalized terminal history jointly with the actual
 settled payoff vector, with zero audit charges, from every matching legal
 one-packet/raw history pair. At clean intended source boundaries it retains the
-joint full source configuration and ordinary utility vector, with no defaults
+joint full source configuration and ordinary utility vector, with no disqualifications
 or failed reveals. The artifact stores this as `ClientCompilation.continuation`,
 in addition to the initialized guarantees in `ClientCompilation.outcomeDistribution_eq`
 and `ClientCompilation.noCharges`.
@@ -147,7 +147,7 @@ the decision the client's belief is the program's belief, and the client draws
 whether to speak now. If so, what it says (`Vegas.spoken`) has the law of the
 program's strategy. At a first turn it surely speaks. The same file carries the
 clean-boundary joint settled-payoff law through the client decoder, with no
-defaults, failed reveals or audit charges on supported continuations. No pending-delivery restriction is needed for ordinary clients.
+disqualifications, failed reveals or audit charges on supported continuations. No pending-delivery restriction is needed for ordinary clients.
 
 All these properties are proved for the same common limit as the equilibrium
 and stored before `ClientSpec.compile` applies `Classical.choice`. Completion
@@ -178,7 +178,7 @@ delivery.
 physical clients recovers the selected behavioral strategy exactly.
 `ClientCompilation.clients_stateDistribution` identifies the physical execution
 state law with the assessment's state law. Its `ClientCompilation.clients_outcomeDistribution` composes
-that identity with source preservation, retaining the full source configuration and default history jointly with the settled payoff vector.
+that identity with source preservation, retaining the full source configuration and the record of disqualifications jointly with the settled payoff vector.
 
 `ClientCompilation.clients_sequentiallyRational` states the incentive
 guarantee directly for physical policies: at every information set, the
@@ -189,7 +189,7 @@ off-path histories; it imposes no condition on inconsistent callback inputs.
 This is the physical form of the same bounded-menu guarantee, with no extra
 service, observation or prior premise.
 
-`ClientCompilation.clients_noDefaults` and
+`ClientCompilation.clients_noneDisqualified` and
 `ClientCompilation.clients_noCharges` transfer clean-path guarantees
 to supported ordinary physical runs. They require no empty-observation
 premise: arbitrary finitely branching pending-observation kernels satisfying the specification
@@ -293,7 +293,7 @@ is fully mixed. Alice's mixture makes Bob indifferent, and Bob chooses opera
 with probability $t$, giving Alice $20t(2-t)$ in expectation.
 [Source games and funding certificates](../Vegas/Examples/Coordination/RareOpera.lean).
 
-After a certified opera disclosure, Alice strictly prefers opening to default
+After a certified opera disclosure, Alice strictly prefers opening to disqualification
 even at the lowest surviving payoff $20t$. Bob observes the certificate and
 strictly prefers matching. The deviation therefore earns Alice 20 before the
 quarter audit. Root optimality gives $20-d_A/4\le20t(2-t)$, hence

@@ -14,7 +14,7 @@ This module fixes the generic node lowerer to the combined initial/output
 layout of one whole source program and carries typed references to terminal
 payoff readout. The dataflow graph records exactly declared output reads. The
 source information graph additionally retains the complete source rank, which
-preserves publicly visible completion and default timing.
+preserves publicly visible completion and disqualification timing.
 -/
 
 noncomputable section
@@ -146,7 +146,7 @@ def toEventGraph {Γ : SourceCtx Player L} {openNames : Finset VarId}
   simp [toEventGraph]
 
 /-- The source information graph conservatively retains every earlier source
-instruction, including the public completion and default metadata. -/
+instruction, including the public completion and disqualification metadata. -/
 abbrev toInformationGraph {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames) : Vegas.EventGraph Player L :=
   (toEventGraph program).sequentialize

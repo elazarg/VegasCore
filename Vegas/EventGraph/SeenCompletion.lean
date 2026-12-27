@@ -153,8 +153,8 @@ theorem step_recalledAction (config : graph.Config) (ready : config.cut.Ready ev
         ((graph.nodes event).action_eq_of_actor_none owned _ action)
   | some owner =>
       obtain rfl := sees owner owned
-      by_cases inactive : owner ∈ config.defaulted
-      · exact config.step_eq_of_defaulted event ready owner owned inactive _ _
+      by_cases inactive : owner ∈ config.disqualified
+      · exact config.step_eq_of_disqualified event ready owner owned inactive _ _
       · obtain ⟨value, _, history⟩ := config.step_completion event ready action next moved
         rw [config.actualDecision_of_active event owner owned inactive action] at history
         rw [recalledAction_of_mem next owned (some action) value (by

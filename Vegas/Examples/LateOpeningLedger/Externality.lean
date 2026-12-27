@@ -116,7 +116,7 @@ theorem no_sender_charge (q : Chance) (canDrop : q.1 < 1)
 
 /-- From the same reachable default, Bob has two admissible continuations.
 Their terminal Alice payoffs differ by the reward for every forfeit and audit deposit. -/
-theorem no_constant_default_payoff (q : Chance) (canDrop : q.1 < 1)
+theorem no_constant_disqualification_payoff (q : Chance) (canDrop : q.1 < 1)
     (reward forfeit : ℝ) (positive : 0 < reward) (deposit : Player → ℝ)
     (bit : Bool) (slot : Fin 2) :
     ¬ ∃ exit : ℝ, ∀ (index : Fin 6) (final : app.Execution),

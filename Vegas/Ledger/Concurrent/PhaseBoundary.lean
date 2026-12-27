@@ -15,7 +15,7 @@ public import Vegas.EventGraph.RevealRuns
 
 A phase boundary at a rank is an execution reached by complete rounds within
 the horizon in which every earlier event has completed, every later completed
-event was completed automatically for a defaulted owner, and every recorded
+event was completed automatically for a disqualified owner, and every recorded
 response saw only earlier events ready. Rounds keep the bound on what responses
 saw while only allowed events are ready, because a round that completes an
 event records no response.
@@ -50,7 +50,7 @@ structure PhaseBoundary (inputs : PMF graph.Inputs) (scheduler : (app).Scheduler
       completionOf execution.application.config event = some ⟨event, none, none⟩ ∧
       execution.application.config.outputs event = failureOutput event ∧
       ∃ owner, graph.actor? event = some owner ∧
-        owner ∈ execution.application.config.defaulted
+        owner ∈ execution.application.config.disqualified
   seen : SeenOnly (fun event : graph.EventId => event.val < rank) execution
 
 end Vegas

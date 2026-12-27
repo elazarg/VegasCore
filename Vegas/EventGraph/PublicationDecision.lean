@@ -10,7 +10,7 @@ public import Vegas.EventGraph.WithholdingCoupling
 
 A publication is produced by a reveal node, whose only actions are opening and
 withholding; withholding is the node's failure action, and taking it makes the
-active owner default. A kernel that plays opening as a point mass at every one
+active owner disqualification. A kernel that plays opening as a point mass at every one
 of its owner's publications therefore opens decisively.
 -/
 
@@ -68,7 +68,7 @@ theorem opensDecisively_of_opens (who : Player) (honest : graph.BehavioralPolicy
     (opens : ∀ (config : graph.Config) (event : graph.EventId)
       (actor : graph.actor? event = some who)
       (publication : (graph.outputLayout event).IsPublication)
-      (active : who ∉ config.defaulted),
+      (active : who ∉ config.disqualified),
       honest event actor (graph.playerObserve who config) active =
         PMF.pure (EventField.openAction _ publication)) :
     graph.OpensDecisively who honest := by
@@ -78,7 +78,7 @@ theorem opensDecisively_of_opens (who : Player) (honest : graph.BehavioralPolicy
   have failure := ((graph.nodes event).publication_actions publication who owned).2 action
     different
   subst failure
-  obtain ⟨value, evaluated, defaults⟩ := (graph.nodes event).failureAction_eval? who owned
+  obtain ⟨value, evaluated, disqualifications⟩ := (graph.nodes event).failureAction_eval? who owned
     config.store (fun _ read => config.read_available ready read)
   have effective : config.effectiveAction event ((graph.nodes event).failureAction who owned) =
       (graph.nodes event).failureAction who owned := by
@@ -102,8 +102,8 @@ theorem opensDecisively_of_opens (who : Player) (honest : graph.BehavioralPolicy
     simp only [law, Option.get_some, PMF.support_pure, Set.mem_singleton_iff] at supported
     exact supported
   subst same
-  change who ∈ (config.complete event ready _ output).defaults.defaulted
-  rw [Config.complete_defaults, decision]
-  simp [EventGraph.completion, EventCode.defaultEvent, defaults, owned]
+  change who ∈ (config.complete event ready _ output).disqualifications.disqualified
+  rw [Config.complete_disqualifications, decision]
+  simp [EventGraph.completion, EventCode.newlyDisqualified, disqualifications, owned]
 
 end Vegas.EventGraph

@@ -117,10 +117,10 @@ theorem firstTurnClientProfile_settlement_distribution {Parameter : Type}
         (settle final.state).map fun payoffs =>
           ((serviceSourceReadout service.setup service.setup.informationDependencies
             service.duration service.leaks
-            final.state).map (fun config => (config.state, config.defaults)), payoffs)) =
+            final.state).map (fun config => (config.state, config.disqualifications)), payoffs)) =
       (service.setup.run (service.setup.decodeBehavioralProfile
         admission source)).map
-        (fun config => (some (config.state, config.defaults),
+        (fun config => (some (config.state, config.disqualifications),
           utility (service.setup.parameterOutcome parameter config))) := by
   intro base settle
   have close := sourceServiceClients_clientPolicy_settlement_distributionError

@@ -9,7 +9,7 @@ public import Vegas.Game.Nash.Unrestricted
 
 /-! # Nash correspondence between intended play and the ledger
 
-When defaults are unprofitable, an intended profile and the first-turn clients of any of
+When disqualifications are unprofitable, an intended profile and the first-turn clients of any of
 its source extensions have the same Nash error, against bounded and against arbitrary
 physical policies. Clients that defer their decisions have both directions up to twice
 the deferral error times the width of the settled payoffs. The utility is the same on
@@ -29,7 +29,7 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player]
   (wellFormed : service.setup.WellFormed) {Parameter : Type}
   (parameter : State L service.setup.context → Parameter)
   (utility : Parameter × PublicOutcome service.setup.program → Player → ℝ)
-  (unprofitable : service.setup.DefaultsUnprofitable admission parameter utility)
+  (unprofitable : service.setup.DisqualificationUnprofitable admission parameter utility)
   (sample : List (SettledEvidence service.setup service.setup.informationDependencies) →
     PMF (List (SettledEvidence service.setup service.setup.informationDependencies)))
   (authentic : ∀ actual observed, observed ∈ (sample actual).support → observed ⊆ actual)
@@ -60,7 +60,7 @@ private theorem intended_iff_source (ε : ℝ) : service.IntendedNash parameter 
       (fun final who => (service.setup.protocolReadout final.state).elim 0
         (fun state => utility (service.setup.parameterOutcome parameter state) who)) ε source :=
   have : service.setup.FiniteInitialSupport := service.initialFinite
-  service.setup.intended_isεNash_iff_of_defaultsUnprofitable admission
+  service.setup.intended_isεNash_iff_of_disqualificationUnprofitable admission
     (sourceService_finiteBindingTypes service.setup service.bounds service.values) wellFormed
     parameter utility unprofitable intended source agrees ε
 
@@ -97,7 +97,7 @@ theorem intended_unaudited_physicalClients_isεNash_iff (turns : Nat) (ε : ℝ)
       source agrees ε).symm
 
 include authentic nonnegative agrees in
-/-- A Nash error of the first-turn clients is one of the intended profile. Defaults may be
+/-- A Nash error of the first-turn clients is one of the intended profile. Disqualifications may be
 profitable. -/
 theorem intended_isεNash_of_physicalClients (turns : Nat) (ε : ℝ)
     (equilibrium : IsεNash service.physicalGame payoff ε
@@ -137,15 +137,15 @@ include agrees in
 omit [Fintype Player] in
 private theorem source_law_eq_intended [Finite Player] :
     (service.setup.run (service.setup.decodeBehavioralProfile admission source)).map
-        (fun config => (some (config.state, config.defaults),
+        (fun config => (some (config.state, config.disqualifications),
           utility (service.setup.parameterOutcome parameter config))) =
       (service.setup.intendedModel.runBehavioral intended fuel).map
         (fun final => ((service.setup.protocolReadout final.state).map
-            (fun config => (config.state, config.defaults)),
+            (fun config => (config.state, config.disqualifications)),
           fun who => (service.setup.protocolReadout final.state).elim 0
             (fun state => utility (service.setup.parameterOutcome parameter state) who))) := by
   let observe := fun output : Option (Config Player L service.setup.program.terminalCtx) =>
-    (output.map (fun config => (config.state, config.defaults)), fun who => output.elim 0
+    (output.map (fun config => (config.state, config.disqualifications)), fun who => output.elim 0
       (fun config => utility (service.setup.parameterOutcome parameter config) who))
   have decoded : ((service.sourceModel admission).runBehavioral source fuel).map
         (fun h => service.setup.protocolReadout h.state) =
@@ -153,7 +153,7 @@ private theorem source_law_eq_intended [Finite Player] :
     service.setup.runBehavioralFrom_readout admission source fuel
       (service.setup.executionProtocol admission).initHistory (Nat.le_refl _)
   have projected := congrArg (PMF.map fun outcome =>
-    (outcome.1.map (fun config => (config.state, config.defaults)), outcome.2))
+    (outcome.1.map (fun config => (config.state, config.disqualifications)), outcome.2))
       (service.setup.intended_extension_distribution admission parameter utility intended source
         agrees)
   simpa only [observe, PMF.map_comp, Function.comp_def, Option.map_some, Option.elim_some]
@@ -162,7 +162,7 @@ private theorem source_law_eq_intended [Finite Player] :
 
 include authentic agrees in
 omit [Fintype Player] in
-/-- Deferring clients keep the intended joint law of typed cells, public defaults and settled
+/-- Deferring clients keep the intended joint law of typed cells, disqualifications and settled
 payoffs within the deferral error. No equilibrium or payoff condition is needed. -/
 theorem intended_rawClientProfile_withinTV [Fintype Player] {turns : Nat}
     (timing : TurnTiming service.setup.informationGraph turns) :
@@ -173,10 +173,10 @@ theorem intended_rawClientProfile_withinTV [Fintype Player] {turns : Nat}
           fun payoffs =>
             ((serviceSourceReadout service.setup service.setup.informationDependencies
               service.duration service.leaks final.state).map
-                (fun config => (config.state, config.defaults)), payoffs)))
+                (fun config => (config.state, config.disqualifications)), payoffs)))
       ((service.setup.intendedModel.runBehavioral intended fuel).map
         (fun final => ((service.setup.protocolReadout final.state).map
-            (fun config => (config.state, config.defaults)),
+            (fun config => (config.state, config.disqualifications)),
           fun who => (service.setup.protocolReadout final.state).elim 0
             (fun state => utility (service.setup.parameterOutcome parameter state) who)))) := by
   rw [← service.source_law_eq_intended admission parameter utility intended source agrees]
@@ -192,7 +192,7 @@ theorem intended_rawClientProfile_withinTV [Fintype Player] {turns : Nat}
 
 include authentic agrees in
 omit [Fintype Player] in
-/-- First-turn clients keep the intended joint law of typed cells, public defaults and
+/-- First-turn clients keep the intended joint law of typed cells, disqualifications and
 settled payoffs. No equilibrium or payoff condition is needed. -/
 theorem intended_firstTurnClientProfile_distribution [Fintype Player] (turns : Nat) :
     (service.run service.rawMenu (service.clientProfile admission service.rawMenu
@@ -201,10 +201,10 @@ theorem intended_firstTurnClientProfile_distribution [Fintype Player] (turns : N
           fun payoffs =>
             ((serviceSourceReadout service.setup service.setup.informationDependencies
               service.duration service.leaks final.state).map
-                (fun config => (config.state, config.defaults)), payoffs)) =
+                (fun config => (config.state, config.disqualifications)), payoffs)) =
       (service.setup.intendedModel.runBehavioral intended fuel).map
         (fun final => ((service.setup.protocolReadout final.state).map
-            (fun config => (config.state, config.defaults)),
+            (fun config => (config.state, config.disqualifications)),
           fun who => (service.setup.protocolReadout final.state).elim 0
             (fun state => utility (service.setup.parameterOutcome parameter state) who))) := by
   have close := service.intended_rawClientProfile_withinTV admission parameter utility sample

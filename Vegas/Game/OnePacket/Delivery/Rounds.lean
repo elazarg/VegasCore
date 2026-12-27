@@ -86,18 +86,18 @@ theorem place_eq_some (current : h.state = some control) {d : DeliveryRecord set
 
 omit [Fintype Player] in
 /-- If nobody may omit an action, then a state stands nowhere once somebody has failed. -/
-theorem stand_eq_none_of_defaulted (O : ProgramOutline setup false)
+theorem stand_eq_none_of_disqualified (O : ProgramOutline setup false)
     (decoded : decodedPoint setup control.execution.application.config = some point) {who : Player}
-    (failed : who ∈ control.execution.application.config.defaulted) :
+    (failed : who ∈ control.execution.application.config.disqualified) :
     stand O (some control) = none := by
   unfold stand
   split
   · rw [Option.map_eq_none_iff, Option.bind_eq_none_iff]
     intro x found
     have played := (historyAt?_eq_some setup.offered_state_injective).mp found
-    exact (ProtocolState.not_excluded_of_intended who _ point (setup.intended_of_history
+    exact (ProtocolState.not_disqualified_of_intended who _ point (setup.intended_of_history
       O.wellFormed x.trace point (played.trans decoded))
-        ((mem_defaulted_of_decoded decoded).mpr failed)).elim
+        ((mem_disqualified_of_decoded decoded).mpr failed)).elim
   · rfl
 
 omit [Fintype Player] in
@@ -294,17 +294,17 @@ theorem environmentStep_expire {execution next : (application setup timeouts lea
 
 omit [Fintype Player] in
 /-- When an open event with an owner expires, the owner has failed. -/
-theorem expired_defaulted {execution next : (application setup timeouts leaks).Execution}
+theorem expired_disqualified {execution next : (application setup timeouts leaks).Execution}
     {event : setup.informationGraph.EventId} {who : Player}
     (opened : execution.application.publicView.EventReady event)
     (due : execution.application.publicView.Due timeouts event)
     (acts : setup.informationGraph.actor? event = some who)
     (reached : next ∈ (execution.environmentStep (application setup timeouts leaks)
       (.application (.expire event))).support) :
-    who ∈ next.application.config.defaulted := by
+    who ∈ next.application.config.disqualified := by
   obtain ⟨ready, rfl⟩ := environmentStep_expire opened due reached
-  change who ∈ (execution.application.completeFailure event ready).drain.config.defaulted
-  rw [State.drain_defaulted, State.completeFailure_defaulted _ _ _ who acts]
+  change who ∈ (execution.application.completeFailure event ready).drain.config.disqualified
+  rw [State.drain_disqualified, State.completeFailure_disqualified _ _ _ who acts]
   exact Finset.mem_insert_self _ _
 
 namespace Ends
@@ -555,9 +555,9 @@ theorem expired {event : setup.informationGraph.EventId}
         ⟨remaining + 1, none, execution⟩ rfl
     obtain ⟨after, _⟩ := residual.step event ready action _ member
     obtain ⟨_, ⟨residual⟩⟩ := after.exists_drain
-    refine stand_eq_none_of_defaulted O (decodedPoint_eq residual) (who := who) ?_
-    change who ∈ (execution.application.completeFailure event ready).drain.config.defaulted
-    rw [State.drain_defaulted, State.completeFailure_defaulted _ _ _ who owned]
+    refine stand_eq_none_of_disqualified O (decodedPoint_eq residual) (who := who) ?_
+    change who ∈ (execution.application.completeFailure event ready).drain.config.disqualified
+    rw [State.drain_disqualified, State.completeFailure_disqualified _ _ _ who owned]
     exact Finset.mem_insert_self _ _
 
 open Classical in

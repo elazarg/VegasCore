@@ -67,16 +67,16 @@ omit [IExpr.ResultTypes L] in
 private theorem commit_view_eq_of_view_eq
     {Γ : SourceCtx Player L} {who : Player} {name : VarId} {payload : L.Ty}
     (guard : SourceGuard L Γ who name payload) (left right : Config Player L Γ)
-    (leftActive : who ∉ left.defaulted) (rightActive : who ∉ right.defaulted)
+    (leftActive : who ∉ left.disqualified) (rightActive : who ∉ right.disqualified)
     (same : left.view who = right.view who)
     (choice : Option (PublicationResult (L.Val payload))) :
     (commitSuccessor name guard left choice).view who =
       (commitSuccessor name guard right choice).view who := by
   have observations := congrArg DecisionView.observation same
-  have defaults := congrArg DecisionView.defaults same
+  have disqualifications := congrArg DecisionView.disqualifications same
   have histories := congrArg DecisionView.history same
   change sourceObserve who left.state = sourceObserve who right.state at observations
-  change left.defaults = right.defaults at defaults
+  change left.disqualifications = right.disqualifications at disqualifications
   change left.history who = right.history who at histories
   have extended : sourceObserve who (Env.cons (x := name) (τ := .commitment who payload)
     (choice.getD .failure) left.state) =
@@ -92,11 +92,11 @@ private theorem commit_view_eq_of_view_eq
   change DecisionView.mk _ _ _ = DecisionView.mk _ _ _
   simp only [commitSuccessor, leftActive, rightActive, ite_false,
     Function.update_self]
-  rw [extended, defaults, histories]
+  rw [extended, disqualifications, histories]
 
 /-- Equal final graph observations determine the complete reconstructed own binding view.
 Historical pre-target witnesses suffice even after later own events or chance samples:
-visible source cells persist, and own choices and default slots are cropped at source rank. -/
+visible source cells persist, and own choices and empty slots are cropped at source rank. -/
 theorem source_commit_view_eq_of_playerObserve
     (relaxed : (serviceGraph setup deps).RevealRelaxedOrdered)
     {Γ : SourceCtx Player L} {who : Player} {name : VarId} {payload : L.Ty}
@@ -106,13 +106,14 @@ theorem source_commit_view_eq_of_playerObserve
     (owned : (serviceGraph setup deps).actor? event = some who)
     (notPublication : ¬ ((serviceGraph setup deps).outputLayout event).IsPublication)
     (leftSource rightSource : Config Player L Γ)
-    (leftActive : who ∉ leftSource.defaulted) (rightActive : who ∉ rightSource.defaulted)
+    (leftActive : who ∉ leftSource.disqualified) (rightActive : who ∉ rightSource.disqualified)
     (leftGhost rightGhost : setup.informationGraph.Config)
     (leftCheckpoint : SourceCheckpoint setup leftSource refs event.val leftGhost)
     (rightCheckpoint : SourceCheckpoint setup rightSource refs event.val rightGhost)
     {leftInputs rightInputs : setup.informationGraph.Inputs}
     (leftReach : leftGhost.Reachable leftInputs) (rightReach : rightGhost.Reachable rightInputs)
-    (leftClean : leftGhost.NoBindingDefaults) (rightClean : rightGhost.NoBindingDefaults)
+    (leftClean : leftGhost.NoBindingDisqualifications)
+      (rightClean : rightGhost.NoBindingDisqualifications)
     (leftBefore rightBefore : (serviceGraph setup deps).Config)
     (leftReady : leftBefore.cut.Ready event) (rightReady : rightBefore.cut.Ready event)
     (leftFinal rightFinal : (serviceGraph setup deps).Config)
@@ -135,7 +136,7 @@ theorem source_commit_view_eq_of_playerObserve
   intro readChoice
   have ghostObservation (ghost : setup.informationGraph.Config)
       (checkpoint : ghost.cut.IsPrefix event.val) {inputs : setup.informationGraph.Inputs}
-      (reachable : ghost.Reachable inputs) (clean : ghost.NoBindingDefaults) :
+      (reachable : ghost.Reachable inputs) (clean : ghost.NoBindingDisqualifications) :
       setup.informationGraph.prefixObservation who event
         (setup.informationGraph.playerObserve who ghost) =
       setup.informationGraph.playerObserve who ghost :=
@@ -189,35 +190,38 @@ theorem source_commit_view_eq_of_playerObserve
       _ = _ := by
         rw [congrArg EventPlayerObservation.ownActions rightMatched]
         exact congrFun rightCheckpoint.history who
-  have finalDefaults := congrArg
+  have finalDisqualifications := congrArg
     (fun observation => ((serviceGraph setup deps).prefixObservation who event
-      observation).defaults)
+      observation).disqualifications)
     sameObservation
-  have leftDefaults := RevealRelaxedOrdered.prefixDefaults_eq_of_ready_path relaxed who event
+  have leftDisqualifications := RevealRelaxedOrdered.prefixDisqualifications_eq_of_ready_path
+      relaxed who event
     leftBefore
     leftFinal leftReady owned notPublication leftPath
-  have rightDefaults := RevealRelaxedOrdered.prefixDefaults_eq_of_ready_path relaxed who event
+  have rightDisqualifications := RevealRelaxedOrdered.prefixDisqualifications_eq_of_ready_path
+      relaxed who event
     rightBefore
     rightFinal rightReady owned notPublication rightPath
-  have defaults : leftSource.defaults = rightSource.defaults := by
+  have disqualifications : leftSource.disqualifications = rightSource.disqualifications := by
     calc
       _ = ((serviceGraph setup deps).prefixObservation who event
-          ((serviceGraph setup deps).playerObserve who leftBefore)).defaults :=
-        leftCheckpoint.defaults.symm.trans
-          (congrArg EventPlayerObservation.defaults leftMatched).symm
+          ((serviceGraph setup deps).playerObserve who leftBefore)).disqualifications :=
+        leftCheckpoint.disqualifications.symm.trans
+          (congrArg EventPlayerObservation.disqualifications leftMatched).symm
       _ = ((serviceGraph setup deps).prefixObservation who event
-          ((serviceGraph setup deps).playerObserve who leftFinal)).defaults :=
-        leftDefaults
+          ((serviceGraph setup deps).playerObserve who leftFinal)).disqualifications :=
+        leftDisqualifications
       _ = ((serviceGraph setup deps).prefixObservation who event
-          ((serviceGraph setup deps).playerObserve who rightFinal)).defaults :=
-        finalDefaults
+          ((serviceGraph setup deps).playerObserve who rightFinal)).disqualifications :=
+        finalDisqualifications
       _ = ((serviceGraph setup deps).prefixObservation who event
-          ((serviceGraph setup deps).playerObserve who rightBefore)).defaults := rightDefaults.symm
-      _ = _ := (congrArg EventPlayerObservation.defaults rightMatched).trans
-        rightCheckpoint.defaults
+          ((serviceGraph setup deps).playerObserve who rightBefore)).disqualifications :=
+            rightDisqualifications.symm
+      _ = _ := (congrArg EventPlayerObservation.disqualifications rightMatched).trans
+        rightCheckpoint.disqualifications
   have previous : leftSource.view who = rightSource.view who := by
     change DecisionView.mk _ _ _ = DecisionView.mk _ _ _
-    rw [observations, defaults, histories]
+    rw [observations, disqualifications, histories]
   have chosen : readChoice leftFinal = readChoice rightFinal := by
     dsimp only [readChoice]
     rw [← decodeActionAt_ownCompletions setup.program who event owned

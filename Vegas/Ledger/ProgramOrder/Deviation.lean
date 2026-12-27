@@ -29,7 +29,7 @@ def SafeForeignPublications {g : Vegas.EventGraph Player L} (inputs : PMF g.Inpu
     (reference : g.BehavioralProfile) (focal : Player) : Prop :=
   ∀ (event : g.EventId) (owner : Player), owner ≠ focal → g.actor? event = some owner →
     ∀ initial ∈ inputs.support, ∀ config : g.Config, config.Reachable initial →
-      config.cut.Ready event → owner ∉ config.defaulted →
+      config.cut.Ready event → owner ∉ config.disqualified →
       ∀ action ∈ (actionDistribution reference config event).support,
         AcceptedAction config event action
 

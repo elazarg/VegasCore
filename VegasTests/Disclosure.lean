@@ -38,7 +38,7 @@ example : ¬ Disclosing openPays withholdOpen := by
   exact h.1 rfl
     ⟨sourceObserve () (Env.cons (Val := CellVal simpleExpr) (x := bid)
       (τ := .commitment () .bool) (.success false) (Env.empty (CellVal simpleExpr))), ⟨[]⟩, []⟩
-    (by simp [DecisionView.defaulted, DefaultHistory.defaulted])
+    (by simp [DecisionView.disqualified, Disqualifications.disqualified])
     (by simp [withholdOpen])
 
 example : Disclosing openPays (BehavioralPolicy.forceDisclose openPays withholdOpen) :=
@@ -53,7 +53,7 @@ def payoffDistribution {p : SourceProgram Unit simpleExpr [] ∅}
 example : payoffDistribution withholdOpen = PMF.pure [((), 0)] := by
   simp [payoffDistribution, SourceProgram.run, openPays, withholdOpen, SourceProgram.runFrom,
     SourceProgram.commitKernel, SourceProgram.revealKernel, SourceProgram.afterCommit,
-    Config.initial, Config.defaulted, DefaultHistory.defaulted, DefaultHistory.record,
+    Config.initial, Config.disqualified, Disqualifications.disqualified, Disqualifications.record,
     commitSuccessor, PMF.pure_map]
   rfl
 
@@ -63,8 +63,8 @@ example :
       [((), 1)] := by
   simp [payoffDistribution, SourceProgram.run, openPays, withholdOpen,
     BehavioralPolicy.forceDisclose, SourceProgram.runFrom, SourceProgram.commitKernel,
-    SourceProgram.revealKernel, SourceProgram.afterCommit, Config.initial, Config.defaulted,
-    DefaultHistory.defaulted, DefaultHistory.record, commitSuccessor, PMF.pure_map]
+    SourceProgram.revealKernel, SourceProgram.afterCommit, Config.initial, Config.disqualified,
+    Disqualifications.disqualified, Disqualifications.record, commitSuccessor, PMF.pure_map]
   rfl
 
 /-- Where refusing is what pays, the same forcing destroys the payoff, so the
@@ -72,7 +72,7 @@ premise cannot hold there. -/
 example : payoffDistribution withholdRefusal = PMF.pure [((), 1)] := by
   simp [payoffDistribution, SourceProgram.run, refusalPays, withholdRefusal, SourceProgram.runFrom,
     SourceProgram.commitKernel, SourceProgram.revealKernel, SourceProgram.afterCommit,
-    Config.initial, Config.defaulted, DefaultHistory.defaulted, DefaultHistory.record,
+    Config.initial, Config.disqualified, Disqualifications.disqualified, Disqualifications.record,
     commitSuccessor, PMF.pure_map]
   rfl
 
@@ -81,8 +81,8 @@ example :
       PMF.pure [((), 0)] := by
   simp [payoffDistribution, SourceProgram.run, refusalPays, withholdRefusal,
     BehavioralPolicy.forceDisclose, SourceProgram.runFrom, SourceProgram.commitKernel,
-    SourceProgram.revealKernel, SourceProgram.afterCommit, Config.initial, Config.defaulted,
-    DefaultHistory.defaulted, DefaultHistory.record, commitSuccessor, PMF.pure_map]
+    SourceProgram.revealKernel, SourceProgram.afterCommit, Config.initial, Config.disqualified,
+    Disqualifications.disqualified, Disqualifications.record, commitSuccessor, PMF.pure_map]
   rfl
 
 end

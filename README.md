@@ -19,13 +19,13 @@ source policy. The manuscript is maintained separately in `overleaf/`.
 
 | Result | Checked scope |
 | --- | --- |
-| `Vegas.intended_raw_sequentialEquilibrium_preserved` | Intended-game SE extends to the bounded raw-menu game of the forced-exit contract on the sequential graph with finite catalogues covering every binding, publication and initial-input value, under a finitely branching asynchronous builder, arbitrary finitely branching pending observation and funded count-audit coverage. Private initial data may be correlated in any way. The realized joint outcome/payoff law is preserved and no player is excluded or charged on the implementing path. |
-| `Vegas.intended_raw_sequentialEquilibrium_initialExit` | The same bounded-menu compiler allows each player’s default payoff to depend on the hidden initial draw. Subtract that outside option from ordinary payoffs before checking the lower bound and deposit. The ledger implements the intended joint configuration and settled-payoff law in the original units. |
+| `Vegas.intended_raw_sequentialEquilibrium_preserved` | Intended-game SE extends to the bounded raw-menu game of the forced-exit contract on the sequential graph with finite catalogues covering every binding, publication and initial-input value, under a finitely branching asynchronous builder, arbitrary finitely branching pending observation and funded count-audit coverage. Private initial data may be correlated in any way. The realized joint outcome/payoff law is preserved and no player is disqualified or charged on the implementing path. |
+| `Vegas.intended_raw_sequentialEquilibrium_initialExit` | The same bounded-menu compiler allows each player’s disqualification payoff to depend on the hidden initial draw. Subtract that outside option from ordinary payoffs before checking the lower bound and deposit. The ledger implements the intended joint configuration and settled-payoff law in the original units. |
 | `Vegas.offered_raw_sequentialEquilibrium_preserved` | The same for programs in which players may also omit an action, including equilibria in which they withhold on purpose. The payoff after an omission is fixed but otherwise arbitrary. The private inputs are independent given the public ones, and those of a player that has failed do not matter to the payoffs of the others. The joint outcome/payoff law is preserved and nobody is charged. |
-| `Vegas.SourceProgram.Setup.compileIntendedExtension_forfeit` | Source-prefix graph clients preserve intended ε-Nash equilibrium with independent bindings and reveals concurrent, for every disclosing intended extension and every public scheduler of any dependency choice retaining the required barriers. The complete source-configuration/payoff law is preserved, with no defaults or failed reveals; private inputs may be correlated. |
-| `Vegas.native_compileIntendedExtension_distribution` | Under timely asynchronous service, effective-opening source-prefix clients preserve the full source-configuration/payoff law of every intended extension with independent bindings and reveals concurrent. Supported runs terminate without defaults or failed reveals. No equilibrium, finite binding catalogue, finite initial support, disclosure or utility-bound premise is required. |
+| `Vegas.SourceProgram.Setup.compileIntendedExtension_forfeit` | Source-prefix graph clients preserve intended ε-Nash equilibrium with independent bindings and reveals concurrent, for every disclosing intended extension and every public scheduler of any dependency choice retaining the required barriers. The complete source-configuration/payoff law is preserved, with no disqualifications or failed reveals; private inputs may be correlated. |
+| `Vegas.native_compileIntendedExtension_distribution` | Under timely asynchronous service, effective-opening source-prefix clients preserve the full source-configuration/payoff law of every intended extension with independent bindings and reveals concurrent. Supported runs terminate without disqualifications or failed reveals. No equilibrium, finite binding catalogue, finite initial support, disclosure or utility-bound premise is required. |
 | `Vegas.native_compileIntendedExtension_isεNash_iff` | For the same clients and dependency choices, an intended profile is an ε-Nash equilibrium exactly when its clients are one against arbitrary raw native policies, for the same payoffs, whenever a player that failed a reveal receives at most its payoff in every completed play from the same initial state with no failed reveal. Payoffs are bounded. The converse needs no such condition on failures. |
-| `Vegas.native_compileIntendedExtension_implements` | For every `RevealRelaxedOrdered` dependency choice, including concurrent independent bindings and reveals, first-turn effective-opening source-prefix clients of every supplied intended extension preserve the same ε-Nash error against arbitrary raw native policies. The actual full runtime readout and forfeited payoff vector have the intended joint law; supported runs terminate without defaults or failed reveals. The theorem assumes well formedness, finite players, finite binding types and initial support, the utility-spread forfeit bound, and timely asynchronous service. It needs no source disclosure, independent-prior, audit or deposit premise. |
+| `Vegas.native_compileIntendedExtension_implements` | For every `RevealRelaxedOrdered` dependency choice, including concurrent independent bindings and reveals, first-turn effective-opening source-prefix clients of every supplied intended extension preserve the same ε-Nash error against arbitrary raw native policies. The actual full runtime readout and forfeited payoff vector have the intended joint law; supported runs terminate without disqualifications or failed reveals. The theorem assumes well formedness, finite players, finite binding types and initial support, the utility-spread forfeit bound, and timely asynchronous service. It needs no source disclosure, independent-prior, audit or deposit premise. |
 | `Vegas.intended_raw_programPayments_preserved` | Every supplied compilation and its exact physical clients retain executable receipts jointly with initial inputs, typed terminal state and public results. |
 | `Vegas.EventGraphRuntime.MessageBounds.onePacket_raw_sequentialEquilibrium` | Extension from the one-permitted-packet game to the bounded raw response menu of the same native application and scheduler, for normalization-invariant utilities, authentic count-evidence coverage and deposits covering the legal-history payoff spread. |
 
@@ -68,7 +68,7 @@ valuation prior.
 
 Programs are finite, straight-line typed descriptions of public samples,
 owner-private commitments, guarded reveals and terminal payments. The intended
-game is the analysis view in which commitments and reveals succeed. Public defaults are absorbing: a defaulted player stays inactive at later
+game is the analysis view in which commitments and reveals succeed. Disqualifications are absorbing: a disqualified player stays inactive at later
 instructions. The graph and ledger retain this absorbing rule.
 See [source semantics](docs/source-semantics.md).
 
@@ -84,13 +84,13 @@ Nash error, the joint law of the actual full runtime readout and forfeited payof
 and clean terminal play for every intended extension.
 See the [dependency design](docs/event-graph-dependencies.md).
 Source execution and the native runtime
-share absorbing public defaults; the runtime mechanically
-completes instructions of owners who have defaulted.
+share absorbing disqualifications; the runtime mechanically
+completes instructions of owners who are disqualified.
 There is no API compatibility requirement.
 
 The [direct physical compiler laws](Vegas/Game/Ledger/FirstTurnCompletion.lean)
 preserve every total observation of the joint typed terminal state and public
-default history under actual sequential clients, for every source profile.
+record of disqualifications under actual sequential clients, for every source profile.
 They compare those clients with canonical execution of the compiled graph,
 under the asynchronous service and timing premises. No finite wire catalogue,
 equilibrium or audit premise is required. The

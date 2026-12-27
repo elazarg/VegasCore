@@ -9,7 +9,7 @@ public import Vegas.EventGraph.PrefixRestriction
 public import Vegas.EventGraph.CommutationRecall
 public import Vegas.EventGraph.ObservationStep
 public import Vegas.EventGraph.DependencyRelaxation
-public import Vegas.EventGraph.DefaultFailure
+public import Vegas.EventGraph.DisqualificationFailure
 public import Vegas.EventGraph.PolicyCongruence
 public import Vegas.EventGraph.PrefixPolicy
 public import Vegas.EventGraph.SequentialDistribution
@@ -21,7 +21,7 @@ public import Vegas.EventGraph.StoredBindingProfile
 
 Submitting profiles preserve the complete joint honest observations when the
 focal binding choices change. From a clean rank prefix, their canonical runs
-also retain exact sampled action and output records without public defaults.
+also retain exact sampled action and output records without disqualifications.
 -/
 
 noncomputable section
@@ -67,15 +67,16 @@ theorem bindingObservers_complete_congr (focal : Player)
     (actions : ∀ owner, owner ≠ focal → graph.actor? event = some owner →
       leftAction = rightAction)
     (publicEffect :
-      (completion graph event (left.actualDecision event leftAction) leftValue).defaultEvent =
-        (completion graph event (right.actualDecision event rightAction) rightValue).defaultEvent) :
+      (completion graph event (left.actualDecision event leftAction) leftValue).newlyDisqualified =
+        (completion graph event (right.actualDecision event rightAction)
+          rightValue).newlyDisqualified) :
     bindingObservers focal (left.complete event leftReady leftAction leftValue) =
       bindingObservers focal (right.complete event rightReady rightAction rightValue) := by
   dsimp only [bindingObservers] at same ⊢
   have publics := congrArg Prod.fst same
   have orders := congrArg EventPublicObservation.completionOrder publics
   have stores := congrArg EventPublicObservation.store publics
-  have defaults := congrArg EventPublicObservation.defaults publics
+  have disqualifications := congrArg EventPublicObservation.disqualifications publics
   apply Prod.ext
   · apply EventPublicObservation.ext
     · simpa only [publicObserve, Config.complete_history, List.map_append, List.map_cons,
@@ -83,10 +84,10 @@ theorem bindingObservers_complete_congr (focal : Player)
     · exact (publicStore_complete_private left event leftReady leftAction leftValue hidden).trans
         (stores.trans
           (publicStore_complete_private right event rightReady rightAction rightValue hidden).symm)
-    · change (left.complete event leftReady leftAction leftValue).defaults =
-        (right.complete event rightReady rightAction rightValue).defaults
-      rw [Config.complete_defaults, Config.complete_defaults]
-      exact congrArg₂ DefaultHistory.record defaults publicEffect
+    · change (left.complete event leftReady leftAction leftValue).disqualifications =
+        (right.complete event rightReady rightAction rightValue).disqualifications
+      rw [Config.complete_disqualifications, Config.complete_disqualifications]
+      exact congrArg₂ Disqualifications.record disqualifications publicEffect
   · funext owner
     have observed := congrFun (congrArg Prod.snd same) owner
     exact playerObserve_complete_congr owner.1 left right observed event leftReady rightReady
@@ -107,7 +108,7 @@ private theorem option_get_eq {α : Type} {left right : Option α}
 private theorem binding_outputDistribution_congr (event : graph.EventId) (owner : Player)
     (payload : L.Ty)
     (binding : graph.outputLayout event = .binding owner payload)
-    (left right : graph.Config) (defaults : left.defaulted = right.defaulted)
+    (left right : graph.Config) (disqualifications : left.disqualified = right.disqualified)
     (leftReady : left.cut.Ready event) (rightReady : right.cut.Ready event)
     (action : graph.Action event) :
     outputDistribution left event leftReady action = outputDistribution right event rightReady
@@ -116,7 +117,7 @@ private theorem binding_outputDistribution_congr (event : graph.EventId) (owner 
   apply option_get_eq
   have effective : left.effectiveAction event action = right.effectiveAction event action := by
     unfold Config.effectiveAction
-    rw [defaults]
+    rw [disqualifications]
   rw [effective]
   apply (graph.nodes event).eval?_congr
   intro field read
@@ -142,19 +143,21 @@ theorem eventStep_bindingObservers_congr
   have hidden : ¬ (graph.outputLayout event).IsPublic := by
     rw [binding]
     exact fun impossible => impossible
-  have defaults : left.defaulted = right.defaulted :=
-    congrArg DefaultHistory.defaulted (congrArg EventPublicObservation.defaults
+  have disqualifications : left.disqualified = right.disqualified :=
+    congrArg Disqualifications.disqualified (congrArg EventPublicObservation.disqualifications
       (congrArg Prod.fst same))
   have effects (leftAction : graph.Action event)
       (leftSupported : leftAction ∈ (actionDistribution leftProfile left event).support)
       (rightAction : graph.Action event)
       (rightSupported : rightAction ∈ (actionDistribution rightProfile right event).support)
       (leftValue rightValue : (graph.outputLayout event).Value) :
-      (completion graph event (left.actualDecision event leftAction) leftValue).defaultEvent =
-        (completion graph event (right.actualDecision event rightAction) rightValue).defaultEvent :=
-    (completion_bind_default_none_of_submits leftProfile leftSubmits left event owner payload
+      (completion graph event (left.actualDecision event leftAction) leftValue).newlyDisqualified =
+        (completion graph event (right.actualDecision event rightAction)
+          rightValue).newlyDisqualified :=
+    (completion_bind_disqualified_none_of_submits leftProfile leftSubmits left event owner payload
       binding leftAction leftSupported leftValue).trans
-        (completion_bind_default_none_of_submits rightProfile rightSubmits right event owner payload
+        (completion_bind_disqualified_none_of_submits rightProfile rightSubmits right event owner
+          payload
           binding rightAction rightSupported rightValue).symm
   unfold eventStep
   rw [PMF.map_bind, PMF.map_bind]
@@ -181,14 +184,15 @@ theorem eventStep_bindingObservers_congr
   · have actionEq : actionDistribution leftProfile left event =
       actionDistribution rightProfile right event := by
       rw [actionDistribution_of_actor _ _ actor, actionDistribution_of_actor _ _ actor]
-      by_cases inactive : owner ∈ left.defaulted
-      · have rightInactive : owner ∈ right.defaulted := defaults ▸ inactive
+      by_cases inactive : owner ∈ left.disqualified
+      · have rightInactive : owner ∈ right.disqualified := disqualifications ▸ inactive
         rw [dite_eq_left inactive, dite_eq_left rightInactive]
-      · have rightActive : owner ∉ right.defaulted := defaults ▸ inactive
+      · have rightActive : owner ∉ right.disqualified := disqualifications ▸ inactive
         rw [dite_eq_right inactive, dite_eq_right rightActive, others owner foreign]
         have observed := congrFun (congrArg Prod.snd same) ⟨owner, foreign⟩
         have applyCongr (first second : graph.PlayerObservation owner) (equal : first = second)
-            (firstActive : owner ∉ first.defaulted) (secondActive : owner ∉ second.defaulted) :
+            (firstActive : owner ∉ first.disqualified) (secondActive : owner ∉ second.disqualified)
+              :
             rightProfile owner event actor first firstActive =
               rightProfile owner event actor second secondActive := by
           cases equal
@@ -200,7 +204,8 @@ theorem eventStep_bindingObservers_congr
     have leftSupported : action ∈ (actionDistribution leftProfile left event).support := by
       rwa [actionEq]
     rw [step_eq_outputDistribution_map, step_eq_outputDistribution_map, PMF.map_comp, PMF.map_comp,
-      binding_outputDistribution_congr event owner payload binding left right defaults leftReady
+      binding_outputDistribution_congr event owner payload binding left right disqualifications
+        leftReady
         rightReady]
     apply map_congr_on_support _
     intro value _
@@ -270,14 +275,14 @@ theorem runPlan_bindingObservers_congr
         exact bindings other (by omega) (by omega)
       · exact nextSame
 
-/-- Submitting an unusable placeholder at a binding fixes no public default. -/
+/-- Submitting an unusable placeholder at a binding fixes no disqualification. -/
 def submittedFailurePolicy (focal : Player) : graph.BehavioralPolicy focal :=
   graph.submitPolicy focal fun event actor _ _ =>
     PMF.pure ((graph.nodes event).failureAction focal actor)
 
 /-- A supported submitted binding action is retained by its exact semantic step. -/
 theorem step_submitted_binding_frame
-    (config : graph.Config) (clear : config.defaulted = ∅)
+    (config : graph.Config) (clear : config.disqualified = ∅)
     (event : graph.EventId) (ready : config.cut.Ready event)
     (owner : Player) (payload : L.Ty)
     (binding : graph.outputLayout event = .binding owner payload)
@@ -286,7 +291,7 @@ theorem step_submitted_binding_frame
     (next : graph.Config) (moved : next ∈ (config.step event ready action).support) :
     ∃ result : PublicationResult (L.Val payload),
       action = cast (congrArg EventField.Action binding.symm) (some result) ∧
-      next.defaulted = ∅ ∧ Relation.ReflTransGen Config.Step config next ∧
+      next.disqualified = ∅ ∧ Relation.ReflTransGen Config.Step config next ∧
         completionOf next event = some (EventGraph.completion graph event
           (some (cast (congrArg EventField.Action binding.symm) (some result)))
           (cast (congrArg EventField.Value binding.symm) result)) ∧
@@ -298,7 +303,7 @@ theorem step_submitted_binding_frame
     EventCode.cast_eq_bind _ binding
   have actor : graph.actor? event = some owner :=
     EventCode.actor_eq_of_binding (graph.nodes event) binding
-  have active : owner ∉ config.defaulted := by rw [clear]; simp
+  have active : owner ∉ config.disqualified := by rw [clear]; simp
   have typedSubmitted := EventField.submitted_cast binding action submitted
   change (cast (congrArg EventField.Action binding) action).isSome at typedSubmitted
   obtain ⟨result, chosen⟩ := Option.isSome_iff_exists.mp typedSubmitted
@@ -314,10 +319,11 @@ theorem step_submitted_binding_frame
   refine ⟨result, actionEq, ?_, path, ?_, Config.complete_output_same ..⟩
   · change (config.complete event ready
       (cast (congrArg EventField.Action binding.symm) (some result))
-      (cast (congrArg EventField.Value binding.symm) result)).defaults.defaulted = ∅
-    rw [Config.complete_defaults,
-      config.completion_bind_some_defaultEvent event owner payload binding codeEq result result,
-      DefaultHistory.defaulted_record_none]
+      (cast (congrArg EventField.Value binding.symm) result)).disqualifications.disqualified = ∅
+    rw [Config.complete_disqualifications,
+      config.completion_bind_some_newlyDisqualified event owner payload binding codeEq result
+        result,
+      Disqualifications.disqualified_record_none]
     exact clear
   · rw [completionOf_complete, Function.update_self,
       config.actualDecision_of_active event owner actor active]
@@ -326,7 +332,7 @@ private theorem runPlan_binding_frame_of_allowed
     (profile : graph.BehavioralProfile)
     (allowed : (event : graph.EventId) → graph.Action event → Prop) :
     ∀ count start (origin : graph.Config),
-      origin.cut.IsPrefix start → origin.defaulted = ∅ →
+      origin.cut.IsPrefix start → origin.disqualified = ∅ →
       start + count ≤ graph.order.eventCount →
       (∀ event : graph.EventId, start ≤ event.val → event.val < start + count →
         ∀ owner actor observation active action,
@@ -337,8 +343,8 @@ private theorem runPlan_binding_frame_of_allowed
       ∀ final ∈ (graph.runPlan (graph.policyPlan profile graph.canonicalScheduler)
         count origin).support,
       final.cut.IsPrefix (start + count) ∧
-        Relation.ReflTransGen Config.Step origin final ∧ final.defaulted = ∅ ∧
-        final.NoBindingDefaults ∧
+        Relation.ReflTransGen Config.Step origin final ∧ final.disqualified = ∅ ∧
+        final.NoBindingDisqualifications ∧
         ∀ event : graph.EventId, start ≤ event.val → event.val < start + count →
           ∃ owner payload, ∃ binding : graph.outputLayout event = .binding owner payload,
             ∃ result : PublicationResult (L.Val payload),
@@ -354,7 +360,7 @@ private theorem runPlan_binding_frame_of_allowed
       intro start origin ordered clear _bounded _allowed _bindings final supported
       cases (PMF.mem_support_pure_iff _ _).mp supported
       refine ⟨by simpa only [Nat.add_zero] using ordered, .refl, clear,
-        Config.NoBindingDefaults.of_clear clear, ?_⟩
+        Config.NoBindingDisqualifications.of_clear clear, ?_⟩
       intro event lower upper
       omega
   | succ count ih =>
@@ -374,7 +380,7 @@ private theorem runPlan_binding_frame_of_allowed
       obtain ⟨action, chosen, stepped⟩ := (PMF.mem_support_bind_iff _ _ _).mp moved
       have actor : graph.actor? event = some owner :=
         EventCode.actor_eq_of_binding (graph.nodes event) binding
-      have active : owner ∉ origin.defaulted := by rw [clear]; simp
+      have active : owner ∉ origin.disqualified := by rw [clear]; simp
       rw [actionDistribution_of_actor _ _ actor, dite_eq_right active] at chosen
       obtain ⟨submitted, admitted⟩ := permitted event (by rfl) (by dsimp only [event]; omega)
         owner actor (graph.playerObserve owner origin) active action chosen
@@ -405,7 +411,7 @@ private theorem runPlan_binding_frame_of_allowed
 /-- Submission is required only at the binding interval being executed. -/
 theorem runPlan_submitted_binding_frame
     (profile : graph.BehavioralProfile) (count start : Nat) (origin : graph.Config)
-    (ordered : origin.cut.IsPrefix start) (clear : origin.defaulted = ∅)
+    (ordered : origin.cut.IsPrefix start) (clear : origin.disqualified = ∅)
     (bounded : start + count ≤ graph.order.eventCount)
     (submits : ∀ event : graph.EventId, start ≤ event.val → event.val < start + count →
       ∀ owner actor observation active action,
@@ -416,7 +422,7 @@ theorem runPlan_submitted_binding_frame
     (final : graph.Config) (supported : final ∈ (graph.runPlan
       (graph.policyPlan profile graph.canonicalScheduler) count origin).support) :
     final.cut.IsPrefix (start + count) ∧ Relation.ReflTransGen Config.Step origin final ∧
-      final.defaulted = ∅ ∧ final.NoBindingDefaults ∧
+      final.disqualified = ∅ ∧ final.NoBindingDisqualifications ∧
       ∀ event : graph.EventId, start ≤ event.val → event.val < start + count →
         ∃ owner payload, ∃ binding : graph.outputLayout event = .binding owner payload,
           ∃ result : PublicationResult (L.Val payload),
@@ -439,7 +445,7 @@ theorem runPlan_submitted_binding_frame
 theorem submittedFailurePolicy_binding (owner : Player) (event : graph.EventId)
     (actor : graph.actor? event = some owner) (payload : L.Ty)
     (binding : graph.outputLayout event = .binding owner payload)
-    (observation : graph.PlayerObservation owner) (active : owner ∉ observation.defaulted) :
+    (observation : graph.PlayerObservation owner) (active : owner ∉ observation.disqualified) :
     submittedFailurePolicy owner event actor observation active =
       PMF.pure (cast (congrArg EventField.Action binding.symm)
         (some (.failure : PublicationResult (L.Val payload)))) := by
@@ -578,7 +584,9 @@ theorem bindingObservers_complete_submitted_focal
   · intro observer different owned
     exact (different (Option.some.inj (actor.symm.trans owned)).symm).elim
   · exact
-      (config.completion_bind_some_defaultEvent event focal payload binding code left left).trans
-      (config.completion_bind_some_defaultEvent event focal payload binding code right right).symm
+      (config.completion_bind_some_newlyDisqualified event focal payload binding code left
+        left).trans
+      (config.completion_bind_some_newlyDisqualified event focal payload binding code right
+        right).symm
 
 end Vegas.EventGraph

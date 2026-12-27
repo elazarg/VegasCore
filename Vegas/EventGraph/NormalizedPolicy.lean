@@ -33,11 +33,11 @@ variable (graph : Vegas.EventGraph Player L)
 def rankSort (events : List graph.EventId) : List graph.EventId :=
   (List.finRange graph.order.eventCount).filter fun event => event ∈ events
 
-/-- The default entry an observation records for one completed event: the
-chronological completion order paired with the chronological default log. -/
-def observedDefaultOf {who : Player} (observation : graph.PlayerObservation who)
+/-- The disqualification entry an observation records for one completed event: the
+chronological completion order paired with the chronological record of disqualifications. -/
+def observedDisqualification {who : Player} (observation : graph.PlayerObservation who)
     (event : graph.EventId) : Option Player :=
-  ((observation.completionOrder.zip observation.defaults.events.reverse).find?
+  ((observation.completionOrder.zip observation.disqualifications.events.reverse).find?
     fun entry => entry.1 = event).bind Prod.snd
 
 /-- Rearrange an observation's chronological lists into rank order. -/
@@ -47,8 +47,8 @@ def normalizeObservation (who : Player) (observation : graph.PlayerObservation w
   store := observation.store
   ownActions := (List.finRange graph.order.eventCount).filterMap fun event =>
     observation.ownActions.find? fun completion => completion.event = event
-  defaults := ⟨((graph.rankSort observation.completionOrder).map
-    (graph.observedDefaultOf observation)).reverse⟩
+  disqualifications := ⟨((graph.rankSort observation.completionOrder).map
+    (graph.observedDisqualification observation)).reverse⟩
 
 section Actual
 
@@ -77,10 +77,10 @@ theorem find?_filter_of_nodup (history : List graph.Completion)
 
 omit [DecidableEq Player] in
 theorem find?_zip_map (history : List graph.Completion) (event : graph.EventId) :
-    ((history.map EventCompletion.event).zip (history.map EventCompletion.defaultEvent)).find?
+    ((history.map EventCompletion.event).zip (history.map EventCompletion.newlyDisqualified)).find?
         (fun entry => entry.1 = event) =
       (history.find? fun completion => completion.event = event).map
-        fun completion => (completion.event, completion.defaultEvent) := by
+        fun completion => (completion.event, completion.newlyDisqualified) := by
   induction history with
   | nil => rfl
   | cons head tail ih =>
@@ -96,9 +96,9 @@ theorem normalizeObservation_playerObserve (who : Player) (config : graph.Config
         ownActions := (List.finRange graph.order.eventCount).filterMap fun event =>
           (completionOf config event).filter fun completion =>
             graph.actor? completion.event = some who ∧ completion.decision.isSome
-        defaults := ⟨(((List.finRange graph.order.eventCount).filter fun event =>
+        disqualifications := ⟨(((List.finRange graph.order.eventCount).filter fun event =>
           (completionOf config event).isSome).map fun event =>
-            (completionOf config event).bind EventCompletion.defaultEvent).reverse⟩ } := by
+            (completionOf config event).bind EventCompletion.newlyDisqualified).reverse⟩ } := by
   have member (event : graph.EventId) :
       decide (event ∈ config.history.map EventCompletion.event) =
         (completionOf config event).isSome := by
@@ -110,13 +110,13 @@ theorem normalizeObservation_playerObserve (who : Player) (config : graph.Config
         (completionOf config event).isSome := by
     unfold rankSort
     exact List.filter_congr fun event _ => member event
-  have defaultOf (event : graph.EventId) :
-      graph.observedDefaultOf (graph.playerObserve who config) event =
-        (completionOf config event).bind EventCompletion.defaultEvent := by
-    unfold observedDefaultOf
+  have disqualificationOf (event : graph.EventId) :
+      graph.observedDisqualification (graph.playerObserve who config) event =
+        (completionOf config event).bind EventCompletion.newlyDisqualified := by
+    unfold observedDisqualification
     change (((config.history.map EventCompletion.event).zip
-      (EventCompletion.defaults config.history).events.reverse).find? _).bind _ = _
-    simp only [EventCompletion.defaults, List.reverse_reverse]
+      (EventCompletion.disqualifications config.history).events.reverse).find? _).bind _ = _
+    simp only [EventCompletion.disqualifications, List.reverse_reverse]
     rw [find?_zip_map]
     unfold completionOf
     cases config.history.find? (fun completion => completion.event = event) <;> rfl
@@ -130,11 +130,12 @@ theorem normalizeObservation_playerObserve (who : Player) (config : graph.Config
     unfold ownCompletions
     rw [find?_filter_of_nodup config.history config.history_nodup]
     rfl
-  · change DefaultHistory.mk ((List.map (graph.observedDefaultOf (graph.playerObserve who config))
+  · change Disqualifications.mk ((List.map (graph.observedDisqualification
+      (graph.playerObserve who config))
       (graph.rankSort (config.history.map EventCompletion.event))).reverse) = _
     rw [sorted]
     congr 2
-    exact List.map_congr_left fun event _ => defaultOf event
+    exact List.map_congr_left fun event _ => disqualificationOf event
 
 /-- Two configurations with the same store and completion records give every
 player the same normalized observation. -/
@@ -227,7 +228,7 @@ theorem normalizeObservation_playerObserve_of_rankOrdered (who : Player) (config
     congr 1
     funext event
     cases completionOf config event <;> simp [Option.filter]
-  · change DefaultHistory.mk _ = DefaultHistory.mk _
+  · change Disqualifications.mk _ = Disqualifications.mk _
     rw [sortedRecords, List.map_map]
     congr 2
     refine List.map_congr_left fun completion member => ?_

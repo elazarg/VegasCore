@@ -195,7 +195,7 @@ theorem run_constant (bit guess helper : Bool) :
       PMF.pure (finalConfig bit guess helper) := by
   simp only [SourceProgram.run, program, constantProfile, sourceInitial, runFrom,
     commitKernel, revealKernel, afterCommit, afterReveal, PMF.pure_bind,
-    Config.initial_defaulted, Finset.notMem_empty, ↓reduceDIte]
+    Config.initial_disqualified, Finset.notMem_empty, ↓reduceDIte]
   rw [dite_eq_right (by change bob ∉ (∅ : Finset Player); decide), PMF.pure_bind]
   rw [dite_eq_right (by change alice ∉ (∅ : Finset Player); decide), PMF.pure_bind]
   rw [dite_eq_right (by change bob ∉ (∅ : Finset Player); decide), PMF.pure_bind]
@@ -289,14 +289,14 @@ theorem run_alice_payoff (profile : BehavioralProfile program)
     exact alice_initial_observation bit false
   have viewed : (⟨(Config.initial (sourceInitial bit)).view alice,
       by change alice ∉ (∅ : Finset Player); decide⟩ :
-        {view : DecisionView (L := simpleExpr) alice initialCtx // alice ∉ view.defaulted}) =
+        {view : DecisionView (L := simpleExpr) alice initialCtx // alice ∉ view.disqualified}) =
       ⟨(Config.initial (sourceInitial false)).view alice, by decide⟩ := Subtype.ext sameView
   have headEq := congrArg (fun view :
-      {view : DecisionView (L := simpleExpr) alice initialCtx // alice ∉ view.defaulted} =>
+      {view : DecisionView (L := simpleExpr) alice initialCtx // alice ∉ view.disqualified} =>
         (profile alice).1 rfl view.1 view.2) viewed
   simp only [SourceProgram.run, program, runFrom, commitKernel, revealKernel,
     afterCommit, afterReveal, opening, PMF.map_bind,
-    Config.initial_defaulted, Finset.notMem_empty, ↓reduceDIte]
+    Config.initial_disqualified, Finset.notMem_empty, ↓reduceDIte]
   rw [headEq]
   apply bind_congr_on_support _
   intro guess _

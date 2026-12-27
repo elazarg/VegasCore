@@ -6,10 +6,10 @@ public import Vegas.Ledger.Contract.Basic
 
 @[expose] public section
 
-/-! # Native automatic completion after public default
+/-! # Native automatic completion after disqualification
 
-Automatic service uses the default record retained by the graph configuration.
-Each completion is an actual graph step and preserves public default membership.
+Automatic service uses the record of disqualifications retained by the graph configuration.
+Each completion is an actual graph step and preserves disqualification membership.
 -/
 
 noncomputable section
@@ -25,12 +25,12 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 namespace State
 
-/-- Structural readiness of a defaulted owner is serviced automatically. -/
+/-- Structural readiness of a disqualified owner is serviced automatically. -/
 def AutomaticReady (state : State graph) (event : graph.EventId) : Prop :=
   state.config.cut.Ready event ∧
     match graph.actor? event with
     | none => False
-    | some owner => owner ∈ state.config.defaulted
+    | some owner => owner ∈ state.config.disqualified
 
 instance (state : State graph) : DecidablePred state.AutomaticReady := fun event => by
   unfold AutomaticReady
@@ -38,7 +38,7 @@ instance (state : State graph) : DecidablePred state.AutomaticReady := fun event
 
 theorem AutomaticReady.owned {state : State graph} {event : graph.EventId}
     (eligible : state.AutomaticReady event) :
-    ∃ owner, graph.actor? event = some owner ∧ owner ∈ state.config.defaulted := by
+    ∃ owner, graph.actor? event = some owner ∧ owner ∈ state.config.disqualified := by
   rcases eligible with ⟨_, eligible⟩
   cases acting : graph.actor? event with
   | none => rw [acting] at eligible; exact eligible.elim
@@ -48,7 +48,7 @@ theorem AutomaticReady.owned {state : State graph} {event : graph.EventId}
 theorem active_of_ready_owned (state : State graph)
     (quiescent : ∀ event, ¬ state.AutomaticReady event)
     {event : graph.EventId} {owner : Player} (ready : state.config.cut.Ready event)
-    (owned : graph.actor? event = some owner) : owner ∉ state.config.defaulted := by
+    (owned : graph.actor? event = some owner) : owner ∉ state.config.disqualified := by
   intro inactive
   exact quiescent event ⟨ready, by simpa only [owned] using inactive⟩
 
@@ -56,11 +56,12 @@ def completeAutomatic (state : State graph) (event : graph.EventId)
     (eligible : state.AutomaticReady event) : State graph :=
   state.completeFailure event eligible.1
 
-/-- A mechanical failure adds exactly the actor to the default set. -/
-theorem completeFailure_defaulted (state : State graph) (event : graph.EventId)
+/-- A mechanical failure adds exactly the actor to the set of disqualified players. -/
+theorem completeFailure_disqualified (state : State graph) (event : graph.EventId)
     (ready : state.config.cut.Ready event) (owner : Player)
     (acting : graph.actor? event = some owner) :
-    (state.completeFailure event ready).config.defaulted = insert owner state.config.defaulted := by
+    (state.completeFailure event ready).config.disqualified = insert owner state.config.disqualified
+      := by
   cases node : nodeView graph event with
   | bind actor payload outputEq codeEq =>
       have actorEq : graph.actor? event = some actor :=
@@ -69,11 +70,12 @@ theorem completeFailure_defaulted (state : State graph) (event : graph.EventId)
       have same := Option.some.inj (actorEq.symm.trans acting)
       subst actor
       simp only [State.completeFailure, node, State.complete]
-      change (state.config.complete event ready _ _).defaults.defaulted = _
-      rw [Config.complete_defaults, state.config.completion_bind_none_defaultEvent event owner
+      change (state.config.complete event ready _ _).disqualifications.disqualified = _
+      rw [Config.complete_disqualifications, state.config.completion_bind_none_newlyDisqualified
+        event owner
         payload outputEq codeEq]
-      by_cases inactive : owner ∈ state.config.defaults.defaulted <;>
-        simp_all [Config.defaulted]
+      by_cases inactive : owner ∈ state.config.disqualifications.disqualified <;>
+        simp_all [Config.disqualified]
   | resolve actor payload binding checks outputEq codeEq =>
       have actorEq : graph.actor? event = some actor :=
         (EventCode.actor_cast outputEq (graph.nodes event)).symm.trans
@@ -81,11 +83,12 @@ theorem completeFailure_defaulted (state : State graph) (event : graph.EventId)
       have same := Option.some.inj (actorEq.symm.trans acting)
       subst actor
       simp only [State.completeFailure, node, State.complete]
-      change (state.config.complete event ready _ _).defaults.defaulted = _
-      rw [Config.complete_defaults, state.config.completion_resolve_defaultEvent event owner
+      change (state.config.complete event ready _ _).disqualifications.disqualified = _
+      rw [Config.complete_disqualifications, state.config.completion_resolve_newlyDisqualified event
+        owner
         payload binding checks outputEq codeEq]
-      by_cases inactive : owner ∈ state.config.defaults.defaulted <;>
-        simp_all [Config.defaulted, PublicationResult.isFailure]
+      by_cases inactive : owner ∈ state.config.disqualifications.disqualified <;>
+        simp_all [Config.disqualified, PublicationResult.isFailure]
   | sample payload law outputEq codeEq =>
       have ownerless : graph.actor? event = none :=
         (EventCode.actor_cast outputEq (graph.nodes event)).symm.trans
@@ -93,22 +96,24 @@ theorem completeFailure_defaulted (state : State graph) (event : graph.EventId)
       rw [ownerless] at acting
       cases acting
 
-/-- Completing an already defaulted owner records chronology without a new default. -/
-theorem completeFailure_defaults_of_defaulted (state : State graph) (event : graph.EventId)
+/-- Completing an already disqualified owner records chronology without a new disqualification. -/
+theorem completeFailure_disqualifications_of_disqualified (state : State graph)
+    (event : graph.EventId)
     (ready : state.config.cut.Ready event) (owner : Player)
-    (acting : graph.actor? event = some owner) (inactive : owner ∈ state.config.defaulted) :
-    (state.completeFailure event ready).config.defaults = state.config.defaults.record none := by
+    (acting : graph.actor? event = some owner) (inactive : owner ∈ state.config.disqualified) :
+    (state.completeFailure event ready).config.disqualifications =
+      state.config.disqualifications.record none := by
   have owned : (graph.nodes event).actor = some owner := acting
   cases view : nodeView graph event with
   | bind actor payload outputEq codeEq =>
       simp only [completeFailure, view, complete]
-      rw [EventGraph.Config.complete_defaults,
-        state.config.actualDecision_of_defaulted event owner owned inactive]
+      rw [EventGraph.Config.complete_disqualifications,
+        state.config.actualDecision_of_disqualified event owner owned inactive]
       rfl
   | resolve actor payload binding checks outputEq codeEq =>
       simp only [completeFailure, view, complete]
-      rw [EventGraph.Config.complete_defaults,
-        state.config.actualDecision_of_defaulted event owner owned inactive]
+      rw [EventGraph.Config.complete_disqualifications,
+        state.config.actualDecision_of_disqualified event owner owned inactive]
       rfl
   | sample payload law outputEq codeEq =>
       have actorEq : graph.actor? event = none :=
@@ -118,23 +123,24 @@ theorem completeFailure_defaults_of_defaulted (state : State graph) (event : gra
       cases acting
 
 /-- Automatic completion retains the public history of one silent instruction. -/
-theorem completeAutomatic_defaults (state : State graph) (event : graph.EventId)
+theorem completeAutomatic_disqualifications (state : State graph) (event : graph.EventId)
     (eligible : state.AutomaticReady event) :
-    (state.completeAutomatic event eligible).config.defaults =
-      state.config.defaults.record none := by
+    (state.completeAutomatic event eligible).config.disqualifications =
+      state.config.disqualifications.record none := by
   obtain ⟨owner, acting, inactive⟩ := eligible.owned
-  exact state.completeFailure_defaults_of_defaulted event eligible.1 owner acting inactive
+  exact state.completeFailure_disqualifications_of_disqualified event eligible.1 owner acting
+    inactive
 
-/-- Automatic service cannot add or remove publicly defaulted owners. -/
-theorem completeAutomatic_defaulted (state : State graph) (event : graph.EventId)
+/-- Automatic service cannot add or remove disqualified owners. -/
+theorem completeAutomatic_disqualified (state : State graph) (event : graph.EventId)
     (eligible : state.AutomaticReady event) :
-    (state.completeAutomatic event eligible).config.defaulted = state.config.defaulted := by
-  change (state.completeAutomatic event eligible).config.defaults.defaulted =
-    state.config.defaults.defaulted
-  rw [state.completeAutomatic_defaults event eligible]
-  exact DefaultHistory.defaulted_record_none _
+    (state.completeAutomatic event eligible).config.disqualified = state.config.disqualified := by
+  change (state.completeAutomatic event eligible).config.disqualifications.disqualified =
+    state.config.disqualifications.disqualified
+  rw [state.completeAutomatic_disqualifications event eligible]
+  exact Disqualifications.disqualified_record_none _
 
-/-- Every automatic service is a supported graph completion of a defaulted owner. -/
+/-- Every automatic service is a supported graph completion of a disqualified owner. -/
 theorem completeAutomatic_step (state : State graph) (event : graph.EventId)
     (eligible : state.AutomaticReady event) :
     ∃ action : graph.Action event,
@@ -241,11 +247,11 @@ theorem drain_eq_of_clear (state : State graph)
     (clear : ∀ event, ¬ state.AutomaticReady event) : state.drain = state :=
   drainFuel_eq_of_clear _ _ clear
 
-theorem drainFuel_defaulted (fuel : Nat) (state : State graph) :
-    (drainFuel fuel state).config.defaulted = state.config.defaulted := by
-  exact drainFuel_induction (fun next => next.config.defaulted = state.config.defaulted)
+theorem drainFuel_disqualified (fuel : Nat) (state : State graph) :
+    (drainFuel fuel state).config.disqualified = state.config.disqualified := by
+  exact drainFuel_induction (fun next => next.config.disqualified = state.config.disqualified)
     (fun before event eligible previous =>
-      (before.completeAutomatic_defaulted event eligible).trans previous) fuel state rfl
+      (before.completeAutomatic_disqualified event eligible).trans previous) fuel state rfl
 
 theorem drainFuel_tables (fuel : Nat) (state : State graph) :
     (drainFuel fuel state).accepted = state.accepted ∧
@@ -260,17 +266,17 @@ theorem drainFuel_tables (fuel : Nat) (state : State graph) :
 theorem drain_trace (state : State graph) :
     Relation.ReflTransGen AutomaticStep state state.drain := drainFuel_trace _ _
 
-theorem drain_defaulted (state : State graph) :
-    state.drain.config.defaulted = state.config.defaulted :=
-  drainFuel_defaulted _ _
+theorem drain_disqualified (state : State graph) :
+    state.drain.config.disqualified = state.config.disqualified :=
+  drainFuel_disqualified _ _
 
 theorem drain_tables (state : State graph) :
     state.drain.accepted = state.accepted ∧
       state.drain.candidates = state.candidates ∧
       state.drain.clock = state.clock := drainFuel_tables _ _
 
-/-- Without a public default, automatic service changes nothing. -/
-theorem drain_eq_of_empty (state : State graph) (empty : state.config.defaulted = ∅) :
+/-- Without a disqualification, automatic service changes nothing. -/
+theorem drain_eq_of_empty (state : State graph) (empty : state.config.disqualified = ∅) :
     state.drain = state := by
   apply state.drain_eq_of_clear
   intro event eligible
@@ -290,7 +296,7 @@ section
 
 /-! ## Outputs of automatic completion
 
-Automatic completion completes a defaulted owner's ready event with its forced
+Automatic completion completes a disqualified owner's ready event with its forced
 failure. So every event a drain completes stores the failure of its kind: a
 failed binding or a failed publication.
 -/

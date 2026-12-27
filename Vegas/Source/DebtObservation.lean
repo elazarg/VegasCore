@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Source.FailedBindingDeviation
-public import Vegas.Source.Exclusion
+public import Vegas.Source.FailureChoice
 public import Vegas.Source.AuthenticOpening
 
 @[expose] public section
@@ -68,8 +68,9 @@ theorem Indebted.of_sourceObserve_eq {who : Player} {unresolved : Finset VarId}
     (revelations : @left.revelations = @right.revelations)
     (same : sourceObserve who left.state = sourceObserve who right.state)
     (indebted : left.Indebted who unresolved) : right.Indebted who unresolved := by
-  obtain ⟨leftState, leftRegistry, leftRevelations, leftHistory, leftDefaults⟩ := left
-  obtain ⟨rightState, rightRegistry, rightRevelations, rightHistory, rightDefaults⟩ := right
+  obtain ⟨leftState, leftRegistry, leftRevelations, leftHistory, leftDisqualifications⟩ := left
+  obtain ⟨rightState, rightRegistry, rightRevelations, rightHistory, rightDisqualifications⟩ :=
+      right
   dsimp only at registry revelations same
   subst registry revelations
   obtain ⟨unique, accounted, publishes, obligation, member, owner, unrevealed, value, bound,

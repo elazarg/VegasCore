@@ -71,8 +71,9 @@ theorem bindingTraffic_sample_result
     (cast (congrArg EventField.Value outputEq.symm) value) (fun _ => rfl) (fun _ => rfl) (by
       cases codeEq : cast (congrArg (EventCode graph.layout) outputEq) (graph.nodes event) with
       | sample payload law =>
-          rw [left.application.config.completion_defaultEvent_of_code event outputEq
-            (.sample payload law) codeEq, right.application.config.completion_defaultEvent_of_code
+          rw [left.application.config.completion_newlyDisqualified_of_code event outputEq
+            (.sample payload law) codeEq,
+              right.application.config.completion_newlyDisqualified_of_code
               event outputEq (.sample payload law) codeEq]
           rfl)
   have complete := State.drain_playerView_congr _ _ focal completed

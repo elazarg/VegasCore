@@ -134,7 +134,7 @@ theorem signed : SignedCommitments timeouts leaks control.execution :=
 theorem active {event : setup.informationGraph.EventId}
     (ready : control.execution.application.config.cut.Ready event) {who : Player}
     (owned : setup.informationGraph.actor? event = some who) :
-    who ∉ control.execution.application.config.defaulted :=
+    who ∉ control.execution.application.config.disqualified :=
   State.active_of_ready_owned _ ends.facts.quiescent ready owned
 
 /-- At most one packet is submitted for an event. -/
@@ -167,9 +167,10 @@ include stands
 
 include O in
 /-- If players may not omit actions, then nobody fails. -/
-theorem clear (never : omits = false) : control.execution.application.config.defaulted = ∅ :=
+theorem clear (never : omits = false) : control.execution.application.config.disqualified = ∅ :=
   Finset.eq_empty_of_forall_notMem fun who gone => by
-    rw [← mem_defaulted_of_decoded stands.decoded, O.defaulted_eq_empty never stands.state] at gone
+    rw [← mem_disqualified_of_decoded stands.decoded,
+      O.disqualified_eq_empty never stands.state] at gone
     exact Finset.notMem_empty who gone
 
 /-- The owner of the open event is the player who acts in the program. -/
@@ -206,7 +207,8 @@ theorem openBinding {event : setup.informationGraph.EventId}
       funext (decodedPoint_store stands.decoded)
     rw [same] at available ⊢
     exact pointStore_binding_success (stands.sound owner fun gone => stands.active ready
-      (nodeView_resolve_actor outputEq codeEq) ((mem_defaulted_of_decoded stands.decoded).mp gone))
+      (nodeView_resolve_actor outputEq codeEq)
+        ((mem_disqualified_of_decoded stands.decoded).mp gone))
       binding available
   obtain ⟨handle, accepted, handleOwner, openable⟩ :=
     stands.facts.binding.success_provenance binding value stored
@@ -222,7 +224,7 @@ theorem handle_isSome {message : Message Player (WitnessedPacket setup.informati
     ∃ native, handle timeouts control.execution.application ⟨message.id, message.payload.call⟩ =
       some native := by
   obtain ⟨valid, correct, _⟩ := (countPermits_eq_true_iff _ _).mp (stands.clean.2 message input)
-  have active : message.sender ∉ control.execution.application.config.defaulted :=
+  have active : message.sender ∉ control.execution.application.config.disqualified :=
     stands.active ready (correct.actor named)
   unfold CountCallCorrect at correct
   cases call : message.payload.call with

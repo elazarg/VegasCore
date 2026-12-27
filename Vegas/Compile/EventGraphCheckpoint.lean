@@ -50,7 +50,7 @@ structure SourceCheckpoint (setup : Setup (Player := Player) (L := L))
   agrees : refs.Agrees source.state native.store
   history : decodeHistory setup.program
     (native.history) = source.history
-  defaults : native.defaults = source.defaults
+  disqualifications : native.disqualifications = source.disqualifications
   ordered : native.cut.IsPrefix rank
 
 theorem SourceCheckpoint.initial (setup : Setup (Player := Player) (L := L))
@@ -119,7 +119,7 @@ theorem SourceCheckpoint.sample
     rw [complete_source_history]
     simp [EventGraph.Config.actualDecision, EventGraph.EventCode.actualDecision,
       actor, checkpoint.history, sampleSuccessor]
-  · rw [native.complete_defaults_of_code event ready outputEq
+  · rw [native.complete_disqualifications_of_code event ready outputEq
         (cast (congrArg (EventGraph.EventCode (setup.dataflowGraph.withDependencies deps).layout)
           outputEq)
           ((setup.dataflowGraph.withDependencies deps).nodes event)) rfl]
@@ -129,7 +129,7 @@ theorem SourceCheckpoint.sample
         ((setup.dataflowGraph.withDependencies deps).nodes event) with
     | sample payload law =>
         simp [EventGraph.EventCode.actualDecision, EventGraph.EventCode.actor,
-          checkpoint.defaults, sampleSuccessor]
+          checkpoint.disqualifications, sampleSuccessor]
 
 theorem SourceCheckpoint.commit
     {setup : Setup (Player := Player) (L := L)} {deps : setup.dataflowGraph.Dependencies}
@@ -162,15 +162,15 @@ theorem SourceCheckpoint.commit
     rw [eventOwner?_eq_actor] at law
     simpa [decoded, sourceActionOwner, EventGraph.actor?] using law
   change (setup.dataflowGraph.nodes event).actor = some owner at actor
-  have status : native.defaulted = source.defaulted :=
-    congrArg DefaultHistory.defaulted checkpoint.defaults
+  have status : native.disqualified = source.disqualified :=
+    congrArg Disqualifications.disqualified checkpoint.disqualifications
   refine ⟨complete_commit_agrees name guard source refs native checkpoint.agrees event ready
     outputEq before choice, ?_, ?_, checkpoint.ordered.complete_at event ready eventRank⟩
   · rw [complete_source_history]
-    by_cases inactive : owner ∈ source.defaulted <;>
+    by_cases inactive : owner ∈ source.disqualified <;>
       simp [EventGraph.Config.actualDecision, EventGraph.EventCode.actualDecision,
         actor, status, inactive, decoded, checkpoint.history, commitSuccessor, sourceActionOwner]
-  · rw [native.complete_defaults_of_code event ready outputEq
+  · rw [native.complete_disqualifications_of_code event ready outputEq
         (cast (congrArg (EventGraph.EventCode (setup.dataflowGraph.withDependencies deps).layout)
           outputEq)
           ((setup.dataflowGraph.withDependencies deps).nodes event)) rfl]
@@ -179,10 +179,10 @@ theorem SourceCheckpoint.commit
           outputEq)
         ((setup.dataflowGraph.withDependencies deps).nodes event) with
     | bind owner payload =>
-        by_cases inactive : owner ∈ source.defaulted <;>
+        by_cases inactive : owner ∈ source.disqualified <;>
           simp [EventGraph.EventCode.actualDecision, EventGraph.EventCode.actor,
-            EventGraph.EventCode.defaultEvent, EventGraph.EventCode.causesDefault,
-            status, inactive, checkpoint.defaults, commitSuccessor]
+            EventGraph.EventCode.newlyDisqualified, EventGraph.EventCode.disqualifies,
+            status, inactive, checkpoint.disqualifications, commitSuccessor]
 
 theorem SourceCheckpoint.reveal
     {setup : Setup (Player := Player) (L := L)} {deps : setup.dataflowGraph.Dependencies}
@@ -215,16 +215,16 @@ theorem SourceCheckpoint.reveal
     rw [eventOwner?_eq_actor] at law
     simpa [decoded, sourceActionOwner, EventGraph.actor?] using law
   change (setup.dataflowGraph.nodes event).actor = some owner at actor
-  have status : native.defaulted = source.defaulted :=
-    congrArg DefaultHistory.defaulted checkpoint.defaults
+  have status : native.disqualified = source.disqualified :=
+    congrArg Disqualifications.disqualified checkpoint.disqualifications
   refine ⟨complete_guarded_reveal_agrees published binding source refs native checkpoint.agrees
     event ready outputEq before disclose, ?_, ?_,
     checkpoint.ordered.complete_at event ready eventRank⟩
   · rw [complete_source_history]
-    by_cases inactive : owner ∈ source.defaulted <;>
+    by_cases inactive : owner ∈ source.disqualified <;>
       simp [EventGraph.Config.actualDecision, EventGraph.EventCode.actualDecision,
         actor, status, inactive, decoded, checkpoint.history, revealSuccessor, sourceActionOwner]
-  · rw [native.complete_defaults_of_code event ready outputEq
+  · rw [native.complete_disqualifications_of_code event ready outputEq
         (cast (congrArg (EventGraph.EventCode (setup.dataflowGraph.withDependencies deps).layout)
           outputEq)
           ((setup.dataflowGraph.withDependencies deps).nodes event)) rfl]
@@ -241,9 +241,9 @@ theorem SourceCheckpoint.reveal
         rw [code] at codeActor
         have ownerEq : actual = owner := Option.some.inj codeActor
         subst actual
-        by_cases inactive : owner ∈ source.defaulted <;>
+        by_cases inactive : owner ∈ source.disqualified <;>
           simp [EventGraph.EventCode.actualDecision, EventGraph.EventCode.actor,
-            EventGraph.EventCode.defaultEvent, EventGraph.EventCode.causesDefault,
-            status, inactive, checkpoint.defaults, revealSuccessor, disclosureResult]
+            EventGraph.EventCode.newlyDisqualified, EventGraph.EventCode.disqualifies,
+            status, inactive, checkpoint.disqualifications, revealSuccessor, disclosureResult]
 
 end Vegas

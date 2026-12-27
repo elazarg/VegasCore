@@ -23,7 +23,7 @@ private theorem rareOpera_default (t : ℝ) (a b : PublicationResult Bool) (i : 
   | true => change b = .failure at failed; subst b; cases a <;> rfl
 
 private def rareOperaOpening (t : Set.Ioo (0 : ℝ) 1) : SenderOpeningPayoff
-    (exclusionBase setup rt (fun _ => ()) (publicationUtility (rareOperaCash t))
+    (disqualificationBase setup rt (fun _ => ()) (publicationUtility (rareOperaCash t))
       (fun _ => 0) leaks) where
   floor := 20 * t.val
   positive := mul_pos (by norm_num) t.property.1
@@ -35,7 +35,7 @@ private def rareOperaOpening (t : Set.Ioo (0 : ℝ) 1) : SenderOpeningPayoff
     rcases a with _ | a
     · exact (good rfl).elim
     · rcases b with _ | (_ | _) <;> dsimp [rareOperaCash, even] <;> linarith [t.property.2]
-  defaulted c := exclusionBase_of_defaulted setup rt (fun _ => ())
+  disqualified c := disqualificationBase_of_disqualified setup rt (fun _ => ())
     (publicationUtility (rareOperaCash t)) (fun _ => 0) leaks c even
 
 /-- Quarter coverage and a rare source choice force at least the squared
@@ -46,13 +46,13 @@ theorem rareOpera_deposit_le (t : Set.Ioo (0 : ℝ) 1) (deposit : Player → ℝ
     80 * (1 - t.val)^2 ≤ deposit even := by
   obtain ⟨a, eq, read⟩ := realizes
   have receiver (s : app.ProtocolState) :
-      exclusionBase setup rt (fun _ => ()) (publicationUtility (rareOperaCash t))
+      disqualificationBase setup rt (fun _ => ()) (publicationUtility (rareOperaCash t))
         (fun _ => 0) leaks s odd =
-      exclusionBase setup rt (fun _ => ()) utility (fun _ => 0) leaks s odd := by
+      disqualificationBase setup rt (fun _ => ()) utility (fun _ => 0) leaks s odd := by
     cases s with
     | none => rfl
     | some c =>
-      unfold exclusionBase exclusionReadoutUtility
+      unfold disqualificationBase disqualificationReadoutUtility
       cases sourceReadout setup rt leaks (some c) <;> rfl
   have gap := certified_match_gain_le_charge (rareOperaCash t) (rareOpera_default t)
     (rareOperaOpening t) receiver (rareOperaAssessment t) deposit funded a eq read

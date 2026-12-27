@@ -74,7 +74,7 @@ theorem recorded_wait (execution : app.Execution) :
   rfl
 
 theorem recorded_clock (execution : app.Execution)
-    (clear : execution.application.config.defaulted = ∅) :
+    (clear : execution.application.config.disqualified = ∅) :
     execution.environmentStep app (.application .advanceClock) =
       PMF.pure (recorded execution (.application .advanceClock)
         { execution.application with clock := execution.application.clock + 1 }) := by

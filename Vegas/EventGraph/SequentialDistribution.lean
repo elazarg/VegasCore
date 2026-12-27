@@ -83,17 +83,18 @@ omit [DecidableEq Player] in
   rfl
 
 omit [DecidableEq Player] in
-/-- Forgetting sequential prerequisites preserves the entire public default history. -/
-@[simp] theorem fromSequentialConfig_defaults (graph : Vegas.EventGraph Player L)
+/-- Forgetting sequential prerequisites preserves the entire record of disqualifications. -/
+@[simp] theorem fromSequentialConfig_disqualifications (graph : Vegas.EventGraph Player L)
     (config : graph.sequentialize.Config) :
-    (graph.fromSequentialConfig config).defaults = config.defaults := rfl
+    (graph.fromSequentialConfig config).disqualifications = config.disqualifications := rfl
 
-/-- Forgetting sequential prerequisites preserves the derived default set. -/
-@[simp] theorem fromSequentialConfig_defaulted (graph : Vegas.EventGraph Player L)
+/-- Forgetting sequential prerequisites preserves the derived set of disqualified players. -/
+@[simp] theorem fromSequentialConfig_disqualified (graph : Vegas.EventGraph Player L)
     (config : graph.sequentialize.Config) :
-    (graph.fromSequentialConfig config).defaulted = config.defaulted := by
-  change (graph.fromSequentialConfig config).defaults.defaulted = config.defaults.defaulted
-  rw [fromSequentialConfig_defaults]
+    (graph.fromSequentialConfig config).disqualified = config.disqualified := by
+  change (graph.fromSequentialConfig config).disqualifications.disqualified =
+    config.disqualifications.disqualified
+  rw [fromSequentialConfig_disqualifications]
 
 private theorem fromSequential_playerObserve (graph : Vegas.EventGraph Player L)
     (config : graph.sequentialize.Config) (who : Player) :
@@ -117,7 +118,7 @@ private theorem fromSequentialConfig_complete (graph : Vegas.EventGraph Player L
   have actual : (graph.fromSequentialConfig config).actualDecision event action =
       config.actualDecision event action := by
     unfold Config.actualDecision
-    rw [fromSequentialConfig_defaulted]
+    rw [fromSequentialConfig_disqualified]
     rfl
   apply Config.ext_fields
   · rfl
@@ -149,7 +150,7 @@ private theorem fromSequentialConfig_step (graph : Vegas.EventGraph Player L)
   have originalEffective : (graph.fromSequentialConfig config).effectiveAction event action =
       effective := by
     unfold Config.effectiveAction
-    rw [fromSequentialConfig_defaulted]
+    rw [fromSequentialConfig_disqualified]
     rfl
   have originalEvaluates :
       (graph.nodes event).eval?
@@ -230,18 +231,18 @@ theorem runPlan_canonical_fromSequential
             exact continuation _
         | some who =>
             have sequentialActor : graph.sequentialize.actor? event = some who := actor
-            by_cases inactive : who ∈ config.defaulted
-            · have originalInactive : who ∈ (graph.fromSequentialConfig config).defaulted := by
-                rwa [fromSequentialConfig_defaulted]
+            by_cases inactive : who ∈ config.disqualified
+            · have originalInactive : who ∈ (graph.fromSequentialConfig config).disqualified := by
+                rwa [fromSequentialConfig_disqualified]
               let action := (graph.nodes event).failureAction who actor
-              rw [graph.sequentialize.runPlan_canonical_defaulted profile fuel config event ready
-                least who sequentialActor inactive action, graph.runPlan_canonical_defaulted
+              rw [graph.sequentialize.runPlan_canonical_disqualified profile fuel config event ready
+                least who sequentialActor inactive action, graph.runPlan_canonical_disqualified
                   profile fuel
                   (graph.fromSequentialConfig config)
                   event originalReady originalLeast who actor originalInactive action]
               exact continuation action
-            · have originalActive : who ∉ (graph.fromSequentialConfig config).defaulted := by
-                rwa [fromSequentialConfig_defaulted]
+            · have originalActive : who ∉ (graph.fromSequentialConfig config).disqualified := by
+                rwa [fromSequentialConfig_disqualified]
               rw [graph.sequentialize.runPlan_canonical_actor profile fuel config event ready least
                 who sequentialActor inactive, graph.runPlan_canonical_actor
                   profile fuel

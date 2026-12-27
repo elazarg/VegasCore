@@ -14,7 +14,7 @@ public import Vegas.Game.Replay.Cells
 
 Take a history of the one-packet game whose decoded point is on the intended play of a player.
 Then nothing of the player has failed (`Vegas.ownerSettled_of_trace`): its commitments hold values,
-and a failed reveal would have excluded it.
+and a failed reveal would have disqualified it.
 
 If, moreover, an event is ready for which the player has sent nothing, then every slot that
 the packets of the player name holds the value stored for its event
@@ -118,7 +118,7 @@ omit [Fintype Player] in
 /-- Every completed reveal of a player that has not failed retains an actual disclosure. -/
 theorem disclosed_of_active {inputs : setup.informationGraph.Inputs}
     {config : setup.informationGraph.Config} (reachable : config.Reachable inputs) {who : Player}
-    (active : who ∉ config.defaulted) : ∀ completion ∈ config.history,
+    (active : who ∉ config.disqualified) : ∀ completion ∈ config.history,
       setup.informationGraph.actor? completion.event = some who → ∀ payload
       (outputEq : setup.informationGraph.outputLayout completion.event = .publication payload),
         completion.decision.map (cast (congrArg EventGraph.EventField.Action outputEq)) =
@@ -140,7 +140,7 @@ theorem disclosed_of_active {inputs : setup.informationGraph.Inputs}
         rintro _ rfl current failed
         exact ⟨trivial, congrArg PublicationResult.isFailure failed⟩
       obtain ⟨publication, failed⟩ := general _ outputEq value typed
-      exact (active (reachable.defaulted_of_failed_publication record.event who owned publication
+      exact (active (reachable.disqualified_of_failed_publication record.event who owned publication
         ⟨value, stored, failed⟩)).elim
   | success published =>
       rw [typed] at read
@@ -168,8 +168,8 @@ theorem ownerSettled_of_trace {control : (application setup timeouts leaks).Cont
     bindAction := fun completion member owner payload outputEq codeEq =>
       reachable.binding_output completion member owner payload outputEq codeEq
     disclosed := disclosed_of_active reachable fun gone =>
-      ProtocolState.not_excluded_of_intendedFor who setup.program point kept
-        ((mem_defaulted_of_decoded decoded).mpr gone) }
+      ProtocolState.not_disqualified_of_intendedFor who setup.program point kept
+        ((mem_disqualified_of_decoded decoded).mpr gone) }
 
 /-- **One own packet per event.** Two packets a player recalls emitting that
 name one event are the same packet. -/

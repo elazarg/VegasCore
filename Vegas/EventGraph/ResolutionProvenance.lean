@@ -81,7 +81,7 @@ private theorem option_value_cast_roundtrip
 variable [DecidableEq Player]
 
 /-- Completing a resolution stores exactly the result of its effective disclosure,
-with defaulted owners withheld automatically. The statement transports the endpoint
+with disqualified owners withheld automatically. The statement transports the endpoint
 value back across the public-output identification so callers need not expose
 the evaluator's dependent casts. -/
 theorem Config.resolution_step_output
@@ -95,12 +95,12 @@ theorem Config.resolution_step_output
     (action : graph.Action event)
     (member : next ∈ (config.step event ready action).support) :
     EventCode.resolveOutput? binding checks
-        (if owner ∈ config.defaulted then false else
+        (if owner ∈ config.disqualified then false else
           cast (congrArg EventField.Action outputEq) action) config.store =
       cast (congrArg Option (congrArg EventField.Value outputEq))
         (next.outputs event) := by
   let requested := cast (congrArg EventField.Action outputEq) action
-  let disclose := if owner ∈ config.defaulted then false else requested
+  let disclose := if owner ∈ config.disqualified then false else requested
   have readsEq : (graph.nodes event).readFields =
       insert binding.field (GuardCheck.listReadFields checks) := by
     calc
@@ -302,7 +302,7 @@ theorem Config.binding_step_output
         cast (congrArg EventField.Action outputEq) chosen).getD .failure)) := by
   let choice := cast (congrArg EventField.Action outputEq) action
   have law := config.step_eq_map_of_code event ready outputEq (.bind owner payload) codeEq
-    choice (PMF.pure ((if owner ∈ config.defaulted then none else choice).getD .failure)) rfl
+    choice (PMF.pure ((if owner ∈ config.disqualified then none else choice).getD .failure)) rfl
   have actionRoundtrip : cast (congrArg EventField.Action outputEq.symm) choice = action := by
     simp [choice]
   rw [actionRoundtrip, PMF.pure_map] at law
@@ -312,7 +312,7 @@ theorem Config.binding_step_output
   have owned : (graph.nodes event).actor = some owner :=
     (EventCode.actor_cast outputEq (graph.nodes event)).symm.trans
       (congrArg EventCode.actor codeEq)
-  by_cases inactive : owner ∈ config.defaulted <;>
+  by_cases inactive : owner ∈ config.disqualified <;>
     simp [Config.actualDecision, EventCode.actualDecision, owned, inactive, choice]
 
 /-- Every recorded binding in a reachable graph retains its actual binding value. -/
@@ -381,9 +381,9 @@ theorem Config.Reachable.publication_decision_of_success
           (⟨.inr completed, outputEq⟩ : FieldRef graph.layout (.publication payload)).get?
             after.store at resolved
         rw [published] at resolved
-        have disclosed : (if owner ∈ before.defaulted then false else
+        have disclosed : (if owner ∈ before.disqualified then false else
             cast (congrArg EventField.Action outputEq) action) = true := by
-          cases chosen : (if owner ∈ before.defaulted then false else
+          cases chosen : (if owner ∈ before.disqualified then false else
               cast (congrArg EventField.Action outputEq) action) with
           | true => rfl
           | false =>
@@ -395,7 +395,7 @@ theorem Config.Reachable.publication_decision_of_success
                   cases checkEq : GuardCheck.allAccepted? checks before.store .failure with
                   | none => simp [boundEq, checkEq] at resolved
                   | some accepted => cases accepted <;> simp [boundEq, checkEq] at resolved
-        have active : owner ∉ before.defaulted := by
+        have active : owner ∉ before.disqualified := by
           intro inactive
           simp only [inactive, ite_true, Bool.false_eq_true] at disclosed
         have actor : (graph.nodes completed).actor = some owner := by

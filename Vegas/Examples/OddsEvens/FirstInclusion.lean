@@ -141,9 +141,9 @@ private theorem starting_clear (state : EventGraphRuntime.State compiled)
     (config : state.config = startingApplication.config) (event : compiled.EventId) :
     ¬ state.AutomaticReady event := by
   intro automatic
-  obtain ⟨_, _, defaulted⟩ := automatic.owned
-  rw [config] at defaulted
-  exact Finset.notMem_empty _ defaulted
+  obtain ⟨_, _, disqualified⟩ := automatic.owned
+  rw [config] at disqualified
+  exact Finset.notMem_empty _ disqualified
 
 private theorem pending_expiry (state : EventGraphRuntime.State compiled)
     (config : state.config = startingApplication.config)
@@ -344,8 +344,8 @@ theorem first_handle (execution : app.Execution)
     rw [activated, clock]
     rw [show startingApplication.activatedAt (eventId 0) = some 0 from rfl]
     decide
-  have active : even ∉ state.config.defaulted := by
-    change even ∉ execution.application.config.defaulted
+  have active : even ∉ state.config.disqualified := by
+    change even ∉ execution.application.config.disqualified
     rw [config]
     decide
   have vacant : state.accepted (.inr (eventId 0)) = none := by
@@ -383,22 +383,22 @@ theorem first_handle (execution : app.Execution)
       admitted.drain.config = afterFirstCommitment bit
   have clear : ∀ event, ¬ admitted.AutomaticReady event := by
     intro event automatic
-    obtain ⟨_, _, defaulted⟩ := automatic.owned
-    have noDefault : admitted.config.defaulted = state.config.defaulted := by
-      change (state.config.complete _ ready _ _).defaults.defaulted = _
-      rw [Config.complete_defaults]
-      have event := state.config.completion_bind_some_defaultEvent (eventId 0)
+    obtain ⟨_, _, disqualified⟩ := automatic.owned
+    have noneDisqualified : admitted.config.disqualified = state.config.disqualified := by
+      change (state.config.complete _ ready _ _).disqualifications.disqualified = _
+      rw [Config.complete_disqualifications]
+      have event := state.config.completion_bind_some_newlyDisqualified (eventId 0)
         even BaseTy.bool rfl rfl (.success bit) (.success bit)
       dsimp only [cast_eq] at event
       rw [event]
-      exact DefaultHistory.defaulted_record_none _
-    rw [noDefault] at defaulted
-    have original : state.config.defaulted = ∅ := by
-      change execution.application.config.defaulted = _
+      exact Disqualifications.disqualified_record_none _
+    rw [noneDisqualified] at disqualified
+    have original : state.config.disqualified = ∅ := by
+      change execution.application.config.disqualified = _
       rw [config]
       rfl
-    rw [original] at defaulted
-    exact Finset.notMem_empty _ defaulted
+    rw [original] at disqualified
+    exact Finset.notMem_empty _ disqualified
   rw [admitted.drain_eq_of_clear clear]
   refine ⟨Config.complete_output_same .., clock, ?_, by simp [admitted], ?_⟩
   rotate_left

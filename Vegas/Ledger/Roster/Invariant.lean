@@ -19,7 +19,7 @@ public import Interaction.ReactiveResponseAccounting
 
 The calendar position and its entry observation determine whether a block is
 obsolete. Dynamic clock bounds permit a completed prefix to jump across any
-number of defaulted events and retain early responses at surviving events.
+number of disqualified events and retain early responses at surviving events.
 -/
 
 noncomputable section

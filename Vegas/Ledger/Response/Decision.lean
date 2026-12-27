@@ -11,7 +11,7 @@ public import Vegas.Ledger.Response.Normalization
 A binding omission transmits nothing; an admitted binding transmits an opaque
 handle, including when its private meaning is unusable. A requested authentic
 opening is transmitted without predicting whether its public guards succeed.
-The handler evaluates those guards. Defaulted owners transmit nothing.
+The handler evaluates those guards. Disqualified owners transmit nothing.
 The turn-counted client determines when a source choice is sampled, including
 the persistent choice of omission; these translators do not sample it again.
 -/
@@ -48,7 +48,7 @@ def reactiveResolutionPacket {owner : Player} (who : Player) (event : graph.Even
     (outputEq : graph.outputLayout event = .publication payload)
     (action : graph.Action event) (view : PlayerView graph) : Option (Payload graph) :=
   let disclose : Bool := cast (congrArg EventField.Action outputEq) action
-  if who ∈ view.publicView.observation.defaulted then none else if disclose then
+  if who ∈ view.publicView.observation.disqualified then none else if disclose then
     match binding.get? view.observation.store with
     | some (.success value) => match view.publicView.accepted binding.field with
       | some handle => if handle.1 = who then some (.opening event handle ⟨payload, value⟩)
@@ -81,7 +81,7 @@ def reactiveDecision (timeouts : EventTimeouts graph)
     (who : Player) (event : graph.EventId)
     (action : graph.Action event) (view : PlayerView graph) :
     (reactiveApplication timeouts leaks).Action where
-  transmission := if who ∈ view.publicView.observation.defaulted then none else
+  transmission := if who ∈ view.publicView.observation.disqualified then none else
     match nodeView graph event with
     | .sample .. => none
     | .bind _owner payload outputEq _codeEq =>

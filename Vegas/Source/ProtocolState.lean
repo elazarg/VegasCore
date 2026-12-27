@@ -108,9 +108,9 @@ def actor (who : Player) : {Γ : SourceCtx Player L} → {O : Finset VarId} →
   | _, _, .ret _ => fun _ => none
   | _, _, .sample _ _ _ next => Sum.elim (fun _ => none) (actor who next)
   | _, _, .commit _ owner _ _ next =>
-      Sum.elim (fun view => if owner ∈ view.defaulted then none else some owner) (actor who next)
+      Sum.elim (fun view => if owner ∈ view.disqualified then none else some owner) (actor who next)
   | _, _, .reveal _ owner _ _ _ _ next =>
-      Sum.elim (fun view => if owner ∈ view.defaulted then none else some owner) (actor who next)
+      Sum.elim (fun view => if owner ∈ view.disqualified then none else some owner) (actor who next)
 
 /-- Available actions depend on the public program point and its admission
 interface. In particular they do not depend on another player's hidden value. -/

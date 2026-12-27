@@ -70,7 +70,7 @@ The opponent's entire subsequent policy and the owner's earlier traffic are arbi
 theorem repair_secures_publication (who : Player) (bit : Bool) (n : Nat) (e : app.Execution)
     (atTurn : ((raw).protocol initial horizon scheduler).Trace (some ⟨n, some who, e⟩))
     (ready : e.application.publicView.EventReady (bindingEvent who))
-    (active : who ∉ e.application.config.defaulted)
+    (active : who ∉ e.application.config.disqualified)
     (fits : e.application.publicView.InclusionFitsDeadline rt (fun _ => 1) (bindingEvent who))
     (capacity : e.application.clock / 2 < 2) :
     ∃ serial < 2, reactiveFreshSlot (e.observe app who).application = some serial ∧

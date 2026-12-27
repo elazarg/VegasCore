@@ -150,7 +150,7 @@ private theorem honest_phase_outcomeDistribution
     (submits : graph.SubmitsBindings profile)
     (opens : ∀ owner event (actor : graph.actor? event = some owner)
       (publication : (graph.outputLayout event).IsPublication)
-      (view : graph.PlayerObservation owner) (active : owner ∉ view.defaulted),
+      (view : graph.PlayerObservation owner) (active : owner ∉ view.disqualified),
       profile owner event actor view active = PMF.pure (EventField.openAction _ publication))
     {Outcome : Type*} (read : graph.Config → Outcome)
     (keyed : ∀ left right, runKey left = runKey right → read left = read right)
@@ -162,7 +162,7 @@ private theorem honest_phase_outcomeDistribution
         (effectiveOpening (graph.prefixProfile profile))) rank origin)
     (budget : origin.environmentRecall.length ≤ horizon)
     (pending : rank < graph.order.eventCount)
-    (clear : origin.application.config.defaulted = ∅) :
+    (clear : origin.application.config.disqualified = ∅) :
     let reference := effectiveOpening (graph.prefixProfile profile)
     let clients := turnPolicy timeouts leaks bound turns
       firstTurnTiming reference
@@ -178,7 +178,7 @@ private theorem honest_phase_outcomeDistribution
   let ordinary := graph.prefixProfile profile
   have opensOrdinary : ∀ owner event (actor : graph.actor? event = some owner)
       (publication : (graph.outputLayout event).IsPublication)
-      (view : graph.PlayerObservation owner) (active : owner ∉ view.defaulted),
+      (view : graph.PlayerObservation owner) (active : owner ∉ view.disqualified),
       ordinary owner event actor view active = PMF.pure (EventField.openAction _ publication) := by
     intro owner event actor publication view active
     exact opens owner event actor publication _ _
@@ -327,7 +327,7 @@ private theorem honest_phase_outcomeDistribution
       exact law
 
 /-- Honest source-prefix clients retain the full canonical terminal continuation law under
-arbitrary reveal-relaxed dependencies, whenever that continuation has no defaults. -/
+arbitrary reveal-relaxed dependencies, whenever that continuation has no disqualifications. -/
 theorem honest_prefix_runToHorizon_outcomeDistribution
     {horizon turns : Nat}
     (scheduler : (app).Scheduler)
@@ -341,7 +341,7 @@ theorem honest_prefix_runToHorizon_outcomeDistribution
     (submits : graph.SubmitsBindings profile)
     (opens : ∀ owner event (actor : graph.actor? event = some owner)
       (publication : (graph.outputLayout event).IsPublication)
-      (view : graph.PlayerObservation owner) (active : owner ∉ view.defaulted),
+      (view : graph.PlayerObservation owner) (active : owner ∉ view.disqualified),
       profile owner event actor view active = PMF.pure (EventField.openAction _ publication))
     {Outcome : Type*} (read : graph.Config → Outcome)
     (keyed : ∀ left right, runKey left = runKey right → read left = read right)
@@ -352,7 +352,7 @@ theorem honest_prefix_runToHorizon_outcomeDistribution
     ∀ rank (origin : (app).Execution),
       PrefixBoundary (inputs.map State.initial) scheduler clients rank origin →
       origin.environmentRecall.length ≤ horizon →
-      outcomeDistribution reference Config.defaulted origin.application.config = PMF.pure ∅ →
+      outcomeDistribution reference Config.disqualified origin.application.config = PMF.pure ∅ →
       ((app).runToHorizon scheduler clients horizon origin).map
         (fun final => read final.application.config) =
           outcomeDistribution reference read origin.application.config := by
@@ -383,14 +383,14 @@ theorem honest_prefix_runToHorizon_outcomeDistribution
         apply origin.application.config.terminal_iff_remaining_zero.mpr
         simp only [Config.remaining, boundary.ordered.card, exactRank]
         omega
-      have currentClear := defaulted_eq_empty_of_outcomeDistribution reference
+      have currentClear := disqualified_eq_empty_of_outcomeDistribution reference
         origin.application.config safe
-      let paired := fun config : graph.Config => (read config, config.defaulted)
+      let paired := fun config : graph.Config => (read config, config.disqualified)
       have pairedKey (a b : graph.Config) (same : runKey a = runKey b) : paired a = paired b := by
         exact Prod.ext (keyed a b same)
-          (defaulted_eq_of_completionOf_eq (congrArg (fun key => key.2.2) same))
+          (disqualified_eq_of_completionOf_eq (congrArg (fun key => key.2.2) same))
       have pairedInvariant (config : graph.Config) : paired config.erase = paired config :=
-        Prod.ext (invariant config) config.erase_defaulted
+        Prod.ext (invariant config) config.erase_disqualified
       obtain ⟨finish, later, endBound, shaped, phaseLaw⟩ := honest_phase_outcomeDistribution
         (turns := turns)
         scheduler bound relaxed contract timely profile submits opens paired pairedKey
@@ -401,24 +401,24 @@ theorem honest_prefix_runToHorizon_outcomeDistribution
       change phase.bind (fun final => outcomeDistribution reference paired
         final.application.config) =
         outcomeDistribution reference paired origin.application.config at phaseLaw
-      have mapDefault (config : graph.Config) :
+      have mapDisqualified (config : graph.Config) :
           (outcomeDistribution reference paired config).map Prod.snd =
-            outcomeDistribution reference Config.defaulted config := by
+            outcomeDistribution reference Config.disqualified config := by
         exact PMF.map_comp _ _ _
       have mapRead (config : graph.Config) :
           (outcomeDistribution reference paired config).map Prod.fst =
             outcomeDistribution reference read config := by
         exact PMF.map_comp _ _ _
-      have phaseDefaults : phase.bind (fun final =>
-          outcomeDistribution reference Config.defaulted final.application.config) =
+      have phaseDisqualifications : phase.bind (fun final =>
+          outcomeDistribution reference Config.disqualified final.application.config) =
             PMF.pure ∅ := by
         calc
           _ = (phase.bind (fun final =>
               outcomeDistribution reference paired final.application.config)).map Prod.snd := by
-            simp only [PMF.map_bind, mapDefault]
+            simp only [PMF.map_bind, mapDisqualified]
           _ = (outcomeDistribution reference paired origin.application.config).map Prod.snd :=
             congrArg (PMF.map Prod.snd) phaseLaw
-          _ = _ := (mapDefault _).trans safe
+          _ = _ := (mapDisqualified _).trans safe
       have phaseRead : phase.bind (fun final =>
           outcomeDistribution reference read final.application.config) =
             outcomeDistribution reference read origin.application.config := by
@@ -436,9 +436,10 @@ theorem honest_prefix_runToHorizon_outcomeDistribution
           apply bind_congr_on_support _
           intro final reached
           have safeFinal := continuation_pure_of_bind phase
-            (fun next => outcomeDistribution reference Config.defaulted next.application.config) ∅
-            phaseDefaults final reached
-          have clearFinal := defaulted_eq_empty_of_outcomeDistribution reference
+            (fun next => outcomeDistribution reference Config.disqualified next.application.config)
+              ∅
+            phaseDisqualifications final reached
+          have clearFinal := disqualified_eq_empty_of_outcomeDistribution reference
             final.application.config
             safeFinal
           have done : stop final := runUntilHorizon_stop contract clients stop
@@ -478,7 +479,8 @@ theorem honest_prefix_runToHorizon_outcomeDistribution
             ⟨finalSupport, finalPrefix, future⟩ finalBudget safeFinal
         _ = _ := phaseRead
 
-/-- At initialization, an empty-default canonical law transfers the complete honest native law. -/
+/-- At initialization, a canonical law without disqualifications transfers the complete honest
+native law. -/
 theorem honest_prefix_roundsFrom_outcomeDistribution
     {horizon turns : Nat}
     (scheduler : (app).Scheduler)
@@ -492,13 +494,13 @@ theorem honest_prefix_roundsFrom_outcomeDistribution
     (submits : graph.SubmitsBindings profile)
     (opens : ∀ owner event (actor : graph.actor? event = some owner)
       (publication : (graph.outputLayout event).IsPublication)
-      (view : graph.PlayerObservation owner) (active : owner ∉ view.defaulted),
+      (view : graph.PlayerObservation owner) (active : owner ∉ view.disqualified),
       profile owner event actor view active = PMF.pure (EventField.openAction _ publication))
     {Outcome : Type*} (read : graph.Config → Outcome)
     (keyed : ∀ left right, runKey left = runKey right → read left = read right)
     (invariant : ∀ config, read config.erase = read config)
     (safe : (inputs.map State.initial).bind (fun state => outcomeDistribution
-      (effectiveOpening (graph.prefixProfile profile)) Config.defaulted
+      (effectiveOpening (graph.prefixProfile profile)) Config.disqualified
         state.config) = PMF.pure ∅) :
     let reference := effectiveOpening (graph.prefixProfile profile)
     let clients := turnPolicy timeouts leaks bound turns
@@ -530,7 +532,8 @@ theorem honest_prefix_roundsFrom_outcomeDistribution
     intro event _ owner entry member
     cases member
   have safeState := continuation_pure_of_bind (inputs.map State.initial)
-    (fun state => outcomeDistribution reference Config.defaulted state.config) ∅ safe state selected
+    (fun state => outcomeDistribution reference Config.disqualified state.config) ∅ safe state
+      selected
   exact honest_prefix_runToHorizon_outcomeDistribution (turns := turns) scheduler bound relaxed
     contract
     timely profile

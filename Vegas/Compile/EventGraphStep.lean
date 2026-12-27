@@ -54,14 +54,14 @@ theorem commit_step {owner : Player} {payload : L.Ty}
     (codeEq : cast (congrArg (EventCode graph.layout) outputEq) (graph.nodes event) =
       .bind owner payload)
     (choice : Option (PublicationResult (L.Val payload))) :
-    let effective := if owner ∈ config.defaulted then none else choice
+    let effective := if owner ∈ config.disqualified then none else choice
     config.step event ready (cast (congrArg EventField.Action outputEq.symm) choice) =
       PMF.pure (config.complete event ready
         (cast (congrArg EventField.Action outputEq.symm) choice)
         (cast (congrArg EventField.Value outputEq.symm) (effective.getD .failure))) := by
   dsimp only
   rw [config.step_eq_map_of_code event ready outputEq _ codeEq _
-    (PMF.pure ((if owner ∈ config.defaulted then none else choice).getD .failure)) rfl,
+    (PMF.pure ((if owner ∈ config.disqualified then none else choice).getD .failure)) rfl,
     PMF.pure_map]
 
 /-- A compiled reveal performs the checks of the obligations the reveal completes
@@ -79,7 +79,7 @@ theorem reveal_step
       .resolve owner payload (refs.get selected)
         (compileChecks (published := published) refs registry revelations selected))
     (state : State L Γ) (refsAgree : refs.Agrees state config.store) (disclose : Bool) :
-    let effective := if owner ∈ config.defaulted then false else disclose
+    let effective := if owner ∈ config.disqualified then false else disclose
     let proposal : PublicationResult (L.Val payload) :=
       if effective then state.get selected else .failure
     let accepted :=
@@ -96,6 +96,6 @@ theorem reveal_step
   dsimp only
   rw [config.step_eq_map_of_code event ready outputEq _ codeEq _ _
     (compileResolve_eval? refs registry revelations state config.store refsAgree selected
-      (if owner ∈ config.defaulted then false else disclose)), PMF.pure_map]
+      (if owner ∈ config.disqualified then false else disclose)), PMF.pure_map]
 
 end Vegas

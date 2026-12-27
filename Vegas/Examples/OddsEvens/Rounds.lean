@@ -35,8 +35,8 @@ theorem dependency_rounds :
     apply Finset.mem_filter.mpr
     refine ⟨Finset.mem_filter.mpr ⟨?_, ?_⟩, ?_⟩
     · exact (EventOrder.sequential.mem_predecessors _ _).mpr (by decide)
-    · intro excluded
-      exact excluded.1
+    · intro disqualified
+      exact disqualified.1
     · rintro ⟨_, _, _, _, _, right, _⟩
       cases right
 

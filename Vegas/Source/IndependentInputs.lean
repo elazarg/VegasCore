@@ -129,8 +129,8 @@ depend on them. -/
 def FailedInputsIrrelevant {Parameter : Type} (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ) : Prop :=
   ∀ first ∈ setup.initialDistribution.support, ∀ second ∈ setup.initialDistribution.support,
-    ∀ (outcome : PublicOutcome setup.program), ∀ who ∉ outcome.defaulted,
-      (∀ other ∉ outcome.defaulted, sourceObserve other first = sourceObserve other second) →
+    ∀ (outcome : PublicOutcome setup.program), ∀ who ∉ outcome.disqualified,
+      (∀ other ∉ outcome.disqualified, sourceObserve other first = sourceObserve other second) →
         utility (parameter first, outcome) who = utility (parameter second, outcome) who
 
 variable {setup}

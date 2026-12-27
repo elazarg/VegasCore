@@ -11,7 +11,7 @@ public import Vegas.EventGraph.SchedulerErasure
 
 For a ready-independent reference profile the canonical law of the final store
 and completion records can step any ready event first. Automatic completion of a
-defaulted owner's ready event executes that owner's forced failure, which is the
+disqualified owner's ready event executes that owner's forced failure, which is the
 profile's own action law there, so draining preserves the canonical key law on
 every graph, without a sequential ordering premise.
 -/
@@ -44,12 +44,12 @@ theorem canonicalDistribution_of_mem_step_of_actionDistribution {profile : graph
   rw [← independent.eventStep_bind_canonicalDistribution _ config rfl event ready, stepLaw,
     PMF.pure_bind]
 
-/-- A step of a defaulted owner's ready event preserves the canonical key law of
+/-- A step of a disqualified owner's ready event preserves the canonical key law of
 a ready-independent profile, whatever action it is given. -/
-theorem canonicalDistribution_of_mem_step_defaulted {profile : graph.BehavioralProfile}
+theorem canonicalDistribution_of_mem_step_disqualified {profile : graph.BehavioralProfile}
     (independent : ReadyIndependent profile) (config next : graph.Config)
     (event : graph.EventId) (ready : config.cut.Ready event) (owner : Player)
-    (acting : graph.actor? event = some owner) (inactive : owner ∈ config.defaulted)
+    (acting : graph.actor? event = some owner) (inactive : owner ∈ config.disqualified)
     (action : graph.Action event) (member : next ∈ (config.step event ready action).support) :
     canonicalDistribution profile next = canonicalDistribution profile config := by
   obtain ⟨result, law⟩ := config.step_eq_pure_of_actor event ready action owner acting
@@ -58,7 +58,7 @@ theorem canonicalDistribution_of_mem_step_defaulted {profile : graph.BehavioralP
   have stepLaw : eventStep profile config event ready = PMF.pure result := by
     unfold eventStep
     rw [actionDistribution_of_actor profile config acting, dite_eq_left inactive, PMF.pure_bind,
-      config.step_eq_of_defaulted event ready owner acting inactive _ action, law]
+      config.step_eq_of_disqualified event ready owner acting inactive _ action, law]
   rw [← independent.eventStep_bind_canonicalDistribution _ config rfl event ready, stepLaw,
     PMF.pure_bind]
 
@@ -71,7 +71,7 @@ theorem completeAutomatic_canonicalDistribution {profile : graph.BehavioralProfi
       canonicalDistribution profile state.config := by
   obtain ⟨owner, acting, inactive⟩ := eligible.owned
   obtain ⟨action, supported⟩ := state.completeAutomatic_step event eligible
-  exact canonicalDistribution_of_mem_step_defaulted independent _ _ event eligible.1 owner acting
+  exact canonicalDistribution_of_mem_step_disqualified independent _ _ event eligible.1 owner acting
     inactive
     action supported
 

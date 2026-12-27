@@ -21,7 +21,7 @@ local notation "wire" => OddsEvensService.scheduler
 local notation "raw" => OddsEvens.bounds.rawMenu rt leaks
 local notation "ledgerModel" =>
   ReactiveApplication.ResponseMenu.information (raw) initial horizon wire
-local notation "pay" => exclusionBase setup rt (fun _ => ()) sourceUtility (fun _ => 0) leaks
+local notation "pay" => disqualificationBase setup rt (fun _ => ()) sourceUtility (fun _ => 0) leaks
 local notation "coins" => sourceBitProfile (uniformLaw Bool) (uniformLaw Bool)
 
 def fairOpeningClients : Bool → app.Policy :=
@@ -44,7 +44,7 @@ private theorem fairOpening_payments (who : Bool) (alternative : app.Policy) :
     ∃ profile : BehavioralProfile program, profile who = (coins) who ∧
       (app.roundsFrom initial wire (Function.update fairOpeningClients (!who) alternative)
         horizon).map (fun e => pay (app.finished e)) = (setup.run profile).map
-          (exclusionTerminalUtility setup (fun _ => ()) sourceUtility (fun _ => 0)) := by
+          (disqualificationTerminalUtility setup (fun _ => ()) sourceUtility (fun _ => 0)) := by
   obtain ⟨policy, law⟩ := asyncClientDeviation_settlement setup rt leaks contract
     specification.timely (fun _ => ()) sourceUtility (fun _ => 0) horizon (coins) (!who) alternative
   have honest : (Function.update (coins) (!who) policy) who = (coins) who :=
@@ -65,20 +65,22 @@ theorem fairOpening_security (who : Bool) (alternative : app.Policy) :
 theorem pot_ceiling (s : app.ProtocolState) : pay s even + pay s odd ≤ 200 := by
   have readout (who : Bool) := physicalService.zeroExit_eq_readout (fun _ => ()) sourceUtility s who
   change ∀ who, pay s who = (sourceReadout setup rt leaks s).elim 0 (fun terminal =>
-    exclusionTerminalUtility setup (fun _ => ()) sourceUtility (fun _ => 0) terminal who) at readout
+    disqualificationTerminalUtility setup
+      (fun _ => ()) sourceUtility (fun _ => 0) terminal who) at readout
   rw [readout, readout]
   cases read : sourceReadout setup rt leaks s with
   | none => norm_num
   | some terminal =>
     let outcome := setup.parameterOutcome (fun _ => ()) terminal
     have dominated (who : Bool) :
-        exclusionTerminalUtility setup (fun _ => ()) sourceUtility (fun _ => 0) terminal who ≤
+        disqualificationTerminalUtility setup (fun _ => ()) sourceUtility (fun _ => 0) terminal who
+          ≤
           sourceUtility outcome who := by
-      by_cases stopped : who ∈ terminal.defaulted
-      · rw [exclusionTerminalUtility_of_defaulted setup (fun _ => ()) sourceUtility
+      by_cases stopped : who ∈ terminal.disqualified
+      · rw [disqualificationTerminalUtility_of_disqualified setup (fun _ => ()) sourceUtility
           (fun _ => 0) stopped]
         exact (sourceUtility_bounds outcome who).1
-      · exact (exclusionTerminalUtility_of_not_defaulted setup (fun _ => ()) sourceUtility
+      · exact (disqualificationTerminalUtility_of_not_disqualified setup (fun _ => ()) sourceUtility
           (fun _ => 0) stopped).le
     apply (add_le_add (dominated even) (dominated odd)).trans
     have total : ∀ a b : PublicationResult Bool, cash a b even + cash a b odd ≤ 200 := by decide
@@ -123,7 +125,7 @@ theorem unilateral_security (profile : (who : Bool) → (ledgerModel).Behavioral
   have mapped := congrArg (PMF.map (pay)) path
   simp only [PMF.map_comp, Function.comp_def] at mapped
   have joint : law.map (fun h => pay h.state) = (setup.run source).map
-      (exclusionTerminalUtility setup (fun _ => ()) sourceUtility (fun _ => 0)) :=
+      (disqualificationTerminalUtility setup (fun _ => ()) sourceUtility (fun _ => 0)) :=
     mapped.trans payments
   intro h reached
   have present := (PMF.mem_support_map_iff (fun k => pay k.state) law _).2 ⟨h, reached, rfl⟩
@@ -132,7 +134,7 @@ theorem unilateral_security (profile : (who : Bool) → (ledgerModel).Behavioral
   exact (fair_bit_minimum source who honest terminal visited).trans_eq (congrFun payoffEq who)
 
 /-- Every raw Nash equilibrium gives each player 100 in expectation. Every supported terminal
-history pays out the entire pot, so joint default has zero equilibrium probability. -/
+history pays out the entire pot, so joint disqualification has zero equilibrium probability. -/
 theorem raw_nash_value (profile : (who : Bool) → (ledgerModel).BehavioralPolicy who)
     (nash : IsεNash ((ledgerModel).toBehavioralGameForm (2 * horizon + 1))
       (fun h who => pay h.state who) 0 profile) :

@@ -37,7 +37,7 @@ The `fidelity` object names the three games by index. Its remaining entries are 
 | `boundaries` | For each required clean boundary, its starting history, the source readout label of every endpoint, and the source continuation masses. |
 | `inclusion` | For every one-packet row, its effective row, the action inclusion, and the posterior-history inclusion. |
 | `normalization` | For every raw row, its effective row, the canonical choice map from effective to raw, and the history map from raw to effective. History indices in these two maps are local to the named site's fiber. |
-| `root` | Initial raw history, forbidden endpoints carrying a default or a possible charge, joint readout and base-payoff label of each endpoint, and the corresponding prescribed outcome masses. |
+| `root` | Initial raw history, forbidden endpoints carrying a disqualification or a possible charge, joint readout and base-payoff label of each endpoint, and the corresponding prescribed outcome masses. |
 
 The source comparisons and forbidden endpoints must be exhaustive for the specification. Lean proves the clean-boundary query type is finite and checks the source-site coverage and replay hypotheses separately. A concrete service supplies executable enumerations, source-law coefficients, the static decision and observation maps, and the correspondence between physical views and row indices. Proofs that the semantic carriers are finite alone do not supply those programs. For the whole raw behavioral policy, its value at other observations comes from canonical normalization of the effective strategy with a chosen legal fallback. [Source fidelity](../Vegas/Game/Client/FiniteFidelity.lean) · [Native reconstruction](../Vegas/Game/Client/FiniteCompilation.lean)
 

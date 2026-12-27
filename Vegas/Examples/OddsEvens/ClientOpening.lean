@@ -49,7 +49,8 @@ successful binding. Selection of the proper opening event is done by the caller.
 def writeOpeningPacket (who : Player) (past : List app.PlayerEntry) (view : app.PlayerView)
     (event : Fin 4) (stored : Option (PublicationResult Bool))
     (accepted : Option (Handle compiled)) : app.Action :=
-  if who ∈ (view.application.publicView.observation.defaults.defaulted : Finset Bool) then ⟨none⟩
+  if who ∈ (view.application.publicView.observation.disqualifications.disqualified : Finset Bool)
+    then ⟨none⟩
   else ⟨do
     let .success bit ← stored | none
     let handle ← accepted
@@ -145,10 +146,10 @@ private theorem openPacket_eq (who : Player) (past : List app.PlayerEntry)
   unfold canonicalServiceDecision canonicalReactiveDecision
   rw [nodeView_eq_resolve outputEq codeEq]
   by_cases inactive : who ∈
-      (view.application.publicView.observation.defaults.defaulted : Finset Bool)
-  · simp only [writeOpeningPacket, EventPublicObservation.defaulted, inactive,
+      (view.application.publicView.observation.disqualifications.disqualified : Finset Bool)
+  · simp only [writeOpeningPacket, EventPublicObservation.disqualified, inactive,
       ↓reduceIte, ReactiveApplication.SubmissionNormalization.action]
-  · simp only [writeOpeningPacket, EventPublicObservation.defaulted, inactive,
+  · simp only [writeOpeningPacket, EventPublicObservation.disqualified, inactive,
       ↓reduceIte, reactiveResolutionPacket, cast_cast, cast_eq]
     cases stored : binding.get? view.application.observation.store with
     | none => rfl

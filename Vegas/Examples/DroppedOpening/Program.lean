@@ -138,7 +138,7 @@ private theorem over_label (choice : Option (PublicationResult Answer)) (shown :
     exact congrArg Prod.snd (parameter_sourceInitial bit label)
 
 private theorem alice_left (choice : Option (PublicationResult Answer)) (shown : Bool) :
-    alice ∈ (overConfig bit label opens choice shown).defaulted ↔ opens = false := by
+    alice ∈ (overConfig bit label opens choice shown).disqualified ↔ opens = false := by
   cases opens
   · refine iff_of_true ?_ rfl
     rcases choice with _ | _ | answer <;> cases shown <;>
@@ -152,7 +152,7 @@ private theorem alice_left (choice : Option (PublicationResult Answer)) (shown :
       | exact (by decide : alice ∉ ({bob} : Finset Player))
 
 private theorem bob_over (choice : Option (PublicationResult Answer)) (shown : Bool) :
-    bob ∈ (overConfig bit label opens choice shown).defaulted ∨
+    bob ∈ (overConfig bit label opens choice shown).disqualified ∨
       ∃ answer, choice = some (.success answer) ∧
         bobResult (setup.parameterOutcome parameter
           (overConfig bit label opens choice shown)).2 = .success answer := by
@@ -172,7 +172,7 @@ theorem alice_pays {final : (setup.offeredProtocol true).History}
   · rw [same] at ended; exact ended.elim
   · unfold pays programPayoff
     rw [same]
-    change (if alice ∈ (overConfig bit label opens choice shown).defaulted then exitPayoff alice
+    change (if alice ∈ (overConfig bit label opens choice shown).disqualified then exitPayoff alice
       else if (setup.parameterOutcome parameter
         (overConfig bit label opens choice shown)).1.2 = 0 then -1 else 1) = _
     rw [over_label]
@@ -189,12 +189,12 @@ theorem bob_pays {choice : Option (PublicationResult Answer)}
   · rw [same] at ended; exact ended.elim
   · unfold pays programPayoff
     rw [same]
-    change (if bob ∈ (overConfig bit label opens choice shown).defaulted then (-2 : ℝ)
+    change (if bob ∈ (overConfig bit label opens choice shown).disqualified then (-2 : ℝ)
       else utility (setup.parameterOutcome parameter (overConfig bit label opens choice shown))
-        bob) = -2 ∨ ∃ answer, _ ∧ (if bob ∈ (overConfig bit label opens choice shown).defaulted
+        bob) = -2 ∨ ∃ answer, _ ∧ (if bob ∈ (overConfig bit label opens choice shown).disqualified
           then (-2 : ℝ) else utility (setup.parameterOutcome parameter
             (overConfig bit label opens choice shown)) bob) = _
-    by_cases failed : bob ∈ (overConfig bit label opens choice shown).defaulted
+    by_cases failed : bob ∈ (overConfig bit label opens choice shown).disqualified
     · exact .inl (ite_eq_left failed)
     · obtain ⟨answer, sent, seen⟩ := (bob_over choice shown).resolve_left failed
       refine .inr ⟨answer, sent, (ite_eq_right failed).trans ?_⟩
@@ -206,7 +206,7 @@ theorem bob_pays_opened {answer : Answer} {final : (setup.offeredProtocol true).
     pays bob final = bet label answer := by
   unfold pays programPayoff
   rw [same]
-  have inside : bob ∉ (overConfig bit label opens (some (.success answer)) true).defaulted := by
+  have inside : bob ∉ (overConfig bit label opens (some (.success answer)) true).disqualified := by
     cases opens
     · exact (by decide : bob ∉ ({alice} : Finset Player))
     · exact (by decide : bob ∉ (∅ : Finset Player))
@@ -252,7 +252,7 @@ theorem not_failedInputsIrrelevant : ¬ setup.FailedInputsIrrelevant parameter u
   let final := overConfig true 0 false (some (.success (answerValue 1))) true
   have supported (label : Fin 3) : sourceInitial true label ∈ setup.initialDistribution.support :=
     (initialDistribution_support _).mpr ⟨_, _, rfl⟩
-  have failed : (publicOutcome program final).defaulted = {alice} := rfl
+  have failed : (publicOutcome program final).disqualified = {alice} := rfl
   have result : bobResult (publicOutcome program final) = .success (answerValue 1) := rfl
   have same := irrelevant _ (supported 0) _ (supported 1) (publicOutcome program final) bob
     (failed ▸ by decide) fun other inside => by

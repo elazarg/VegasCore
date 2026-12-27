@@ -186,7 +186,7 @@ theorem placed_of_round (moved : h ≠ (ledger q).initHistory)
     rw [state] at there
     cases found : place leaving h with
     | some place => exact ⟨place.1, place.2, found⟩
-    | none => cases (stands.defaulted_of_lost reached (there.symm.trans found)).1
+    | none => cases (stands.disqualified_of_lost reached (there.symm.trans found)).1
 
 /-- Nor does silence. -/
 theorem placed_of_silence {who : Player} (moved : h ≠ (ledger q).initHistory)
@@ -305,10 +305,10 @@ theorem decoded_bet (bit : Bool) (label : Fin 3) (published : Bool) :
       fin_cases who <;> rfl
     · funext who
       fin_cases who <;> rfl
-  have defaults : (postLotteryState bit label published).config.defaults =
-      (afterAliceConfig bit label published).defaults := by
+  have disqualifications : (postLotteryState bit label published).config.disqualifications =
+      (afterAliceConfig bit label published).disqualifications := by
     cases published <;> rfl
-  rw [← history, ← defaults] at moved
+  rw [← history, ← disqualifications] at moved
   refine Eq.trans ?_ moved
   rfl
 end Vegas.Examples.DroppedOpening

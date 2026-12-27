@@ -12,8 +12,8 @@ public import Vegas.Ledger.Outcome.EffectiveOpening
 
 The canonical outcome law observes the final configuration through a readout.
 Equality of full key laws suffices for every key-determined readout. When the
-reference never defaults, protected publication rounds can also be classified
-by the exact sets of defaults permitted as exceptions.
+reference never disqualifications, protected publication rounds can also be classified
+by the exact sets of disqualifications permitted as exceptions.
 -/
 
 noncomputable section
@@ -59,7 +59,7 @@ theorem outcomeDistribution_eq_of_canonicalDistribution_eq {Outcome : Type*}
   rw [factor, ← PMF.map_comp, ← PMF.map_comp]
   exact congrArg (PMF.map key) same
 
-/-- Automatic default completion preserves the outcome law of a
+/-- Automatic completion preserves the outcome law of a
 ready-independent profile through a key-determined readout. -/
 theorem outcomeDistribution_drain {Outcome : Type*} {profile : graph.BehavioralProfile}
     (independent : ReadyIndependent profile) (read : graph.Config → Outcome)
@@ -113,18 +113,19 @@ theorem runPlan_bind_outcomeDistribution {Outcome : Type*} (profile : graph.Beha
             exact bind_congr_on_support _ (fun next _ => ih next)
           _ = _ := head config terminal
 
-/-- A continuation supported on empty public defaults has no current default.
+/-- A continuation supported on empty disqualifications has no current disqualification.
 This uses only the absorbing graph semantics. -/
-theorem defaulted_eq_empty_of_outcomeDistribution
+theorem disqualified_eq_empty_of_outcomeDistribution
     (profile : graph.BehavioralProfile) (config : graph.Config)
-    (clean : outcomeDistribution profile Config.defaulted config = PMF.pure ∅) :
-    config.defaulted = ∅ := by
+    (clean : outcomeDistribution profile Config.disqualified config = PMF.pure ∅) :
+    config.disqualified = ∅ := by
   obtain ⟨final, selected⟩ := (graph.runPlan (graph.policyPlan profile graph.canonicalScheduler)
     config.remaining config).support_nonempty
-  have observed : final.defaulted ∈ (outcomeDistribution profile Config.defaulted config).support :=
+  have observed : final.disqualified ∈ (outcomeDistribution profile Config.disqualified
+      config).support :=
     (PMF.mem_support_map_iff _ _ _).mpr ⟨final, selected, rfl⟩
   rw [clean, PMF.mem_support_pure_iff] at observed
-  have growing := Config.Step.path_defaulted_mono
+  have growing := Config.Step.path_disqualified_mono
     (runPlan_graph_steps (graph.policyPlan profile graph.canonicalScheduler)
       config.remaining config final selected)
   apply Finset.eq_empty_iff_forall_notMem.mpr
@@ -132,29 +133,29 @@ theorem defaulted_eq_empty_of_outcomeDistribution
   have later := growing member
   simp only [observed, Finset.notMem_empty] at later
 
-private theorem defaultDistribution_eq_of_canonicalDistribution_eq
+private theorem disqualificationDistribution_eq_of_canonicalDistribution_eq
     {profile : graph.BehavioralProfile}
     {left right : graph.Config}
     (same : canonicalDistribution profile left = canonicalDistribution profile right) :
-    outcomeDistribution profile Config.defaulted left = outcomeDistribution profile
-      Config.defaulted right :=
-  outcomeDistribution_eq_of_canonicalDistribution_eq Config.defaulted
-    (fun _ _ equal => defaulted_eq_of_completionOf_eq (congrArg (fun key => key.2.2) equal)) same
+    outcomeDistribution profile Config.disqualified left = outcomeDistribution profile
+      Config.disqualified right :=
+  outcomeDistribution_eq_of_canonicalDistribution_eq Config.disqualified
+    (fun _ _ equal => disqualified_eq_of_completionOf_eq (congrArg (fun key => key.2.2) equal)) same
 
-/-- If an ordinary-opening continuation never defaults, every ready publication
+/-- If an ordinary-opening continuation never disqualifications, every ready publication
 has an accepted opening. This is a property of the semantic continuation law. -/
-theorem openingAccepted_of_defaultDistribution
+theorem openingAccepted_of_disqualificationDistribution
     {profile : graph.BehavioralProfile} (independent : ReadyIndependent profile)
     (opens : OpensPublications profile) (config : graph.Config)
-    (law : outcomeDistribution profile Config.defaulted config = PMF.pure ∅)
+    (law : outcomeDistribution profile Config.disqualified config = PMF.pure ∅)
     (event : graph.EventId) (ready : config.cut.Ready event)
     (publication : (graph.outputLayout event).IsPublication) :
     openingAccepted event config.store = true := by
-  have clear := defaulted_eq_empty_of_outcomeDistribution profile config law
+  have clear := disqualified_eq_empty_of_outcomeDistribution profile config law
   obtain ⟨owner, payload, binding, checks, outputEq, codeEq, node⟩ :=
     exists_resolve_of_publication publication
   have owned := nodeView_resolve_actor outputEq codeEq
-  have active : owner ∉ config.defaulted := by rw [clear]; simp
+  have active : owner ∉ config.disqualified := by rw [clear]; simp
   by_contra different
   have rejected : openingAccepted event config.store = false := Bool.eq_false_iff.mpr different
   let action := cast (congrArg EventField.Action outputEq.symm) true
@@ -170,53 +171,56 @@ theorem openingAccepted_of_defaultDistribution
   have same := State.canonicalDistribution_of_mem_step_of_actionDistribution independent config
     failed event ready
     owner owned action prescribed member
-  have failedClear := defaulted_eq_empty_of_outcomeDistribution profile failed
-    ((defaultDistribution_eq_of_canonicalDistribution_eq same).trans law)
-  have inactive : owner ∈ failed.defaulted := by
-    change owner ∈ (config.complete event ready action _).defaults.defaulted
-    rw [EventGraph.Config.complete_defaults, config.completion_resolve_defaultEvent event owner
+  have failedClear := disqualified_eq_empty_of_outcomeDistribution profile failed
+    ((disqualificationDistribution_eq_of_canonicalDistribution_eq same).trans law)
+  have inactive : owner ∈ failed.disqualified := by
+    change owner ∈ (config.complete event ready action _).disqualifications.disqualified
+    rw [EventGraph.Config.complete_disqualifications,
+      config.completion_resolve_newlyDisqualified event owner
       payload binding checks outputEq codeEq true .failure, ite_eq_right active]
-    simp only [PublicationResult.isFailure, ite_true, DefaultHistory.defaulted_record_some,
+    simp only [PublicationResult.isFailure, ite_true, Disqualifications.disqualified_record_some,
       Finset.mem_insert, true_or]
   rw [failedClear] at inactive
   simp at inactive
 
-/-- When the reference never defaults, a round preserves its full key law outside
-a specified set of exceptional default outcomes exactly when each due owner is an
+/-- When the reference never disqualifications, a round preserves its full key law outside
+a specified set of exceptional sets of disqualified players exactly when each due owner is an
 allowed singleton. No restriction is placed on the client responses. -/
-theorem reactive_round_publication_defaults_iff
+theorem reactive_round_publication_disqualifications_iff
     {profile : graph.BehavioralProfile} (independent : ReadyIndependent profile)
     (opens : OpensPublications profile) (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (players : Player → (reactiveApplication timeouts leaks).Policy)
     (execution : (reactiveApplication timeouts leaks).Execution)
-    (law : outcomeDistribution profile Config.defaulted execution.application.config = PMF.pure ∅)
+    (law : outcomeDistribution profile Config.disqualified execution.application.config = PMF.pure
+      ∅)
     (publications : ∀ event, execution.application.config.cut.Ready event →
       (graph.outputLayout event).IsPublication)
     (exception : Finset Player → Prop) :
     (∀ scheduler next, next ∈ ((reactiveApplication timeouts leaks).round scheduler players
       execution).support →
-      exception next.application.config.defaulted ∨
-        (next.application.config.defaulted = ∅ ∧ canonicalDistribution profile
+      exception next.application.config.disqualified ∨
+        (next.application.config.disqualified = ∅ ∧ canonicalDistribution profile
           next.application.config = canonicalDistribution profile execution.application.config)) ↔
     ∀ event owner, execution.application.Due timeouts event →
       graph.actor? event = some owner → exception {owner} := by
-  have clear := defaulted_eq_empty_of_outcomeDistribution profile execution.application.config law
+  have clear := disqualified_eq_empty_of_outcomeDistribution profile execution.application.config
+      law
   rw [reactive_round_publication_iff independent opens timeouts leaks players execution publications
-    (fun config => exception config.defaulted ∨ (config.defaulted = ∅ ∧
+    (fun config => exception config.disqualified ∨ (config.disqualified = ∅ ∧
       canonicalDistribution profile config =
         canonicalDistribution profile execution.application.config))
-    (fun config same => Or.inr ⟨defaulted_eq_empty_of_outcomeDistribution profile config
-      ((defaultDistribution_eq_of_canonicalDistribution_eq same).trans law), same⟩)
-    (fun state => by rw [state.drain_defaulted, State.drain_canonicalDistribution independent])]
+    (fun config same => Or.inr ⟨disqualified_eq_empty_of_outcomeDistribution profile config
+      ((disqualificationDistribution_eq_of_canonicalDistribution_eq same).trans law), same⟩)
+    (fun state => by rw [state.drain_disqualified, State.drain_canonicalDistribution independent])]
   constructor
   · intro checked event owner due actor
     have result := checked event owner due actor (by rw [clear]; simp)
-    rw [State.completeFailure_defaulted _ _ _ owner actor, clear] at result
+    rw [State.completeFailure_disqualified _ _ _ owner actor, clear] at result
     exact result.resolve_right (fun h => (Finset.singleton_nonempty owner).ne_empty h.1)
   · intro allowed event owner due actor _
     left
-    rw [State.completeFailure_defaulted _ _ _ owner actor, clear]
+    rw [State.completeFailure_disqualified _ _ _ owner actor, clear]
     exact allowed event owner due actor
 
 end Vegas.EventGraphRuntime

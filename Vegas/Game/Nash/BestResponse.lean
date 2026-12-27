@@ -257,7 +257,7 @@ private theorem clientProfile_value_close {Parameter : Type}
   let decoded := service.setup.decodeBehavioralProfile admission source
   let normalized := normalizeDisclosureProfile service.setup.program decoded
   let pairUtility := fun result : State L service.setup.program.terminalCtx ×
-      DefaultHistory Player =>
+      Disqualifications Player =>
     utility (parameter (initialState service.setup.program result.1),
       ⟨sourcePublicEnv result.1, result.2⟩)
   let settle := TerminalAudit.settlement base
@@ -268,11 +268,12 @@ private theorem clientProfile_value_close {Parameter : Type}
       service.leaks sample) deposit
   let readPair := fun state : app.ProtocolState =>
     (reader state).map
-      (fun config => (config.state, config.defaults))
+      (fun config => (config.state, config.disqualifications))
   let nativeJoint := native.bind fun final =>
     (settle final.state).map fun payoffs => (readPair final.state, payoffs)
   let sourceJoint := (service.setup.run decoded).map fun config =>
-    (some (config.state, config.defaults), pairUtility (config.state, config.defaults))
+    (some (config.state, config.disqualifications),
+      pairUtility (config.state, config.disqualifications))
   have close : PMF.WithinTV timing.deferralError nativeJoint sourceJoint :=
     sourceServiceClients_clientPolicy_settlement_distributionError_readout
       (fun event => (service.setup.dataflowGraph.sequentialize_solitary event).ownerSolitary)
@@ -323,9 +324,9 @@ private theorem clientProfile_value_close {Parameter : Type}
       (fun event => (service.setup.dataflowGraph.sequentialize_solitary event).ownerSolitary)
       reader service.contract
       normalized terminal
-      sample authentic (fun config => pairUtility (config.state, config.defaults)) deposit
+      sample authentic (fun config => pairUtility (config.state, config.disqualifications)) deposit
     have mapped := congrArg (PMF.map fun outcome =>
-      (outcome.1.map (fun config => (config.state, config.defaults)), outcome.2)) exactLaw
+      (outcome.1.map (fun config => (config.state, config.disqualifications)), outcome.2)) exactLaw
     have normalizedLaw := congrArg
       (PMF.map fun result => (some result, pairUtility result))
       (service.setup.run_normalizeDisclosures_eq decoded)
@@ -379,7 +380,7 @@ private theorem clientProfile_value_close {Parameter : Type}
   have sourceValue : expect original sourcePayoff =
       expect sourceJoint (fun pair => pair.2 who) := by
     have mapped := congrArg (fun law => expect law (fun output => output.elim 0
-      (fun config => pairUtility (config.state, config.defaults) who))) readoutLaw
+      (fun config => pairUtility (config.state, config.disqualifications) who))) readoutLaw
     simp only [expect_map] at mapped
     refine mapped.trans ?_
     rw [expect_map]

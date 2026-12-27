@@ -32,12 +32,14 @@ theorem decodeSourcePrefix?_staticAt {Field : Type} [DecidableEq Field]
       (registry : Registry Γ) (revelations : Revelations Γ)
       (outputs : ∀ event, EventGraph.FieldRef layout (outputLayout program event))
       (store : EventGraph.Store layout) (history : History Player L)
-      (defaults : DefaultHistory Player)
+      (disqualifications : Disqualifications Player)
       (point : ProtocolState program),
-      decodeSourcePrefix? program refs registry revelations outputs count store history defaults =
+      decodeSourcePrefix? program refs registry revelations outputs count store history
+        disqualifications =
           some point →
         ProtocolState.StaticAt program registry revelations point
-  | 0, _, _, program, refs, registry, revelations, outputs, store, history, defaults, point,
+  | 0, _, _, program, refs, registry, revelations, outputs, store, history, disqualifications,
+    point,
       decoded => by
       simp only [decodeSourcePrefix?] at decoded
       obtain ⟨state, _, rfl⟩ := Option.map_eq_some_iff.mp decoded
@@ -45,20 +47,23 @@ theorem decodeSourcePrefix?_staticAt {Field : Type} [DecidableEq Field]
   | _ + 1, _, _, .ret _, _, _, _, _, _, _, _, _, decoded => by
       simp only [decodeSourcePrefix?, reduceCtorEq] at decoded
   | count + 1, _, _, .sample _ _ _ next, refs, registry, revelations, outputs, store, history,
-      defaults, point, decoded => by
+      disqualifications, point, decoded => by
       simp only [decodeSourcePrefix?] at decoded
       obtain ⟨rest, read, rfl⟩ := Option.map_eq_some_iff.mp decoded
-      exact decodeSourcePrefix?_staticAt count next _ _ _ _ store history defaults rest read
+      exact decodeSourcePrefix?_staticAt count next _ _ _ _ store history disqualifications rest
+        read
   | count + 1, _, _, .commit _ _ _ _ next, refs, registry, revelations, outputs, store, history,
-      defaults, point, decoded => by
+      disqualifications, point, decoded => by
       simp only [decodeSourcePrefix?] at decoded
       obtain ⟨rest, read, rfl⟩ := Option.map_eq_some_iff.mp decoded
-      exact decodeSourcePrefix?_staticAt count next _ _ _ _ store history defaults rest read
+      exact decodeSourcePrefix?_staticAt count next _ _ _ _ store history disqualifications rest
+        read
   | count + 1, _, _, .reveal _ _ _ _ _ _ next, refs, registry, revelations, outputs, store,
-      history, defaults, point, decoded => by
+      history, disqualifications, point, decoded => by
       simp only [decodeSourcePrefix?] at decoded
       obtain ⟨rest, read, rfl⟩ := Option.map_eq_some_iff.mp decoded
-      exact decodeSourcePrefix?_staticAt count next _ _ _ _ store history defaults rest read
+      exact decodeSourcePrefix?_staticAt count next _ _ _ _ store history disqualifications rest
+        read
 
 variable {setup : Setup (Player := Player) (L := L)}
 

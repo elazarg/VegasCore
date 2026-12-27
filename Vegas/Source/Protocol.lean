@@ -184,7 +184,7 @@ theorem progress : {Γ : SourceCtx Player L} → {O : Finset VarId} →
   | _, _, .commit (payload := payload) name owner _ _ next, admission, state => by
       cases state with
       | inl config =>
-          by_cases inactive : owner ∈ config.defaulted
+          by_cases inactive : owner ∈ config.disqualified
           · exact ⟨fun _ => none, fun _ => by
               simp [ProtocolView.menu, ProtocolView.actor, observe, inactive]⟩
           · refine ⟨fun who => if owner = who then
@@ -199,7 +199,7 @@ theorem progress : {Γ : SourceCtx Player L} → {O : Finset VarId} →
   | _, _, .reveal _ owner name _ _ _ next, admission, state => by
       cases state with
       | inl config =>
-          by_cases inactive : owner ∈ config.defaulted
+          by_cases inactive : owner ∈ config.disqualified
           · exact ⟨fun _ => none, fun _ => by
               simp [ProtocolView.menu, ProtocolView.actor, observe, inactive]⟩
           · refine ⟨fun who => if owner = who then

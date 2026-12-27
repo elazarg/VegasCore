@@ -87,7 +87,7 @@ theorem eventStep_support_finite (profile : graph.BehavioralProfile)
     | none => rw [actionDistribution_of_ownerless _ _ ownerEq]; simp
     | some owner =>
         rw [actionDistribution_of_actor _ _ ownerEq]
-        by_cases inactive : owner ∈ config.defaulted
+        by_cases inactive : owner ∈ config.disqualified
         · rw [dite_eq_left inactive]; simp
         · rw [dite_eq_right inactive]; exact finiteProfile _ _ _ _ _
   exact actions.biUnion fun action _ => config.step_support_finite event ready action

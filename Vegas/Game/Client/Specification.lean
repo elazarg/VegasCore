@@ -33,7 +33,7 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player]
   (scheduler : (application setup timeouts leaks).Scheduler)
   {Parameter : Type} (parameter : State L setup.context → Parameter)
   (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
-  (excludedPayoff : Player → ℝ)
+  (disqualifiedPayoff : Player → ℝ)
 
 local notation "Initial" => initialDistribution setup
 local notation "app" => application setup timeouts leaks
@@ -50,22 +50,23 @@ structure ClientGame
     (scheduler : (application setup timeouts leaks).Scheduler)
     (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
-    (excludedPayoff : Player → ℝ) where
+    (disqualifiedPayoff : Player → ℝ) where
   evidenceService : EvidenceReportService (CountEvidence setup.informationGraph)
   deposit : Player → ℝ
 
 namespace ClientGame
 
-variable {setup timeouts leaks bounds horizon scheduler parameter utility excludedPayoff}
-  (game : ClientGame setup timeouts leaks bounds horizon scheduler parameter utility excludedPayoff)
+variable {setup timeouts leaks bounds horizon scheduler parameter utility disqualifiedPayoff}
+  (game : ClientGame setup timeouts leaks bounds horizon scheduler parameter utility
+    disqualifiedPayoff)
 
 /-- The distribution of base utilities after the terminal count-audit deduction. -/
 def settlement : (app).ProtocolState → PMF (Player → ℝ) :=
   TerminalAudit.settlement
-    (exclusionBase setup timeouts parameter utility excludedPayoff leaks)
+    (disqualificationBase setup timeouts parameter utility disqualifiedPayoff leaks)
     (app).stateTraffic (countAudit timeouts leaks game.evidenceService.sample) game.deposit
 
-/-- The complete source configuration, including default history, jointly with
+/-- The complete source configuration, including the record of disqualifications, jointly with
 the settled-payoff vector of a physical state. -/
 def observation (state : (app).ProtocolState) :
     PMF (Option (Config Player L setup.program.terminalCtx) × (Player → ℝ)) :=
@@ -75,7 +76,7 @@ def observation (state : (app).ProtocolState) :
 /-- A player's expected audited utility at a physical protocol state. -/
 def payoff (who : Player) (state : (app).ProtocolState) : ℝ :=
   TerminalAudit.utility
-    (exclusionBase setup timeouts parameter utility excludedPayoff leaks)
+    (disqualificationBase setup timeouts parameter utility disqualifiedPayoff leaks)
     (app).stateTraffic (countAudit timeouts leaks game.evidenceService.sample)
     game.deposit state who
 
@@ -86,7 +87,8 @@ whose charges outweigh what a packet outside the rules can gain. This does not c
 the program. Catalogue coverage includes every off-path payload value and therefore entails finite
 binding and publication value carriers. -/
 structure LedgerSpec where
-  game : ClientGame setup timeouts leaks bounds horizon scheduler parameter utility excludedPayoff
+  game : ClientGame setup timeouts leaks bounds horizon scheduler parameter utility
+    disqualifiedPayoff
   /-- Every physical nature kernel has finite support. -/
   finiteNature : (app).FiniteNature Initial scheduler
   wellFormed : setup.WellFormed
@@ -109,25 +111,27 @@ structure LedgerSpec where
   one-packet history and any terminal raw history, measured in base payoffs. -/
   funded : ∀ (compliant : ((one).protocol Initial horizon scheduler).TerminalHistory)
     (deviating : ((raw).protocol Initial horizon scheduler).TerminalHistory) who,
-    exclusionBase setup timeouts parameter utility excludedPayoff leaks deviating.1.state who -
-      exclusionBase setup timeouts parameter utility excludedPayoff leaks compliant.1.state who ≤
+    disqualificationBase setup timeouts parameter utility disqualifiedPayoff leaks deviating.1.state
+      who -
+      disqualificationBase setup timeouts parameter utility disqualifiedPayoff leaks
+        compliant.1.state who ≤
       observationRate who * deliveryRate who * game.deposit who
 
 /-- The obligations for compiling a program in which everyone follows the rules: a ledger as
-specified, on which nobody prefers to be excluded. The source assessment is supplied separately, so
-one specification serves every intended equilibrium of the game. -/
+specified, on which nobody prefers to be disqualified. The source assessment is supplied separately,
+so one specification serves every intended equilibrium of the game. -/
 structure ClientSpec extends LedgerSpec setup timeouts leaks bounds horizon scheduler parameter
-    utility excludedPayoff where
+    utility disqualifiedPayoff where
   exitBelow : ∀ (final : setup.intendedProtocol.History) terminal,
     setup.protocolReadout final.state = some terminal →
-      ∀ who, excludedPayoff who ≤ utility (setup.parameterOutcome parameter terminal) who
+      ∀ who, disqualifiedPayoff who ≤ utility (setup.parameterOutcome parameter terminal) who
   /-- Every value of each initial binding input type belongs to the catalogue. -/
   inputValues : bounds.CoversInputValues
 
-variable {setup timeouts leaks bounds horizon scheduler parameter utility excludedPayoff}
+variable {setup timeouts leaks bounds horizon scheduler parameter utility disqualifiedPayoff}
 
 variable (spec : ClientSpec setup timeouts leaks bounds horizon scheduler
-  parameter utility excludedPayoff)
+  parameter utility disqualifiedPayoff)
 
 variable (setup timeouts leaks bounds horizon scheduler)
 
@@ -161,10 +165,10 @@ variable {setup timeouts leaks bounds horizon scheduler}
 /-- Actual settled continuations of one assessment refinement. Matching legal
 histories retain their complete normalized terminal-history/payoff law without
 charges. Clean intended boundaries also retain source readout, ordinary payoff
-and freedom from public defaults and failed reveals. -/
+and freedom from disqualifications and failed reveals. -/
 def ClientContinuationCorrectness
     (game : ClientGame setup timeouts leaks bounds horizon scheduler
-      parameter utility excludedPayoff)
+      parameter utility disqualifiedPayoff)
     (intended : setup.intendedModel.BehavioralAssessment)
     (assessment : (model).BehavioralAssessment)
     (refinement : ClientAssessmentRefinement setup timeouts leaks bounds horizon scheduler
@@ -184,7 +188,8 @@ def ClientContinuationCorrectness
       ((one).runFrom Initial horizon scheduler refinement.native.strategy nativeStart).map
         (fun final =>
           ((bounds.onePacketRestriction timeouts leaks Initial horizon scheduler).history final,
-            exclusionBase setup timeouts parameter utility excludedPayoff leaks final.state)) ∧
+            disqualificationBase setup timeouts parameter utility disqualifiedPayoff leaks
+              final.state)) ∧
     ∀ (rank : Nat) (anchor : (app).Execution),
       nativeStart.state = some ⟨horizon - anchor.environmentRecall.length, none, anchor⟩ →
       ReachedBoundary setup timeouts leaks horizon scheduler rank anchor →
@@ -194,7 +199,7 @@ def ClientContinuationCorrectness
         ∃ (control : (app).Control) (terminal : Config Player L setup.program.terminalCtx),
           final.state = some control ∧
           sourceReadout setup timeouts leaks final.state = some terminal ∧
-          control.execution.application.config.defaulted = ∅ ∧
+          control.execution.application.config.disqualified = ∅ ∧
           ∀ who, failedReveals setup.program who (publicOutcome setup.program terminal) = 0) ∧
       ((raw).runFrom Initial horizon scheduler assessment.strategy rawStart).bind
           (fun final => game.observation final.state) =
@@ -212,15 +217,15 @@ structure ClientCompilation (intended : setup.intendedModel.BehavioralAssessment
   nativeEquilibrium : refinement.native.IsSequentialEquilibrium
     ((bounds.onePacketMenu timeouts leaks).decisionInformationAntichain Initial horizon scheduler)
     ((bounds.onePacketMenu timeouts leaks).bounded Initial horizon scheduler).wellFoundedHistories
-    (fun who final => exclusionBase setup timeouts parameter utility excludedPayoff leaks
+    (fun who final => disqualificationBase setup timeouts parameter utility disqualifiedPayoff leaks
       final.state who)
   equilibrium : assessment.IsSequentialEquilibrium
     ((raw).decisionInformationAntichain Initial horizon scheduler)
     ((raw).bounded Initial horizon scheduler).wellFoundedHistories
     (fun who final => spec.game.payoff who final.state)
   continuation : ClientContinuationCorrectness spec.game intended assessment refinement
-  noDefaults : ∀ final ∈ ((raw).run Initial horizon scheduler assessment.strategy).support,
-    ∀ control, final.state = some control → control.execution.application.config.defaulted = ∅
+  noneDisqualified : ∀ final ∈ ((raw).run Initial horizon scheduler assessment.strategy).support,
+    ∀ control, final.state = some control → control.execution.application.config.disqualified = ∅
   noCharges : ∀ final ∈ ((raw).run Initial horizon scheduler assessment.strategy).support,
     ∀ who, TerminalAudit.charge (app).stateTraffic
       (countAudit timeouts leaks spec.game.evidenceService.sample) final.state who = 0
@@ -228,6 +233,6 @@ structure ClientCompilation (intended : setup.intendedModel.BehavioralAssessment
       (fun final => spec.game.observation final.state) =
     (setup.intendedModel.runBehavioral intended.strategy
       (instructionCount setup.program + 1)).map
-      (programReadoutExclusion setup parameter utility excludedPayoff)
+      (programReadoutDisqualification setup parameter utility disqualifiedPayoff)
 
 end Vegas

@@ -56,9 +56,9 @@ theorem step_eq_of_actor_none (who : Player) :
   | _, _, .commit _ owner _ _ next, state, joint, noActor => by
       cases state with
       | inl config =>
-          have inactive : owner ∈ config.defaulted := by
+          have inactive : owner ∈ config.disqualified := by
             by_contra active
-            simp [ProtocolView.actor, observe, Config.view_defaulted, active] at noActor
+            simp [ProtocolView.actor, observe, Config.view_disqualified, active] at noActor
           simp [step, commitSuccessor, inactive]
       | inr rest =>
           simp only [step, Sum.elim_inr]
@@ -66,9 +66,9 @@ theorem step_eq_of_actor_none (who : Player) :
   | _, _, .reveal _ owner _ _ _ _ next, state, joint, noActor => by
       cases state with
       | inl config =>
-          have inactive : owner ∈ config.defaulted := by
+          have inactive : owner ∈ config.disqualified := by
             by_contra active
-            simp [ProtocolView.actor, observe, Config.view_defaulted, active] at noActor
+            simp [ProtocolView.actor, observe, Config.view_disqualified, active] at noActor
           simp [step, revealSuccessor, inactive]
       | inr rest =>
           simp only [step, Sum.elim_inr]
@@ -195,7 +195,7 @@ theorem behavioralStateStep_commit_entry
     (profile : BehavioralProfile (.commit name owner fresh guard next))
     (config : Config Player L Γ) :
     behavioralStateStep (.commit name owner fresh guard next) profile (.inl config) =
-      (if inactive : owner ∈ (config.view owner).defaulted then PMF.pure none
+      (if inactive : owner ∈ (config.view owner).disqualified then PMF.pure none
         else commitKernel profile (config.view owner) inactive).map (fun value =>
         Sum.inr (entry next (commitSuccessor name guard config value))) := by
   classical
@@ -236,7 +236,7 @@ theorem behavioralStatePrefix_commit
     (fun law => law.bind (behavioralStateStep
       (.commit name owner fresh guard next) profile))^[count + 1]
         (PMF.pure (entry _ config)) =
-      (if inactive : owner ∈ (config.view owner).defaulted then PMF.pure none
+      (if inactive : owner ∈ (config.view owner).disqualified then PMF.pure none
         else commitKernel profile (config.view owner) inactive).bind fun value =>
         ((fun law => law.bind (behavioralStateStep next (afterCommit profile)))^[count]
           (PMF.pure (entry next (commitSuccessor name guard config value)))).map Sum.inr := by
@@ -266,7 +266,7 @@ theorem behavioralStateStep_reveal_entry
     (config : Config Player L Γ) :
     behavioralStateStep (.reveal published owner name fresh source unresolved next)
         profile (.inl config) =
-      (if inactive : owner ∈ (config.view owner).defaulted then PMF.pure false
+      (if inactive : owner ∈ (config.view owner).disqualified then PMF.pure false
         else revealKernel profile (config.view owner) inactive).map (fun disclose =>
         Sum.inr (entry next (revealSuccessor published source config disclose))) := by
   classical
@@ -308,7 +308,7 @@ theorem behavioralStatePrefix_reveal
     (fun law => law.bind (behavioralStateStep
       (.reveal published owner name fresh source unresolved next) profile))^[count + 1]
         (PMF.pure (entry _ config)) =
-      (if inactive : owner ∈ (config.view owner).defaulted then PMF.pure false
+      (if inactive : owner ∈ (config.view owner).disqualified then PMF.pure false
         else revealKernel profile (config.view owner) inactive).bind fun disclose =>
         ((fun law => law.bind (behavioralStateStep next (afterReveal profile)))^[count]
           (PMF.pure (entry next

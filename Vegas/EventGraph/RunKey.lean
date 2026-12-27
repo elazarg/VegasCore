@@ -22,7 +22,7 @@ variable (graph) in
 abbrev RunKey :=
   graph.order.Cut × (Store graph.layout × (graph.EventId → Option graph.Completion))
 
-/-- The order-free key of a configuration with the decisions of its defaulted
+/-- The order-free key of a configuration with the decisions of its disqualified
 players erased. -/
 def erasedKey (config : graph.Config) := runKey config.erase
 
@@ -37,9 +37,9 @@ theorem runKey_complete_congr {left right : graph.Config} (same : runKey left = 
   have cut : left.cut = right.cut := congrArg Prod.fst same
   have store : left.store = right.store := congrArg (fun key => key.2.1) same
   have records : completionOf left = completionOf right := congrArg (fun key => key.2.2) same
-  have defaulted := defaulted_eq_of_completionOf_eq records
+  have disqualified := disqualified_eq_of_completionOf_eq records
   have decision : left.actualDecision event action = right.actualDecision event action := by
-    simp only [Config.actualDecision, defaulted]
+    simp only [Config.actualDecision, disqualified]
   simp only [runKey, storeRecall]
   refine Prod.ext ?_ (Prod.ext ?_ ?_)
   · ext member
@@ -51,14 +51,14 @@ theorem runKey_complete_congr {left right : graph.Config} (same : runKey left = 
 theorem erasedKey_congr {left right : graph.Config} (same : runKey left = runKey right) :
     erasedKey left = erasedKey right := by
   have records : completionOf left = completionOf right := congrArg (fun key => key.2.2) same
-  have defaulted := defaulted_eq_of_completionOf_eq records
+  have disqualified := disqualified_eq_of_completionOf_eq records
   have store : left.store = right.store := congrArg (fun key => key.2.1) same
   have cut : left.cut = right.cut := congrArg Prod.fst same
   simp only [erasedKey, runKey, storeRecall]
   refine Prod.ext cut (Prod.ext store ?_)
   funext event
   change completionOf left.erase event = completionOf right.erase event
-  rw [completionOf_erase, completionOf_erase, records, defaulted]
+  rw [completionOf_erase, completionOf_erase, records, disqualified]
 
 /-- A player's normalized observation of any configuration with a given key. -/
 def keyView (who : Player) (key : RunKey graph) : Option (graph.PlayerObservation who) :=

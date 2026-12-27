@@ -187,7 +187,7 @@ private theorem later_binding (plays : Player → app.Policy) (count : Nat)
     (reactive_runRounds_graph_steps rt leaks scheduler plays count origin e reached)
     (.inr (eventId 0)) (.success bit) stored
 
-/-- Later native traffic and default can leave a failed opening, but every
+/-- Later native traffic and disqualification can leave a failed opening, but every
 successful publication by the disclosing sender equals her certified venue. -/
 theorem disclosed_publication (bit : Bool) (p : Player → app.Policy) (e : app.Execution)
     (reached : e ∈ (app.roundsFrom initial scheduler (discloseAtFirst bit p) horizon).support)

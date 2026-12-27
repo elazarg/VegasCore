@@ -44,7 +44,7 @@ theorem native_binding_subfamily_mixture
     {seed : graph.Inputs}
     (initialReach : execution.application.config.Reachable seed)
     (start bindingCount : Nat) (ordered : execution.application.config.cut.IsPrefix start)
-    (clear : execution.application.config.defaulted = ∅)
+    (clear : execution.application.config.disqualified = ∅)
     (bounded : start + bindingCount ≤ graph.order.eventCount)
     (bindings : ∀ event : graph.EventId,
       start ≤ event.val → event.val < start + bindingCount →
@@ -98,7 +98,7 @@ theorem native_binding_subfamily_mixture
           (by change start + past < _; omega)
         have owned : graph.actor? event = some owner :=
           EventCode.actor_eq_of_binding (graph.nodes event) binding
-        have active : owner ∉ ghost.defaulted := by rw [ghostClear]; simp
+        have active : owner ∉ ghost.disqualified := by rw [ghostClear]; simp
         have firstLaw (fuel : Nat) : sourceRun (fuel + 1) ghost =
             (actionDistribution reference ghost event).bind fun action =>
               (ghost.step event ready action).bind (sourceRun fuel) := by
@@ -202,7 +202,7 @@ theorem native_binding_unilateral_source_mixture
     (sourceOrigin : graph.sequentialize.Config)
     (same : runKey execution.application.config = runKey (graph.fromSequentialConfig sourceOrigin))
     (start bindingCount : Nat) (ordered : sourceOrigin.cut.IsPrefix start)
-    (clear : sourceOrigin.defaulted = ∅)
+    (clear : sourceOrigin.disqualified = ∅)
     (bounded : start + bindingCount ≤ graph.order.eventCount)
     (bindings : ∀ event : graph.EventId,
       start ≤ event.val → event.val < start + bindingCount →
@@ -235,9 +235,9 @@ theorem native_binding_unilateral_source_mixture
       congrArg Prod.fst same
     rw [cut]
     exact ordered
-  have actualClear : execution.application.config.defaulted = ∅ := by
+  have actualClear : execution.application.config.disqualified = ∅ := by
     have records := congrArg (fun key => key.2.2) same
-    rw [defaulted_eq_of_completionOf_eq records, graph.fromSequentialConfig_defaulted, clear]
+    rw [disqualified_eq_of_completionOf_eq records, graph.fromSequentialConfig_disqualified, clear]
   let prescribed := fun reference actor =>
     if actor ≠ focal then clients reference actor else deviation
   have prescribedEq (reference : graph.BehavioralProfile) :
@@ -342,7 +342,7 @@ theorem native_binding_unilateral_effective_source_mixture
     (sourceOrigin : graph.sequentialize.Config)
     (same : runKey execution.application.config = runKey (graph.fromSequentialConfig sourceOrigin))
     (start bindingCount : Nat) (ordered : sourceOrigin.cut.IsPrefix start)
-    (clear : sourceOrigin.defaulted = ∅)
+    (clear : sourceOrigin.disqualified = ∅)
     (bounded : start + bindingCount ≤ graph.order.eventCount)
     (bindings : ∀ event : graph.EventId,
       start ≤ event.val → event.val < start + bindingCount →

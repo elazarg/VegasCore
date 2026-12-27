@@ -184,7 +184,7 @@ theorem lastFor_other {e f : (app leaks).Execution} (undecided : Undecided e) (w
   have position : 8 ≤ middle.environmentRecall.length := by
     have budget : 3 + middle.environmentRecall.length = 11 := schedule.budget
     omega
-  have last := ((excluded !who).runRounds players (fun _ _ _ _ => trivial) 0 3 middle f
+  have last := ((disqualified !who).runRounds players (fun _ _ _ _ => trivial) 0 3 middle f
     ⟨schedule, position, .inl open_⟩ continued).2.2
   refine ⟨done, last.resolve_left fun missing => ?_⟩
   rcases published_or_failed done !who with ⟨_, known⟩ | known <;> cases missing.symm.trans known

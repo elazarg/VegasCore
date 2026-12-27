@@ -75,11 +75,11 @@ private theorem guardsAccept :
   intro choice choiceMember
   have chosen : choice = some (.success true) := by
     simpa [SourceProgram.commitKernel, honestPolicy, start, Config.initial,
-      Config.defaulted, DefaultHistory.defaulted] using choiceMember
+      Config.disqualified, Disqualifications.disqualified] using choiceMember
   subst choice
   refine ⟨fun value bound => ?_, fun disclose _ => trivial⟩
-  simp only [commitSuccessor, start, Config.initial, Config.defaulted,
-    DefaultHistory.defaulted, List.filterMap_nil, List.toFinset_nil, Finset.notMem_empty,
+  simp only [commitSuccessor, start, Config.initial, Config.disqualified,
+    Disqualifications.disqualified, List.filterMap_nil, List.toFinset_nil, Finset.notMem_empty,
     ite_false, Option.getD_some, Env.cons_get_here] at bound
   obtain rfl : true = value := by injection bound
   refine List.all_eq_true.mpr fun obligation member => ?_
@@ -94,7 +94,8 @@ private theorem guardsAccept :
 
 /-- So the honest run records no failure anywhere. -/
 example : ∀ terminal ∈ (program.run (fun _ => honestPolicy)
-    (Env.empty (CellVal simpleExpr))).support, Successful terminal.state ∧ terminal.defaulted = ∅ :=
+    (Env.empty (CellVal simpleExpr))).support, Successful terminal.state ∧ terminal.disqualified = ∅
+      :=
   run_successful program (fun _ => honestPolicy)
     (fun _ => honestPolicy_honest)
     (Env.empty (CellVal simpleExpr)) successful_empty guardsAccept
@@ -105,7 +106,7 @@ example :
       (fun terminal => program.evaluatePayoffs terminal.state) = PMF.pure [((), 1)] := by
   simp [SourceProgram.run, program, honestPolicy, SourceProgram.runFrom,
     SourceProgram.commitKernel, SourceProgram.revealKernel, SourceProgram.afterCommit,
-    Config.initial, Config.defaulted, DefaultHistory.defaulted, DefaultHistory.record,
+    Config.initial, Config.disqualified, Disqualifications.disqualified, Disqualifications.record,
     commitSuccessor, PMF.pure_map]
   rfl
 
@@ -115,7 +116,7 @@ example : ¬ GuardsAcceptFrom program (fun _ => rejectedPolicy) start := by
   intro guards
   have applied := (guards (some (.success false)) (by
     simp [SourceProgram.commitKernel, rejectedPolicy, start, Config.initial,
-      Config.defaulted, DefaultHistory.defaulted])).1 false rfl
+      Config.disqualified, Disqualifications.disqualified])).1 false rfl
   simp +decide at applied
 
 example :
@@ -123,7 +124,7 @@ example :
       (fun terminal => program.evaluatePayoffs terminal.state) = PMF.pure [((), 0)] := by
   simp [SourceProgram.run, program, rejectedPolicy, SourceProgram.runFrom,
     SourceProgram.commitKernel, SourceProgram.revealKernel, SourceProgram.afterCommit,
-    Config.initial, Config.defaulted, DefaultHistory.defaulted, DefaultHistory.record,
+    Config.initial, Config.disqualified, Disqualifications.disqualified, Disqualifications.record,
     commitSuccessor, PMF.pure_map]
   rfl
 

@@ -20,7 +20,7 @@ open SourceProgram EventGraphRuntime Interaction GameTheory GameTheory.Protocol
 local notation "rt" => OddsEvensService.timeouts
 local notation "wire" => OddsEvensService.scheduler
 local notation "raw" => OddsEvens.bounds.rawMenu rt leaks
-local notation "pay" => exclusionBase setup rt (fun _ => ()) sourceUtility (fun _ => 0) leaks
+local notation "pay" => disqualificationBase setup rt (fun _ => ()) sourceUtility (fun _ => 0) leaks
 
 def silentPlayers : Bool → app.Policy := fun _ _ _ => PMF.pure ⟨none⟩
 
@@ -38,11 +38,11 @@ private theorem silentInputs :
   environment e next command empty reached :=
     (app.environmentStep_inputs e next command reached).trans empty
 
-/-- When both players remain silent, every terminal execution has both defaults.
+/-- When both players remain silent, every terminal execution has both disqualifications.
 The unaudited settlement pays zero to each player. -/
-theorem silent_defaults (final : app.Execution)
+theorem silent_disqualifications (final : app.Execution)
     (reached : final ∈ (app.roundsFrom initial wire silentPlayers horizon).support) (who : Bool) :
-    who ∈ final.application.config.defaulted ∧ pay (app.finished final) who = 0 := by
+    who ∈ final.application.config.disqualified ∧ pay (app.finished final) who = 0 := by
   have legalPath (count : Nat) (limit : count ≤ horizon)
       (member : final ∈ (app.roundsFrom initial wire silentPlayers count).support) :=
     (raw).trace_roundsFrom_of_admissible initial horizon wire silentPlayers
@@ -58,8 +58,8 @@ theorem silent_defaults (final : app.Execution)
     intro state mem
     obtain ⟨inputs, _, rfl⟩ := (PMF.mem_support_map_iff ..).mp mem
     exact ⟨_, rfl⟩) horizon wire trace
-  have owners : final.application.failureOwners = final.application.config.defaulted :=
-    ExclusionEvidence.history_failureOwners_eq rt leaks _ horizon wire trace
+  have owners : final.application.failureOwners = final.application.config.disqualified :=
+    DisqualificationEvidence.history_failureOwners_eq rt leaks _ horizon wire trace
   let event : compiled.EventId := if who then ⟨1, by decide⟩ else ⟨0, by decide⟩
   have actor : compiled.actor? event = some who := by cases who <;> rfl
   have binding : compiled.outputLayout event = .binding who .bool := by cases who <;> rfl
@@ -72,13 +72,13 @@ theorem silent_defaults (final : app.Execution)
       rw [empty] at outputs
       rw [← outputs] at member
       contradiction
-  have defaulted : who ∈ final.application.config.defaulted := by
+  have disqualified : who ∈ final.application.config.disqualified := by
     rw [← owners]
     apply (State.mem_failureOwners (graph := compiled) final.application who).mpr
     exact ⟨event, actor, Or.inl ((final.application.publicView_missedBinding event who .bool
       binding).mpr ⟨Finset.eq_univ_iff_forall.mp done event, missed⟩)⟩
-  exact ⟨defaulted, exclusionBase_of_defaulted setup rt (fun _ => ()) sourceUtility
-    (fun _ => 0) leaks _ who defaulted⟩
+  exact ⟨disqualified, disqualificationBase_of_disqualified setup rt (fun _ => ()) sourceUtility
+    (fun _ => 0) leaks _ who disqualified⟩
 
 /-- The total pot has two different point-mass laws on initialized physical play.
 The fair Nash equilibrium distributes 200, while silence distributes zero. -/
@@ -100,7 +100,8 @@ theorem attainable_pots :
         apply map_congr_on_support
         intro e reached
         change pay (app.finished e) even + pay (app.finished e) odd = 0
-        rw [(silent_defaults e reached even).2, (silent_defaults e reached odd).2, add_zero]
+        rw [(silent_disqualifications e reached even).2, (silent_disqualifications e reached odd).2,
+          add_zero]
       _ = _ := PMF.map_const _ _
   · obtain ⟨fair, nash, law⟩ := fair_unaudited_physical_nash
     refine ⟨fair, nash, ?_⟩

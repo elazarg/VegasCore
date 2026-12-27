@@ -76,7 +76,7 @@ private theorem openingAccepted_value
 private theorem shownAction_of_reveal_step
     (node : nodeView graph event = .resolve owner payload binding checks outputEq codeEq)
     {config next : graph.Config} (ready : config.cut.Ready event)
-    (active : owner ∉ config.defaulted) {action : graph.Action event}
+    (active : owner ∉ config.disqualified) {action : graph.Action event}
     (accepted : AcceptedAction config event action)
     (moved : next ∈ (config.step event ready action).support) :
     shownAction config.store event action = (next.outputs event).bind fun value =>
@@ -92,7 +92,7 @@ private theorem shownAction_of_reveal_step
       (resolved : EventCode.resolveOutput? binding checks opens config.store = some result) :
       next.outputs event = some (cast (congrArg EventField.Value outputEq.symm) result) := by
     have evaluates : (EventCode.resolve owner payload binding checks).eval?
-        ((EventCode.resolve owner payload binding checks).effectiveAction config.defaulted opens)
+        ((EventCode.resolve owner payload binding checks).effectiveAction config.disqualified opens)
           config.store = some (PMF.pure result) := by
       simp only [EventCode.effectiveAction, EventCode.actor, ite_eq_right active,
         EventCode.resolve_eval?, resolved, Option.map_some]
@@ -135,27 +135,28 @@ theorem AcceptedAction.effective {config : graph.Config} {event : graph.EventId}
 end Reveal
 
 /-- In the program, a commitment shows only whether there is one. -/
-private theorem defaults_of_commitment_step {event : graph.EventId} {owner : Player}
+private theorem disqualifications_of_commitment_step {event : graph.EventId} {owner : Player}
     {payload : L.Ty} (outputEq : graph.outputLayout event = .binding owner payload)
     {config next : graph.Config} (ready : config.cut.Ready event)
-    (active : owner ∉ config.defaulted) (choice : Option (PublicationResult (L.Val payload)))
+    (active : owner ∉ config.disqualified) (choice : Option (PublicationResult (L.Val payload)))
     (moved : next ∈ (config.step event ready
       (cast (congrArg EventField.Action outputEq.symm) choice)).support) :
-    next.defaults = config.defaults.record (if choice.isSome then none else some owner) := by
+    next.disqualifications = config.disqualifications.record
+      (if choice.isSome then none else some owner) := by
   have codeEq := EventCode.cast_eq_bind (graph.nodes event) outputEq
   rw [Config.step, PMF.support_map] at moved
   obtain ⟨value, _, rfl⟩ := moved
   obtain ⟨result, rfl⟩ : ∃ result : PublicationResult (L.Val payload),
       value = cast (congrArg EventField.Value outputEq.symm) result :=
     ⟨cast (congrArg EventField.Value outputEq) value, by simp⟩
-  rw [Config.complete_defaults]
+  rw [Config.complete_disqualifications]
   cases choice with
   | none =>
-      rw [config.completion_bind_none_defaultEvent event owner payload outputEq codeEq,
+      rw [config.completion_bind_none_newlyDisqualified event owner payload outputEq codeEq,
         ite_eq_right active]
       rfl
   | some choice =>
-      rw [config.completion_bind_some_defaultEvent event owner payload outputEq codeEq]
+      rw [config.completion_bind_some_newlyDisqualified event owner payload outputEq codeEq]
       rfl
 
 /-- **The program shows what the ledger shows.** If a player sees the same after two steps of
@@ -164,7 +165,7 @@ theorem shownAction_eq_of_step_observation_eq {who owner : Player} (other : owne
     {event : graph.EventId} (owned : graph.actor? event = some owner)
     {left right leftNext rightNext : graph.Config}
     (leftReady : left.cut.Ready event) (rightReady : right.cut.Ready event)
-    (leftActive : owner ∉ left.defaulted) (rightActive : owner ∉ right.defaulted)
+    (leftActive : owner ∉ left.disqualified) (rightActive : owner ∉ right.disqualified)
     {leftAction rightAction : graph.Action event}
     (leftAccepted : AcceptedAction left event leftAction)
     (rightAccepted : AcceptedAction right event rightAction)
@@ -185,13 +186,14 @@ theorem shownAction_eq_of_step_observation_eq {who owner : Player} (other : owne
           rightAction = cast (congrArg EventField.Action outputEq.symm) choice :=
         ⟨cast (congrArg EventField.Action outputEq) rightAction, by simp⟩
       have newest := congrArg
-        (fun view : graph.PlayerObservation who => view.defaults.events.head?) same
-      change leftNext.defaults.events.head? = rightNext.defaults.events.head? at newest
-      rw [defaults_of_commitment_step outputEq leftReady leftActive leftChoice leftMoved,
-        defaults_of_commitment_step outputEq rightReady rightActive rightChoice rightMoved]
+        (fun view : graph.PlayerObservation who => view.disqualifications.events.head?) same
+      change leftNext.disqualifications.events.head? =
+        rightNext.disqualifications.events.head? at newest
+      rw [disqualifications_of_commitment_step outputEq leftReady leftActive leftChoice leftMoved,
+        disqualifications_of_commitment_step outputEq rightReady rightActive rightChoice rightMoved]
         at newest
       rw [shownAction_bind node, shownAction_bind node]
-      cases leftChoice <;> cases rightChoice <;> simp_all [DefaultHistory.record]
+      cases leftChoice <;> cases rightChoice <;> simp_all [Disqualifications.record]
   | resolve actor payload binding checks outputEq codeEq =>
       obtain rfl := Option.some.inj ((nodeView_resolve_actor outputEq codeEq).symm.trans owned)
       have visible : graph.fieldVisibleTo who (.inr event) := by

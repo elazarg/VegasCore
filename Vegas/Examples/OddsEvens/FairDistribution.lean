@@ -20,7 +20,8 @@ namespace Vegas.Examples.OddsEvens
 open SourceProgram EventGraphRuntime Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability GameTheory.Enforcement
 
-/-- The complete fair configuration and payoff law, retaining both private bits and defaults. -/
+/-- The complete fair configuration and payoff law, retaining both private bits and
+disqualifications. -/
 def uniformJointDistribution :
     PMF (Option (Config Player simpleExpr program.terminalCtx) × (Player → ℝ)) :=
   ((uniformLaw Bool).bind fun e =>
@@ -28,17 +29,17 @@ def uniformJointDistribution :
       (some (bitConfig bits.1 bits.2), fun who =>
         (cash (.success bits.1) (.success bits.2) who : ℝ))
 
-theorem bitConfig_exclusion_value (e o : Bool) (who : Player) :
-    exclusionReadoutUtility setup (fun _ => ()) sourceUtility (fun _ => 0)
+theorem bitConfig_disqualification_value (e o : Bool) (who : Player) :
+    disqualificationReadoutUtility setup (fun _ => ()) sourceUtility (fun _ => 0)
       (some (bitConfig e o)) who = (cash (.success e) (.success o) who : ℝ) := by
   cases who <;> rfl
 
 theorem uniform_source_joint_distribution :
     (setup.intendedModel.runBehavioral uniformProfile (instructionCount setup.program + 1)).map
-      (programReadoutExclusion setup (fun _ => ()) sourceUtility (fun _ => 0)) =
+      (programReadoutDisqualification setup (fun _ => ()) sourceUtility (fun _ => 0)) =
         uniformJointDistribution := by
   let joint := fun readout : Option (Config Player simpleExpr program.terminalCtx) =>
-    (readout, exclusionReadoutUtility setup (fun _ => ()) sourceUtility (fun _ => 0) readout)
+    (readout, disqualificationReadoutUtility setup (fun _ => ()) sourceUtility (fun _ => 0) readout)
   have law := congrArg (PMF.map joint) (sourceDecoded_run uniformProfile)
   rw [PMF.map_comp] at law
   change (setup.intendedModel.runBehavioral uniformProfile _).map

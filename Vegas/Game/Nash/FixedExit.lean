@@ -12,8 +12,8 @@ public import Vegas.Game.Ledger.ClientPolicy
 
 /-! # First-turn Nash preservation with the fixed-exit payoff
 
-The first-turn Nash correspondence accepts the source exclusion utility.
-A complete ledger readout preserves the default record, so this utility
+The first-turn Nash correspondence accepts the source disqualification utility.
+A complete ledger readout preserves the record of disqualifications, so this utility
 coincides with the native fixed-exit payoff on terminal play.
 -/
 

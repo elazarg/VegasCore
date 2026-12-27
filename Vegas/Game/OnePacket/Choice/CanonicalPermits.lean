@@ -150,7 +150,7 @@ theorem canonicalServiceDecision_countPermits {horizon : Nat}
     who (control.execution.logs who)
     (control.execution.observe (serviceApplication setup deps duration leaks) who)
     event action material submits
-  have active : who ∉ control.execution.application.config.defaulted := activeView
+  have active : who ∉ control.execution.application.config.disqualified := activeView
   rw [(localEnvelope_eq_of_recall (serviceTimeouts setup deps duration)) leaks control.execution
     recalled.1 recalled.2.1 who material]
   -- The transmitted packet names the event.

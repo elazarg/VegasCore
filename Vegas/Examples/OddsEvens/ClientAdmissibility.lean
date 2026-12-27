@@ -61,7 +61,7 @@ private theorem silent_mem (who : Player) (past : List app.PlayerEntry) (view : 
   trivial
 
 private theorem binding_mem (who : Player) (past : List app.PlayerEntry) (view : app.PlayerView)
-    (active : who ∉ view.application.publicView.observation.defaulted)
+    (active : who ∉ view.application.publicView.observation.disqualified)
     (selected : canonicalFreshSlot who view.application = some 0) (bit : Bool) :
     (if who then ordinaryResponse who past view (eventId 1) (some (.success bit))
       else ordinaryResponse who past view (eventId 0) (some (.success bit))) ∈
@@ -101,7 +101,7 @@ private theorem opening_mem (who : Player) (past : List app.PlayerEntry) (view :
   apply (alphabet).menu_in_raw limits leaks who past view
   apply (alphabet).canonicalServiceDecision_available limits leaks
   have node := nodeView_eq_resolve outputEq codeEq
-  by_cases inactive : who ∈ view.application.publicView.observation.defaulted
+  by_cases inactive : who ∈ view.application.publicView.observation.disqualified
   · simp only [canonicalReactiveDecision, inactive, ↓reduceIte]
     exact silent_mem who past view
   · simp only [canonicalReactiveDecision, ite_eq_right inactive, node]
@@ -187,7 +187,7 @@ theorem client_policy_mem_of_compatible (horizon : Nat) (scheduler : app.Schedul
     at chosen
   obtain ⟨coin, _, rfl⟩ := PMF.support_map .. ▸ chosen
   apply ledgerRaw_mem
-  by_cases inactive : who ∈ view.application.publicView.observation.defaulted
+  by_cases inactive : who ∈ view.application.publicView.observation.disqualified
   · simp only [decodeObservation, inactive, ↓reduceIte, decideResponse, encodeResponse]
     exact silent_mem who past view
   cases turn : view.application.publicView.ownTurn? who with

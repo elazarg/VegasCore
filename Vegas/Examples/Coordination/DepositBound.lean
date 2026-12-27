@@ -25,7 +25,7 @@ local notation "model" =>
 local notation "bound" => ReactiveApplication.ResponseMenu.bounded (raw) initial horizon scheduler
 local notation "recall" => ReactiveApplication.ResponseMenu.decisionRecall (raw) initial horizon
   scheduler
-local notation "base" => exclusionBase setup rt (fun _ => ()) utility (fun _ => 0) leaks
+local notation "base" => disqualificationBase setup rt (fun _ => ()) utility (fun _ => 0) leaks
 local notation "audit" => (countAudit rt) leaks OddsEvensRaw.evidenceService.sample
 
 /-- Every supported response to Alice's certified disclosure publishes opera
@@ -113,14 +113,14 @@ theorem certified_match_gain_le_charge
     (cash : PublicationResult Bool → PublicationResult Bool → Player → ℝ)
     (noPay : ∀ a b i, (if i then b else a) = .failure → cash a b i = 0)
     (opening : SenderOpeningPayoff
-      (exclusionBase setup rt (fun _ => ()) (publicationUtility cash) (fun _ => 0) leaks))
-    (receiver : ∀ s, exclusionBase setup rt (fun _ => ()) (publicationUtility cash)
+      (disqualificationBase setup rt (fun _ => ()) (publicationUtility cash) (fun _ => 0) leaks))
+    (receiver : ∀ s, disqualificationBase setup rt (fun _ => ()) (publicationUtility cash)
       (fun _ => 0) leaks s odd = base s odd)
     (intended : setup.intendedModel.BehavioralAssessment) (deposit : Player → ℝ)
     (funded : ∀ i, 0 ≤ deposit i) (a : (model).BehavioralAssessment)
     (equilibrium : a.IsSequentialEquilibrium (recall).decisionInformationAntichain
       (bound).wellFoundedHistories (fun i h => TerminalAudit.utility
-        (exclusionBase setup rt (fun _ => ()) (publicationUtility cash) (fun _ => 0) leaks)
+        (disqualificationBase setup rt (fun _ => ()) (publicationUtility cash) (fun _ => 0) leaks)
         app.stateTraffic (audit) deposit h.state i))
     (preserves : ((raw).run initial horizon scheduler a.strategy).map
       (fun h => sourceReadout setup rt leaks h.state) =
@@ -132,7 +132,8 @@ theorem certified_match_gain_le_charge
   classical
   let := specification.finiteNature
   let : Finite ((raw).protocol initial horizon scheduler).History := (raw).finite_history ..
-  let gross := exclusionBase setup rt (fun _ => ()) (publicationUtility cash) (fun _ => 0) leaks
+  let gross := disqualificationBase setup rt (fun _ => ()) (publicationUtility cash) (fun _ => 0)
+      leaks
   let payoff := fun (h : ((raw).protocol initial horizon scheduler).History) i =>
     TerminalAudit.utility gross app.stateTraffic (audit) deposit h.state i
   have trunc := (a.isSequentialEquilibrium_iff_truncated_of_bounded (model)

@@ -93,7 +93,7 @@ theorem SubmitsBindings.freezeBindingsBefore {profile : graph.BehavioralProfile}
 theorem freezeBindingsBefore_at_rank (profile : graph.BehavioralProfile) (start rank : Nat)
     (ghost : graph.Config) (who : Player) (event : graph.EventId)
     (actor : graph.actor? event = some who) (observation : graph.PlayerObservation who)
-    (active : who ∉ observation.defaulted) (atRank : event.val = rank) :
+    (active : who ∉ observation.disqualified) (atRank : event.val = rank) :
     graph.freezeBindingsBefore profile start rank ghost who event actor observation active =
       profile who event actor observation active := by
   simp only [freezeBindingsBefore, atRank, lt_self_iff_false, and_false, ite_false]
@@ -108,7 +108,7 @@ theorem freezeBindingsBefore_at_rank (profile : graph.BehavioralProfile) (start 
 theorem freezeBindingsBefore_binding (profile : graph.BehavioralProfile) (start rank : Nat)
     (ghost : graph.Config) (who : Player) (event : graph.EventId)
     (actor : graph.actor? event = some who) (observation : graph.PlayerObservation who)
-    (active : who ∉ observation.defaulted) (inside : start ≤ event.val ∧ event.val < rank)
+    (active : who ∉ observation.disqualified) (inside : start ≤ event.val ∧ event.val < rank)
     {owner : Player} {payload : L.Ty}
     (binding : graph.outputLayout event = .binding owner payload)
     (value : PublicationResult (L.Val payload))

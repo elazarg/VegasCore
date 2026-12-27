@@ -17,7 +17,7 @@ public import GameTheory.Math.Probability.ExpectationBind
 /-! # Normalizing accepted unusable bindings
 
 The policy reconstruction changes private binding observations and own recall.
-It retains the actual public default record at every view. The source evaluator
+It retains the actual record of disqualifications at every view. The source evaluator
 and its canonical successors are used on both sides of the public-law certificate.
 -/
 
@@ -33,10 +33,10 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 abbrev ViewMap (who : Player) (Γ : SourceCtx Player L) :=
   DecisionView who Γ → SourceObservation L who Γ × List (OwnAction Player L)
 
-/-- Restore private observations and recall without modifying public default history. -/
+/-- Restore private observations and recall without modifying record of disqualifications. -/
 def ViewMap.restore {who : Player} {Γ : SourceCtx Player L} (unpatch : ViewMap who Γ)
     (view : DecisionView who Γ) : DecisionView who Γ :=
-  ⟨(unpatch view).1, view.defaults, (unpatch view).2⟩
+  ⟨(unpatch view).1, view.disqualifications, (unpatch view).2⟩
 
 /-- Mark an immutable binding introduced by the policy reconstruction. -/
 abbrev PatchMap (who : Player) (Γ : SourceCtx Player L) :=
@@ -104,21 +104,21 @@ def PatchMap.afterReveal {who : Player} {Γ : SourceCtx Player L} (patched : Pat
 /-- Read a genuine active binding callback, with an outer option for no callback. -/
 def PurePolicy.commitChoice {who : Player} {Γ : SourceCtx Player L} (unpatch : ViewMap who Γ)
     (owner : Player) (payload : L.Ty)
-    (kernel : (owner = who) → (view : DecisionView who Γ) → who ∉ view.defaulted →
+    (kernel : (owner = who) → (view : DecisionView who Γ) → who ∉ view.disqualified →
       Option (PublicationResult (L.Val payload))) :
     DecisionView who Γ → Option (Option (PublicationResult (L.Val payload))) := fun view =>
   if own : owner = who then
-    if active : who ∉ view.defaulted then some (kernel own (unpatch.restore view) active)
+    if active : who ∉ view.disqualified then some (kernel own (unpatch.restore view) active)
     else none
   else none
 
 /-- Read a genuine active disclosure callback. -/
 def PurePolicy.revealChoice {who : Player} {Γ : SourceCtx Player L} (unpatch : ViewMap who Γ)
     (owner : Player)
-    (kernel : (owner = who) → (view : DecisionView who Γ) → who ∉ view.defaulted → Bool) :
+    (kernel : (owner = who) → (view : DecisionView who Γ) → who ∉ view.disqualified → Bool) :
     DecisionView who Γ → Option Bool := fun view =>
   if own : owner = who then
-    if active : who ∉ view.defaulted then some (kernel own (unpatch.restore view) active)
+    if active : who ∉ view.disqualified then some (kernel own (unpatch.restore view) active)
     else none
   else none
 
@@ -204,17 +204,18 @@ structure Patched {who : Player} {Γ : SourceCtx Player L} (unpatch : ViewMap wh
 
 omit [IExpr.ResultTypes L] in
 /-- Private reconstruction entails exact equality of the authoritative public record. -/
-theorem Patched.defaults {who : Player} {Γ : SourceCtx Player L} {unpatch : ViewMap who Γ}
+theorem Patched.disqualifications {who : Player} {Γ : SourceCtx Player L} {unpatch : ViewMap who Γ}
     {patched : PatchMap who Γ} {left right : Config Player L Γ}
-    (valid : Patched unpatch patched left right) : right.defaults = left.defaults :=
-  congrArg DecisionView.defaults valid.unpatchEq
+    (valid : Patched unpatch patched left right) : right.disqualifications = left.disqualifications
+      :=
+  congrArg DecisionView.disqualifications valid.unpatchEq
 
 omit [IExpr.ResultTypes L] in
 /-- Every active/inactive test agrees between the paired executions. -/
-theorem Patched.defaulted {who : Player} {Γ : SourceCtx Player L} {unpatch : ViewMap who Γ}
+theorem Patched.disqualified {who : Player} {Γ : SourceCtx Player L} {unpatch : ViewMap who Γ}
     {patched : PatchMap who Γ} {left right : Config Player L Γ}
-    (valid : Patched unpatch patched left right) : right.defaulted = left.defaulted :=
-  congrArg DefaultHistory.defaulted valid.defaults
+    (valid : Patched unpatch patched left right) : right.disqualified = left.disqualified :=
+  congrArg Disqualifications.disqualified valid.disqualifications
 
 omit [IExpr.ResultTypes L] in
 /-- Every other player has precisely its original complete view. -/
@@ -224,9 +225,10 @@ theorem Patched.foreignView {who : Player} {Γ : SourceCtx Player L} {unpatch : 
     right.view other = left.view other := by
   have observed := sourceObserve_congr other right.state left.state valid.publicEq
     valid.publicationEq valid.inputEq (fun selected => valid.foreignEq selected different)
-  change (⟨sourceObserve other right.state, right.defaults, right.history other⟩ :
-      DecisionView other Γ) = ⟨sourceObserve other left.state, left.defaults, left.history other⟩
-  rw [observed, valid.defaults, valid.historyEq other different]
+  change (⟨sourceObserve other right.state, right.disqualifications, right.history other⟩ :
+      DecisionView other Γ) = ⟨sourceObserve other left.state, left.disqualifications, left.history
+        other⟩
+  rw [observed, valid.disqualifications, valid.historyEq other different]
 
 omit [IExpr.ResultTypes L] in
 /-- An untouched configuration is related to itself without a reachability premise. -/
@@ -247,12 +249,13 @@ theorem Patched.refl {who : Player} {Γ : SourceCtx Player L} (config : Config P
 omit [DecidableEq Player] [IExpr.ResultTypes L] in
 private theorem decisionView_ext {who : Player} {Γ : SourceCtx Player L}
     {left right : DecisionView who Γ}
-    (observed : left.observation = right.observation) (defaults : left.defaults = right.defaults)
+    (observed : left.observation = right.observation)
+      (disqualifications : left.disqualifications = right.disqualifications)
     (history : left.history = right.history) : left = right := by
   cases left
   cases right
   cases observed
-  cases defaults
+  cases disqualifications
   cases history
   rfl
 
@@ -298,7 +301,8 @@ theorem Patched.sample {who : Player} {Γ : SourceCtx Player L} {unpatch : ViewM
       cases selected with
       | here => rfl
       | there prior => cases cell <;> rfl
-    · exact congrArg (fun defaults => defaults.record none) valid.defaults
+    · exact congrArg (fun disqualifications => disqualifications.record none)
+        valid.disqualifications
     · change (unpatch.afterSample name payload ((sampleSuccessor name right value).view who)).2 =
         left.history who
       have previous : (unpatch (right.view who)).2 = left.history who :=
@@ -320,7 +324,7 @@ theorem Patched.commit_own {who : Player} {Γ : SourceCtx Player L}
     (guard : SourceGuard L Γ who name payload) (choice : Option (PublicationResult (L.Val payload)))
     (original : DecisionView who Γ → Option (Option (PublicationResult (L.Val payload))))
     (callback : original (right.view who) =
-      if who ∈ right.defaulted then none else some choice) :
+      if who ∈ right.disqualified then none else some choice) :
     Patched (unpatch.afterCommit true name who payload original)
       (PatchMap.afterCommit patched true name who payload original)
       (commitSuccessor name guard left choice)
@@ -338,10 +342,10 @@ theorem Patched.commit_own {who : Player} {Γ : SourceCtx Player L}
     cases selected with
     | here =>
         simp only [PatchMap.afterCommit, back_own_commit_view, callback] at replaced
-        by_cases inactive : who ∈ right.defaulted
+        by_cases inactive : who ∈ right.disqualified
         · simp only [inactive, ite_true] at replaced
           contradiction
-        · have leftActive : who ∉ left.defaulted := valid.defaulted ▸ inactive
+        · have leftActive : who ∉ left.disqualified := valid.disqualified ▸ inactive
           cases choice with
           | none => simp only [inactive, ite_false] at replaced; contradiction
           | some result =>
@@ -355,10 +359,10 @@ theorem Patched.commit_own {who : Player} {Γ : SourceCtx Player L}
     cases selected with
     | here =>
         simp only [PatchMap.afterCommit, back_own_commit_view, callback] at kept
-        by_cases inactive : who ∈ right.defaulted
-        · have leftInactive : who ∈ left.defaulted := valid.defaulted ▸ inactive
+        by_cases inactive : who ∈ right.disqualified
+        · have leftInactive : who ∈ left.disqualified := valid.disqualified ▸ inactive
           simp [commitSuccessor, inactive, leftInactive]
-        · have leftActive : who ∉ left.defaulted := valid.defaulted ▸ inactive
+        · have leftActive : who ∉ left.disqualified := valid.disqualified ▸ inactive
           cases choice with
           | none => simp [normalizeBindingChoice, commitSuccessor, inactive, leftActive]
           | some result =>
@@ -370,11 +374,11 @@ theorem Patched.commit_own {who : Player} {Γ : SourceCtx Player L}
         simp only [PatchMap.afterCommit, back_own_commit_view] at kept
         exact valid.keptEq prior kept
   historyEq other different := by
-    by_cases inactive : who ∈ right.defaulted
-    · have leftInactive : who ∈ left.defaulted := valid.defaulted ▸ inactive
+    by_cases inactive : who ∈ right.disqualified
+    · have leftInactive : who ∈ left.disqualified := valid.disqualified ▸ inactive
       simp only [commitSuccessor, inactive, leftInactive, ite_true]
       exact valid.historyEq other different
-    · have leftActive : who ∉ left.defaulted := valid.defaulted ▸ inactive
+    · have leftActive : who ∉ left.disqualified := valid.disqualified ▸ inactive
       simp only [commitSuccessor, inactive, leftActive, ite_false, Function.update_of_ne different]
       exact valid.historyEq other different
   unpatchEq := by
@@ -391,11 +395,11 @@ theorem Patched.commit_own {who : Player} {Γ : SourceCtx Player L}
       cases selected with
       | here =>
           rw [callback]
-          by_cases inactive : who ∈ right.defaulted
-          · have leftInactive : who ∈ left.defaulted := valid.defaulted ▸ inactive
+          by_cases inactive : who ∈ right.disqualified
+          · have leftInactive : who ∈ left.disqualified := valid.disqualified ▸ inactive
             simp [Config.view, sourceObserve, Env.get, Env.cons, commitSuccessor, inactive,
               leftInactive]
-          · have leftActive : who ∉ left.defaulted := valid.defaulted ▸ inactive
+          · have leftActive : who ∉ left.disqualified := valid.disqualified ▸ inactive
             cases choice with
             | none =>
                 simp [Config.view, sourceObserve, Env.get, Env.cons, normalizeBindingChoice,
@@ -404,17 +408,19 @@ theorem Patched.commit_own {who : Player} {Γ : SourceCtx Player L}
                 simp [Config.view, sourceObserve, Env.get, Env.cons, normalizeBindingChoice,
                   commitSuccessor, inactive, leftActive]
       | there prior => cases cell <;> rfl
-    · change (commitSuccessor name guard right _).defaults =
-        (commitSuccessor name guard left choice).defaults
-      by_cases inactive : who ∈ right.defaulted
-      · have leftInactive : who ∈ left.defaulted := valid.defaulted ▸ inactive
-        simp only [commitSuccessor, inactive, leftInactive, ite_true, valid.defaults]
-      · have leftActive : who ∉ left.defaulted := valid.defaulted ▸ inactive
+    · change (commitSuccessor name guard right _).disqualifications =
+        (commitSuccessor name guard left choice).disqualifications
+      by_cases inactive : who ∈ right.disqualified
+      · have leftInactive : who ∈ left.disqualified := valid.disqualified ▸ inactive
+        simp only [commitSuccessor, inactive, leftInactive, ite_true, valid.disqualifications]
+      · have leftActive : who ∉ left.disqualified := valid.disqualified ▸ inactive
         cases choice with
         | none =>
-            simp [normalizeBindingChoice, commitSuccessor, inactive, leftActive, valid.defaults]
+            simp [normalizeBindingChoice, commitSuccessor, inactive, leftActive,
+              valid.disqualifications]
         | some result => cases result <;>
-            simp [normalizeBindingChoice, commitSuccessor, inactive, leftActive, valid.defaults]
+            simp [normalizeBindingChoice, commitSuccessor, inactive, leftActive,
+              valid.disqualifications]
     · change (unpatch.afterCommit true name who payload original
         ((commitSuccessor name guard right _).view who)).2 =
           (commitSuccessor name guard left choice).history who
@@ -422,10 +428,10 @@ theorem Patched.commit_own {who : Player} {Γ : SourceCtx Player L}
       have previous : (unpatch (right.view who)).2 = left.history who :=
         congrArg DecisionView.history valid.unpatchEq
       rw [previous, callback]
-      by_cases inactive : who ∈ right.defaulted
-      · have leftInactive : who ∈ left.defaulted := valid.defaulted ▸ inactive
+      by_cases inactive : who ∈ right.disqualified
+      · have leftInactive : who ∈ left.disqualified := valid.disqualified ▸ inactive
         simp [commitSuccessor, inactive, leftInactive]
-      · have leftActive : who ∉ left.defaulted := valid.defaulted ▸ inactive
+      · have leftActive : who ∉ left.disqualified := valid.disqualified ▸ inactive
         simp [commitSuccessor, inactive, leftActive]
 
 omit [IExpr.ResultTypes L] in
@@ -453,7 +459,7 @@ theorem Patched.commit_foreign {who : Player} {Γ : SourceCtx Player L}
   publicationEq selected := match selected with | .there prior => valid.publicationEq prior
   foreignEq selected foreign := by
     cases selected with
-    | here => simp [commitSuccessor, valid.defaulted]
+    | here => simp [commitSuccessor, valid.disqualified]
     | there prior => exact valid.foreignEq prior foreign
   replacedEq selected replaced := by
     cases selected with
@@ -468,8 +474,8 @@ theorem Patched.commit_foreign {who : Player} {Γ : SourceCtx Player L}
         simp only [PatchMap.afterCommit, back_foreign_commit_view guard different] at kept
         exact valid.keptEq prior kept
   historyEq other foreign := by
-    simp only [commitSuccessor, valid.defaulted]
-    by_cases inactive : owner ∈ left.defaulted
+    simp only [commitSuccessor, valid.disqualified]
+    by_cases inactive : owner ∈ left.disqualified
     · simp only [inactive, ite_true]
       exact valid.historyEq other foreign
     · simp only [inactive, ite_false]
@@ -491,9 +497,9 @@ theorem Patched.commit_foreign {who : Player} {Γ : SourceCtx Player L}
       cases selected with
       | here => simp [Config.view, sourceObserve, different]
       | there prior => cases cell <;> rfl
-    · change (commitSuccessor name guard right choice).defaults =
-        (commitSuccessor name guard left choice).defaults
-      simp only [commitSuccessor, valid.defaulted, valid.defaults]
+    · change (commitSuccessor name guard right choice).disqualifications =
+        (commitSuccessor name guard left choice).disqualifications
+      simp only [commitSuccessor, valid.disqualified, valid.disqualifications]
     · change (unpatch.afterCommit false name owner payload (fun _ => none)
         ((commitSuccessor name guard right choice).view who)).2 =
           (commitSuccessor name guard left choice).history who
@@ -513,17 +519,17 @@ theorem Patched.reveal_result {who : Player} {Γ : SourceCtx Player L}
     {name : VarId} {owner : Player} {payload : L.Ty}
     (selected : HasVar Γ name (.commitment owner payload)) (disclose repaired : Bool)
     (proposalEq :
-      (if (if owner ∈ right.defaulted then false else repaired) then right.state.get selected
+      (if (if owner ∈ right.disqualified then false else repaired) then right.state.get selected
         else .failure) =
-      (if (if owner ∈ left.defaulted then false else disclose) then left.state.get selected
+      (if (if owner ∈ left.disqualified then false else disclose) then left.state.get selected
         else .failure)) :
     (revealSuccessor published selected right repaired).state.get .here =
       (revealSuccessor published selected left disclose).state.get .here := by
   let leftProposal : PublicationResult (L.Val payload) :=
-    if (if owner ∈ left.defaulted then false else disclose) then left.state.get selected
+    if (if owner ∈ left.disqualified then false else disclose) then left.state.get selected
       else .failure
   let rightProposal : PublicationResult (L.Val payload) :=
-    if (if owner ∈ right.defaulted then false else repaired) then right.state.get selected
+    if (if owner ∈ right.disqualified then false else repaired) then right.state.get selected
       else .failure
   change (if (right.registry.completedBy (published := published) right.revelations selected).all
       (·.accepts (Revelations.reveal right.revelations selected)
@@ -558,7 +564,7 @@ theorem Patched.reveal {who : Player} {Γ : SourceCtx Player L}
       (revealSuccessor published selected left disclose).state.get .here)
     (original : DecisionView who Γ → Option Bool)
     (callback : original (right.view who) =
-      if owner = who ∧ owner ∉ right.defaulted then some disclose else none) :
+      if owner = who ∧ owner ∉ right.disqualified then some disclose else none) :
     Patched (unpatch.afterReveal (decide (owner = who)) published name owner payload original)
       (PatchMap.afterReveal patched (decide (owner = who)) published payload)
       (revealSuccessor published selected left disclose)
@@ -583,8 +589,8 @@ theorem Patched.reveal {who : Player} {Γ : SourceCtx Player L}
         simp only [PatchMap.afterReveal, back_reveal_view] at kept
         exact valid.keptEq prior kept
   historyEq other different := by
-    simp only [revealSuccessor, valid.defaulted]
-    by_cases inactive : owner ∈ left.defaulted
+    simp only [revealSuccessor, valid.disqualified]
+    by_cases inactive : owner ∈ left.disqualified
     · simp only [inactive, ite_true]
       exact valid.historyEq other different
     · simp only [inactive, ite_false]
@@ -607,10 +613,10 @@ theorem Patched.reveal {who : Player} {Γ : SourceCtx Player L}
       cases cell with
       | here => exact resultEq
       | there prior => cases cellKind <;> rfl
-    · change (revealSuccessor published selected right repaired).defaults =
-        (revealSuccessor published selected left disclose).defaults
-      rw [revealSuccessor_defaults, revealSuccessor_defaults, resultEq,
-        valid.defaults, valid.defaulted]
+    · change (revealSuccessor published selected right repaired).disqualifications =
+        (revealSuccessor published selected left disclose).disqualifications
+      rw [revealSuccessor_disqualifications, revealSuccessor_disqualifications, resultEq,
+        valid.disqualifications, valid.disqualified]
     · change (unpatch.afterReveal (decide (owner = who)) published name owner payload original
         ((revealSuccessor published selected right repaired).view who)).2 =
           (revealSuccessor published selected left disclose).history who
@@ -620,10 +626,10 @@ theorem Patched.reveal {who : Player} {Γ : SourceCtx Player L}
       rw [previous, callback]
       by_cases own : owner = who
       · subst owner
-        by_cases inactive : who ∈ right.defaulted
-        · have leftInactive : who ∈ left.defaulted := valid.defaulted ▸ inactive
+        by_cases inactive : who ∈ right.disqualified
+        · have leftInactive : who ∈ left.disqualified := valid.disqualified ▸ inactive
           simp [revealSuccessor, inactive, leftInactive]
-        · have leftActive : who ∉ left.defaulted := valid.defaulted ▸ inactive
+        · have leftActive : who ∉ left.disqualified := valid.disqualified ▸ inactive
           simp [revealSuccessor, inactive, leftActive]
       · simp only [own, false_and, ite_false, Option.toList_none, List.map_nil,
           List.append_nil, revealSuccessor]
@@ -635,13 +641,13 @@ theorem Patched.own_proposal {who : Player} {Γ : SourceCtx Player L}
     {unpatch : ViewMap who Γ} {patched : PatchMap who Γ} {left right : Config Player L Γ}
     (valid : Patched unpatch patched left right) {name : VarId} {payload : L.Ty}
     (selected : HasVar Γ name (.commitment who payload)) (disclose : Bool) :
-    (if (if who ∈ right.defaulted then false else
+    (if (if who ∈ right.disqualified then false else
         if patched selected (right.view who) then false else disclose) then
       right.state.get selected else .failure) =
-      (if (if who ∈ left.defaulted then false else disclose) then
+      (if (if who ∈ left.disqualified then false else disclose) then
         left.state.get selected else .failure) := by
-  rw [valid.defaulted]
-  by_cases inactive : who ∈ left.defaulted
+  rw [valid.disqualified]
+  by_cases inactive : who ∈ left.disqualified
   · simp only [inactive, ite_true, Bool.false_eq_true, ite_false]
   · simp only [inactive, ite_false]
     cases replaced : patched selected (right.view who) with
@@ -650,9 +656,9 @@ theorem Patched.own_proposal {who : Player} {Γ : SourceCtx Player L}
 
 omit [IExpr.ResultTypes L] in
 private theorem active_callback_congr {who : Player} {Γ : SourceCtx Player L} {α : Type}
-    (callback : (view : DecisionView who Γ) → who ∉ view.defaulted → α)
+    (callback : (view : DecisionView who Γ) → who ∉ view.disqualified → α)
     {left right : DecisionView who Γ} (same : left = right)
-    (leftActive : who ∉ left.defaulted) (rightActive : who ∉ right.defaulted) :
+    (leftActive : who ∉ left.disqualified) (rightActive : who ∉ right.disqualified) :
     callback left leftActive = callback right rightActive := by
   cases same
   rfl
@@ -667,16 +673,16 @@ theorem bindValues_publicProjection_eq {who : Player} {Γ : SourceCtx Player L}
     translated who = (policy.bindValuesFrom program unpatch patched).toBehavioral program →
     (left right : Config Player L Γ) → Patched unpatch patched left right →
     (runFrom program translated right).map
-        (fun final => (sourcePublicEnv final.state, final.defaults)) =
+        (fun final => (sourcePublicEnv final.state, final.disqualifications)) =
       (runFrom program profile left).map
-        (fun final => (sourcePublicEnv final.state, final.defaults)) := by
+        (fun final => (sourcePublicEnv final.state, final.disqualifications)) := by
   induction program with
   | ret payoffs =>
       intro unpatch patched policy profile translated agree original normalized left right valid
       simp only [runFrom, PMF.pure_map]
       apply congrArg PMF.pure
       rw [sourcePublicEnv_congr right.state left.state valid.publicEq valid.publicationEq,
-        valid.defaults]
+        valid.disqualifications]
   | sample name fresh law next ih =>
       intro unpatch patched policy profile translated agree original normalized left right valid
       simp only [runFrom, PMF.map_bind]
@@ -703,14 +709,14 @@ theorem bindValues_publicProjection_eq {who : Player} {Γ : SourceCtx Player L}
           simpa only [afterCommit, afterReveal, PurePolicy.toBehavioral,
             PurePolicy.bindValuesFrom, decide_true] using
             congrArg Prod.snd normalized
-        by_cases inactive : who ∈ right.defaulted
-        · have leftInactive : who ∈ left.defaulted := valid.defaulted ▸ inactive
+        by_cases inactive : who ∈ right.disqualified
+        · have leftInactive : who ∈ left.disqualified := valid.disqualified ▸ inactive
           simp only [runFrom, inactive, leftInactive, dite_true, PMF.pure_bind]
           apply ih _ _ policy.2 (afterCommit profile)
             (afterCommit translated) tailsAgree originalTail normalizedTail
           apply valid.commit_own name payload guard none
           simp [PurePolicy.commitChoice, inactive]
-        · have leftActive : who ∉ left.defaulted := valid.defaulted ▸ inactive
+        · have leftActive : who ∉ left.disqualified := valid.disqualified ▸ inactive
           have translatedKernel : commitKernel translated (right.view who) inactive =
               PMF.pure (normalizeBindingChoice payload
                 (policy.1 rfl (left.view who) leftActive)) := by
@@ -737,23 +743,23 @@ theorem bindValues_publicProjection_eq {who : Player} {Γ : SourceCtx Player L}
                 (fun _ => none))).toBehavioral next := by
           simpa only [afterCommit, afterReveal, PurePolicy.toBehavioral, PurePolicy.bindValuesFrom,
             own, decide_false, choices] using congrArg Prod.snd normalized
-        have kernels : ∀ active : owner ∉ right.defaulted,
+        have kernels : ∀ active : owner ∉ right.disqualified,
             commitKernel translated (right.view owner) active =
               commitKernel profile (left.view owner) (by
-                change owner ∉ left.defaulted
-                exact valid.defaulted ▸ active) := by
+                change owner ∉ left.disqualified
+                exact valid.disqualified ▸ active) := by
           intro active
           rw [commitKernel, commitKernel, agree owner own]
           exact active_callback_congr ((profile owner).1 rfl)
             (valid.foreignView owner own) _ _
         simp only [runFrom, PMF.map_bind]
-        by_cases inactive : owner ∈ right.defaulted
-        · have leftInactive : owner ∈ left.defaulted := valid.defaulted ▸ inactive
+        by_cases inactive : owner ∈ right.disqualified
+        · have leftInactive : owner ∈ left.disqualified := valid.disqualified ▸ inactive
           simp only [inactive, leftInactive, dite_true, PMF.pure_bind]
           exact ih _ _ policy.2 (afterCommit profile)
             (afterCommit translated) tailsAgree originalTail normalizedTail _ _
             (valid.commit_foreign name owner payload guard own none)
-        · have leftActive : owner ∉ left.defaulted := valid.defaulted ▸ inactive
+        · have leftActive : owner ∉ left.disqualified := valid.disqualified ▸ inactive
           simp only [inactive, leftActive, dite_false]
           rw [kernels inactive]
           apply bind_congr_on_support _
@@ -778,8 +784,8 @@ theorem bindValues_publicProjection_eq {who : Player} {Γ : SourceCtx Player L}
           simpa only [afterCommit, afterReveal, PurePolicy.toBehavioral,
             PurePolicy.bindValuesFrom, decide_true] using
             congrArg Prod.snd normalized
-        by_cases inactive : who ∈ right.defaulted
-        · have leftInactive : who ∈ left.defaulted := valid.defaulted ▸ inactive
+        by_cases inactive : who ∈ right.disqualified
+        · have leftInactive : who ∈ left.disqualified := valid.disqualified ▸ inactive
           simp only [runFrom, inactive, leftInactive, dite_true, PMF.pure_bind]
           apply ih _ _ policy.2 (afterReveal profile)
             (afterReveal translated) tailsAgree originalTail normalizedTail
@@ -789,7 +795,7 @@ theorem bindValues_publicProjection_eq {who : Player} {Γ : SourceCtx Player L}
             false (fun different => (different rfl).elim) resultEq
             (PurePolicy.revealChoice unpatch who policy.1) (by
               simp [PurePolicy.revealChoice, inactive])
-        · have leftActive : who ∉ left.defaulted := valid.defaulted ▸ inactive
+        · have leftActive : who ∉ left.disqualified := valid.disqualified ▸ inactive
           let disclose := policy.1 rfl (left.view who) leftActive
           let repaired := if patched selected (right.view who) then false else disclose
           have translatedKernel : revealKernel translated (right.view who) inactive =
@@ -822,11 +828,11 @@ theorem bindValues_publicProjection_eq {who : Player} {Γ : SourceCtx Player L}
               (PatchMap.afterReveal patched false published payload)).toBehavioral next := by
           simpa only [afterCommit, afterReveal, PurePolicy.toBehavioral, PurePolicy.bindValuesFrom,
             own, decide_false, choices] using congrArg Prod.snd normalized
-        have kernels : ∀ active : owner ∉ right.defaulted,
+        have kernels : ∀ active : owner ∉ right.disqualified,
             revealKernel translated (right.view owner) active =
               revealKernel profile (left.view owner) (by
-                change owner ∉ left.defaulted
-                exact valid.defaulted ▸ active) := by
+                change owner ∉ left.disqualified
+                exact valid.disqualified ▸ active) := by
           intro active
           rw [revealKernel, revealKernel, agree owner own]
           exact active_callback_congr ((profile owner).1 rfl)
@@ -838,17 +844,17 @@ theorem bindValues_publicProjection_eq {who : Player} {Γ : SourceCtx Player L}
               (revealSuccessor published selected right disclose) := by
           intro disclose
           have resultEq := valid.reveal_result published selected disclose disclose (by
-            rw [valid.defaulted, valid.foreignEq selected own])
+            rw [valid.disqualified, valid.foreignEq selected own])
           simpa only [own, decide_false] using valid.reveal published name owner payload selected
             disclose disclose (fun _ => rfl) resultEq (fun _ => none) (by simp only [own,
               false_and, ite_false])
         simp only [runFrom, PMF.map_bind]
-        by_cases inactive : owner ∈ right.defaulted
-        · have leftInactive : owner ∈ left.defaulted := valid.defaulted ▸ inactive
+        by_cases inactive : owner ∈ right.disqualified
+        · have leftInactive : owner ∈ left.disqualified := valid.disqualified ▸ inactive
           simp only [inactive, leftInactive, dite_true, PMF.pure_bind]
           exact ih _ _ policy.2 (afterReveal profile)
             (afterReveal translated) tailsAgree originalTail normalizedTail _ _ (nextValid false)
-        · have leftActive : owner ∉ left.defaulted := valid.defaulted ▸ inactive
+        · have leftActive : owner ∉ left.disqualified := valid.disqualified ▸ inactive
           simp only [inactive, leftActive, dite_false]
           rw [kernels inactive]
           apply bind_congr_on_support _
@@ -857,7 +863,7 @@ theorem bindValues_publicProjection_eq {who : Player} {Γ : SourceCtx Player L}
             (afterReveal translated) tailsAgree originalTail normalizedTail _ _ (nextValid disclose)
 
 /-- Replacing only the chosen player's pure policy preserves the public terminal
-law, including the entire public default record, against arbitrary opponents. -/
+law, including the entire record of disqualifications, against arbitrary opponents. -/
 theorem bindValues_run_publicOutcome_eq {who : Player} {Γ : SourceCtx Player L}
     {O : Finset VarId} (program : SourceProgram Player L Γ O) (profile : BehavioralProfile program)
     (policy : PurePolicy who program) (state : State L Γ) :
@@ -871,13 +877,13 @@ by
     (Function.update profile who ((policy.bindValues program).toBehavioral program))
     (fun other different => by simp only [Function.update_of_ne different])
     (Function.update_self ..) (Function.update_self ..) _ _ (Patched.refl (Config.initial state))
-  have mapped := congrArg (PMF.map fun valuesDefaults =>
-    (⟨valuesDefaults.1, valuesDefaults.2⟩ : PublicOutcome program)) same
+  have mapped := congrArg (PMF.map fun valuesDisqualifications =>
+    (⟨valuesDisqualifications.1, valuesDisqualifications.2⟩ : PublicOutcome program)) same
   unfold run
   change PMF.map (fun final : Config Player L program.terminalCtx =>
-      (⟨sourcePublicEnv final.state, final.defaults⟩ : PublicOutcome program)) _ =
+      (⟨sourcePublicEnv final.state, final.disqualifications⟩ : PublicOutcome program)) _ =
     PMF.map (fun final : Config Player L program.terminalCtx =>
-      (⟨sourcePublicEnv final.state, final.defaults⟩ : PublicOutcome program)) _
+      (⟨sourcePublicEnv final.state, final.disqualifications⟩ : PublicOutcome program)) _
   simpa only [PMF.map_comp, Function.comp_def] using mapped
 
 namespace Setup

@@ -122,14 +122,14 @@ theorem drainFuel_completed_subset (fuel : Nat) (state : State graph) :
 /-- Automatic service cannot complete an active owner's instruction. -/
 theorem drain_completed_iff_of_active (state : State graph)
     (event : graph.EventId) (owner : Player) (owned : graph.actor? event = some owner)
-    (active : owner ∉ state.config.defaulted) :
+    (active : owner ∉ state.config.disqualified) :
     event ∈ state.drain.config.cut.completed ↔ event ∈ state.config.cut.completed := by
   have preserved := drainFuel_induction
-    (fun current => owner ∉ current.config.defaulted ∧
+    (fun current => owner ∉ current.config.disqualified ∧
       (event ∈ current.config.cut.completed ↔ event ∈ state.config.cut.completed))
     (fun before query eligible prior => by
       refine ⟨?_, ?_⟩
-      · rw [before.completeAutomatic_defaulted query eligible]
+      · rw [before.completeAutomatic_disqualified query eligible]
         exact prior.1
       · obtain ⟨actor, acting, inactive⟩ := eligible.owned
         have different : event ≠ query := by

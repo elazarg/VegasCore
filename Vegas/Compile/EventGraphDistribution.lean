@@ -64,8 +64,9 @@ theorem commit_head_policy_eq
     (config : (toInformationGraph whole).Config)
     (state : State L Γ) (refsAgree : refs.Agrees state config.store)
     (history : History Player L) (historyAgree : decodeHistory whole config.history = history)
-    (defaults : DefaultHistory Player) (defaultsAgree : config.defaults = defaults)
-    (active : owner ∉ defaults.defaulted)
+    (disqualifications : Disqualifications Player)
+      (disqualificationsAgree : config.disqualifications = disqualifications)
+    (active : owner ∉ disqualifications.disqualified)
     (actor : (toInformationGraph whole).actor?
       (embedding.event ⟨0, Nat.zero_lt_succ (eventCount next)⟩) = some owner) :
     cast (congrArg PMF (congrArg Vegas.EventGraph.EventField.Action
@@ -73,12 +74,14 @@ theorem commit_head_policy_eq
       ((compileEventProfile whole wholeProfile) owner
         (embedding.event ⟨0, Nat.zero_lt_succ (eventCount next)⟩) actor
         ((toInformationGraph whole).playerObserve owner config)
-        (by simpa only [EventGraph.playerObserve_defaulted, EventGraph.Config.defaulted,
-          defaultsAgree] using active)) =
-      commitKernel profile ⟨sourceObserve owner state, defaults, history owner⟩ active := by
-  have graphActive : owner ∉ ((toInformationGraph whole).playerObserve owner config).defaulted := by
-    simpa only [EventGraph.playerObserve_defaulted, EventGraph.Config.defaulted,
-      defaultsAgree] using active
+        (by simpa only [EventGraph.playerObserve_disqualified, EventGraph.Config.disqualified,
+          disqualificationsAgree] using active)) =
+      commitKernel profile ⟨sourceObserve owner state, disqualifications, history owner⟩ active :=
+        by
+  have graphActive : owner ∉ ((toInformationGraph whole).playerObserve owner config).disqualified :=
+      by
+    simpa only [EventGraph.playerObserve_disqualified, EventGraph.Config.disqualified,
+      disqualificationsAgree] using active
   have decodedObservation := decodeObservation?_playerStore_eq_some
     (graph := toInformationGraph whole) refs owner state config.store refsAgree
   have policyLaw := aligned.policyEq owner ⟨0, Nat.zero_lt_succ (eventCount next)⟩ actor
@@ -86,10 +89,11 @@ theorem commit_head_policy_eq
   rw [decodeCompletions_playerObserve whole config owner, historyAgree] at policyLaw
   change _ = compilePolicyTable (.commit name owner fresh guard next) refs embedding.ref
     owner (profile owner) ⟨0, Nat.zero_lt_succ (eventCount next)⟩
-    ((toInformationGraph whole).playerStore owner config.store) config.defaults (history owner)
+    ((toInformationGraph whole).playerStore owner config.store) config.disqualifications
+      (history owner)
       at policyLaw
-  rw [defaultsAgree, compilePolicyTable_commit_of_decode refs embedding.ref
-    (profile owner) rfl _ defaults active (history owner) (sourceObserve owner state)
+  rw [disqualificationsAgree, compilePolicyTable_commit_of_decode refs embedding.ref
+    (profile owner) rfl _ disqualifications active (history owner) (sourceObserve owner state)
       decodedObservation] at policyLaw
   exact policyLaw
 
@@ -115,8 +119,9 @@ theorem reveal_head_policy_eq
     (config : (toInformationGraph whole).Config)
     (state : State L Γ) (refsAgree : refs.Agrees state config.store)
     (history : History Player L) (historyAgree : decodeHistory whole config.history = history)
-    (defaults : DefaultHistory Player) (defaultsAgree : config.defaults = defaults)
-    (active : owner ∉ defaults.defaulted)
+    (disqualifications : Disqualifications Player)
+      (disqualificationsAgree : config.disqualifications = disqualifications)
+    (active : owner ∉ disqualifications.disqualified)
     (actor : (toInformationGraph whole).actor?
       (embedding.event ⟨0, Nat.zero_lt_succ (eventCount next)⟩) = some owner) :
     cast (congrArg PMF (congrArg Vegas.EventGraph.EventField.Action
@@ -124,12 +129,14 @@ theorem reveal_head_policy_eq
       ((compileEventProfile whole wholeProfile) owner
         (embedding.event ⟨0, Nat.zero_lt_succ (eventCount next)⟩) actor
         ((toInformationGraph whole).playerObserve owner config)
-        (by simpa only [EventGraph.playerObserve_defaulted, EventGraph.Config.defaulted,
-          defaultsAgree] using active)) =
-      revealKernel profile ⟨sourceObserve owner state, defaults, history owner⟩ active := by
-  have graphActive : owner ∉ ((toInformationGraph whole).playerObserve owner config).defaulted := by
-    simpa only [EventGraph.playerObserve_defaulted, EventGraph.Config.defaulted,
-      defaultsAgree] using active
+        (by simpa only [EventGraph.playerObserve_disqualified, EventGraph.Config.disqualified,
+          disqualificationsAgree] using active)) =
+      revealKernel profile ⟨sourceObserve owner state, disqualifications, history owner⟩ active :=
+        by
+  have graphActive : owner ∉ ((toInformationGraph whole).playerObserve owner config).disqualified :=
+      by
+    simpa only [EventGraph.playerObserve_disqualified, EventGraph.Config.disqualified,
+      disqualificationsAgree] using active
   have decodedObservation := decodeObservation?_playerStore_eq_some
     (graph := toInformationGraph whole) refs owner state config.store refsAgree
   have policyLaw := aligned.policyEq owner ⟨0, Nat.zero_lt_succ (eventCount next)⟩ actor
@@ -138,15 +145,16 @@ theorem reveal_head_policy_eq
   change _ = compilePolicyTable
     (.reveal published owner name fresh selected unresolved next) refs embedding.ref
     owner (profile owner) ⟨0, Nat.zero_lt_succ (eventCount next)⟩
-    ((toInformationGraph whole).playerStore owner config.store) config.defaults (history owner)
+    ((toInformationGraph whole).playerStore owner config.store) config.disqualifications
+      (history owner)
       at policyLaw
-  rw [defaultsAgree, compilePolicyTable_reveal_of_decode refs embedding.ref
-    (profile owner) rfl _ defaults active (history owner) (sourceObserve owner state)
+  rw [disqualificationsAgree, compilePolicyTable_reveal_of_decode refs embedding.ref
+    (profile owner) rfl _ disqualifications active (history owner) (sourceObserve owner state)
       decodedObservation] at policyLaw
   exact policyLaw
 
 /-- A compiled commitment preserves typed cells, actual own choices and the
-public default history, including automatic failure after default. -/
+record of disqualifications, including automatic failure after disqualification. -/
 private theorem commit_head_agreement
     {wholeΓ : SourceCtx Player L} {wholeOpen : Finset VarId}
     (whole : SourceProgram Player L wholeΓ wholeOpen)
@@ -169,7 +177,7 @@ private theorem commit_head_agreement
       (embedding.event ⟨0, by simp [eventCount]⟩) = .binding owner payload)
     (refsAgree : refs.Agrees source.state config.store)
     (historyAgree : decodeHistory whole config.history = source.history)
-    (defaultsAgree : config.defaults = source.defaults)
+    (disqualificationsAgree : config.disqualifications = source.disqualifications)
     (choice : Option (PublicationResult (L.Val payload))) :
     let headIndex : Fin (eventCount (.commit name owner fresh guard next)) :=
       ⟨0, by simp [eventCount]⟩
@@ -181,7 +189,7 @@ private theorem commit_head_agreement
     let after := config.complete event ready action stored
     (refs.cons (name := name) (embedding.ref headIndex)).Agrees sourceAfter.state after.store ∧
       decodeHistory whole after.history = sourceAfter.history ∧
-        after.defaults = sourceAfter.defaults := by
+        after.disqualifications = sourceAfter.disqualifications := by
   dsimp only
   let headIndex : Fin (eventCount (.commit name owner fresh guard next)) :=
     ⟨0, by simp [eventCount]⟩
@@ -191,8 +199,8 @@ private theorem commit_head_agreement
   let stored := cast (congrArg EventGraph.EventField.Value outputEq.symm)
     (sourceAfter.state.get .here)
   let after := config.complete event ready action stored
-  have status : config.defaulted = source.defaulted :=
-    congrArg DefaultHistory.defaulted defaultsAgree
+  have status : config.disqualified = source.disqualified :=
+    congrArg Disqualifications.disqualified disqualificationsAgree
   have codeEq : cast (congrArg (EventGraph.EventCode (graphLayout whole)) outputEq)
       ((toInformationGraph whole).nodes event) = .bind owner payload := by
     simpa [event, headIndex, compileRankedNodes] using aligned.graphSuffix.nodeEq headIndex
@@ -215,9 +223,9 @@ private theorem commit_head_agreement
     simpa [event, headIndex, action, outputEq, decodeEventAction] using embedded
   have decodedDecision : (config.actualDecision event action).bind
       (decodeEventAction whole event) =
-        if owner ∈ source.defaulted then none
+        if owner ∈ source.disqualified then none
           else some (OwnAction.commit owner name payload choice) := by
-    by_cases inactive : owner ∈ source.defaulted
+    by_cases inactive : owner ∈ source.disqualified
     · simp [EventGraph.Config.actualDecision, EventGraph.EventCode.actualDecision,
         nodeActor, status, inactive]
     · simp [EventGraph.Config.actualDecision, EventGraph.EventCode.actualDecision,
@@ -229,22 +237,22 @@ private theorem commit_head_agreement
       (name := name) (cell := .commitment owner payload)
       (embedding.ref headIndex) (sourceAfter.state.get .here) storedResult
   · rw [decodeHistory_step whole config after event ready action supported, decodedDecision]
-    by_cases inactive : owner ∈ source.defaulted
+    by_cases inactive : owner ∈ source.disqualified
     · simp [commitSuccessor, inactive, historyAgree]
     · simp [commitSuccessor, inactive, historyAgree, sourceActionOwner]
-  · change after.defaults = sourceAfter.defaults
-    rw [show after.defaults = config.defaults.record
+  · change after.disqualifications = sourceAfter.disqualifications
+    rw [show after.disqualifications = config.disqualifications.record
       (((EventGraph.EventCode.bind (layout := graphLayout whole) owner payload).actualDecision
-        config.defaulted choice).bind fun chosen =>
-          (EventGraph.EventCode.bind (layout := graphLayout whole) owner payload).defaultEvent
+        config.disqualified choice).bind fun chosen =>
+          (EventGraph.EventCode.bind (layout := graphLayout whole) owner payload).newlyDisqualified
             chosen (sourceAfter.state.get .here)) from
-      config.complete_defaults_of_code event ready outputEq _ codeEq choice _]
-    by_cases inactive : owner ∈ source.defaulted
+      config.complete_disqualifications_of_code event ready outputEq _ codeEq choice _]
+    by_cases inactive : owner ∈ source.disqualified
     · simp [sourceAfter, commitSuccessor, EventGraph.EventCode.actualDecision,
-        EventGraph.EventCode.actor, status, inactive, defaultsAgree]
+        EventGraph.EventCode.actor, status, inactive, disqualificationsAgree]
     · simp [sourceAfter, commitSuccessor, EventGraph.EventCode.actualDecision,
-        EventGraph.EventCode.actor, EventGraph.EventCode.defaultEvent,
-        EventGraph.EventCode.causesDefault, status, inactive, defaultsAgree]
+        EventGraph.EventCode.actor, EventGraph.EventCode.newlyDisqualified,
+        EventGraph.EventCode.disqualifies, status, inactive, disqualificationsAgree]
 
 private theorem reveal_head_agreement
     {wholeΓ : SourceCtx Player L} {wholeOpen : Finset VarId}
@@ -268,7 +276,7 @@ private theorem reveal_head_agreement
     (config : (toInformationGraph whole).Config)
     (refsAgree : refs.Agrees source.state config.store)
     (historyAgree : decodeHistory whole config.history = source.history)
-    (defaultsAgree : config.defaults = source.defaults)
+    (disqualificationsAgree : config.disqualifications = source.disqualifications)
     (ready : config.cut.Ready (embedding.event ⟨0, Nat.zero_lt_succ (eventCount next)⟩))
     (disclose : Bool) :
     let headIndex : Fin (eventCount
@@ -284,7 +292,7 @@ private theorem reveal_head_agreement
     (refs.cons (name := published) (embedding.ref headIndex)).Agrees
         sourceAfter.state graphAfter.store ∧
       decodeHistory whole graphAfter.history = sourceAfter.history ∧
-      graphAfter.defaults = sourceAfter.defaults := by
+      graphAfter.disqualifications = sourceAfter.disqualifications := by
   let headIndex : Fin (eventCount
     (.reveal published owner name fresh selected unresolved next)) :=
     ⟨0, Nat.zero_lt_succ (eventCount next)⟩
@@ -299,7 +307,7 @@ private theorem reveal_head_agreement
   change (refs.cons (name := published) (embedding.ref headIndex)).Agrees
       sourceAfter.state graphAfter.store ∧
     decodeHistory whole graphAfter.history = sourceAfter.history ∧
-    graphAfter.defaults = sourceAfter.defaults
+    graphAfter.disqualifications = sourceAfter.disqualifications
   have codeEq : cast (congrArg (EventGraph.EventCode (graphLayout whole)) outputEq)
       ((toInformationGraph whole).nodes event) =
       .resolve owner payload (refs.get selected)
@@ -308,8 +316,8 @@ private theorem reveal_head_agreement
     simpa [event, headIndex, compileRankedNodes] using aligned.graphSuffix.nodeEq headIndex
   have actor : (toInformationGraph whole).actor? event = some owner := by
     simpa [event, headIndex, eventOwner?] using aligned.actorEq headIndex
-  have defaultedAgree : config.defaulted = source.defaulted := by
-    exact congrArg DefaultHistory.defaulted defaultsAgree
+  have disqualifiedAgree : config.disqualified = source.disqualified := by
+    exact congrArg Disqualifications.disqualified disqualificationsAgree
   have oldRefs : refs.Agrees source.state graphAfter.store := by
     apply ContextRefs.Agrees.complete ready action stored refs source.state refsAgree
     exact fun cell => refsBefore cell headIndex
@@ -323,7 +331,7 @@ private theorem reveal_head_agreement
   have stepLaw : config.step event ready action = PMF.pure graphAfter := by
     have step := reveal_step config event ready outputEq refs source.revelations source.registry
       selected codeEq source.state refsAgree disclose
-    simpa only [defaultedAgree, sourceAfter, accepted, stored, action, graphAfter,
+    simpa only [disqualifiedAgree, sourceAfter, accepted, stored, action, graphAfter,
       revealSuccessor, Env.get, Env.cons] using step
   have supported : graphAfter ∈ (config.step event ready action).support := by
     rw [stepLaw]
@@ -333,34 +341,34 @@ private theorem reveal_head_agreement
     have embedded := aligned.actionEq headIndex action
     simpa [event, headIndex, action, outputEq, decodeEventAction] using embedded
   have actualDecision : config.actualDecision event action =
-      if owner ∈ source.defaulted then none else some action := by
+      if owner ∈ source.disqualified then none else some action := by
     have owned : ((toInformationGraph whole).nodes event).actor = some owner := actor
     simp only [EventGraph.Config.actualDecision, EventGraph.EventCode.actualDecision,
-      owned, defaultedAgree]
+      owned, disqualifiedAgree]
   have historyAfter : decodeHistory whole graphAfter.history = sourceAfter.history := by
     have historyStep := decodeHistory_step whole config graphAfter event ready action supported
     rw [actualDecision] at historyStep
-    by_cases inactive : owner ∈ source.defaulted
+    by_cases inactive : owner ∈ source.disqualified
     · simpa [inactive, sourceAfter, revealSuccessor, historyAgree] using historyStep
     · simpa [inactive, decodedAction, historyAgree, sourceAfter, revealSuccessor,
         sourceActionOwner] using historyStep
-  have defaultsAfter : graphAfter.defaults = sourceAfter.defaults := by
-    have sourceDefaults : sourceAfter.defaults = source.defaults.record
-        (if owner ∈ source.defaulted then none
+  have disqualificationsAfter : graphAfter.disqualifications = sourceAfter.disqualifications := by
+    have sourceDisqualifications : sourceAfter.disqualifications = source.disqualifications.record
+        (if owner ∈ source.disqualified then none
           else if accepted.isFailure then some owner else none) := rfl
-    have graphDefaults := config.complete_defaults_of_code event ready outputEq
+    have graphDisqualifications := config.complete_disqualifications_of_code event ready outputEq
       (.resolve owner payload (refs.get selected)
         (compileChecks (published := published) refs source.registry source.revelations selected))
       codeEq disclose accepted
-    change graphAfter.defaults = _ at graphDefaults
-    rw [graphDefaults, sourceDefaults, defaultsAgree, defaultedAgree]
-    by_cases inactive : owner ∈ source.defaulted <;>
+    change graphAfter.disqualifications = _ at graphDisqualifications
+    rw [graphDisqualifications, sourceDisqualifications, disqualificationsAgree, disqualifiedAgree]
+    by_cases inactive : owner ∈ source.disqualified <;>
       simp [EventGraph.EventCode.actualDecision, EventGraph.EventCode.actor,
-        EventGraph.EventCode.defaultEvent, EventGraph.EventCode.causesDefault, inactive]
-  exact ⟨stateAgree, historyAfter, defaultsAfter⟩
+        EventGraph.EventCode.newlyDisqualified, EventGraph.EventCode.disqualifies, inactive]
+  exact ⟨stateAgree, historyAfter, disqualificationsAfter⟩
 
 /-- Canonical graph execution preserves the complete source configuration at
-every aligned suffix, including all public defaults and actual choices. -/
+every aligned suffix, including all disqualifications and actual choices. -/
 theorem runFrom_option_distribution
     {wholeΓ : SourceCtx Player L} {wholeOpen : Finset VarId}
     (whole : SourceProgram Player L wholeΓ wholeOpen)
@@ -375,7 +383,7 @@ theorem runFrom_option_distribution
       ∀ (config : (toInformationGraph whole).Config),
       config.cut.IsPrefix offset → refs.Agrees source.state config.store →
       decodeHistory whole config.history = source.history →
-      config.defaults = source.defaults →
+      config.disqualifications = source.disqualifications →
       ((toInformationGraph whole).runPlan
         ((toInformationGraph whole).policyPlan (compileEventProfile whole wholeProfile)
           (toInformationGraph whole).canonicalScheduler) (eventCount program) config).map
@@ -386,15 +394,16 @@ theorem runFrom_option_distribution
   induction program with
   | ret payoffs =>
       intro profile refs source embedding refsBefore offset aligned config ordered
-        refsAgree historyAgree defaultsAgree
-      change EventCompletion.defaults config.history = source.defaults at defaultsAgree
+        refsAgree historyAgree disqualificationsAgree
+      change EventCompletion.disqualifications config.history =
+        source.disqualifications at disqualificationsAgree
       simp only [eventCount, EventGraph.runPlan, PMF.pure_map, decodeConfig?,
         terminalRefsWith, finalRegistry, finalRevelations, runFrom]
       rw [decodeState?_eq_some refs source.state config.store refsAgree]
-      simp only [Option.map_some, historyAgree, defaultsAgree]
+      simp only [Option.map_some, historyAgree, disqualificationsAgree]
   | sample name fresh law next ih =>
       intro profile refs source embedding refsBefore offset aligned config ordered
-        refsAgree historyAgree defaultsAgree
+        refsAgree historyAgree disqualificationsAgree
       let headIndex : Fin (eventCount (.sample name fresh law next)) := ⟨0, by simp [eventCount]⟩
       let event := embedding.event headIndex
       have rank : event.val = offset := by
@@ -447,21 +456,23 @@ theorem runFrom_option_distribution
             (decodeEventAction whole event) = none := by rw [noDecision]; rfl
         exact (decodeHistory_step_of_none whole config nextConfig event ready
           action silent supported).trans historyAgree
-      have nextDefaults : nextConfig.defaults = sourceAfter.defaults := by
-        change (config.complete event ready action stored).defaults = source.defaults.record none
-        rw [EventGraph.Config.complete_defaults, noDecision]
+      have nextDisqualifications : nextConfig.disqualifications = sourceAfter.disqualifications :=
+          by
+        change (config.complete event ready action stored).disqualifications =
+          source.disqualifications.record none
+        rw [EventGraph.Config.complete_disqualifications, noDecision]
         simpa only [EventGraph.completion, Option.bind_none] using
-          congrArg (fun previous => previous.record none) defaultsAgree
+          congrArg (fun previous => previous.record none) disqualificationsAgree
       have tailAligned := aligned.sampleTail (whole := whole)
         (wholeProfile := wholeProfile) (_openNames := ∅) fresh law next profile refs
         source.revelations source.registry embedding refsBefore offset
       exact ih (afterSample profile) (refs.cons (embedding.ref headIndex)) sourceAfter
         (embedding.tail next (by simp [eventCount]) (fun _ => rfl))
         (refsBefore.tail_cons next (by simp [eventCount]) (fun _ => rfl) _ rfl)
-        (offset + 1) tailAligned nextConfig nextPrefix nextRefs nextHistory nextDefaults
+        (offset + 1) tailAligned nextConfig nextPrefix nextRefs nextHistory nextDisqualifications
   | commit name owner fresh guard next ih =>
       intro profile refs source embedding refsBefore offset aligned config ordered
-        refsAgree historyAgree defaultsAgree
+        refsAgree historyAgree disqualificationsAgree
       let headIndex : Fin (eventCount (.commit name owner fresh guard next)) :=
         ⟨0, by simp [eventCount]⟩
       let event := embedding.event headIndex
@@ -476,28 +487,29 @@ theorem runFrom_option_distribution
         simpa [event, headIndex, compileRankedNodes] using aligned.graphSuffix.nodeEq headIndex
       have actor : (toInformationGraph whole).actor? event = some owner := by
         simpa [event, headIndex, eventOwner?] using aligned.actorEq headIndex
-      have status : config.defaulted = source.defaulted :=
-        congrArg DefaultHistory.defaulted defaultsAgree
-      let kernel := if inactive : owner ∈ source.defaulted then PMF.pure none
+      have status : config.disqualified = source.disqualified :=
+        congrArg Disqualifications.disqualified disqualificationsAgree
+      let kernel := if inactive : owner ∈ source.disqualified then PMF.pure none
         else commitKernel profile (source.view owner) inactive
       have policyLaw :
-          (if inactive : owner ∈ config.defaulted then
+          (if inactive : owner ∈ config.disqualified then
             PMF.pure (((toInformationGraph whole).nodes event).failureAction owner actor)
           else (compileEventProfile whole wholeProfile) owner event actor
             ((toInformationGraph whole).playerObserve owner config) inactive) =
           kernel.map (fun choice => cast
             (congrArg EventGraph.EventField.Action outputEq.symm) choice) := by
-        by_cases inactive : owner ∈ source.defaulted
-        · have stopped : owner ∈ config.defaulted := status.symm ▸ inactive
+        by_cases inactive : owner ∈ source.disqualified
+        · have stopped : owner ∈ config.disqualified := status.symm ▸ inactive
           simp only [kernel, dite_eq_left inactive, dite_eq_left stopped, PMF.pure_map]
           exact congrArg PMF.pure (EventGraph.EventCode.failureAction_eq_cast outputEq
             ((toInformationGraph whole).nodes event) (.bind owner _) codeEq owner actor rfl)
-        · have active : owner ∉ config.defaulted := status.symm ▸ inactive
+        · have active : owner ∉ config.disqualified := status.symm ▸ inactive
           simp only [kernel, dite_eq_right inactive, dite_eq_right active]
           exact eq_map_cast_of_cast_eq (congrArg EventGraph.EventField.Action outputEq) _ _
             (commit_head_policy_eq whole wholeProfile next profile refs source.revelations
               source.registry embedding refsBefore offset aligned config source.state refsAgree
-              source.history historyAgree source.defaults defaultsAgree inactive actor)
+              source.history historyAgree source.disqualifications disqualificationsAgree inactive
+                actor)
       rw [show eventCount (.commit name owner fresh guard next) = eventCount next + 1 by rfl,
         EventGraph.runPlan_canonical_actor_cases (compileEventProfile whole wholeProfile)
           (eventCount next) config event ready least owner actor, policyLaw]
@@ -517,7 +529,8 @@ theorem runFrom_option_distribution
       have nextPrefix : nextConfig.cut.IsPrefix (offset + 1) :=
         ordered.complete_at event ready rank
       have agrees := commit_head_agreement whole wholeProfile profile refs source embedding
-        refsBefore offset aligned config ready outputEq refsAgree historyAgree defaultsAgree choice
+        refsBefore offset aligned config ready outputEq refsAgree historyAgree
+          disqualificationsAgree choice
       have tailAligned := aligned.commitTail whole wholeProfile fresh guard next profile refs
         source.revelations source.registry embedding refsBefore offset
       exact ih (afterCommit profile) (refs.cons (embedding.ref headIndex)) sourceAfter
@@ -526,7 +539,7 @@ theorem runFrom_option_distribution
         (offset + 1) tailAligned nextConfig nextPrefix agrees.1 agrees.2.1 agrees.2.2
   | reveal published owner name fresh selected unresolved next ih =>
       intro profile refs source embedding refsBefore offset aligned config ordered
-        refsAgree historyAgree defaultsAgree
+        refsAgree historyAgree disqualificationsAgree
       let headIndex : Fin (eventCount
           (.reveal published owner name fresh selected unresolved next)) :=
         ⟨0, by simp [eventCount]⟩
@@ -545,31 +558,32 @@ theorem runFrom_option_distribution
         simpa [event, headIndex, compileRankedNodes] using aligned.graphSuffix.nodeEq headIndex
       have actor : (toInformationGraph whole).actor? event = some owner := by
         simpa [event, headIndex, eventOwner?] using aligned.actorEq headIndex
-      have status : config.defaulted = source.defaulted :=
-        congrArg DefaultHistory.defaulted defaultsAgree
-      let kernel := if inactive : owner ∈ source.defaulted then PMF.pure false
+      have status : config.disqualified = source.disqualified :=
+        congrArg Disqualifications.disqualified disqualificationsAgree
+      let kernel := if inactive : owner ∈ source.disqualified then PMF.pure false
         else revealKernel profile (source.view owner) inactive
       have policyLaw :
-          (if inactive : owner ∈ config.defaulted then
+          (if inactive : owner ∈ config.disqualified then
             PMF.pure (((toInformationGraph whole).nodes event).failureAction owner actor)
           else (compileEventProfile whole wholeProfile) owner event actor
             ((toInformationGraph whole).playerObserve owner config) inactive) =
           kernel.map (fun disclose => cast
             (congrArg EventGraph.EventField.Action outputEq.symm) disclose) := by
-        by_cases inactive : owner ∈ source.defaulted
-        · have stopped : owner ∈ config.defaulted := status.symm ▸ inactive
+        by_cases inactive : owner ∈ source.disqualified
+        · have stopped : owner ∈ config.disqualified := status.symm ▸ inactive
           simp only [kernel, dite_eq_left inactive, dite_eq_left stopped, PMF.pure_map]
           exact congrArg PMF.pure (EventGraph.EventCode.failureAction_eq_cast outputEq
             ((toInformationGraph whole).nodes event)
             (.resolve owner _ (refs.get selected)
               (compileChecks (published := published) refs source.registry source.revelations
                 selected)) codeEq owner actor rfl)
-        · have active : owner ∉ config.defaulted := status.symm ▸ inactive
+        · have active : owner ∉ config.disqualified := status.symm ▸ inactive
           simp only [kernel, dite_eq_right inactive, dite_eq_right active]
           exact eq_map_cast_of_cast_eq (congrArg EventGraph.EventField.Action outputEq) _ _
             (reveal_head_policy_eq whole wholeProfile selected unresolved next profile refs
               source.revelations source.registry embedding refsBefore offset aligned config
-              source.state refsAgree source.history historyAgree source.defaults defaultsAgree
+              source.state refsAgree source.history historyAgree source.disqualifications
+                disqualificationsAgree
               inactive actor)
       rw [show eventCount (.reveal published owner name fresh selected unresolved next) =
           eventCount next + 1 by rfl,
@@ -592,7 +606,8 @@ theorem runFrom_option_distribution
       have nextPrefix : nextConfig.cut.IsPrefix (offset + 1) :=
         ordered.complete_at event ready rank
       have agrees := reveal_head_agreement whole wholeProfile selected unresolved next profile
-        source refs embedding refsBefore offset aligned config refsAgree historyAgree defaultsAgree
+        source refs embedding refsBefore offset aligned config refsAgree historyAgree
+          disqualificationsAgree
         ready disclose
       have tailAligned := aligned.revealTail (whole := whole)
         (wholeProfile := wholeProfile) fresh selected unresolved next profile refs
@@ -618,7 +633,7 @@ theorem CompiledPolicySuffix.runFrom_remaining_distribution
     (config : (toInformationGraph whole).Config) (ordered : config.cut.IsPrefix offset)
     (agrees : refs.Agrees source.state config.store)
     (history : decodeHistory whole config.history = source.history)
-    (defaults : config.defaults = source.defaults) :
+    (disqualifications : config.disqualifications = source.disqualifications) :
     ((toInformationGraph whole).runPlan
       ((toInformationGraph whole).policyPlan (compileEventProfile whole wholeProfile)
         (toInformationGraph whole).canonicalScheduler) config.remaining config).map
@@ -635,6 +650,6 @@ theorem CompiledPolicySuffix.runFrom_remaining_distribution
   rw [fuel]
   exact runFrom_option_distribution whole wholeProfile program profile refs source embedding
     refsBefore
-    offset aligned config ordered agrees history defaults
+    offset aligned config ordered agrees history disqualifications
 
 end Vegas

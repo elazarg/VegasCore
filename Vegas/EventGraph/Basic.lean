@@ -4,7 +4,7 @@ module
 
 public import Vegas.EventGraph.Order
 public import Vegas.EventGraph.Code
-public import Vegas.Foundation.DefaultHistory
+public import Vegas.Foundation.Disqualifications
 
 @[expose] public section
 
@@ -42,7 +42,7 @@ structure EventCompletion {Player : Type} {L : IExpr} [IExpr.ResultTypes L]
     {eventCount : Nat} (outputs : Fin eventCount → EventGraph.EventField Player L) where
   event : Fin eventCount
   decision : Option (EventGraph.EventField.Action (outputs event))
-  defaultEvent : Option Player
+  newlyDisqualified : Option Player
 
 /-- A finite typed event graph. Numeric event ids witness one topological
 ranking, while execution may select any event ready at the current cut.
@@ -99,11 +99,11 @@ namespace Vegas.EventGraph
 
 variable {Player : Type} {L : IExpr} [IExpr.ResultTypes L]
 
-/-- Complete an event, retaining an actual strategic decision and its public default. -/
+/-- Complete an event, retaining an actual strategic decision and its disqualification. -/
 def completion (graph : Vegas.EventGraph Player L) (event : graph.EventId)
     (decision : Option (graph.Action event)) (value : (graph.outputLayout event).Value) :
     graph.Completion :=
-  ⟨event, decision, decision.bind fun action => (graph.nodes event).defaultEvent action value⟩
+  ⟨event, decision, decision.bind fun action => (graph.nodes event).newlyDisqualified action value⟩
 
 end Vegas.EventGraph
 
@@ -114,27 +114,30 @@ variable {Player : Type} {L : IExpr} [IExpr.ResultTypes L] {eventCount : Nat}
 
 @[simp] theorem event_mk (event : Fin eventCount)
     (decision : Option (EventGraph.EventField.Action (outputs event)))
-    (defaultEvent : Option Player) :
-    (EventCompletion.mk event decision defaultEvent : EventCompletion outputs).event = event := rfl
+    (newlyDisqualified : Option Player) :
+    (EventCompletion.mk event decision newlyDisqualified : EventCompletion outputs).event = event :=
+      rfl
 
 /-- The public projection of an event completion contains no action material. -/
 def publicEvent (completion : EventCompletion outputs) : Fin eventCount × Option Player :=
-  (completion.event, completion.defaultEvent)
+  (completion.event, completion.newlyDisqualified)
 
-/-- The public default history is derived from chronological completions. -/
-def defaults (history : List (EventCompletion outputs)) : DefaultHistory Player :=
-  ⟨(history.map EventCompletion.defaultEvent).reverse⟩
+/-- The record of disqualifications is derived from chronological completions. -/
+def disqualifications (history : List (EventCompletion outputs)) : Disqualifications Player :=
+  ⟨(history.map EventCompletion.newlyDisqualified).reverse⟩
 
-@[simp] theorem defaults_append (history : List (EventCompletion outputs))
+@[simp] theorem disqualifications_append (history : List (EventCompletion outputs))
     (completion : EventCompletion outputs) :
-    defaults (history ++ [completion]) = (defaults history).record completion.defaultEvent := by
-  simp [defaults, DefaultHistory.record]
+    disqualifications (history ++ [completion]) = (disqualifications history).record
+      completion.newlyDisqualified := by
+  simp [disqualifications, Disqualifications.record]
 
-/-- Public defaults persist when another event completes. -/
-theorem defaults_mono [DecidableEq Player] (history : List (EventCompletion outputs))
+/-- Disqualifications persist when another event completes. -/
+theorem disqualifications_mono [DecidableEq Player] (history : List (EventCompletion outputs))
     (completion : EventCompletion outputs) :
-    (defaults history).defaulted ⊆ (defaults (history ++ [completion])).defaulted := by
-  rw [defaults_append]
-  exact DefaultHistory.defaulted_mono _ _
+    (disqualifications history).disqualified ⊆
+      (disqualifications (history ++ [completion])).disqualified := by
+  rw [disqualifications_append]
+  exact Disqualifications.disqualified_mono _ _
 
 end Vegas.EventCompletion

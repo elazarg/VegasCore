@@ -202,7 +202,7 @@ theorem continuation_clean_of_intended_extension [Finite Player]
     (terminal : Config Player L setup.program.terminalCtx)
     (supported : terminal ∈ (setup.continuationDistribution
       (setup.decodeBehavioralProfile admission target) history.state).support) :
-    terminal.defaulted = ∅ ∧
+    terminal.disqualified = ∅ ∧
       ∀ who, failedReveals setup.program who (publicOutcome setup.program terminal) = 0 := by
   rw [setup.continuationDistribution_eq_of_intended_extension wellFormed admission intended target
     agrees history] at supported
@@ -214,7 +214,7 @@ theorem continuation_clean_of_intended_extension [Finite Player]
   rw [← intendedLaw] at chosen
   obtain ⟨final, _finalSupport, read⟩ := (PMF.mem_support_map_iff _ _ _).mp chosen
   exact ⟨Finset.eq_empty_iff_forall_notMem.mpr fun who =>
-    setup.not_defaulted_of_intendedState (setup.intendedState_trace wellFormed final.trace)
+    setup.not_disqualified_of_intendedState (setup.intendedState_trace wellFormed final.trace)
       who read, setup.intended_no_failed_reveals wellFormed final read⟩
 
 end Vegas.SourceProgram.Setup

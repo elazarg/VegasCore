@@ -38,7 +38,7 @@ private theorem alone_run (who : Bool) :
   rw [PMF.pure_bind]
   change runFrom program p firstConfig = _
   unfold program
-  rw [runFrom_commit, dite_eq_right (show even ∉ firstConfig.defaulted by decide)]
+  rw [runFrom_commit, dite_eq_right (show even ∉ firstConfig.disqualified by decide)]
   change (PMF.pure (some (PublicationResult.success false))).bind _ = _
   rw [PMF.pure_bind]
   change runFrom _ (afterCommit p) (secondConfig false) = _
@@ -102,17 +102,17 @@ private theorem raw_sole_publisher (who : Bool) :
 
 private theorem survivor_high (u : Unit × PublicOutcome program → Bool → ℝ) (who : Bool) :
     ∃ h : ((raw).protocol initial horizon wire).TerminalHistory,
-      exclusionBase setup rt (fun _ => ()) u (fun _ => 0) leaks h.1.state who =
+      disqualificationBase setup rt (fun _ => ()) u (fun _ => 0) leaks h.1.state who =
         u (setup.parameterOutcome (fun _ => ()) (aloneConfig who)) who := by
   obtain ⟨high, read⟩ := raw_sole_publisher who
   refine ⟨high, ?_⟩
-  rw [exclusionBase_eq_readout_of_readout setup rt _ u _ leaks _ _ read who, read]
-  have alive : who ∉ (aloneConfig who).defaulted := by cases who <;> decide
-  exact exclusionTerminalUtility_of_not_defaulted setup (fun _ => ()) u (fun _ => 0) alive
+  rw [disqualificationBase_eq_readout_of_readout setup rt _ u _ leaks _ _ read who, read]
+  have alive : who ∉ (aloneConfig who).disqualified := by cases who <;> decide
+  exact disqualificationTerminalUtility_of_not_disqualified setup (fun _ => ()) u (fun _ => 0) alive
 
 private theorem silent_low (u : Unit × PublicOutcome program → Bool → ℝ) (who : Bool) :
     ∃ h : ((one).protocol initial horizon wire).TerminalHistory,
-      exclusionBase setup rt (fun _ => ()) u (fun _ => 0) leaks h.1.state who = 0 := by
+      disqualificationBase setup rt (fun _ => ()) u (fun _ => 0) leaks h.1.state who = 0 := by
   obtain ⟨e, visited⟩ := (app.roundsFrom initial wire silentPlayers horizon).support_nonempty
   have permitted (i) : (one).Admissible initial horizon wire i (silentPlayers i) := by
     intro control _ _ action chosen
@@ -121,8 +121,9 @@ private theorem silent_low (u : Unit × PublicOutcome program → Bool → ℝ) 
   obtain ⟨h, state⟩ := terminal_run (one) silentPlayers permitted e visited
   refine ⟨h, ?_⟩
   rw [state]
-  have excluded := (silent_defaults e visited who).1
-  exact exclusionBase_of_defaulted setup rt (fun _ => ()) u (fun _ => 0) leaks _ who excluded
+  have disqualified := (silent_disqualifications e visited who).1
+  exact disqualificationBase_of_disqualified setup rt (fun _ => ()) u (fun _ => 0) leaks _ who
+    disqualified
 
 private theorem funded_survivor (u : Unit × PublicOutcome program → Bool → ℝ)
     (spec : ClientSpec setup rt leaks bounds horizon wire (fun _ => ()) u (fun _ => 0))

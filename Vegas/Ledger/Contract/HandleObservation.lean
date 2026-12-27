@@ -27,8 +27,8 @@ private theorem handle_playerView_transport_of_sender (timeouts : EventTimeouts 
   have publicEq : left.publicView = right.publicView :=
     congrArg PlayerView.publicView views
   have observationEq := left.playerView_observation_eq right focal views
-  have statusEq : left.config.defaulted = right.config.defaulted :=
-    congrArg EventPlayerObservation.defaulted observationEq
+  have statusEq : left.config.disqualified = right.config.disqualified :=
+    congrArg EventPlayerObservation.disqualified observationEq
   have candidatesEq : (fun slot => left.candidates.lookup (focal, slot)) =
       fun slot => right.candidates.lookup (focal, slot) :=
     congrArg PlayerView.candidates views
@@ -89,8 +89,8 @@ private theorem handle_playerView_transport_of_sender (timeouts : EventTimeouts 
         rw [resultEq]
       · intro _
         rw [resultEq]
-      · rw [left.config.completion_bind_some_defaultEvent event focal payload outputEq codeEq,
-          right.config.completion_bind_some_defaultEvent event focal payload outputEq codeEq]
+      · rw [left.config.completion_bind_some_newlyDisqualified event focal payload outputEq codeEq,
+          right.config.completion_bind_some_newlyDisqualified event focal payload outputEq codeEq]
   | opening event candidate raw =>
       obtain ⟨active, ready, timely, owner, payload, binding, checks, outputEq, codeEq, value,
         result, view, senderOwner, handleOwner, associated, rawEq, verified, stored,
@@ -130,8 +130,8 @@ private theorem handle_playerView_transport_of_sender (timeouts : EventTimeouts 
         event ready (readyTransport ready)
       · exact fun _ => rfl
       · exact fun _ => rfl
-      · rw [left.config.completion_resolve_defaultEvent event focal payload binding checks
-          outputEq codeEq, right.config.completion_resolve_defaultEvent event focal payload
+      · rw [left.config.completion_resolve_newlyDisqualified event focal payload binding checks
+          outputEq codeEq, right.config.completion_resolve_newlyDisqualified event focal payload
           binding checks outputEq codeEq, statusEq]
 
 /-- Handling the same focal-authored packet has the same focal observation in
@@ -171,8 +171,8 @@ private theorem handle_commitment_playerView_transport (timeouts : EventTimeouts
   have publicEq : left.publicView = right.publicView :=
     congrArg PlayerView.publicView views
   have observationEq := left.playerView_observation_eq right focal views
-  have statusEq : left.config.defaulted = right.config.defaulted :=
-    congrArg EventPlayerObservation.defaulted observationEq
+  have statusEq : left.config.disqualified = right.config.disqualified :=
+    congrArg EventPlayerObservation.disqualified observationEq
   have candidatesEq := congrArg PlayerView.candidates views
   have acceptedEq : left.accepted = right.accepted :=
     congrArg PublicView.accepted publicEq
@@ -227,8 +227,8 @@ private theorem handle_commitment_playerView_transport (timeouts : EventTimeouts
       rw [← EventCode.actor_cast outputEq (graph.nodes event), codeEq]
       rfl
     rw [resultEq (Option.some.inj (ownerActor.symm.trans focalActor))]
-  · rw [left.config.completion_bind_some_defaultEvent event owner payload outputEq codeEq,
-      right.config.completion_bind_some_defaultEvent event owner payload outputEq codeEq]
+  · rw [left.config.completion_bind_some_newlyDisqualified event owner payload outputEq codeEq,
+      right.config.completion_bind_some_newlyDisqualified event owner payload outputEq codeEq]
 
 /-- Commitment packets have the same acceptance status and focal result under
 equal focal views, regardless of their sender.  A foreign binding result may

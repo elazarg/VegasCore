@@ -56,7 +56,7 @@ theorem actionDistribution_map_decode_of_prefix
     (decoded : sourceServicePrefix? setup rank config = some point)
     (event : setup.informationGraph.EventId) (ready : config.cut.Ready event)
     (who : Player) (owned : setup.informationGraph.actor? event = some who)
-    (active : who ∉ config.defaulted) :
+    (active : who ∉ config.disqualified) :
     (EventGraph.actionDistribution (compileEventProfile setup.program profile) config event).map
         (decodeEventAction setup.program event) =
       (profile who).protocolAction setup.program
@@ -65,12 +65,12 @@ theorem actionDistribution_map_decode_of_prefix
     ⟨event.isLt.le, fun _ => config.cut.mem_completed_iff_lt_of_ready ready⟩
   have atRank : event.val = rank := readyPrefix.unique ordered
   change decodeSourcePrefix? setup.program _ _ _ _ rank config.store
-    (decodeHistory setup.program config.history) config.defaults = some point at decoded
+    (decodeHistory setup.program config.history) config.disqualifications = some point at decoded
   have read := decodeViewPrefix?_eq_observe who rank setup.program _ _ _ _
-    config.store (decodeHistory setup.program config.history) config.defaults point decoded
+    config.store (decodeHistory setup.program config.history) config.disqualifications point decoded
   rw [← decodeViewPrefix?_playerStore (graph := setup.informationGraph)] at read
   have law := compilePolicyTable_map_decodeEventAction who setup.program _ _ (profile who)
-    event (setup.informationGraph.playerStore who config.store) config.defaults
+    event (setup.informationGraph.playerStore who config.store) config.disqualifications
     (decodeHistory setup.program config.history who) _
     ((eventOwner?_eq_actor setup.program event).trans owned) active (atRank.symm ▸ read)
   rw [EventGraph.actionDistribution_of_actor _ _ owned, dite_eq_right active]
@@ -115,8 +115,8 @@ theorem firstTurn_client_eq_honestResponse
       BehavioralPolicy.normalizeDisclosures]
     rw [BehavioralPolicy.forceDisclose_eq_of_disclosing _ _
       (setup.intendedSourceProfile_disclosing admission intended.strategy player)]
-  have active : who ∉ current.application.config.defaulted := by
-    rw [defaulted_eq_empty_of_decodedIntended
+  have active : who ∉ current.application.config.disqualified := by
+    rw [disqualified_eq_empty_of_decodedIntended
       ((decodedPoint_eq_of_isPrefix ordered).trans decoded) intendedPoint]
     exact Finset.notMem_empty who
   have sourceLaw :
@@ -269,7 +269,7 @@ theorem firstTurnOnePacket_eq_honestChoice_of_consistent_recall
   by_cases pending : pendingEvent setup timeouts leaks who info = none
   · let _ := onePacket_choice_subsingleton_of_no_pending trace
       (by
-        rw [defaulted_eq_empty_of_decodedIntended decodedHere intendedPoint]
+        rw [disqualified_eq_empty_of_decodedIntended decodedHere intendedPoint]
         exact Finset.notMem_empty who) pending
     rw [observed]
     let choice := silenceChoice setup timeouts leaks bounds initial horizon scheduler who info
@@ -315,7 +315,7 @@ theorem OnePacketAssessmentFidelity.honestChoice_eq_of_intended
   by_cases pending : pendingEvent setup timeouts leaks who info = none
   · let _ := onePacket_choice_subsingleton_of_no_pending trace
       (by
-        rw [defaulted_eq_empty_of_decodedIntended decodedHere intendedPoint]
+        rw [disqualified_eq_empty_of_decodedIntended decodedHere intendedPoint]
         exact Finset.notMem_empty who) pending
     rw [observed]
     let choice := silenceChoice setup timeouts leaks bounds initial horizon scheduler who info

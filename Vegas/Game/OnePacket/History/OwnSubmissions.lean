@@ -41,7 +41,7 @@ def OwnTurnRecord (execution : (application setup timeouts leaks).Execution) : P
   ∀ who, ∀ entry ∈ execution.logs who, ∀ event,
     (submittedEvent? timeouts) leaks entry.action = some event →
       entry.beforeView.application.publicView.ownTurn? who = some event ∨
-        who ∈ execution.application.config.defaulted
+        who ∈ execution.application.config.disqualified
 
 variable [Fintype Player] (bounds : MessageBounds setup.informationGraph)
 
@@ -136,7 +136,7 @@ theorem onePacket_submission_atTurn {horizon : Nat}
     (event : setup.informationGraph.EventId)
     (submitted : (submittedEvent? timeouts) leaks action = some event) :
     execution.application.publicView.ownTurn? who = some event ∨
-      who ∈ execution.application.config.defaulted := by
+      who ∈ execution.application.config.disqualified := by
   rcases submission_atTurn_or_unsent (timeouts := timeouts) trace action member event submitted with
     turn | ⟨completed, actor, unsent⟩
   · exact .inl turn
@@ -196,7 +196,7 @@ theorem ownTurnRecord_history (horizon : Nat)
                     (reactive_respond_application timeouts leaks execution who action).1
                   intro observer entry entryMember event submitted
                   change entry ∈ (execution.respond app who action).logs observer at entryMember
-                  change _ ∨ _ ∈ (execution.respond app who action).application.config.defaulted
+                  change _ ∨ _ ∈ (execution.respond app who action).application.config.disqualified
                   rw [configEq]
                   rw [respond_recall timeouts leaks execution who observer action]
                     at entryMember
@@ -223,7 +223,7 @@ theorem ownTurnRecord_history (horizon : Nat)
                   change entry ∈ next.logs who at entryMember
                   rw [app.environmentStep_recall execution next command reached] at entryMember
                   exact (record who entry entryMember event submitted).imp_right fun gone =>
-                    CompletionStep.defaulted_mono_path (completionPath_reactive_environmentStep
+                    CompletionStep.disqualified_mono_path (completionPath_reactive_environmentStep
                       timeouts leaks execution next command reached) gone
 
 /-- **Until a player fails, it submits only at its turns.** -/
@@ -232,7 +232,7 @@ theorem onePacket_ownSubmissionsAtTurn {horizon : Nat}
     {control : (application setup timeouts leaks).Control}
     (trace : ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon
       scheduler).Trace (some control))
-    {who : Player} (active : who ∉ control.execution.application.config.defaulted) :
+    {who : Player} (active : who ∉ control.execution.application.config.disqualified) :
     OwnSubmissionsAtTurn timeouts leaks control.execution who :=
   fun entry member event submitted => (ownTurnRecord_history (timeouts := timeouts) bounds horizon
     scheduler trace control rfl who entry member event submitted).resolve_right active
@@ -329,7 +329,7 @@ variable [Fintype Player] {setup : Setup (Player := Player) (L := L)}
 local notation "Clear" => ReactiveApplication.stateInvariant
   (app := application setup timeouts leaks)
     (fun native : EventGraphRuntime.State setup.informationGraph =>
-      EventGraph.Config.defaulted (EventGraphRuntime.State.config native) = ∅)
+      EventGraph.Config.disqualified (EventGraphRuntime.State.config native) = ∅)
 
 /-- If a player has not failed and no event of its is pending, then the one-packet menu forces
 silence. This holds for every legal policy at the input. -/
@@ -338,7 +338,7 @@ theorem onePacket_response_eq_silence_of_no_pending
     {remaining : Nat} {owner : Player} {execution : (application setup timeouts leaks).Execution}
     (trace : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace
       (some ⟨remaining, some owner, execution⟩))
-    (active : owner ∉ execution.application.config.defaulted)
+    (active : owner ∉ execution.application.config.disqualified)
     (noPending : pendingEvent setup timeouts leaks owner (some (execution.logs owner,
       execution.observe (application setup timeouts leaks) owner)) = none)
     (response : (application setup timeouts leaks).Action)
@@ -384,7 +384,7 @@ theorem onePacket_choice_subsingleton_of_no_pending
     {remaining : Nat} {owner : Player} {execution : (application setup timeouts leaks).Execution}
     (trace : (onePacketProtocol setup timeouts leaks bounds horizon scheduler).Trace
       (some ⟨remaining, some owner, execution⟩))
-    (active : owner ∉ execution.application.config.defaulted)
+    (active : owner ∉ execution.application.config.disqualified)
     (noPending : pendingEvent setup timeouts leaks owner (some (execution.logs owner,
       execution.observe (application setup timeouts leaks) owner)) = none) :
     Subsingleton ((onePacketModel setup timeouts leaks bounds (initialDistribution setup) horizon

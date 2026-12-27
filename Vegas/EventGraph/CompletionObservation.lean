@@ -21,10 +21,10 @@ def beforeCompletion {who : Player} (event : graph.EventId)
   completionOrder := observed.completionOrder.dropLast
   store := fun field => if field = .inr event then none else observed.store field
   ownActions := observed.ownActions.filter fun record => record.event ≠ event
-  defaults := observed.defaults.back
+  disqualifications := observed.disqualifications.back
 
 /-- Every graph completion retains the previous observation, including its
-actual chronology, own recall, and full public default record. -/
+actual chronology, own recall, and full record of disqualifications. -/
 theorem beforeCompletion_playerObserve (who : Player) (config : graph.Config)
     (event : graph.EventId) (ready : config.cut.Ready event) (action : graph.Action event)
     (value : (graph.outputLayout event).Value) :
@@ -63,7 +63,7 @@ theorem beforeCompletion_playerObserve (who : Player) (config : graph.Config)
       from List.filter_append _ _]
     rw [List.filter_append, unchanged]
     simp [ownCompletions, completion, EventGraph.completion]
-  · simp [beforeCompletion, playerObserve, Config.complete_defaults]
+  · simp [beforeCompletion, playerObserve, Config.complete_disqualifications]
 
 /-- A supported semantic step determines the preceding observation. -/
 theorem beforeCompletion_playerObserve_of_step (who : Player) (config : graph.Config)

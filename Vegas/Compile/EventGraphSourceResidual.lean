@@ -9,7 +9,7 @@ public import Vegas.Compile.ProgramPoint
 /-! # Source residuals of actual graph configurations
 
 A residual records the remaining source suffix at an existing graph prefix,
-with its typed cells, public defaults and original action histories. The
+with its typed cells, disqualifications and original action histories. The
 whole-program prefix decoder factors through that residual without running
 another evaluator. Fixed actions preserve residuals and exact source-step
 mass. Mixing over the compiled action law gives the original source behavioral
@@ -279,7 +279,7 @@ theorem SourceResidual.lift_terminal {rank : Nat} {config : setup.informationGra
   omega
 
 /-- One actual compiled behavioral event decodes to the original source
-behavioral step, including chance and forced failure for a defaulted owner. -/
+behavioral step, including chance and forced failure for a disqualified owner. -/
 theorem SourceResidual.eventStep_distribution [Fintype Player] {rank : Nat}
     {before : setup.informationGraph.Config} (residual : SourceResidual setup profile rank before)
     (event : setup.informationGraph.EventId) (ready : before.cut.Ready event) :
@@ -293,17 +293,17 @@ theorem SourceResidual.eventStep_distribution [Fintype Player] {rank : Nat}
   have atRank : event.val = rank := readyPrefix.unique residual.reads.checkpoint.ordered
   have decoded := residual.decode
   change decodeSourcePrefix? setup.program _ _ _ _ rank before.store
-    (decodeHistory setup.program before.history) before.defaults = some point at decoded
+    (decodeHistory setup.program before.history) before.disqualifications = some point at decoded
   have actor (who : Player) :
       ProtocolView.actor who setup.program (ProtocolState.observe who setup.program point) =
         (setup.informationGraph.actor? event).filter
-          (fun owner => decide (owner ∉ before.defaulted)) := by
+          (fun owner => decide (owner ∉ before.disqualified)) := by
     have inside : rank < eventCount setup.program := atRank ▸ event.isLt
     have law := decodeSourcePrefix?_actor who rank setup.program _ _ _ _ _ _ _ _
       decoded inside
     rw [law, eventOwner?_eq_actor]
     exact congrArg (fun current => (setup.informationGraph.actor? current).filter
-      (fun owner => decide (owner ∉ before.defaulted))) (Fin.ext atRank.symm)
+      (fun owner => decide (owner ∉ before.disqualified))) (Fin.ext atRank.symm)
   rw [EventGraph.eventStep, PMF.map_bind]
   calc
     _ = (EventGraph.actionDistribution (compileEventProfile setup.program profile) before
@@ -321,7 +321,7 @@ theorem SourceResidual.eventStep_distribution [Fintype Player] {rank : Nat}
           rw [ProtocolState.behavioralStateStep_of_noActor _ _ _ inactive,
             ProtocolState.step_eq_of_noActor _ _ _ inactive]
       | some owner =>
-          by_cases inactive : owner ∈ before.defaulted
+          by_cases inactive : owner ∈ before.disqualified
           · rw [EventGraph.actionDistribution_of_actor _ _ ownerEq, dite_eq_left inactive,
             PMF.pure_bind]
             have noActor : ProtocolView.actor owner setup.program
@@ -336,12 +336,12 @@ theorem SourceResidual.eventStep_distribution [Fintype Player] {rank : Nat}
               rw [actor, ownerEq]
               simp [inactive]
             have read := decodeViewPrefix?_eq_observe owner rank setup.program _ _ _ _
-              before.store (decodeHistory setup.program before.history) before.defaults
+              before.store (decodeHistory setup.program before.history) before.disqualifications
               point decoded
             rw [← decodeViewPrefix?_playerStore (graph := setup.informationGraph)] at read
             have policyLaw := compilePolicyTable_map_decodeEventAction owner setup.program
               _ _ (profile owner) event (setup.informationGraph.playerStore owner before.store)
-              before.defaults (decodeHistory setup.program before.history owner) _
+              before.disqualifications (decodeHistory setup.program before.history owner) _
               ((eventOwner?_eq_actor setup.program event).trans ownerEq) inactive
               (atRank.symm ▸ read)
             change ((compileEventProfile setup.program profile) owner event ownerEq

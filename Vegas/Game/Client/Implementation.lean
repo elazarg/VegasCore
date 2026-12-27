@@ -30,7 +30,7 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player]
   {scheduler : (application setup timeouts leaks).Scheduler}
   {Parameter : Type} {parameter : State L setup.context → Parameter}
   {utility : Parameter × PublicOutcome setup.program → Player → ℝ}
-  {excludedPayoff : Player → ℝ}
+  {disqualifiedPayoff : Player → ℝ}
 
 local notation "Initial" => initialDistribution setup
 local notation "app" => application setup timeouts leaks
@@ -44,18 +44,18 @@ local notation "Outcome" => Option (Config Player L setup.program.terminalCtx) �
 def SourceProgram.Setup.intendedImplementationProblem
     (setup : Setup (Player := Player) (L := L)) (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
-    (excludedPayoff : Player → ℝ) :
+    (disqualifiedPayoff : Player → ℝ) :
     ImplementationProblem setup.intendedModel.BehavioralAssessment
       (Option (Config Player L setup.program.terminalCtx) × (Player → ℝ)) where
   law intended := (setup.intendedModel.runBehavioral intended.strategy
     (instructionCount setup.program + 1)).map
-    (programReadoutExclusion setup parameter utility excludedPayoff)
+    (programReadoutDisqualification setup parameter utility disqualifiedPayoff)
   equilibrium := setup.IntendedSequentialEquilibrium parameter utility
 
 namespace ClientGame
 
 variable (game : ClientGame setup timeouts leaks bounds horizon scheduler
-  parameter utility excludedPayoff)
+  parameter utility disqualifiedPayoff)
 
 /-- The raw-menu sequential game with stochastic settlement as its observation. -/
 def implementationProblem : ImplementationProblem (model).BehavioralAssessment Outcome :=
@@ -73,10 +73,11 @@ theorem implementationProblem_law (a : (model).BehavioralAssessment) :
       ((raw).bounded Initial horizon scheduler)]
   rfl
 
-/-- Every supported initialized run avoids both defaults and audit charges. -/
+/-- Every supported initialized run avoids both disqualifications and audit charges. -/
 def Clean (assessment : (model).BehavioralAssessment) : Prop :=
   ∀ final ∈ ((raw).run Initial horizon scheduler assessment.strategy).support,
-    (∀ control, final.state = some control → control.execution.application.config.defaulted = ∅) ∧
+    (∀ control, final.state = some control → control.execution.application.config.disqualified = ∅)
+      ∧
     ∀ who, TerminalAudit.charge (app).stateTraffic
       (countAudit timeouts leaks game.evidenceService.sample) final.state who = 0
 
@@ -90,7 +91,7 @@ theorem not_implements_iff [(app).FiniteNature Initial scheduler] (law : PMF Out
   exact compact.not_implements_iff law
 
 /-- Fidelity requires a native equilibrium refinement, exact settled continuations
-and freedom from defaults and audit charges on supported initial play. -/
+and freedom from disqualifications and audit charges on supported initial play. -/
 def AssessmentFaithful (intended : setup.intendedModel.BehavioralAssessment)
     (assessment : (model).BehavioralAssessment) : Prop :=
   ∃ refinement : ClientAssessmentRefinement setup timeouts leaks bounds horizon scheduler
@@ -98,7 +99,8 @@ def AssessmentFaithful (intended : setup.intendedModel.BehavioralAssessment)
     refinement.native.IsSequentialEquilibrium
       ((native).decisionInformationAntichain Initial horizon scheduler)
       ((native).bounded Initial horizon scheduler).wellFoundedHistories
-      (fun who final => exclusionBase setup timeouts parameter utility excludedPayoff leaks
+      (fun who final => disqualificationBase setup timeouts parameter utility disqualifiedPayoff
+        leaks
         final.state who) ∧
     ClientContinuationCorrectness game intended assessment refinement ∧
     game.Clean assessment
@@ -108,10 +110,10 @@ end ClientGame
 namespace ClientSpec
 
 variable (spec : ClientSpec setup timeouts leaks bounds horizon scheduler
-  parameter utility excludedPayoff)
+  parameter utility disqualifiedPayoff)
 
 local notation "intendedProblem" => setup.intendedImplementationProblem parameter utility
-  excludedPayoff
+  disqualifiedPayoff
 
 /-- An additional restriction, such as executable representation, must hold
 of the very assessment in the compilation certificate. -/
@@ -127,7 +129,7 @@ theorem implements_with_iff (intended : setup.intendedModel.BehavioralAssessment
       fun h seen => (clean h seen).1, fun h seen => (clean h seen).2, law⟩, admissible⟩
   · rintro ⟨compiled, admissible⟩
     exact ⟨compiled.assessment, ⟨⟨compiled.refinement, compiled.nativeEquilibrium,
-      compiled.continuation, fun h seen => ⟨compiled.noDefaults h seen,
+      compiled.continuation, fun h seen => ⟨compiled.noneDisqualified h seen,
         compiled.noCharges h seen⟩⟩, admissible⟩,
       (spec.game.implementationProblem_law _).trans compiled.outcomeDistribution_eq,
       compiled.equilibrium⟩

@@ -119,7 +119,7 @@ theorem decodeState?_isSome_of_available {Field : Type}
   simp [decoded]
 
 /-- Decode one terminal compiled configuration to its exact typed source
-state. Totality follows from terminal store availability, not from a default. -/
+state. Totality follows from terminal store availability, not from a disqualification. -/
 def terminalState {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames)
     (result : {config : (toInformationGraph program).Config //
@@ -130,7 +130,7 @@ def terminalState {Γ : SourceCtx Player L} {openNames : Finset VarId}
 
 /-- Decoding completed plays depends only on their store law, not on their
 completion order. The optional readout on the right succeeds on every play;
-the left side exposes this without introducing a payload default. -/
+the left side exposes this without introducing a default payload. -/
 theorem terminalOutcomes_map_decode
     {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames)
@@ -151,7 +151,7 @@ theorem terminalOutcomes_map_decode
     (toInformationGraph program).terminalOutcomes_map_val,
     PMF.map_comp]
 
-/-- Agreement identifies the no-default terminal decoder with the simulated
+/-- Agreement identifies the no-disqualification terminal decoder with the simulated
 source terminal state. -/
 theorem terminalState_eq {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames)
@@ -222,7 +222,7 @@ variable {Player : Type} [DecidableEq Player]
 variable {L : IExpr} [R : IExpr.ResultTypes L]
 
 /-- Reconstruct a terminal source configuration from the graph's typed store,
-actual decisions, public default record, and syntax-determined metadata. -/
+actual decisions, record of disqualifications, and syntax-determined metadata. -/
 def decodeConfig?
     {wholeΓ : SourceCtx Player L} {wholeOpen : Finset VarId}
     (whole : SourceProgram Player L wholeΓ wholeOpen)
@@ -236,7 +236,7 @@ def decodeConfig?
     Option (SourceProgram.Config Player L program.terminalCtx) :=
   (decodeState? (terminalRefsWith program refs embedding.ref) store).map fun state =>
     ⟨state, finalRegistry program registry, finalRevelations program revelations,
-      decodeHistory whole history, Vegas.EventCompletion.defaults history⟩
+      decodeHistory whole history, Vegas.EventCompletion.disqualifications history⟩
 
 /-- Read the complete terminal source configuration without inventing missing
 values. Terminality supplies availability of every referenced typed field. -/
@@ -246,7 +246,7 @@ def terminalConfig {Γ : SourceCtx Player L} {openNames : Finset VarId}
     SourceProgram.Config Player L program.terminalCtx :=
   ⟨terminalState program result, finalRegistry program [],
     finalRevelations program (Revelations.initial Γ),
-    decodeHistory program result.1.history, result.1.defaults⟩
+    decodeHistory program result.1.history, result.1.disqualifications⟩
 
 /-- At a completed graph execution, the partial full-configuration readout is
 exactly the total terminal readout. -/

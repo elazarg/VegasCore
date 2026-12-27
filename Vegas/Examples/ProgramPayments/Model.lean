@@ -142,14 +142,14 @@ theorem hasIntegrableDeviations (bonus : Int) (choice : Bool) :
 theorem run_profile (bonus : Int) (choice : Bool) :
     (program bonus).run (profile bonus choice) initial = PMF.pure (final bonus choice) := by
   simp only [SourceProgram.run, program, profile, policy, runFrom, commitKernel, revealKernel,
-    afterCommit, Config.initial_defaulted, Finset.notMem_empty, ↓reduceDIte, PMF.pure_bind]
+    afterCommit, Config.initial_disqualified, Finset.notMem_empty, ↓reduceDIte, PMF.pure_bind]
   rw [dite_eq_right (by
     change Player.alice ∉ (∅ : Finset Player)
     exact Finset.notMem_empty _), PMF.pure_bind]
   rfl
 
 /-- At every supported execution the declared exit receipt agrees with the
-conditional payment: public default cannot accompany successful publication. -/
+conditional payment: disqualification cannot accompany successful publication. -/
 theorem transfers_eq_publicTransfers_of_run (bonus : Int)
     (profile : BehavioralProfile (program bonus))
     (terminal : Config Player simpleExpr (program bonus).terminalCtx)

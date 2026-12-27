@@ -27,9 +27,9 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player]
   {scheduler : (application setup timeouts leaks).Scheduler}
   {Parameter : Type} {parameter : State L setup.context → Parameter}
   {utility : Parameter × PublicOutcome setup.program → Player → ℝ}
-  {excludedPayoff : Player → ℝ}
+  {disqualifiedPayoff : Player → ℝ}
   {spec : ClientSpec setup timeouts leaks bounds horizon scheduler
-    parameter utility excludedPayoff}
+    parameter utility disqualifiedPayoff}
 
 local notation "Initial" => initialDistribution setup
 local notation "app" => application setup timeouts leaks
@@ -42,12 +42,13 @@ service and evidence law come from the input specification. The compiler can
 select any native assessment and can use a different deposit from the
 specification's sufficient funding certificate. -/
 def ClientSpec.ImplementsAtDeposit (spec : ClientSpec setup timeouts leaks bounds horizon scheduler
-    parameter utility excludedPayoff) (intended : setup.intendedModel.BehavioralAssessment)
+    parameter utility disqualifiedPayoff) (intended : setup.intendedModel.BehavioralAssessment)
     (deposit : Player → ℝ) : Prop :=
   ∃ a : (model).BehavioralAssessment,
     a.IsSequentialEquilibrium ((raw).decisionInformationAntichain Initial horizon scheduler)
       ((raw).bounded Initial horizon scheduler).wellFoundedHistories (fun who h =>
-        TerminalAudit.utility (exclusionBase setup timeouts parameter utility excludedPayoff leaks)
+        TerminalAudit.utility (disqualificationBase setup timeouts parameter utility
+          disqualifiedPayoff leaks)
           (app).stateTraffic (countAudit timeouts leaks spec.game.evidenceService.sample)
           deposit h.state who) ∧
     ((raw).run Initial horizon scheduler a.strategy).map
@@ -95,16 +96,18 @@ def UniformCompilerBudget (budget : ℝ → ℝ) : Prop :=
         spec.ImplementsAtDeposit intended deposit
 
 omit [Fintype Player] in
-/-- Ordinary payoffs, default payoffs and collateral can all be expressed in
+/-- Ordinary payoffs, disqualification payoffs and collateral can all be expressed in
 player-specific monetary units on the same physical runtime. -/
-theorem exclusionBase_scale (scale : Player → ℝ) (s : (app).ProtocolState) (who : Player) :
-    exclusionBase setup timeouts parameter (fun o i => scale i * utility o i)
-      (fun i => scale i * excludedPayoff i) leaks s who =
-      scale who * exclusionBase setup timeouts parameter utility excludedPayoff leaks s who := by
+theorem disqualificationBase_scale (scale : Player → ℝ) (s : (app).ProtocolState) (who : Player) :
+    disqualificationBase setup timeouts parameter (fun o i => scale i * utility o i)
+      (fun i => scale i * disqualifiedPayoff i) leaks s who =
+      scale who * disqualificationBase setup timeouts parameter utility disqualifiedPayoff leaks s
+        who := by
   cases s with
   | none => exact (mul_zero _).symm
   | some c =>
-    simp only [exclusionBase, exclusionReadoutUtility, exclusionTerminalUtility, exclusionUtility]
+    simp only [disqualificationBase, disqualificationReadoutUtility,
+      disqualificationTerminalUtility, disqualificationUtility]
     split
     · rfl
     · cases sourceReadout setup timeouts leaks (some c) with
@@ -116,20 +119,20 @@ theorem exclusionBase_scale (scale : Player → ℝ) (s : (app).ProtocolState) (
 /-- Rescaling payoffs and collateral preserves every service and funding
 obligation of the compiler input. -/
 def ClientSpec.scaleUtilities (spec : ClientSpec setup timeouts leaks bounds horizon scheduler
-    parameter utility excludedPayoff) (scale : Player → ℝ) (pos : ∀ i, 0 ≤ scale i) :
+    parameter utility disqualifiedPayoff) (scale : Player → ℝ) (pos : ∀ i, 0 ≤ scale i) :
     ClientSpec setup timeouts leaks bounds horizon scheduler parameter
-      (fun o i => scale i * utility o i) (fun i => scale i * excludedPayoff i) where
+      (fun o i => scale i * utility o i) (fun i => scale i * disqualifiedPayoff i) where
   __ := spec
   game := ⟨spec.game.evidenceService, fun i => scale i * spec.game.deposit i⟩
   exitBelow h t read i := mul_le_mul_of_nonneg_left (spec.exitBelow h t read i) (pos i)
   deposit_nonnegative i := mul_nonneg (pos i) (spec.deposit_nonnegative i)
   funded compliant dev i := by
-    rw [exclusionBase_scale, exclusionBase_scale, ← mul_sub]
+    rw [disqualificationBase_scale, disqualificationBase_scale, ← mul_sub]
     exact (mul_le_mul_of_nonneg_left (spec.funded compliant dev i) (pos i)).trans_eq (by ring)
 
 /-- The same source assessment remains sequential under a change of payoff units. -/
 theorem ClientSpec.sourceEquilibrium_scale (spec : ClientSpec setup timeouts leaks bounds horizon
-    scheduler parameter utility excludedPayoff)
+    scheduler parameter utility disqualifiedPayoff)
     (intended : setup.intendedModel.BehavioralAssessment)
     (eq : setup.IntendedSequentialEquilibrium parameter utility intended)
     (scale : Player → ℝ) (pos : ∀ i, 0 ≤ scale i) :
@@ -143,7 +146,7 @@ theorem ClientSpec.sourceEquilibrium_scale (spec : ClientSpec setup timeouts lea
 in the original units. The native assessment and typed law are preserved. -/
 theorem ClientSpec.implementsAtDeposit_unscale
     (spec : ClientSpec setup timeouts leaks bounds horizon scheduler
-      parameter utility excludedPayoff)
+      parameter utility disqualifiedPayoff)
     (intended : setup.intendedModel.BehavioralAssessment)
     (scale : Player → ℝ) (positive : ∀ i, 0 < scale i) (deposit : Player → ℝ)
     (impl : (spec.scaleUtilities scale (fun i => (positive i).le)).ImplementsAtDeposit
@@ -154,7 +157,7 @@ theorem ClientSpec.implementsAtDeposit_unscale
   refine ⟨a, BehavioralAssessment.isSequentialEquilibrium_of_scale eq (fun i => (scale i)⁻¹)
     (fun i => inv_nonneg.mpr (positive i).le) ?_, read⟩
   intro i h
-  simp only [TerminalAudit.utility, exclusionBase_scale, scaleUtilities]
+  simp only [TerminalAudit.utility, disqualificationBase_scale, scaleUtilities]
   field_simp [(positive i).ne']
 
 /-- A necessary deposit on any one certified input constrains the budget of
@@ -163,7 +166,7 @@ can choose a new assessment and new deposits each time. -/
 theorem UniformCompilerBudget.le_of_necessary_deposit {budget : ℝ → ℝ}
     (guarantee : UniformCompilerBudget budget)
     (spec : ClientSpec setup timeouts leaks bounds horizon scheduler
-      parameter utility excludedPayoff)
+      parameter utility disqualifiedPayoff)
     (intended : setup.intendedModel.BehavioralAssessment)
     (eq : setup.IntendedSequentialEquilibrium parameter utility intended) (who : Player) (floor : ℝ)
     (necessary : ∀ deposit : Player → ℝ, (∀ i, 0 ≤ deposit i) →
@@ -199,8 +202,8 @@ def UniformDepositCap (spread coverage cap : ℝ) : Prop :=
         horizon scheduler).TerminalHistory)
       (d : ((bounds.rawMenu timeouts leaks).protocol (initialDistribution setup)
         horizon scheduler).TerminalHistory) who,
-      exclusionBase setup timeouts parameter utility exit leaks d.1.state who -
-        exclusionBase setup timeouts parameter utility exit leaks c.1.state who ≤ spread) →
+      disqualificationBase setup timeouts parameter utility exit leaks d.1.state who -
+        disqualificationBase setup timeouts parameter utility exit leaks c.1.state who ≤ spread) →
     ∃ deposit, (∀ who, deposit who ∈ Set.Icc 0 cap) ∧ spec.ImplementsAtDeposit intended deposit
 
 /-- Funding at spread divided by positive coverage suffices on the original evidence service. -/

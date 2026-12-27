@@ -12,7 +12,7 @@ public import Vegas.Ledger.Execution.Safety
 A player that has followed the rules leaves the program if it sends a packet for the open event with
 a choice that the program does not offer (`Vegas.Refused`). When the event completes or expires, the
 player owes a failure (`Vegas.Refused.persists`). A player that has failed owes one too
-(`Vegas.owing_of_defaulted`). Both ways of failing last (`Vegas.Failing.persists`).
+(`Vegas.owing_of_disqualified`). Both ways of failing last (`Vegas.Failing.persists`).
 
 If players may not omit actions, then a history leaves the program exactly if somebody has failed
 (`Vegas.stand_eq_none_iff`), so where it stands can be read from its last state
@@ -106,16 +106,17 @@ theorem owing_of_owes (current : h.state = some control)
   rwa [Option.some.inj ((decodedPoint_eq residual).symm.trans decoded)]
 
 /-- **A player owes after its event expires.** -/
-theorem owing_of_defaulted (wellFormed : setup.WellFormed) (current : h.state = some control)
-    (failed : who ∈ control.execution.application.config.defaulted) : Owing who h.state := by
+theorem owing_of_disqualified (wellFormed : setup.WellFormed) (current : h.state = some control)
+    (failed : who ∈ control.execution.application.config.disqualified) : Owing who h.state := by
   rw [current]
   obtain ⟨rank, ⟨residual⟩, holds⟩ := decodedState_intendedFor_or_owes wellFormed who
     (failureProfile setup.program) (bounds.onePacketMenu timeouts leaks) horizon scheduler h.trace
       control current
   refine ⟨rank, ⟨residual⟩, fun state decoded => (holds state decoded).resolve_left fun kept =>
-    ProtocolState.not_excluded_of_intendedFor who setup.program state kept ?_⟩
+    ProtocolState.not_disqualified_of_intendedFor who setup.program state kept ?_⟩
   obtain rfl := Option.some.inj (residual.decode.symm.trans decoded)
-  rw [ProtocolState.defaulted_eq_defaults, decodedPoint_defaults (decodedPoint_eq residual)]
+  rw [ProtocolState.disqualified_eq_disqualifications,
+    decodedPoint_disqualifications (decodedPoint_eq residual)]
   exact failed
 
 /-- A response does not change the choice that was sent for the open event. -/
@@ -188,7 +189,8 @@ theorem AtTurn.refused {event : setup.informationGraph.EventId}
   rw [turn.submitted named, Option.map_eq_none_iff] at lost
   refine ⟨⟨state⟩, (congrArg (decodedPoint setup) config).trans turn.decoded,
     turn.sound who fun gone => turn.active turn.ready turn.owned
-      ((mem_defaulted_of_decoded turn.decoded).mp gone), ⟨event, config ▸ turn.ready, turn.owned⟩,
+      ((mem_disqualified_of_decoded turn.decoded).mp gone),
+        ⟨event, config ▸ turn.ready, turn.owned⟩,
     _, congrArg (Option.map _) (turn.openPacket_submitted named), fun action chosen offered => ?_⟩
   obtain ⟨_, moved, _⟩ := ahead?_of_offered (O := O) turn.state turn.acts (choice := some action)
     (by rw [turn.state]; exact ⟨turn.acts, offered⟩)
@@ -335,8 +337,8 @@ theorem Refused.persists (refused : Refused omits h control point who)
                 (setup.informationGraph.actor? name).isSome
           · obtain rfl := setup.informationGraph.sequentialize_ready_unique _
               ((execution.application.publicView_eventReady name).mp failing.1) ready
-            exact Or.inr (owing_of_defaulted wellFormed state
-              (expired_defaulted failing.1 failing.2.1 acts reached))
+            exact Or.inr (owing_of_disqualified wellFormed state
+              (expired_disqualified failing.1 failing.2.1 acts reached))
           · obtain rfl := refused.environmentStep_idle (.expire name) (congrArg PMF.pure
               (State.expire_still timeouts execution.application name failing)) reached
             exact undisturbed rfl rfl rfl
@@ -371,7 +373,7 @@ section Whole
 
 /-- As long as nobody has failed, every packet was sent at a turn of its sender. -/
 theorem Ends.orderly (ends : Ends h control)
-    (clear : control.execution.application.config.defaulted = ∅) :
+    (clear : control.execution.application.config.disqualified = ∅) :
     Orderly setup timeouts leaks (some control) := by
   intro r service who turn recorded message emitted
   obtain rfl := Option.some.inj service
@@ -400,8 +402,8 @@ theorem Ends.exists_replayed (ends : Ends h control) (O : ProgramOutline setup f
       exact free
   rw [ends.current] at played
   have orderly := ends.orderly (Finset.eq_empty_of_forall_notMem fun who gone => by
-    rw [← mem_defaulted_of_decoded decoded,
-      O.defaulted_eq_empty rfl (played.trans decoded)] at gone
+    rw [← mem_disqualified_of_decoded decoded,
+      O.disqualified_eq_empty rfl (played.trans decoded)] at gone
     exact Finset.notMem_empty who gone)
   obtain ⟨point', stands⟩ := replayed_of_played (O := O) ends.current orderly played
   obtain rfl := Option.some.inj (decoded.symm.trans stands.decoded)
@@ -436,7 +438,7 @@ theorem stand_eq_none_iff (O : ProgramOutline setup false) :
             have acts := stands.acting ready owned
             refine free ⟨message.sender, .inr ⟨control, _, ⟨current⟩, stands.decoded,
               stands.sound _ fun gone => stands.active ready owned
-                ((mem_defaulted_of_decoded stands.decoded).mp gone),
+                ((mem_disqualified_of_decoded stands.decoded).mp gone),
               ⟨event, ready, owned⟩, _, sent, fun action chosen offered => ?_⟩⟩
             obtain ⟨_, moved, _⟩ := ahead?_of_offered (O := O) stands.state acts
               (choice := some action) (by rw [stands.state]; exact ⟨acts, offered⟩)

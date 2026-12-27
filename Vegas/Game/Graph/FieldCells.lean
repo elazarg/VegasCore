@@ -11,7 +11,7 @@ public import Vegas.Source.CellLookup
 
 /-! # The source cell of a graph field
 
-Every field of the default graph is the field of one source cell (`Vegas.fieldCell`). An
+Every field of the graph in program order is the field of one source cell (`Vegas.fieldCell`). An
 initial input is the cell of the setup context at its position, and an event's output is the
 cell that its source node binds. The layout of the field is that of the cell
 (`Vegas.layout_fieldCell`).
@@ -60,7 +60,7 @@ theorem exists_hasVar_of_inputId : ∀ (Γ : SourceCtx Player L) (input : Fin Γ
           obtain ⟨other, otherKind, source, rfl⟩ := exists_hasVar_of_inputId Γ input
           exact ⟨other, otherKind, .there source, rfl⟩
 
-/-- The source cell of a field of the default graph. -/
+/-- The source cell of a field of the graph in program order. -/
 def fieldCell (setup : Setup (Player := Player) (L := L)) :
     setup.informationGraph.Field → VarId × CellTy Player L
   | .inl input => setup.context.get input
@@ -73,7 +73,7 @@ theorem layout_fieldCell (setup : Setup (Player := Player) (L := L))
   | inl input => exact inputLayout_get setup.context input
   | inr event => exact outputLayout_eventCell setup.program event
 
-/-- The resolve nodes of the default graph read the fields of the commitment
+/-- The resolve nodes of the graph in program order read the fields of the commitment
 cells their reveals reveal. -/
 theorem nodes_revealedCell (setup : Setup (Player := Player) (L := L))
     (event : setup.informationGraph.EventId) :

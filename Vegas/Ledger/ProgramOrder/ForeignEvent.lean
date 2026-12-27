@@ -61,10 +61,10 @@ private theorem foreign_checkpoint_traffic_factor (serial : graph.ActorSerial)
           (noise (observe before)).map fun extra => (before, extra)) →
       (∀ start ∈ prior.support, (config start).cut.Ready event) →
       (∀ start ∈ prior.support, start.application.config = State.drainConfig (config start)) →
-      (∀ start ∈ prior.support, owner ∉ (config start).defaulted →
+      (∀ start ∈ prior.support, owner ∉ (config start).disqualified →
         PrefixBoundary (inputs.map State.initial) scheduler players event.val start) →
       (∀ start ∈ prior.support, start.environmentRecall.length ≤ horizon) →
-      (∀ start ∈ prior.support, owner ∉ (config start).defaulted →
+      (∀ start ∈ prior.support, owner ∉ (config start).disqualified →
         ∀ action ∈ (actionDistribution reference (config start) event).support,
           AcceptedAction (config start) event action) →
       ∃ nextNoise : graph.PlayerObservation focal → PMF (BindingTraffic timeouts leaks),
@@ -86,7 +86,7 @@ private theorem foreign_checkpoint_traffic_factor (serial : graph.ActorSerial)
         owner) = fixed action :=
     update_turnPolicy_fixAction bound turns reference action owned foreign deviation
   have activeConfig (start : (app).Execution) (member : start ∈ prior.support)
-      (active : owner ∉ (config start).defaulted) : start.application.config = config start := by
+      (active : owner ∉ (config start).disqualified) : start.application.config = config start := by
     rw [native start member]
     apply State.drainConfig_of_quiescent (State.ofConfig (config start))
     intro other eligible
@@ -95,7 +95,7 @@ private theorem foreign_checkpoint_traffic_factor (serial : graph.ActorSerial)
     rw [owned] at inactive
     exact active inactive
   have stopped (start : (app).Execution) (member : start ∈ prior.support)
-      (inactive : owner ∈ (config start).defaulted) : phase start = PMF.pure start := by
+      (inactive : owner ∈ (config start).disqualified) : phase start = PMF.pure start := by
     have eligible : (State.ofConfig (config start)).AutomaticReady event := by
       refine ⟨ready start member, ?_⟩
       rw [owned]
@@ -104,7 +104,7 @@ private theorem foreign_checkpoint_traffic_factor (serial : graph.ActorSerial)
       (config start) (native start member) event eligible
       (fun _ other => solitary _ other (ready start member))).1
   have history (start : (app).Execution) (member : start ∈ prior.support)
-      (active : owner ∉ (config start).defaulted) :
+      (active : owner ∉ (config start).disqualified) :
       HonestHistory inputs horizon scheduler focal start :=
     .of_roundsFrom serial (fun _ other => Function.update_of_ne other _ _)
       (boundary start member active).supported (bounded start member)
@@ -123,11 +123,11 @@ private theorem foreign_checkpoint_traffic_factor (serial : graph.ActorSerial)
         ((config start).step event (ready start support) action).support := by
     rw [stepLaw, PMF.mem_support_pure_iff]
   let branch := fun start action =>
-    if owner ∈ (config start).defaulted then PMF.pure start
+    if owner ∈ (config start).disqualified then PMF.pure start
     else (app).runUntilHorizon scheduler (fixed action) stop horizon start
   have mixed (start : (app).Execution) (member : start ∈ prior.support) :
       phase start = (choice (config start)).bind (branch start) := by
-    by_cases inactive : owner ∈ (config start).defaulted
+    by_cases inactive : owner ∈ (config start).disqualified
     · simp only [stopped start member inactive, branch, ite_eq_left inactive, PMF.bind_const]
     · have atStart := boundary start member inactive
       have drawn := firstTurn_mixture (horizon := horizon) scheduler bound reference owner event
@@ -142,10 +142,11 @@ private theorem foreign_checkpoint_traffic_factor (serial : graph.ActorSerial)
       ∀ final ∈ (branch start action).support,
         final.application.config = State.drainConfig (advance (config start) action) := by
     intro final reached
-    by_cases inactive : owner ∈ (config start).defaulted
+    by_cases inactive : owner ∈ (config start).disqualified
     · simp only [branch, ite_eq_left inactive, PMF.mem_support_pure_iff] at reached
       subst final
-      have drained := State.step_drainConfig_of_defaulted (config start) event (ready start member)
+      have drained := State.step_drainConfig_of_disqualified (config start) event
+          (ready start member)
         (fun _ other => solitary _ other (ready start member)) owner owned inactive action
       rw [stepLaw, PMF.pure_map] at drained
       have equal : State.drainConfig (advance (config start) action) =
@@ -201,12 +202,12 @@ private theorem foreign_checkpoint_traffic_factor (serial : graph.ActorSerial)
         observed => by
       have old := (rollback left leftMember leftAction).symm.trans
         ((congrArg (beforeCompletion event) same).trans (rollback right rightMember rightAction))
-      have status : (config left).defaulted = (config right).defaulted :=
-        congrArg EventPlayerObservation.defaulted old
-      by_cases inactive : owner ∈ (config left).defaulted
+      have status : (config left).disqualified = (config right).disqualified :=
+        congrArg EventPlayerObservation.disqualified old
+      by_cases inactive : owner ∈ (config left).disqualified
       · simp only [branch, ite_eq_left inactive, ite_eq_left (status ▸ inactive), PMF.pure_map,
           observed]
-      · have rightActive : owner ∉ (config right).defaulted := status ▸ inactive
+      · have rightActive : owner ∉ (config right).disqualified := status ▸ inactive
         simp only [branch, ite_eq_right inactive, ite_eq_right rightActive]
         have leftConfig := activeConfig left leftMember inactive
         have rightConfig := activeConfig right rightMember rightActive
@@ -271,7 +272,7 @@ theorem physicalPrefix_foreign_policyStep {horizon turns : Nat} (scheduler : (ap
     (focal owner : Player) (deviation : (app).Policy) (foreign : owner ≠ focal)
     (event : (G).EventId) (owned : (G).actor? event = some owner)
     (accepted : ∀ initial ∈ inputs.support, ∀ config : (G).Config, config.Reachable initial →
-      config.cut.Ready event → owner ∉ config.defaulted →
+      config.cut.Ready event → owner ∉ config.disqualified →
       ∀ action ∈ (actionDistribution reference config event).support,
         AcceptedAction config event action) :
     PhysicalPrefixPolicyStep scheduler
@@ -288,12 +289,12 @@ theorem physicalPrefix_foreign_policyStep {horizon turns : Nat} (scheduler : (ap
     physicalPrefix_supported timeouts leaks scheduler players inputs horizon contract.completes
       event.val event.isLt.le execution member
   have exactConfig (execution : (app).Execution) (member : execution ∈ prior.support)
-      (active : owner ∉ (config execution).defaulted) :
+      (active : owner ∉ (config execution).disqualified) :
       execution.application.config = config execution :=
     (facts execution member).config_eq fun other acting =>
       Option.some.inj (owned.symm.trans acting) ▸ active
   have boundary (execution : (app).Execution) (member : execution ∈ prior.support)
-      (active : owner ∉ (config execution).defaulted) :
+      (active : owner ∉ (config execution).disqualified) :
       PrefixBoundary (inputs.map State.initial) scheduler players event.val execution :=
     (facts execution member).prefixBoundary fun done => (facts execution member).ready.1 (by
       change event ∈ (config execution).cut.completed

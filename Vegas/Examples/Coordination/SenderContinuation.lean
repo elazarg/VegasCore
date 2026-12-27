@@ -22,7 +22,7 @@ local notation "raw" => OddsEvens.bounds.rawMenu rt leaks
 local notation "model" =>
   ReactiveApplication.ResponseMenu.information (raw) initial horizon scheduler
 local notation "bound" => ReactiveApplication.ResponseMenu.bounded (raw) initial horizon scheduler
-local notation "base" => exclusionBase setup rt (fun _ => ()) utility (fun _ => 0) leaks
+local notation "base" => disqualificationBase setup rt (fun _ => ()) utility (fun _ => 0) leaks
 local notation "audit" => (countAudit rt) leaks OddsEvensRaw.evidenceService.sample
 local notation "candidate" => ((even, Slot.prepared 0) : Handle compiled)
 

@@ -325,7 +325,7 @@ theorem honestResponse_eq (assessment : setup.intendedModel.BehavioralAssessment
       rw [slot selected]
       refine honestResponse_eq_slotResponse setup timeouts leaks assessment owner _ _ event
         turn.own node serial ?_ selected
-      change owner ∉ control.execution.application.config.defaulted
+      change owner ∉ control.execution.application.config.disqualified
       rw [turn.toReplayed.clear (O := O) rfl]
       exact Finset.notMem_empty _
   | resolve owner payload binding checks outputEq codeEq =>

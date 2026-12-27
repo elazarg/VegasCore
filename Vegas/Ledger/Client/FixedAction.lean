@@ -110,8 +110,8 @@ theorem referencePolicy_fixAction (client : graph.BehavioralProfile) {event : gr
         (current.observe (app) owner) event action) := by
   have owned := (current.application.publicView.ownTurn?_spec owner event serving).2
   rw [referencePolicy_at_turn (fixAction client event action) owner current event serving owned]
-  by_cases inactive : owner ∈ current.application.config.defaulted
-  · rw [dite_eq_left inactive, canonicalServiceDecision_defaulted timeouts leaks owner
+  by_cases inactive : owner ∈ current.application.config.disqualified
+  · rw [dite_eq_left inactive, canonicalServiceDecision_disqualified timeouts leaks owner
       (current.logs owner) (current.observe (app) owner) event action inactive]
   · rw [dite_eq_right inactive, fixAction_self, PMF.pure_map]
 

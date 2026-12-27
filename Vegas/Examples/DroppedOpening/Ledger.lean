@@ -38,7 +38,7 @@ theorem ledger_laws (q : Chance) :
 
 /-- The payoffs of the ledger game. -/
 abbrev ledgerPays (q : Chance) (who : Player) (final : (ledger q).History) : ℝ :=
-  exclusionBase setup deadlines parameter utility exitPayoff leaks final.state who
+  disqualificationBase setup deadlines parameter utility exitPayoff leaks final.state who
 
 /-- Whatever happens after the history, the payoff is `value`, or Bob fails and gets `-2`. -/
 def Settles {S : ExecutionProtocol Player} (payoff : S.History → ℝ) (value : ℝ)

@@ -109,7 +109,7 @@ theorem config_eq
     (stopped : StoppedAt inputs horizon scheduler players event.val execution)
     (active : ∀ owner, graph.sequentialize.actor? event = some owner →
       owner ∉ (Config.rankPrefix (graph := graph.sequentialize) event.val
-        execution.application.config).defaulted) :
+        execution.application.config).disqualified) :
     execution.application.config =
       Config.rankPrefix event.val execution.application.config := by
   let atRank : State graph.sequentialize :=

@@ -23,7 +23,7 @@ local notation "model" =>
 local notation "bound" => ReactiveApplication.ResponseMenu.bounded (raw) initial horizon scheduler
 local notation "recall" => ReactiveApplication.ResponseMenu.decisionRecall (raw) initial horizon
   scheduler
-local notation "base" => exclusionBase setup rt (fun _ => ()) utility (fun _ => 0) leaks
+local notation "base" => disqualificationBase setup rt (fun _ => ()) utility (fun _ => 0) leaks
 local notation "audit" => (countAudit rt) leaks OddsEvensRaw.evidenceService.sample
 
 /-- If a raw sequential equilibrium preserves the selected typed outcome law,

@@ -84,8 +84,8 @@ private theorem quiet (bit : Bool) (state : EventGraphRuntime.State compiled)
     ∀ event, ¬ state.AutomaticReady event := by
   intro event automatic
   obtain ⟨owner, _, inactive⟩ := automatic.owned
-  have noDefault : (afterFirstCommitment bit).defaulted = ∅ := by cases bit <;> decide
-  rw [config, noDefault] at inactive
+  have noneDisqualified : (afterFirstCommitment bit).disqualified = ∅ := by cases bit <;> decide
+  rw [config, noneDisqualified] at inactive
   exact Finset.notMem_empty _ inactive
 
 private theorem even_idle (bit : Bool) (state : EventGraphRuntime.State compiled)

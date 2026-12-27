@@ -65,8 +65,8 @@ structure ClientDeviation (setup : Setup (Player := Player) (L := L)) (Parameter
   parameter : State L setup.context → Parameter
   utility : Parameter × PublicOutcome setup.program → Player → ℝ
   charged : Parameter × PublicOutcome setup.program → Player → ℝ
-  excluded : Player → ℝ
-  charge : setup.ChargesFailures parameter charged utility excluded
+  disqualifiedPayoff : Player → ℝ
+  charge : setup.ChargesFailures parameter charged utility disqualifiedPayoff
   focal : Player
   deviation : (serviceApplication setup deps duration leaks).Policy
 
@@ -108,7 +108,7 @@ abbrev ledgerPayoff (final : D.app.Execution) : ℝ :=
   setup.graphConfigPayoff D.deps D.parameter D.charged final.application.config D.focal
 
 abbrev programPayoff : setup.informationGraph.Config → ℝ :=
-  setup.graphPayoff setup.informationDependencies D.parameter D.utility D.excluded D.focal
+  setup.graphPayoff setup.informationDependencies D.parameter D.utility D.disqualifiedPayoff D.focal
 
 /-- Run the next `count` events of the program in order. The player at the position of the
 deviating client follows `policy`. -/
@@ -177,10 +177,10 @@ theorem calls (reached : D.Reached members execution) {owner : Player} (other : 
 
 /-- Once the deviating client is disqualified, it gets no more than the charge leaves it. -/
 theorem charged (reached : D.Reached members execution)
-    (disqualified : D.focal ∈ execution.application.config.defaulted) :
+    (disqualified : D.focal ∈ execution.application.config.disqualified) :
     expect (D.app.runToHorizon D.scheduler (D.players members) D.horizon execution)
-      D.ledgerPayoff ≤ D.excluded D.focal :=
-  expect_runToHorizon_charged_le_of_defaulted D.scheduler D.contract (D.players members)
+      D.ledgerPayoff ≤ D.disqualifiedPayoff D.focal :=
+  expect_runToHorizon_charged_le_of_disqualified D.scheduler D.contract (D.players members)
     D.parameter D.charge D.focal execution reached.supported reached.within disqualified
 
 end Reached
@@ -238,7 +238,7 @@ than the least that the program pays. -/
 theorem exists_policy_of_good {Seed : Type} (prior : PMF Seed) (run : Seed → D.Run Γ)
     (good : Seed → Bool) (count : Nat)
     (bad : ∀ seed ∈ prior.support, good seed = false →
-      expect (run seed).finish D.ledgerPayoff ≤ D.excluded D.focal)
+      expect (run seed).finish D.ledgerPayoff ≤ D.disqualifiedPayoff D.focal)
     (compare : true ∈ (prior.map good).support → ∃ policy,
       expect ((fiberPosterior prior good true).bind fun seed => (run seed).finish)
           D.ledgerPayoff ≤
@@ -288,10 +288,11 @@ theorem exists_policy_of_good {Seed : Type} (prior : PMF Seed) (run : Seed → D
         (payoffIntegrable_of_bounded _ _ ledgerValueBound)
         (payoffIntegrable_of_bounded _ _ (programValueBound policy))
       obtain ⟨failed, member⟩ := mem_support_fiberPosterior possible supported
-      have floor : D.excluded D.focal ≤ programValue policy seed := by
+      have floor : D.disqualifiedPayoff D.focal ≤ programValue policy seed := by
         have least := expect_mono (μ := D.play policy count (run seed).ghost)
-          (f := fun _ => D.excluded D.focal) (g := D.programPayoff)
-          (fun config _ => setup.excluded_le_graphPayoff setup.informationDependencies D.parameter
+          (f := fun _ => D.disqualifiedPayoff D.focal) (g := D.programPayoff)
+          (fun config _ => setup.disqualifiedPayoff_le_graphPayoff setup.informationDependencies
+            D.parameter
             D.charge D.focal config) (payoffIntegrable_constant _ _) (programIntegrable _)
         simpa only [expect_constant] using least
       exact (bad seed member failed).trans floor
@@ -348,21 +349,21 @@ abbrev Position.residual (position : D.Position point hidden) :
   ⟨rest, point, hidden.1, position.reads⟩
 
 /-- Nobody is disqualified in a state that intended moves reach. -/
-theorem Position.ghost_clear (position : D.Position point hidden) : hidden.2.defaulted = ∅ := by
+theorem Position.ghost_clear (position : D.Position point hidden) : hidden.2.disqualified = ∅ := by
   obtain ⟨history, historyAt⟩ := position.history
   exact position.residual.clear_of_intended_history D.wellFormed history
     (historyAt.trans position.reads.decode.symm)
 
-theorem Position.source_clear (position : D.Position point hidden) : hidden.1.defaulted = ∅ :=
-  position.reads.defaulted_eq.symm.trans position.ghost_clear
+theorem Position.source_clear (position : D.Position point hidden) : hidden.1.disqualified = ∅ :=
+  position.reads.disqualified_eq.symm.trans position.ghost_clear
 
 theorem Position.active (position : D.Position point hidden) (who : Player) :
-    who ∉ hidden.1.defaulted := by
+    who ∉ hidden.1.disqualified := by
   rw [position.source_clear]
   exact Finset.notMem_empty who
 
 theorem Position.active_view (position : D.Position point hidden) (who : Player) :
-    who ∉ (hidden.1.view who).defaulted :=
+    who ∉ (hidden.1.view who).disqualified :=
   position.active who
 
 /-- A move that the players of the program make leads to a state that intended moves reach. -/
@@ -470,8 +471,8 @@ theorem reached (at_ : run.At point) : D.Reached run.members run.execution :=
   ⟨at_.boundary.supported, at_.within⟩
 
 /-- Nobody is disqualified on the ledger. -/
-theorem clear (at_ : run.At point) : run.execution.application.config.defaulted = ∅ :=
-  (defaulted_eq_of_completionOf_eq (congrArg (fun key => key.2.2) at_.key)).trans
+theorem clear (at_ : run.At point) : run.execution.application.config.disqualified = ∅ :=
+  (disqualified_eq_of_completionOf_eq (congrArg (fun key => key.2.2) at_.key)).trans
     at_.position.ghost_clear
 
 /-- The ledger stores the values of the program. -/

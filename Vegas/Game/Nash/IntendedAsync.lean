@@ -20,7 +20,7 @@ bounded by a source deviation, the turn-counted clients of every source profile
 extending an `ε`-Nash equilibrium of the intended game are an
 `(ε + 2 * δ * R)`-Nash equilibrium of every admitting response menu, and their
 joint law of typed outcome and realized settlement is within `δ` of the
-intended joint law of typed cells, public default history and payoff.
+intended joint law of typed cells, record of disqualifications and payoff.
 -/
 
 noncomputable section
@@ -144,11 +144,12 @@ theorem intended_clientProfile_isεNash_of_firstTurn_bounds_readout {Parameter :
               (settle final.state).map fun payoffs =>
                 (
                   (reader
-                    final.state).map (fun config => (config.state, config.defaults)), payoffs)))
+                    final.state).map (fun config => (config.state, config.disqualifications)),
+                      payoffs)))
         ((service.setup.intendedModel.runBehavioral intended
             (instructionCount service.setup.program + 1)).map
           (fun final => ((service.setup.protocolReadout final.state).map
-              (fun config => (config.state, config.defaults)),
+              (fun config => (config.state, config.disqualifications)),
             fun who => (service.setup.protocolReadout final.state).elim 0
               (fun state => utility (service.setup.parameterOutcome parameter state) who)))) := by
   let : Fintype Player := Fintype.ofFinite Player
@@ -165,7 +166,7 @@ theorem intended_clientProfile_isεNash_of_firstTurn_bounds_readout {Parameter :
   let decoded := service.setup.decodeBehavioralProfile
     (CommitmentInterface.values service.setup.program) source
   let pairUtility := fun result : State L service.setup.program.terminalCtx ×
-      DefaultHistory Player =>
+      Disqualifications Player =>
     forfeited (parameter (initialState service.setup.program result.1),
       ⟨sourcePublicEnv result.1, result.2⟩)
   have close := sourceServiceClients_clientPolicy_settlement_distributionError_readout
@@ -184,21 +185,23 @@ theorem intended_clientProfile_isεNash_of_firstTurn_bounds_readout {Parameter :
         (CommitmentInterface.values service.setup.program)).initHistory
       (Nat.le_refl _)
   have sourceJoint : (service.setup.run decoded).map (fun config =>
-      (some (config.state, config.defaults), pairUtility (config.state, config.defaults))) =
+      (some (config.state, config.disqualifications),
+        pairUtility (config.state, config.disqualifications))) =
       ((service.sourceModel (CommitmentInterface.values service.setup.program)).runBehavioral
         source (instructionCount service.setup.program + 1)).map
         (fun final => ((service.setup.protocolReadout final.state).map
-          (fun config => (config.state, config.defaults)),
+          (fun config => (config.state, config.disqualifications)),
           fun who => (service.setup.protocolReadout final.state).elim 0
             (fun config => forfeited (service.setup.parameterOutcome parameter config) who))) := by
     have mapped := congrArg (PMF.map fun output :
         Option (Config Player L service.setup.program.terminalCtx) =>
-      (output.map (fun config => (config.state, config.defaults)), fun who => output.elim 0
+      (output.map (fun config => (config.state, config.disqualifications)), fun who => output.elim 0
         (fun config => forfeited (service.setup.parameterOutcome parameter config) who))) readoutLaw
     simpa only [PMF.map_comp, Function.comp_def, Option.map_some, Option.elim_some,
       pairUtility, Setup.parameterOutcome, publicOutcome] using mapped.symm
   have projectedLaw := congrArg (PMF.map fun outcome =>
-    (outcome.1.map (fun config => (config.state, config.defaults)), outcome.2)) sourceDistribution
+    (outcome.1.map (fun config => (config.state, config.disqualifications)), outcome.2))
+      sourceDistribution
   simp only [PMF.map_comp, Function.comp_def] at projectedLaw
   rw [sourceJoint, projectedLaw] at close
   exact close
@@ -299,11 +302,12 @@ theorem intended_clientProfile_isεNash_of_firstTurn_bounds {Parameter : Type}
                 (
                   (serviceSourceReadout service.setup service.setup.informationDependencies
                     service.duration service.leaks
-                    final.state).map (fun config => (config.state, config.defaults)), payoffs)))
+                    final.state).map (fun config => (config.state, config.disqualifications)),
+                      payoffs)))
         ((service.setup.intendedModel.runBehavioral intended
             (instructionCount service.setup.program + 1)).map
           (fun final => ((service.setup.protocolReadout final.state).map
-              (fun config => (config.state, config.defaults)),
+              (fun config => (config.state, config.disqualifications)),
             fun who => (service.setup.protocolReadout final.state).elim 0
               (fun state => utility (service.setup.parameterOutcome parameter state) who)))) :=
   service.intended_clientProfile_isεNash_of_firstTurn_bounds_readout

@@ -175,7 +175,7 @@ theorem AcceptanceWitness.complete
       (handle_commitment_iff timeouts state next message.id event candidate).mp accepted
     have sameKind := layoutEq.symm.trans otherLayout
     cases sameKind
-    have activeOwner : owner ∉ state.config.defaulted := by simpa only [sender] using active
+    have activeOwner : owner ∉ state.config.disqualified := by simpa only [sender] using active
     have actor := nodeView_bind_actor layoutEq otherCode
     refine ⟨ready, state.config.actualDecision_of_active event owner actor activeOwner action, ?_⟩
     rw [nativeEq]
@@ -190,7 +190,7 @@ theorem AcceptanceWitness.complete
     cases actualNode
     rw [resolved] at actualResult
     cases Option.some.inj actualResult
-    have activeOwner : owner ∉ state.config.defaulted := by simpa only [sender] using active
+    have activeOwner : owner ∉ state.config.disqualified := by simpa only [sender] using active
     have actor := nodeView_resolve_actor outputEq codeEq
     refine ⟨ready, state.config.actualDecision_of_active event owner actor activeOwner action, ?_⟩
     rw [nativeEq]
@@ -205,7 +205,7 @@ theorem AcceptanceWitness.step_eq_pure
     {state : State graph}
     (witness : AcceptanceWitness event message sent action output state)
     (sameConfig : state.config = sent) (ready : sent.cut.Ready event)
-    (who : Player) (owned : graph.actor? event = some who) (active : who ∉ sent.defaulted) :
+    (who : Player) (owned : graph.actor? event = some who) (active : who ∉ sent.disqualified) :
     sent.step event ready action = PMF.pure (sent.complete event ready action output) := by
   subst sent
   rcases witness with ⟨candidate, owner, payload, layoutEq, call, _, decision, outputValue⟩ |
@@ -232,7 +232,7 @@ theorem AcceptanceWitness.step_eq_pure
       (.resolve owner payload binding checks) codeEq true (PMF.pure result)]
     · rw [PMF.pure_map]
     · change (EventCode.resolveOutput? binding checks
-        (if owner ∈ state.config.defaulted then false else true) state.config.store).map
+        (if owner ∈ state.config.disqualified then false else true) state.config.store).map
           PMF.pure = _
       rw [ite_eq_right active, resolved]
       rfl
@@ -244,7 +244,7 @@ theorem AcceptanceWitness.complete_mem_step
     {state : State graph}
     (witness : AcceptanceWitness event message sent action output state)
     (sameConfig : state.config = sent) (ready : sent.cut.Ready event)
-    (who : Player) (owned : graph.actor? event = some who) (active : who ∉ sent.defaulted) :
+    (who : Player) (owned : graph.actor? event = some who) (active : who ∉ sent.disqualified) :
     sent.complete event ready action output ∈ (sent.step event ready action).support := by
   rw [witness.step_eq_pure sameConfig ready who owned active]
   exact (PMF.mem_support_pure_iff _ _).mpr rfl

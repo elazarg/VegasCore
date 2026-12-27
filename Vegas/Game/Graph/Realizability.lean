@@ -54,8 +54,8 @@ private theorem SourceResidual.actionDistribution_effective {rank : Nat}
       obtain rfl := point.eq_event (by simp [eventCount]) atRank
       unfold EffectiveAction
       rw [EventGraphRuntime.nodeView_eq_resolve point.reveal_layout point.reveal_code]
-      by_cases inactive : owner ∈ source.defaulted
-      · rw [reads.reveal_distribution_of_defaulted inactive, PMF.mem_support_pure_iff] at member
+      by_cases inactive : owner ∈ source.disqualified
+      · rw [reads.reveal_distribution_of_disqualified inactive, PMF.mem_support_pure_iff] at member
         subst member
         intro requested
         simp only [cast_cast, cast_eq] at requested

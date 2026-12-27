@@ -78,8 +78,9 @@ theorem forwardingPacket_exists (known : List (Message Player (WitnessedPacket g
       cases selected : forwardingPacket known fact with
       | some chosen => exact ⟨chosen, rfl⟩
       | none =>
-          have excluded := List.find?_eq_none.mp selected message (List.mem_of_find?_eq_some found)
-          simp only [identified, available, decide_true] at excluded
+          have disqualified := List.find?_eq_none.mp selected message
+              (List.mem_of_find?_eq_some found)
+          simp only [identified, available, decide_true] at disqualified
           contradiction
 
 theorem resolve_owned_of_no_forward (who : Player)

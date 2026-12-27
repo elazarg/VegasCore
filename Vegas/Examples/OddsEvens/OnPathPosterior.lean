@@ -57,8 +57,8 @@ private theorem even_fixed_response (before : app.Execution)
   have turn : view.application.publicView.ownTurn? even = some (eventId 0) :=
     before.application.ownTurn?_of_ready
       (setup.dataflowGraph.sequentialize_solitary _).ownerSolitary ready rfl
-  have inactive : even ∉ view.application.publicView.observation.defaulted := by
-    change even ∉ before.application.config.defaulted
+  have inactive : even ∉ view.application.publicView.observation.disqualified := by
+    change even ∉ before.application.config.disqualified
     rw [state]
     decide
   have fits : view.application.publicView.InclusionFitsDeadline limits (fun _ => 2)

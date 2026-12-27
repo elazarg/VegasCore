@@ -197,7 +197,7 @@ theorem run_constant (bit : Bool) (label : Fin 3) (aliceOpens : Bool)
   unfold program
   rw [runFrom_reveal, dite_eq_right (by simp)]
   simp only [revealKernel, constantProfile, PMF.pure_bind]
-  have activeBob : bob ∉ (afterAliceConfig bit label aliceOpens).defaulted := by
+  have activeBob : bob ∉ (afterAliceConfig bit label aliceOpens).disqualified := by
     cases aliceOpens with
     | false =>
         change bob ∉ ({alice} : Finset Player)
@@ -209,7 +209,7 @@ theorem run_constant (bit : Bool) (label : Fin 3) (aliceOpens : Bool)
   rw [runFrom_commit, dite_eq_right activeBob]
   simp only [commitKernel, afterReveal, constantProfile, PMF.pure_bind]
   rw [runFrom_reveal, dite_eq_right (by
-    have same := commitSuccessor_defaulted_of_accepted 3 answerGuard
+    have same := commitSuccessor_disqualified_of_accepted 3 answerGuard
       (revealSuccessor 2 .here (Config.initial (sourceInitial bit label)) aliceOpens)
       (.success answer)
     exact same.symm ▸ activeBob)]
@@ -367,13 +367,13 @@ def intendedFallbackAction (who : Player) (view : setup.ProtocolView who) :
     Option (OwnAction Player simpleExpr) :=
   match view with
   | none => none
-  | some (.inl observed) => if alice = who ∧ alice ∉ observed.defaulted then
+  | some (.inl observed) => if alice = who ∧ alice ∉ observed.disqualified then
       some (.reveal alice 0 true) else none
   | some (.inr (.inl observed)) =>
-      if bob = who ∧ bob ∉ observed.defaulted then
+      if bob = who ∧ bob ∉ observed.disqualified then
         some (.commit bob 3 (.range 0 5) (some (.success safe))) else none
   | some (.inr (.inr (.inl observed))) =>
-      if bob = who ∧ bob ∉ observed.defaulted then some (.reveal bob 3 true) else none
+      if bob = who ∧ bob ∉ observed.disqualified then some (.reveal bob 3 true) else none
   | some (.inr (.inr (.inr _))) => none
 
 theorem intendedFallbackAction_mem (who : Player) (view : setup.ProtocolView who) :

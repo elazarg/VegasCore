@@ -7,15 +7,15 @@ public import GameTheory.Math.Probability.ExpectationBind
 
 @[expose] public section
 
-/-! # Withholding buys nothing against an exclusion payoff
+/-! # Withholding buys nothing against an disqualification payoff
 
 Fix a player and a payoff of final configurations that is never below an
-excluded value and equals it whenever the player has defaulted. Suppose that
+payoff of a disqualified player and equals it whenever the player is disqualified. Suppose that
 at every one of the player's publications an honest kernel plays one action
-and every other action makes the player default. Replacing the player's kernel
+and every other action makes the player disqualification. Replacing the player's kernel
 at its own publications by the honest one then weakly raises its expected
 payoff under every public scheduler: wherever the original kernel deviates,
-the player defaults, and defaults are absorbing.
+the player is disqualified, and disqualifications are absorbing.
 -/
 
 noncomputable section
@@ -38,19 +38,19 @@ def honestAtPublications (who : Player) (policy honest : graph.BehavioralPolicy 
 
 variable (graph) in
 /-- At every active publication of its owner the honest kernel plays one
-action, and every other action there makes the owner default. -/
+action, and every other action there makes the owner disqualification. -/
 def OpensDecisively (who : Player) (honest : graph.BehavioralPolicy who) : Prop :=
   ∀ (config : graph.Config) (event : graph.EventId) (ready : config.cut.Ready event)
     (actor : graph.actor? event = some who), (graph.outputLayout event).IsPublication →
-    ∀ (active : who ∉ config.defaulted),
+    ∀ (active : who ∉ config.disqualified),
       ∃ opened, honest event actor (graph.playerObserve who config) active = PMF.pure opened ∧
         ∀ action, action ≠ opened → ∀ next ∈ (config.step event ready action).support,
-          who ∈ next.defaulted
+          who ∈ next.disqualified
 
-/-- Every result of a run keeps the defaults already present. -/
-theorem runPlan_defaulted_mono (plan : graph.EventPlan) :
+/-- Every result of a run keeps the disqualifications already present. -/
+theorem runPlan_disqualified_mono (plan : graph.EventPlan) :
     ∀ fuel (config : graph.Config), ∀ result ∈ (graph.runPlan plan fuel config).support,
-      config.defaulted ⊆ result.defaulted := by
+      config.disqualified ⊆ result.disqualified := by
   intro fuel
   induction fuel with
   | zero =>
@@ -69,7 +69,7 @@ theorem runPlan_defaulted_mono (plan : graph.EventPlan) :
         rw [PMF.support_bind] at rest
         simp only [Set.mem_iUnion] at rest
         obtain ⟨next, stepped, last⟩ := rest
-        exact (config.defaulted_step choice.1.1 choice.1.2 choice.2 next stepped).trans
+        exact (config.disqualified_step choice.1.1 choice.1.2 choice.2 next stepped).trans
           (ih next result last)
 
 /-- The value of a payoff from one configuration under a profile and a scheduler. -/
@@ -120,28 +120,31 @@ theorem runValue_step (finite : graph.FiniteActions) (profile : graph.Behavioral
   have consumed := config.remaining_step _ _ action next stepped
   rw [(by omega : next.remaining = rest)]
 
-/-- A payoff never below the excluded value has value at least the excluded value. -/
+/-- A payoff never below the payoff of a disqualified player has value at least the payoff of a
+disqualified player. -/
 theorem le_runValue (finite : graph.FiniteActions) (profile : graph.BehavioralProfile)
-    (scheduler : graph.PublicScheduler) {payoff : graph.Config → ℝ} {excluded : ℝ}
-    (low : ∀ config, excluded ≤ payoff config) (config : graph.Config) :
-    excluded ≤ runValue profile scheduler payoff config := by
+    (scheduler : graph.PublicScheduler) {payoff : graph.Config → ℝ} {disqualifiedPayoff : ℝ}
+    (low : ∀ config, disqualifiedPayoff ≤ payoff config) (config : graph.Config) :
+    disqualifiedPayoff ≤ runValue profile scheduler payoff config := by
   unfold runValue
   have bound := expect_mono (μ := graph.runPlan (graph.policyPlan profile scheduler)
-      config.remaining config) (f := fun _ => excluded) (g := payoff)
+      config.remaining config) (f := fun _ => disqualifiedPayoff) (g := payoff)
     (fun result _ => low result) (payoffIntegrable_constant _ _)
     (payoffIntegrable_of_finite_support _ _
       (runPlan_policyPlan_support_finite finite profile scheduler _ _))
   rwa [expect_constant] at bound
 
-/-- Once a player has defaulted, its exclusion payoff is the excluded value. -/
-theorem runValue_of_defaulted (profile : graph.BehavioralProfile)
-    (scheduler : graph.PublicScheduler) {payoff : graph.Config → ℝ} {excluded : ℝ} {who : Player}
-    (atDefault : ∀ config, who ∈ config.defaulted → payoff config = excluded)
-    (config : graph.Config) (defaulted : who ∈ config.defaulted) :
-    runValue profile scheduler payoff config = excluded := by
+/-- Once a player is disqualified, its disqualification payoff is the payoff of a disqualified
+player. -/
+theorem runValue_of_disqualified (profile : graph.BehavioralProfile)
+    (scheduler : graph.PublicScheduler) {payoff : graph.Config → ℝ} {disqualifiedPayoff : ℝ}
+      {who : Player}
+    (atDisqualified : ∀ config, who ∈ config.disqualified → payoff config = disqualifiedPayoff)
+    (config : graph.Config) (disqualified : who ∈ config.disqualified) :
+    runValue profile scheduler payoff config = disqualifiedPayoff := by
   unfold runValue
-  rw [expect_congr_on_support (g := fun _ => excluded) fun result member =>
-    atDefault result (runPlan_defaulted_mono _ _ config result member defaulted),
+  rw [expect_congr_on_support (g := fun _ => disqualifiedPayoff) fun result member =>
+    atDisqualified result (runPlan_disqualified_mono _ _ config result member disqualified),
     expect_constant]
 
 theorem actionDistribution_support_finite (finite : graph.FiniteActions)
@@ -151,19 +154,20 @@ theorem actionDistribution_support_finite (finite : graph.FiniteActions)
   | none => rw [actionDistribution_of_ownerless _ _ ownerEq]; simp
   | some owner =>
       rw [actionDistribution_of_actor _ _ ownerEq]
-      by_cases inactive : owner ∈ config.defaulted
+      by_cases inactive : owner ∈ config.disqualified
       · rw [dite_eq_left inactive]; simp
       · rw [dite_eq_right inactive]
         exact finite.profileFiniteSupport profile _ _ _ _ _
 
-/-- **Withholding coupling.** Against an exclusion payoff, playing the
+/-- **Withholding coupling.** Against an disqualification payoff, playing the
 decisive honest kernel at the player's own publications weakly raises its
 value from every configuration, under every public scheduler. -/
 theorem honestAtPublications_runValue_le (finite : graph.FiniteActions)
     (profile : graph.BehavioralProfile) (who : Player) (honest : graph.BehavioralPolicy who)
     (decisive : graph.OpensDecisively who honest) (scheduler : graph.PublicScheduler)
-    {payoff : graph.Config → ℝ} {excluded : ℝ} (low : ∀ config, excluded ≤ payoff config)
-    (atDefault : ∀ config, who ∈ config.defaulted → payoff config = excluded) :
+    {payoff : graph.Config → ℝ} {disqualifiedPayoff : ℝ}
+      (low : ∀ config, disqualifiedPayoff ≤ payoff config)
+    (atDisqualified : ∀ config, who ∈ config.disqualified → payoff config = disqualifiedPayoff) :
     ∀ fuel (config : graph.Config), config.remaining = fuel →
       runValue profile scheduler payoff config ≤
         runValue (Profile.update (sig := graph.gameSignature) profile who
@@ -179,8 +183,8 @@ theorem honestAtPublications_runValue_le (finite : graph.FiniteActions)
       simp only [EventGraph.runPlan, expect_pure, le_refl]
   | succ fuel ih =>
       intro config remaining
-      by_cases defaulted : who ∈ config.defaulted
-      · rw [runValue_of_defaulted profile scheduler atDefault config defaulted]
+      by_cases disqualified : who ∈ config.disqualified
+      · rw [runValue_of_disqualified profile scheduler atDisqualified config disqualified]
         exact le_runValue finite _ scheduler low config
       have notTerminal : ¬ config.cut.Terminal := fun terminal => by
         have := (config.terminal_iff_remaining_zero).mp terminal
@@ -205,10 +209,10 @@ theorem honestAtPublications_runValue_le (finite : graph.FiniteActions)
           (eventStep_support_finite chosen (finite.profileFiniteSupport chosen) config event ready)
       by_cases owned : graph.actor? event = some who ∧ (graph.outputLayout event).IsPublication
       · obtain ⟨actor, publication⟩ := owned
-        obtain ⟨opened, honestOpens, othersDefault⟩ :=
-          decisive config event ready actor publication defaulted
+        obtain ⟨opened, honestOpens, othersDisqualified⟩ :=
+          decisive config event ready actor publication disqualified
         have improvedLaw : actionDistribution improved config event = PMF.pure opened := by
-          rw [actionDistribution_of_actor improved config actor, dite_eq_right defaulted]
+          rw [actionDistribution_of_actor improved config actor, dite_eq_right disqualified]
           simp only [improved, Profile.update_same, honestAtPublications, ite_eq_left publication]
           exact honestOpens
         change expect ((actionDistribution profile config event).bind (config.step event ready)) _ ≤
@@ -226,11 +230,12 @@ theorem honestAtPublications_runValue_le (finite : graph.FiniteActions)
                 exact expect_mono (fun stepped steppedMember => ih stepped
                     (next action stepped steppedMember))
                   (stepIntegrable _ _) (stepIntegrable _ _)
-              · rw [expect_congr_on_support (g := fun _ => excluded) fun stepped steppedMember =>
-                  runValue_of_defaulted profile scheduler atDefault stepped
-                    (othersDefault action same stepped steppedMember), expect_constant]
+              · rw [expect_congr_on_support (g := fun _ => disqualifiedPayoff) fun stepped
+                  steppedMember =>
+                  runValue_of_disqualified profile scheduler atDisqualified stepped
+                    (othersDisqualified action same stepped steppedMember), expect_constant]
                 have bound := expect_mono (μ := config.step event ready opened)
-                  (f := fun _ => excluded) (g := runValue improved scheduler payoff)
+                  (f := fun _ => disqualifiedPayoff) (g := runValue improved scheduler payoff)
                   (fun stepped _ => target stepped) (payoffIntegrable_constant _ _)
                   (stepIntegrable _ _)
                 rwa [expect_constant] at bound
@@ -242,7 +247,7 @@ theorem honestAtPublications_runValue_le (finite : graph.FiniteActions)
             actionDistribution_of_ownerless _ _ ownerEq]
           | some owner =>
               rw [actionDistribution_of_actor _ _ ownerEq, actionDistribution_of_actor _ _ ownerEq]
-              by_cases inactive : owner ∈ config.defaulted
+              by_cases inactive : owner ∈ config.disqualified
               · rw [dite_eq_left inactive, dite_eq_left inactive]
               rw [dite_eq_right inactive, dite_eq_right inactive]
               by_cases same : owner = who

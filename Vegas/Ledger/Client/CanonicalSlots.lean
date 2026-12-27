@@ -195,8 +195,8 @@ theorem canonicalServiceDecision_candidateSlot (who : Player)
         (canonicalServiceDecision timeouts leaks who past view event
             action) =
           some event := by
-  by_cases inactive : who ∈ view.application.publicView.observation.defaulted
-  · rw [canonicalServiceDecision_defaulted timeouts leaks who past
+  by_cases inactive : who ∈ view.application.publicView.observation.disqualified
+  · rw [canonicalServiceDecision_disqualified timeouts leaks who past
       view event action inactive] at slot
     cases slot
   cases node : nodeView graph event with

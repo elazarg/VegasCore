@@ -38,7 +38,7 @@ private theorem SourceResidual.intendedHistory_of_not_owes
     (history : setup.intendedProtocol.History)
     (historyAt : history.state = sourceServicePrefix? setup rank ghost)
     (mover : Player) (owned : setup.informationGraph.actor? event = some mover)
-    (active : mover ∉ ghost.defaulted) (action : setup.informationGraph.Action event)
+    (active : mover ∉ ghost.disqualified) (action : setup.informationGraph.Action event)
     (choice : OwnAction Player L)
     (decodedAction : decodeEventAction setup.program event action = some choice)
     (after : ProtocolState residual.program)
@@ -57,10 +57,10 @@ private theorem SourceResidual.intendedHistory_of_not_owes
       ProtocolView.actor who setup.program (ProtocolState.observe who setup.program state) =
         some mover := by
     have actor := decodeSourcePrefix?_actor who event.val setup.program _ _ _ _ ghost.store
-      (decodeHistory setup.program ghost.history) ghost.defaults state decoded event.isLt
+      (decodeHistory setup.program ghost.history) ghost.disqualifications state decoded event.isLt
     exact actor.trans (Option.filter_eq_some_iff.mpr
       ⟨(eventOwner?_eq_actor ..).trans owned, decide_eq_true
-        (show mover ∉ ghost.defaults.defaulted from active)⟩)
+        (show mover ∉ ghost.disqualifications.disqualified from active)⟩)
   have running : ¬ setup.intendedProtocol.terminal history.state := by
     rw [atHistory]
     exact ProtocolState.not_terminal_of_actor mover mover setup.program state (actors mover)
@@ -68,7 +68,7 @@ private theorem SourceResidual.intendedHistory_of_not_owes
   have available (who : Player) : choice ∈ ProtocolView.available who setup.program admission
       (ProtocolState.observe who setup.program state) :=
     decodeSourcePrefix?_available who event.val setup.program _ _ _ _ ghost.store
-      (decodeHistory setup.program ghost.history) ghost.defaults state decoded event.isLt
+      (decodeHistory setup.program ghost.history) ghost.disqualifications state decoded event.isLt
       action choice decodedAction
   have idle (who : Player) (other : who ≠ mover) :
       ProtocolView.actor who setup.program (ProtocolState.observe who setup.program state) ≠
@@ -158,7 +158,8 @@ private theorem Position.submitted (position : D.Position point hidden)
     (chosen : choice ∈
       (commitKernel point.restProfile (hidden.1.view owner) (position.active_view owner)).support) :
     ∃ result, choice = some result := by
-  have active : owner ∉ hidden.2.defaulted := position.reads.defaulted_eq ▸ position.active owner
+  have active : owner ∉ hidden.2.disqualified := position.reads.disqualified_eq ▸ position.active
+      owner
   have possible : point.commitAction choice ∈
       (actionDistribution (setup.informationGraph.prefixProfile D.reference) hidden.2
         point.event).support := by
@@ -241,7 +242,7 @@ theorem BoundedWithin.other [Finite Player] (other : owner ≠ D.focal) (upper :
   let _ := Fintype.ofFinite Player
   intro prior at_ ⟨noise, factor⟩
   let kernel := fun hidden : Config Player L Γ × setup.informationGraph.Config =>
-    if active : owner ∉ (hidden.1.view owner).defaulted then
+    if active : owner ∉ (hidden.1.view owner).disqualified then
       commitKernel point.restProfile (hidden.1.view owner) active
     else PMF.pure none
   have kernel_eq {hidden} (position : D.Position point hidden) : kernel hidden =
@@ -383,7 +384,7 @@ private theorem Position.commit_sound (position : D.Position point hidden)
   obtain ⟨history, historyAt⟩ := position.history
   refine position.residual.intendedHistory_of_not_owes D.wellFormed point.event
     (point.event_val _) history (historyAt.trans position.reads.decode.symm) D.focal
-    point.commit_actor (position.reads.defaulted_eq ▸ position.active D.focal)
+    point.commit_actor (position.reads.disqualified_eq ▸ position.active D.focal)
     (point.commitAction (some result)) _ (point.commit_decode (some result)) _ ?_ sound.2
   change _ ∈ (ProtocolState.step (.commit name D.focal fresh guard next)
     (ProtocolState.entry (.commit name D.focal fresh guard next) hidden.1) _).support
@@ -397,8 +398,8 @@ private theorem Position.table_own (position : D.Position point hidden)
     (D.drawTable (finish - rank) hidden.2).map D.others =
       (D.drawTable (finish - (rank + 1)) (point.commitNext (some result) hidden).2).map
         D.others := by
-  have active : D.focal ∉ hidden.2.defaulted :=
-    position.reads.defaulted_eq ▸ position.active D.focal
+  have active : D.focal ∉ hidden.2.disqualified :=
+    position.reads.disqualified_eq ▸ position.active D.focal
   have chosen : actionDistribution D.passive hidden.2 point.event =
       (PMF.pure (some .failure)).map point.commitAction := by
     rw [actionDistribution_of_actor _ _ point.commit_actor, dite_eq_right active, PMF.pure_map]
@@ -455,7 +456,7 @@ private theorem own_persists (at_ : run.At point start finish)
 /-- Unless it is disqualified, the ledger has recorded what the deviating client committed. -/
 private theorem recorded (at_ : run.At point start finish) (upper : rank < finish)
     (reached : final ∈ (run.runUntil (D.Done point.event)).support)
-    (active : D.focal ∉ final.application.config.defaulted) :
+    (active : D.focal ∉ final.application.config.disqualified) :
     ∃ result, committed point final = some result ∧
       ∀ node : D.graph.EventId, node.val < rank + 1 → D.graph.actor? node = some D.focal →
         completionOf final.application.config node = completionOf
@@ -524,14 +525,14 @@ private theorem view_committed {left right : D.CommittingRun Γ} {leftFinal righ
     · exact congrArg (fun view => view.observation.completionOrder) views
     · exact congrArg (fun view => view.observation.store) views
     · exact congrArg (fun view => view.observation.ownActions) views
-    · exact congrArg (fun view => view.observation.defaults) views
+    · exact congrArg (fun view => view.observation.disqualifications) views
   exact source_commit_view_eq_of_playerObserve D.relaxed guard point.refs point.event
     point.commit_actor notPublication left.source right.source (atLeft.position.active _)
     (atRight.position.active _) left.ghost right.ghost
     (by rw [eventRank]; exact atLeft.position.reads.checkpoint)
     (by rw [eventRank]; exact atRight.position.reads.checkpoint) leftReach rightReach
-    (Config.NoBindingDefaults.of_clear atLeft.position.ghost_clear)
-    (Config.NoBindingDefaults.of_clear atRight.position.ghost_clear) leftBefore rightBefore
+    (Config.NoBindingDisqualifications.of_clear atLeft.position.ghost_clear)
+    (Config.NoBindingDisqualifications.of_clear atRight.position.ghost_clear) leftBefore rightBefore
     leftReady rightReady leftFinal.application.config rightFinal.application.config leftPath
     rightPath leftMatch rightMatch observations
 
@@ -542,9 +543,9 @@ private theorem unsound_charged (at_ : run.At point start finish)
     (reached : final ∈ (run.runUntil (D.Done point.event)).support)
     (unsound : ¬ Sound point run.source (committed point final)) :
     expect (D.app.runToHorizon D.scheduler (D.players run.members) D.horizon final)
-      D.ledgerPayoff ≤ D.excluded D.focal := by
+      D.ledgerPayoff ≤ D.disqualifiedPayoff D.focal := by
   have later := at_.reached.runUntil reached
-  by_cases disqualified : D.focal ∈ final.application.config.defaulted
+  by_cases disqualified : D.focal ∈ final.application.config.disqualified
   · exact later.charged disqualified
   obtain ⟨result, played, records⟩ := at_.recorded upper reached disqualified
   have owes : setup.OwesFailureState D.focal (some (point.lift (.inr (ProtocolState.entry next
@@ -665,7 +666,7 @@ theorem BoundedWithin.own (commits : CommitRun D.graph start finish) (lower : st
       ((commitSuccessor name guard source choice).view D.focal).back true =
         source.view D.focal := by
     simpa only [decide_true] using back_commit_view D.focal name guard source choice
-  have remembered (source : Config Player L Γ) (active : D.focal ∉ source.defaulted)
+  have remembered (source : Config Player L Γ) (active : D.focal ∉ source.disqualified)
       (choice : Option (PublicationResult (L.Val payload))) :
       OwnAction.binding D.focal name payload
         ((commitSuccessor name guard source choice).view D.focal).history.getLast? = choice := by

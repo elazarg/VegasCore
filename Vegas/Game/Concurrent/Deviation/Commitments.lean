@@ -37,7 +37,7 @@ private theorem exists_path_commit {graph : EventGraph Player L}
     (origin native : graph.Config) (source : graph.sequentialize.Config)
     (path : Relation.ReflTransGen Config.Step origin native)
     (same : runKey native = runKey (graph.fromSequentialConfig source))
-    (clear : source.defaulted = ∅) (event : graph.EventId) (ready : source.cut.Ready event)
+    (clear : source.disqualified = ∅) (event : graph.EventId) (ready : source.cut.Ready event)
     (owner : Player) (payload : L.Ty)
     (binding : graph.outputLayout event = .binding owner payload)
     (result : PublicationResult (L.Val payload)) :
@@ -52,10 +52,10 @@ private theorem exists_path_commit {graph : EventGraph Player L}
       (graph.order.predecessor_lt predecessor))
   have cuts : native.cut = (graph.fromSequentialConfig source).cut := congrArg Prod.fst same
   have nativeReady : native.cut.Ready event := cuts.symm ▸ liftedReady
-  have nativeClear : native.defaulted = ∅ :=
-    (defaulted_eq_of_completionOf_eq (congrArg (fun key => key.2.2) same)).trans
-      ((graph.fromSequentialConfig_defaulted source).trans clear)
-  have active : owner ∉ native.defaulted := by rw [nativeClear]; simp
+  have nativeClear : native.disqualified = ∅ :=
+    (disqualified_eq_of_completionOf_eq (congrArg (fun key => key.2.2) same)).trans
+      ((graph.fromSequentialConfig_disqualified source).trans clear)
+  have active : owner ∉ native.disqualified := by rw [nativeClear]; simp
   have code : cast (congrArg (EventCode graph.layout) binding) (graph.nodes event) =
       .bind owner payload :=
     EventCode.cast_eq_bind _ binding
@@ -133,7 +133,7 @@ structure CommittingRun.At (run : D.CommittingRun Γ)
   advanced : ∃ used, run.anchor.environmentRecall.length + used ≤ D.horizon ∧
     run.execution ∈
       (D.app.runRounds D.scheduler (D.players run.members) used run.anchor).support
-  clear : run.execution.application.config.defaulted = ∅
+  clear : run.execution.application.config.disqualified = ∅
   inside : InBlock start finish run.execution.application.config
   untouched : ∀ node : D.graph.EventId, finish ≤ node.val →
     Untouched node run.execution
@@ -181,7 +181,8 @@ theorem Position.commit_distribution (position : D.Position point hidden)
     actionDistribution behavior hidden.2 point.event =
       (commitKernel point.restProfile (hidden.1.view owner) (position.active_view owner)).map
         point.commitAction := by
-  have active : owner ∉ hidden.2.defaulted := position.reads.defaulted_eq ▸ position.active owner
+  have active : owner ∉ hidden.2.disqualified := position.reads.disqualified_eq ▸ position.active
+      owner
   have ordered : hidden.2.cut.IsPrefix (point.event (by simp [eventCount])).val := by
     rw [point.event_val]
     exact position.reads.checkpoint.ordered
@@ -190,12 +191,12 @@ theorem Position.commit_distribution (position : D.Position point hidden)
       (setup.informationGraph.playerObserve owner hidden.2) =
         setup.informationGraph.playerObserve owner hidden.2 :=
     (prefixObservation_playerObserve_of_prefix owner point.event hidden.2 ordered
-      (Config.NoBindingDefaults.of_clear position.ghost_clear)).trans
+      (Config.NoBindingDisqualifications.of_clear position.ghost_clear)).trans
       (setup.informationGraph.normalizeObservation_playerObserve_of_rankOrdered owner hidden.2
         (rankSort_history_of_reachable setup.informationGraph_total reached))
   have atObservation (policy : setup.informationGraph.BehavioralPolicy owner)
       (left right : setup.informationGraph.PlayerObservation owner) (equal : left = right)
-      (leftActive : owner ∉ left.defaulted) (rightActive : owner ∉ right.defaulted) :
+      (leftActive : owner ∉ left.disqualified) (rightActive : owner ∉ right.disqualified) :
       policy point.event point.commit_actor left leftActive =
         policy point.event point.commit_actor right rightActive := by
     cases equal
@@ -214,7 +215,8 @@ theorem Position.completion_commit (position : D.Position point hidden)
         point.event =
       some (EventGraph.completion D.graph point.event (some (point.commitAction (some result)))
         (point.commitValue result)) := by
-  have active : owner ∉ hidden.2.defaulted := position.reads.defaulted_eq ▸ position.active owner
+  have active : owner ∉ hidden.2.disqualified := position.reads.disqualified_eq ▸ position.active
+      owner
   have lifted (config : setup.informationGraph.Config) :
       completionOf (D.graph.fromSequentialConfig config) point.event =
         completionOf (graph := setup.informationGraph) config point.event := rfl

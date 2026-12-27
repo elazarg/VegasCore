@@ -63,13 +63,13 @@ structure ProgramPoint {Γ : SourceCtx Player L} {names : Finset VarId}
   steps : ∀ state joint, ProtocolState.step setup.program (lift state) joint =
     (ProtocolState.step rest state joint).map lift
   injective : Function.Injective lift
-  transport : ∀ more store history defaults,
+  transport : ∀ more store history disqualifications,
     decodeSourcePrefix? setup.program
       (ContextRefs.initial setup.context (outputLayout setup.program)) []
       (Revelations.initial setup.context) (outputRef setup.program) (rank + more)
-        store history defaults =
+        store history disqualifications =
     (decodeSourcePrefix? rest refs registry revelations embedding.ref
-      more store history defaults).map lift
+      more store history disqualifications).map lift
 
 /-- The first point: the whole program. -/
 def ProgramPoint.whole : ProgramPoint setup profile setup.program 0 where
@@ -89,7 +89,7 @@ def ProgramPoint.whole : ProgramPoint setup profile setup.program 0 where
   commutes := fun state => by simp only [id_eq, PMF.map_id]
   steps := fun state joint => by simp only [id_eq, PMF.map_id]
   injective := Function.injective_id
-  transport := fun more store history defaults => by
+  transport := fun more store history disqualifications => by
     simp only [Nat.zero_add, Option.map_id_fun]
     rfl
 
@@ -178,9 +178,9 @@ theorem Reads.aligned (reads : point.Reads source config) :
       source.revelations source.registry point.embedding point.refsBefore rank := by
   simpa only [reads.revelations, reads.registry] using point.aligned
 
-theorem Reads.defaulted_eq (reads : point.Reads source config) :
-    config.defaulted = source.defaulted :=
-  congrArg DefaultHistory.defaulted reads.checkpoint.defaults
+theorem Reads.disqualified_eq (reads : point.Reads source config) :
+    config.disqualified = source.disqualified :=
+  congrArg Disqualifications.disqualified reads.checkpoint.disqualifications
 
 end Any
 
@@ -265,7 +265,7 @@ def afterSample : ProgramPoint setup profile next (rank + 1) where
     change PMF.map point.lift ((ProtocolState.step next state joint).map Sum.inr) = _
     rw [PMF.map_comp]
   injective := point.injective.comp Sum.inr_injective
-  transport := fun more store history defaults => by
+  transport := fun more store history disqualifications => by
     rw [show rank + 1 + more = rank + (more + 1) by omega, point.transport,
       decodeSourcePrefix?_sample, Option.map_map]
     rfl
@@ -387,7 +387,7 @@ def afterCommit : ProgramPoint setup profile next (rank + 1) where
     change PMF.map point.lift ((ProtocolState.step next state joint).map Sum.inr) = _
     rw [PMF.map_comp]
   injective := point.injective.comp Sum.inr_injective
-  transport := fun more store history defaults => by
+  transport := fun more store history disqualifications => by
     rw [show rank + 1 + more = rank + (more + 1) by omega, point.transport,
       decodeSourcePrefix?_commit, Option.map_map]
     rfl
@@ -410,21 +410,21 @@ theorem Reads.commit_step (reads : point.Reads source config)
     config.step point.event (reads.ready _) (point.commitAction choice) =
       PMF.pure (config.complete point.event (reads.ready _) (point.commitAction choice)
         (point.commitValue ((commitSuccessor name guard source choice).state.get .here))) := by
-  simpa only [reads.defaulted_eq, commitSuccessor, Env.get, Env.cons] using
+  simpa only [reads.disqualified_eq, commitSuccessor, Env.get, Env.cons] using
     Vegas.commit_step config _ (reads.ready _) point.commit_layout point.commit_code choice
 
 /-- The compiled profile chooses the committed value as the program's profile does. -/
 theorem Reads.commit_distribution (reads : point.Reads source config)
-    (active : owner ∉ source.defaulted) :
+    (active : owner ∉ source.disqualified) :
     EventGraph.actionDistribution (compileEventProfile setup.program profile) config point.event =
       (commitKernel point.restProfile (source.view owner) active).map point.commitAction := by
   rw [EventGraph.actionDistribution_of_actor _ config point.commit_actor,
-    dite_eq_right (reads.defaulted_eq.symm ▸ active)]
+    dite_eq_right (reads.disqualified_eq.symm ▸ active)]
   exact eq_map_cast_of_cast_eq (congrArg EventGraph.EventField.Action point.commit_layout) _ _
     (commit_head_policy_eq setup.program profile next point.restProfile
       point.refs point.revelations point.registry point.embedding point.refsBefore rank
       point.aligned config source.state reads.checkpoint.agrees source.history
-      reads.checkpoint.history source.defaults reads.checkpoint.defaults active
+      reads.checkpoint.history source.disqualifications reads.checkpoint.disqualifications active
       point.commit_actor)
 
 /-- The graph commits what the program commits, when the choice has the law `choice`. -/
@@ -450,7 +450,7 @@ theorem Reads.run_commit (reads : point.Reads source config)
 
 /-- A player that is not disqualified commits to what it chose. -/
 theorem Reads.commitNext_some (reads : point.Reads source config)
-    (active : owner ∉ source.defaulted) (result : PublicationResult (L.Val payload)) :
+    (active : owner ∉ source.disqualified) (result : PublicationResult (L.Val payload)) :
     (point.commitNext (some result) (source, config)).2 =
       config.complete point.event (reads.ready _) (point.commitAction (some result))
         (point.commitValue result) := by
@@ -464,16 +464,16 @@ theorem exists_commit_policy
     (choose : DecisionView owner Γ → PMF (Option (PublicationResult (L.Val payload))))
     (reference : setup.informationGraph.BehavioralProfile) :
     ∃ head : setup.informationGraph.BehavioralPolicy owner, ∀ source config,
-      point.Reads source config → owner ∉ source.defaulted →
+      point.Reads source config → owner ∉ source.disqualified →
         EventGraph.actionDistribution (Function.update reference owner head) config point.event =
           (choose (source.view owner)).map point.commitAction := by
   let chosen : BehavioralPolicy owner (.commit name owner fresh guard next) :=
     ((fun _ view _ => choose view), (point.restProfile owner).2)
   let atEvent := fun (_actor : setup.informationGraph.actor? point.event = some owner)
       (observation : setup.informationGraph.PlayerObservation owner)
-      (_active : owner ∉ observation.defaulted) =>
+      (_active : owner ∉ observation.disqualified) =>
     (compilePolicyTable (.commit name owner fresh guard next) point.refs point.embedding.ref owner
-      chosen ⟨0, by simp [eventCount]⟩ observation.store observation.defaults
+      chosen ⟨0, by simp [eventCount]⟩ observation.store observation.disqualifications
       (decodeCompletions setup.program observation.ownActions)).map point.commitAction
   refine ⟨Function.update (reference owner) point.event atEvent, ?_⟩
   intro source config reads active
@@ -483,16 +483,17 @@ theorem exists_commit_policy
   have history : decodeCompletions setup.program
       (setup.informationGraph.playerObserve owner config).ownActions = source.history owner :=
     congrFun reads.checkpoint.history owner
-  have active' : owner ∉ config.defaulted := reads.defaulted_eq.symm ▸ active
+  have active' : owner ∉ config.disqualified := reads.disqualified_eq.symm ▸ active
   rw [EventGraph.actionDistribution_of_actor _ _ point.commit_actor, dite_eq_right active',
     Function.update_self]
   simp only [Function.update_self]
   change (compilePolicyTable (.commit name owner fresh guard next) point.refs point.embedding.ref
-    owner chosen ⟨0, _⟩ (setup.informationGraph.playerStore owner config.store) config.defaults
+    owner chosen ⟨0, _⟩ (setup.informationGraph.playerStore owner config.store)
+      config.disqualifications
     (decodeCompletions setup.program
       (setup.informationGraph.playerObserve owner config).ownActions)).map _ = _
-  rw [history, reads.checkpoint.defaults, compilePolicyTable_commit_of_decode point.refs
-    point.embedding.ref chosen rfl _ source.defaults active (source.history owner)
+  rw [history, reads.checkpoint.disqualifications, compilePolicyTable_commit_of_decode point.refs
+    point.embedding.ref chosen rfl _ source.disqualifications active (source.history owner)
     (sourceObserve owner source.state) decoded]
   rfl
 
@@ -582,7 +583,7 @@ def afterReveal : ProgramPoint setup profile next (rank + 1) where
     change PMF.map point.lift ((ProtocolState.step next state joint).map Sum.inr) = _
     rw [PMF.map_comp]
   injective := point.injective.comp Sum.inr_injective
-  transport := fun more store history defaults => by
+  transport := fun more store history disqualifications => by
     rw [show rank + 1 + more = rank + (more + 1) by omega, point.transport,
       decodeSourcePrefix?_reveal, Option.map_map]
     rfl
@@ -605,32 +606,32 @@ theorem Reads.reveal_step (reads : point.Reads source config) (disclose : Bool) 
         (point.revealValue (disclosureResult published selected source disclose))) := by
   have code := point.reveal_code
   rw [← reads.registry, ← reads.revelations] at code
-  simpa only [reads.defaulted_eq, disclosureResult, revealSuccessor, Env.get, Env.cons] using
+  simpa only [reads.disqualified_eq, disclosureResult, revealSuccessor, Env.get, Env.cons] using
     Vegas.reveal_step config _ (reads.ready _) point.reveal_layout point.refs source.revelations
       source.registry selected code source.state reads.checkpoint.agrees disclose
 
 /-- A disqualified player opens nothing. -/
-theorem Reads.reveal_distribution_of_defaulted (reads : point.Reads source config)
-    (inactive : owner ∈ source.defaulted) :
+theorem Reads.reveal_distribution_of_disqualified (reads : point.Reads source config)
+    (inactive : owner ∈ source.disqualified) :
     EventGraph.actionDistribution (compileEventProfile setup.program profile) config point.event =
       PMF.pure (point.revealAction false) := by
   rw [EventGraph.actionDistribution_of_actor _ config point.reveal_actor,
-    dite_eq_left (reads.defaulted_eq.symm ▸ inactive)]
+    dite_eq_left (reads.disqualified_eq.symm ▸ inactive)]
   exact congrArg PMF.pure (EventGraph.EventCode.failureAction_eq_cast point.reveal_layout
     _ _ point.reveal_code owner point.reveal_actor rfl)
 
 /-- The compiled profile opens the commitment as the program's profile does. -/
 theorem Reads.reveal_distribution (reads : point.Reads source config)
-    (active : owner ∉ source.defaulted) :
+    (active : owner ∉ source.disqualified) :
     EventGraph.actionDistribution (compileEventProfile setup.program profile) config point.event =
       (revealKernel point.restProfile (source.view owner) active).map point.revealAction := by
   rw [EventGraph.actionDistribution_of_actor _ config point.reveal_actor,
-    dite_eq_right (reads.defaulted_eq.symm ▸ active)]
+    dite_eq_right (reads.disqualified_eq.symm ▸ active)]
   exact eq_map_cast_of_cast_eq (congrArg EventGraph.EventField.Action point.reveal_layout) _ _
     (reveal_head_policy_eq setup.program profile selected unresolved next point.restProfile
       point.refs point.revelations point.registry point.embedding point.refsBefore rank
       point.aligned config source.state reads.checkpoint.agrees source.history
-      reads.checkpoint.history source.defaults reads.checkpoint.defaults active
+      reads.checkpoint.history source.disqualifications reads.checkpoint.disqualifications active
       point.reveal_actor)
 
 end Reveal

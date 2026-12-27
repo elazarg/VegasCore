@@ -134,7 +134,7 @@ theorem delivered_application (bit : Bool) : (delivered bit).application = advan
   have timely : (start bit).application.WithinDeadline timeouts publication := by
     change 0 < 5
     decide
-  have active : false ∉ (start bit).application.config.defaulted := by
+  have active : false ∉ (start bit).application.config.disqualified := by
     cases bit <;> decide
   have handled := handle_opening_eq timeouts (start bit).application (false, 0) publication
     acceptedHandle false BaseTy.bool binding [rejects] rfl rfl (nodeView_eq_resolve rfl rfl)

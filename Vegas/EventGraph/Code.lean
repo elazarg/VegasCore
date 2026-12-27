@@ -915,7 +915,7 @@ variable {Player : Type} {L : IExpr} [IExpr.ResultTypes L]
   {Field : Type} [DecidableEq Field] {layout : Field → EventField Player L}
   {output : EventField Player L}
 
-/-- The automatic action of a strategic node whose owner has already defaulted. -/
+/-- The automatic action of a strategic node whose owner is already disqualified. -/
 def failureAction (code : EventCode layout output) (owner : Player)
     (owned : code.actor = some owner) : code.Action := by
   cases code with
@@ -925,29 +925,29 @@ def failureAction (code : EventCode layout output) (owner : Player)
 
 /-- The result of this node constitutes an owned public failure. An accepted
 unopenable binding is distinct from an omitted binding. -/
-def causesDefault : {output : EventField Player L} →
+def disqualifies : {output : EventField Player L} →
     (code : EventCode layout output) → code.Action → output.Value → Bool
   | _, .bind _ _, action, _ => action.isNone
   | _, .resolve _ _ _ _, _, value => value.isFailure
   | _, .sample _ _, _, _ => false
 
-/-- A candidate default event before excluding automatic completions. -/
-def defaultEvent (code : EventCode layout output) (action : code.Action)
+/-- A candidate disqualification event before excluding automatic completions. -/
+def newlyDisqualified (code : EventCode layout output) (action : code.Action)
     (value : output.Value) : Option Player :=
-  if code.causesDefault action value then code.actor else none
+  if code.disqualifies action value then code.actor else none
 
 @[simp] theorem bind_eval? (owner : Player) (payload : L.Ty)
     (action : Option (PublicationResult (L.Val payload))) (store : Store layout) :
     (EventCode.bind owner payload).eval? action store =
       some (PMF.pure (action.getD .failure)) := rfl
 
-@[simp] theorem bind_causesDefault_none (owner : Player) (payload : L.Ty)
+@[simp] theorem bind_disqualifies_none (owner : Player) (payload : L.Ty)
     (value : PublicationResult (L.Val payload)) :
-    (EventCode.bind (layout := layout) owner payload).causesDefault none value = true := rfl
+    (EventCode.bind (layout := layout) owner payload).disqualifies none value = true := rfl
 
-@[simp] theorem bind_causesDefault_some (owner : Player) (payload : L.Ty)
+@[simp] theorem bind_disqualifies_some (owner : Player) (payload : L.Ty)
     (action value : PublicationResult (L.Val payload)) :
-    (EventCode.bind (layout := layout) owner payload).causesDefault (some action) value = false :=
+    (EventCode.bind (layout := layout) owner payload).disqualifies (some action) value = false :=
   rfl
 
 /-- The canonical automatic action evaluates to a failure result. -/
@@ -955,7 +955,7 @@ theorem failureAction_eval? (code : EventCode layout output) (owner : Player)
     (owned : code.actor = some owner) (store : Store layout)
     (available : ∀ field ∈ code.readFields, (store field).isSome = true) :
     ∃ value, code.eval? (code.failureAction owner owned) store = some (PMF.pure value) ∧
-      code.causesDefault (code.failureAction owner owned) value = true := by
+      code.disqualifies (code.failureAction owner owned) value = true := by
   cases code with
   | bind who payload => exact ⟨.failure, rfl, rfl⟩
   | resolve who payload binding checks =>
@@ -972,24 +972,24 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {Field : Type} [DecidableEq Field] {layout : Field → EventField Player L}
   {output : EventField Player L}
 
-/-- The requested action, replaced by mechanical failure for a defaulted owner. -/
-def effectiveAction (code : EventCode layout output) (defaulted : Finset Player)
+/-- The requested action, replaced by mechanical failure for a disqualified owner. -/
+def effectiveAction (code : EventCode layout output) (disqualified : Finset Player)
     (requested : code.Action) : code.Action :=
   match owned : code.actor with
-  | some owner => if owner ∈ defaulted then code.failureAction owner owned else requested
+  | some owner => if owner ∈ disqualified then code.failureAction owner owned else requested
   | none => requested
 
 /-- Only an active strategic node records an actual decision. -/
-def actualDecision (code : EventCode layout output) (defaulted : Finset Player)
+def actualDecision (code : EventCode layout output) (disqualified : Finset Player)
     (requested : code.Action) : Option code.Action :=
   match code.actor with
-  | some owner => if owner ∈ defaulted then none else some requested
+  | some owner => if owner ∈ disqualified then none else some requested
   | none => none
 
-theorem effectiveAction_of_defaulted (code : EventCode layout output)
-    (defaulted : Finset Player) (owner : Player) (owned : code.actor = some owner)
-    (inactive : owner ∈ defaulted) (requested : code.Action) :
-    code.effectiveAction defaulted requested = code.failureAction owner owned := by
+theorem effectiveAction_of_disqualified (code : EventCode layout output)
+    (disqualified : Finset Player) (owner : Player) (owned : code.actor = some owner)
+    (inactive : owner ∈ disqualified) (requested : code.Action) :
+    code.effectiveAction disqualified requested = code.failureAction owner owned := by
   cases code with
   | bind who payload =>
       have same : who = owner := Option.some.inj owned
@@ -1001,10 +1001,10 @@ theorem effectiveAction_of_defaulted (code : EventCode layout output)
       simp [effectiveAction, actor, failureAction, inactive]
   | sample => simp [actor] at owned
 
-theorem actualDecision_of_defaulted (code : EventCode layout output)
-    (defaulted : Finset Player) (owner : Player) (owned : code.actor = some owner)
-    (inactive : owner ∈ defaulted) (requested : code.Action) :
-    code.actualDecision defaulted requested = none := by
+theorem actualDecision_of_disqualified (code : EventCode layout output)
+    (disqualified : Finset Player) (owner : Player) (owned : code.actor = some owner)
+    (inactive : owner ∈ disqualified) (requested : code.Action) :
+    code.actualDecision disqualified requested = none := by
   simp [actualDecision, owned, inactive]
 
 end Vegas.EventGraph.EventCode

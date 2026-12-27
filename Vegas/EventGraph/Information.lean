@@ -25,7 +25,7 @@ structure EventPublicObservation {Player : Type} {L : IExpr} [IExpr.ResultTypes 
     (outputs : Fin eventCount → EventGraph.EventField Player L) where
   completionOrder : List (Fin eventCount)
   store : EventGraph.Store (EventGraph.fieldLayout inputs outputs)
-  defaults : DefaultHistory Player
+  disqualifications : Disqualifications Player
 
 /-- A player's data view has no dependency-order index. -/
 structure EventPlayerObservation {Player : Type} {L : IExpr} [IExpr.ResultTypes L]
@@ -35,7 +35,7 @@ structure EventPlayerObservation {Player : Type} {L : IExpr} [IExpr.ResultTypes 
   completionOrder : List (Fin eventCount)
   store : EventGraph.Store (EventGraph.fieldLayout inputs outputs)
   ownActions : List (EventCompletion outputs)
-  defaults : DefaultHistory Player
+  disqualifications : Disqualifications Player
 
 namespace EventPublicObservation
 
@@ -45,18 +45,19 @@ variable {Player : Type} {L : IExpr} [IExpr.ResultTypes L] {inputCount eventCoun
 
 @[ext] theorem ext {left right : EventPublicObservation inputs outputs}
     (completionOrder : left.completionOrder = right.completionOrder)
-    (store : left.store = right.store) (defaults : left.defaults = right.defaults) :
+    (store : left.store = right.store) (disqualifications : left.disqualifications =
+      right.disqualifications) :
     left = right := by
   cases left
   cases right
   cases completionOrder
   cases store
-  cases defaults
+  cases disqualifications
   rfl
 
-/-- The scheduler's default set is derived from the complete public log. -/
-def defaulted [DecidableEq Player] (observation : EventPublicObservation inputs outputs) :
-    Finset Player := observation.defaults.defaulted
+/-- The scheduler's set of disqualified players is derived from the complete public log. -/
+def disqualified [DecidableEq Player] (observation : EventPublicObservation inputs outputs) :
+    Finset Player := observation.disqualifications.disqualified
 
 end EventPublicObservation
 
@@ -69,18 +70,19 @@ variable {Player : Type} {L : IExpr} [IExpr.ResultTypes L] {inputCount eventCoun
 @[ext] theorem ext {left right : EventPlayerObservation inputs outputs who}
     (completionOrder : left.completionOrder = right.completionOrder)
     (store : left.store = right.store) (ownActions : left.ownActions = right.ownActions)
-    (defaults : left.defaults = right.defaults) : left = right := by
+    (disqualifications : left.disqualifications = right.disqualifications) : left = right := by
   cases left
   cases right
   cases completionOrder
   cases store
   cases ownActions
-  cases defaults
+  cases disqualifications
   rfl
 
-/-- The player's default set is derived from the same complete public log. -/
-def defaulted [DecidableEq Player] (observation : EventPlayerObservation inputs outputs who) :
-    Finset Player := observation.defaults.defaulted
+/-- The set of disqualified players that a player sees is derived from the same complete public log.
+-/
+def disqualified [DecidableEq Player] (observation : EventPlayerObservation inputs outputs who) :
+    Finset Player := observation.disqualifications.disqualified
 
 end EventPlayerObservation
 
@@ -241,14 +243,14 @@ abbrev PlayerObservation (who : Player) :=
 def publicObserve (config : graph.Config) : graph.PublicObservation where
   completionOrder := config.history.map EventCompletion.event
   store := graph.publicStore config.store
-  defaults := config.defaults
+  disqualifications := config.disqualifications
 
 /-- Actual player observation of a coherent execution configuration. -/
 def playerObserve (who : Player) (config : graph.Config) : graph.PlayerObservation who where
   completionOrder := config.history.map EventCompletion.event
   store := graph.playerStore who config.store
   ownActions := graph.ownCompletions who config.history
-  defaults := config.defaults
+  disqualifications := config.disqualifications
 
 omit [DecidableEq Player] in
 @[simp] theorem publicObserve_completionOrder (config : graph.Config) :
@@ -326,21 +328,21 @@ namespace Vegas.EventGraph
 variable {Player : Type} {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L}
 
-/-- Public observation retains every completed instruction's default event. -/
-@[simp] theorem publicObserve_defaults (config : graph.Config) :
-    (graph.publicObserve config).defaults = config.defaults := rfl
+/-- Public observation retains every completed instruction's disqualification event. -/
+@[simp] theorem publicObserve_disqualifications (config : graph.Config) :
+    (graph.publicObserve config).disqualifications = config.disqualifications := rfl
 
-/-- Every player receives the authoritative public default history. -/
-@[simp] theorem playerObserve_defaults [DecidableEq Player] (who : Player)
+/-- Every player receives the authoritative record of disqualifications. -/
+@[simp] theorem playerObserve_disqualifications [DecidableEq Player] (who : Player)
     (config : graph.Config) :
-    (graph.playerObserve who config).defaults = config.defaults := rfl
+    (graph.playerObserve who config).disqualifications = config.disqualifications := rfl
 
-@[simp] theorem publicObserve_defaulted [DecidableEq Player] (config : graph.Config) :
-    (graph.publicObserve config).defaulted = config.defaulted := rfl
+@[simp] theorem publicObserve_disqualified [DecidableEq Player] (config : graph.Config) :
+    (graph.publicObserve config).disqualified = config.disqualified := rfl
 
-@[simp] theorem playerObserve_defaulted [DecidableEq Player] (who : Player)
+@[simp] theorem playerObserve_disqualified [DecidableEq Player] (who : Player)
     (config : graph.Config) :
-    (graph.playerObserve who config).defaulted = config.defaulted := rfl
+    (graph.playerObserve who config).disqualified = config.disqualified := rfl
 
 /-- Own recall contains precisely actual decisions at the player's completed events. -/
 @[simp] theorem mem_ownCompletions [DecidableEq Player] (who : Player)

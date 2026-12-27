@@ -57,12 +57,12 @@ it does not reproduce their state updates in another interpreter.
 The [compiler theorems](compiler-correctness.md) show that this source
 executor and the graph executor preserve full configurations under compilation.
 The compiler first constructs declared dataflow dependencies, then adds the
-source information order to retain public completion and default timing. The
+source information order to retain public completion and disqualification timing. The
 full-source scheduling proof uses the information graph's unique ready event.
 [EventGraphSourceResidual](../Vegas/Compile/EventGraphSourceResidual.lean)
 relates each completed cut to the remaining typed source program.
 [EventGraphPrefixReadout](../Vegas/Compile/EventGraphPrefixReadout.lean)
-reads the full source protocol state from the graph's store, actions, and defaults.
+reads the full source protocol state from the graph's store, actions, and disqualifications.
 Fixed graph actions and mixed behavioral events preserve the decoded source law.
 Under the setup's joint input law and a finite player type, the canonical graph
 runner preserves this law at every bounded prefix. The terminal suffix law in
@@ -71,7 +71,7 @@ aligned suffix configurations and permits any player type with decidable equalit
 
 The [dependency design](event-graph-dependencies.md) separates these choices
 from edge relaxation and actor service. The sole ledger application
-derives default control from the graph configuration and performs bounded
+derives the disqualified players from the graph configuration and performs bounded
 automatic completion. Its raw transitions refine finite supported graph paths;
 initialized histories retain reachability, cells, deadlines and quiescence.
 The [ready roster](../Vegas/Ledger/Roster/Ready.lean) runs on the
@@ -99,14 +99,14 @@ proves them for the recovered ledger clients.
 at a specified event's completion. Restricting the resulting configuration to
 that event's rank recovers the exact canonical prefix distribution whenever
 the full configuration law holds. This also covers stops at which several
-defaulted events completed in one native round.
+disqualified events completed in one native round.
 [SourceClientPrefixDistribution](../Vegas/Game/Ledger/PrefixDistribution.lean) decodes those
 actual stops into the full source protocol state after the corresponding
 number of instructions, for the disclosure-normalized client profile and a
 finite player type.
 The source compiler instantiates this result with its disclosure-normalized
 profile and projects it through the typed decoder, preserving the joint
-typed-state/public-default law of the original profile.
+law of typed state and disqualifications of the original profile.
 [FirstTurnCompletion](../Vegas/Game/Ledger/FirstTurnCompletion.lean)
 and [Continuation](../Vegas/Game/Ledger/Continuation.lean)
 give the source specialization and projection.
@@ -203,9 +203,9 @@ events of active owners need checking.
 | Observation or property | Exact test for preservation under all schedulers |
 | --- | --- |
 | [Full key law](../Vegas/Ledger/Outcome/KeyPublication.lean) | No active publication is due. The recorded decision distinguishes withholding from opening even if both fail. |
-| [Key-determined readout ignoring defaulters' decisions](../Vegas/Ledger/Outcome/Accepted.lean) | For each due active publication whose opening would succeed, mechanical failure must give the same outcome law as the reference. If the readout distinguishes success from failure, even one such event gives disjoint supports. |
-| [Full key law outside specified defaults](../Vegas/Ledger/Outcome/Publication.lean) | If the reference never defaults, each due owner's singleton default set must be an allowed exception. |
-| [Property of the default set at a binding frontier](../Vegas/Ledger/Execution/GraphSteps.lean) | A property that holds now must still hold after adding each due binding's owner separately. |
+| [Key-determined readout ignoring the decisions of disqualified players](../Vegas/Ledger/Outcome/Accepted.lean) | For each due active publication whose opening would succeed, mechanical failure must give the same outcome law as the reference. If the readout distinguishes success from failure, even one such event gives disjoint supports. |
+| [Full key law outside specified disqualifications](../Vegas/Ledger/Outcome/Publication.lean) | If the reference never disqualifies a player, each due owner's singleton set of disqualified players must be an allowed exception. |
+| [Property of the set of disqualified players at a binding frontier](../Vegas/Ledger/Execution/GraphSteps.lean) | A property that holds now must still hold after adding each due binding's owner separately. |
 
 The [guard-rejection example](../VegasTests/GuardRejectedTraffic.lean)
 separates full and erased keys at the same deadline. These criteria concern
@@ -235,7 +235,7 @@ actual observations.
 condition and any payoffs under which failed reveals are unprofitable, including the combined binding/reveal relaxation. Every supplied
 intended extension has first-turn effective-opening source-prefix clients with
 the same ε-Nash error against arbitrary raw native policies, no supported
-defaults or failed reveals, and the intended joint law of the actual full
+disqualifications or failed reveals, and the intended joint law of the actual full
 runtime readout and payoff vector. No caller disclosure,
 independent-prior, audit or deposit premise is needed.
 [PrefixClientDeviation](../Vegas/Game/Concurrent/Deviation.lean) shows that a
@@ -317,7 +317,7 @@ of the existing behavioral strategy interface.
 For the information graph, the
 [physical deviation law](../Vegas/Game/Nash/DeviationReadout.lean)
 backtranslates every raw unilateral policy against first-turn clients to one
-behavioral source policy with the same typed-state/public-default law. Compiling the
+behavioral source policy with the same law of typed state and disqualifications. Compiling the
 changed source policy gives the reverse inclusion, so both sets of laws coincide. The
 [compiler opening-safety lemma](../Vegas/Compile/OpeningSafety.lean) proves
 that the compiled opponents satisfy the graph simulation hypothesis on every
@@ -325,18 +325,18 @@ reachable ready configuration. The [source deviation law](../Vegas/Game/Nash/Dev
 applies that simulation, reads the terminal graph configuration and
 backtranslates its single graph policy across the whole input distribution.
 For finite player types the same source policy matches all typed cells and the
-public default record at every instruction boundary under the original opponents,
+record of disqualifications at every instruction boundary under the original opponents,
 even when they prescribe guard-invalid reveals. Exact private action recall is
 also preserved when those opponents prescribe only effective disclosures.
 Both claims use the deployed first-turn clients. The terminal typed-state and
-public-default law applies to arbitrary player types. The
+disqualification law applies to arbitrary player types. The
 [exact first-turn Nash correspondence](../Vegas/Game/Nash/Raw.lean)
 uses equality of prescribed expected payoffs, exact compilation of source
 deviations, and a source payoff bound for every raw deviation. Arbitrary
 real-valued utilities are integrable on these finite games. The deferred-client
 estimate uses an actual-history settlement
 range (`AsyncServiceSpec.SettlementRange`) to price the deviation in total variation. The concrete monetary
-runtime retains the joint typed-state/default-history/cash law. Native
+runtime retains the joint law of typed state, disqualifications and cash. Native
 sequential preservation and the uniform semantic client compiler use
 this same runtime and preserve the complete source configuration and payoff law.
 
@@ -485,7 +485,7 @@ its declarations. These standalone examples each protect a concrete behavior:
 | [LateLeak.SettleLatePreservation](../Vegas/Examples/LateLeak/SettleLatePreservation.lean) | A sufficiently high inclusion probability prevents preservation in the finite settle-late game despite arbitrary prescribed forfeit and charge margins. |
 | [LateOpeningRuntimeSourceContinuation](../Vegas/Examples/LateOpeningLedger/SourceContinuation.lean) | The intended source continuation draws Bob's answer from his policy at the observed bit and retains the single private initial draw in its terminal law. |
 | [ProgramPaymentsNativeRepresentation](../Vegas/Examples/ProgramPayments/NativeRepresentation.lean) | Equal graph configurations can have different native handle observations and acceptance behavior; the actual execution cannot factor through graph configuration alone. |
-| [ProgramPaymentsRuntime](../Vegas/Examples/ProgramPayments/Runtime.lean) | The concrete bounded runtime has the specified Nash choices and exact joint typed-state, default-history and cash settlement law. |
+| [ProgramPaymentsRuntime](../Vegas/Examples/ProgramPayments/Runtime.lean) | The concrete bounded runtime has the specified Nash choices and exact joint typed-state, disqualification and cash settlement law. |
 
 The separate Lean-native validator parses and elaborates Paper in an isolated import
 driver. It checks proof-valued declarations, ordinary command scope, and actual

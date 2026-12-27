@@ -86,12 +86,12 @@ theorem completionOf_rankedConfig
   funext event
   exact find?_filterMap_tagged (completionOf config) (completionOf_tagged config) event
 
-/-- Recasting in source order keeps the defaulted players. -/
-theorem defaulted_rankedConfig
+/-- Recasting in source order keeps the disqualified players. -/
+theorem disqualified_rankedConfig
     (config : graph.Config) (terminal : config.cut.Terminal) :
-    (rankedConfig config terminal).defaulted = config.defaulted := by
+    (rankedConfig config terminal).disqualified = config.disqualified := by
   ext who
-  rw [mem_defaulted_iff_completionOf, mem_defaulted_iff_completionOf,
+  rw [mem_disqualified_iff_completionOf, mem_disqualified_iff_completionOf,
     completionOf_rankedConfig]
   exact Iff.rfl
 

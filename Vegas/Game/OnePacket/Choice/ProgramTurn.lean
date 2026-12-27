@@ -78,14 +78,14 @@ section View
 variable {Field : Type} [DecidableEq Field] {layout : Field → EventGraph.EventField Player L}
 
 /-- Offered actions encode at the decoded rank. The source actor is the
-syntactic event owner filtered by the same public default status. -/
+syntactic event owner filtered by the same disqualification status. -/
 theorem decodeViewPrefix?_offered {omits : Bool} (who : Player) :
     ∀ (count : Nat) {Γ : SourceCtx Player L} {O : Finset VarId}
       (program : SourceProgram Player L Γ O) (refs : ContextRefs layout Γ)
       (outputs : ∀ event, EventGraph.FieldRef layout (outputLayout program event))
       (store : EventGraph.Store layout) (own : List (OwnAction Player L))
-      (defaults : DefaultHistory Player) (view : ProtocolView who program),
-      decodeViewPrefix? who program refs outputs count store own defaults = some view →
+      (disqualifications : Disqualifications Player) (view : ProtocolView who program),
+      decodeViewPrefix? who program refs outputs count store own disqualifications = some view →
       (∀ action ∈ ProtocolView.offered omits who program view,
         ∃ event : Fin (eventCount program), event.val = count ∧
           (encodeEventAction? program event action).isSome) ∧
@@ -96,7 +96,7 @@ theorem decodeViewPrefix?_offered {omits : Bool} (who : Player) :
         ProtocolView.actor who program view =
           match eventOwner? program event with
           | none => none
-          | some owner => if owner ∈ defaults.defaulted then none else some owner)
+          | some owner => if owner ∈ disqualifications.disqualified then none else some owner)
   | 0, _, _, .ret _, _, _, _, _, _, _, _ =>
       ⟨fun _ member => member.elim, fun turn => (by cases turn), fun event => Fin.elim0 event⟩
   | 0, _, _, .sample _ _ _ _, _, _, _, _, _, view, decoded => by
@@ -104,35 +104,37 @@ theorem decodeViewPrefix?_offered {omits : Bool} (who : Player) :
       refine ⟨fun _ member => member.elim, fun turn => (by cases turn), fun event named => ?_⟩
       obtain rfl : event = ⟨0, Nat.succ_pos _⟩ := Fin.ext named
       rfl
-  | 0, _, _, .commit _ owner _ _ _, _, _, _, _, defaults, view, decoded => by
+  | 0, _, _, .commit _ owner _ _ _, _, _, _, _, disqualifications, view, decoded => by
       obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp decoded
       refine ⟨fun action member => ?_, fun turn => ⟨⟨0, Nat.succ_pos _⟩, rfl, ?_⟩,
         fun event named => ?_⟩
       · obtain ⟨_, _, _, rfl⟩ := member
         exact ⟨⟨0, Nat.succ_pos _⟩, rfl, by simp [encodeEventAction?]⟩
-      · change (if owner ∈ defaults.defaulted then none else some owner) = some who at turn
+      · change (if owner ∈ disqualifications.disqualified then none else some owner) =
+          some who at turn
         split at turn
         · cases turn
         · exact turn
       · obtain rfl : event = ⟨0, Nat.succ_pos _⟩ := Fin.ext named
         rfl
-  | 0, _, _, .reveal _ owner _ _ _ _ _, _, _, _, _, defaults, view, decoded => by
+  | 0, _, _, .reveal _ owner _ _ _ _ _, _, _, _, _, disqualifications, view, decoded => by
       obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp decoded
       refine ⟨fun action member => ?_, fun turn => ⟨⟨0, Nat.succ_pos _⟩, rfl, ?_⟩,
         fun event named => ?_⟩
       · obtain ⟨_, _, rfl⟩ := member
         exact ⟨⟨0, Nat.succ_pos _⟩, rfl, by simp [encodeEventAction?]⟩
-      · change (if owner ∈ defaults.defaulted then none else some owner) = some who at turn
+      · change (if owner ∈ disqualifications.disqualified then none else some owner) =
+          some who at turn
         split at turn
         · cases turn
         · exact turn
       · obtain rfl : event = ⟨0, Nat.succ_pos _⟩ := Fin.ext named
         rfl
   | _ + 1, _, _, .ret _, _, _, _, _, _, _, decoded => by cases decoded
-  | count + 1, _, _, .sample _ _ _ next, _, _, _, _, defaults, view, decoded => by
+  | count + 1, _, _, .sample _ _ _ next, _, _, _, _, disqualifications, view, decoded => by
       obtain ⟨later, laterDecoded, rfl⟩ := Option.map_eq_some_iff.mp decoded
       obtain ⟨available, owned, actorEq⟩ :=
-        decodeViewPrefix?_offered who count next _ _ _ _ defaults later laterDecoded
+        decodeViewPrefix?_offered who count next _ _ _ _ disqualifications later laterDecoded
       refine ⟨fun action member => ?_, fun turn => ?_, fun event named => ?_⟩
       · obtain ⟨event, named, encoded⟩ := available action member
         exact ⟨event.succ, by simp [named], by simpa [encodeEventAction?] using encoded⟩
@@ -143,10 +145,10 @@ theorem decodeViewPrefix?_offered {omits : Bool} (who : Player) :
         | succ tail =>
             simp only [eventOwner?, Fin.cases_succ]
             exact actorEq tail (by simpa using named)
-  | count + 1, _, _, .commit _ _ _ _ next, _, _, _, _, defaults, view, decoded => by
+  | count + 1, _, _, .commit _ _ _ _ next, _, _, _, _, disqualifications, view, decoded => by
       obtain ⟨later, laterDecoded, rfl⟩ := Option.map_eq_some_iff.mp decoded
       obtain ⟨available, owned, actorEq⟩ :=
-        decodeViewPrefix?_offered who count next _ _ _ _ defaults later laterDecoded
+        decodeViewPrefix?_offered who count next _ _ _ _ disqualifications later laterDecoded
       refine ⟨fun action member => ?_, fun turn => ?_, fun event named => ?_⟩
       · obtain ⟨event, named, encoded⟩ := available action member
         exact ⟨event.succ, by simp [named], by simpa [encodeEventAction?] using encoded⟩
@@ -157,10 +159,10 @@ theorem decodeViewPrefix?_offered {omits : Bool} (who : Player) :
         | succ tail =>
             simp only [eventOwner?, Fin.cases_succ]
             exact actorEq tail (by simpa using named)
-  | count + 1, _, _, .reveal _ _ _ _ _ _ next, _, _, _, _, defaults, view, decoded => by
+  | count + 1, _, _, .reveal _ _ _ _ _ _ next, _, _, _, _, disqualifications, view, decoded => by
       obtain ⟨later, laterDecoded, rfl⟩ := Option.map_eq_some_iff.mp decoded
       obtain ⟨available, owned, actorEq⟩ :=
-        decodeViewPrefix?_offered who count next _ _ _ _ defaults later laterDecoded
+        decodeViewPrefix?_offered who count next _ _ _ _ disqualifications later laterDecoded
       refine ⟨fun action member => ?_, fun turn => ?_, fun event named => ?_⟩
       · obtain ⟨event, named, encoded⟩ := available action member
         exact ⟨event.succ, by simp [named], by simpa [encodeEventAction?] using encoded⟩
@@ -216,7 +218,7 @@ private theorem decodeViewPrefix?_rank (who : Player)
       rank (setup.informationGraph.playerStore who execution.application.config.store)
       (decodeCompletions setup.program
         ((setup.informationGraph.ownCompletions who execution.application.config.history)))
-      execution.application.config.defaults =
+      execution.application.config.disqualifications =
       some (ProtocolState.observe who setup.program point) := by
   refine (decodeViewPrefix?_playerStore (graph := setup.informationGraph) who rank setup.program _
     _ _
@@ -243,7 +245,7 @@ theorem encodeEventAction?_isSome_of_offered {omits : Bool} (who : Player)
       ⟨event.isLt.le, fun other =>
         execution.application.config.cut.mem_completed_iff_lt_of_ready ready⟩).unique ordered
   obtain ⟨available, _, _⟩ := decodeViewPrefix?_offered who rank setup.program _ _ _ _
-    execution.application.config.defaults _
+    execution.application.config.disqualifications _
     (decodeViewPrefix?_rank (timeouts := timeouts) who execution rank point decoded)
   obtain ⟨site, named, encoded⟩ := available action offered
   obtain rfl : site = event := Fin.ext (named.trans atRank.symm)

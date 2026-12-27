@@ -6,7 +6,7 @@ public import Vegas.Ledger.Execution.EntryStability
 public import Vegas.Ledger.Contract.AssociationInvariant
 public import Vegas.Ledger.Contract.HandleInvariant
 public import Vegas.Ledger.Execution.FailureEvidence
-public import Vegas.EventGraph.DefaultFailure
+public import Vegas.EventGraph.DisqualificationFailure
 
 @[expose] public section
 

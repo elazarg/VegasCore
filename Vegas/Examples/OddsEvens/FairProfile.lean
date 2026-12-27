@@ -36,13 +36,13 @@ def intendedBitAction (bit : Bool) (who : Player) (view : setup.ProtocolView who
     Option (OwnAction Player simpleExpr) :=
   match view with
   | none => none
-  | some (.inl view) => if who = even ∧ even ∉ view.defaulted then
+  | some (.inl view) => if who = even ∧ even ∉ view.disqualified then
       some (.commit even 0 .bool (some (.success bit))) else none
-  | some (.inr (.inl view)) => if who = odd ∧ odd ∉ view.defaulted then
+  | some (.inr (.inl view)) => if who = odd ∧ odd ∉ view.disqualified then
       some (.commit odd 1 .bool (some (.success bit))) else none
-  | some (.inr (.inr (.inl view))) => if who = even ∧ even ∉ view.defaulted then
+  | some (.inr (.inr (.inl view))) => if who = even ∧ even ∉ view.disqualified then
       some (.reveal even 0 true) else none
-  | some (.inr (.inr (.inr (.inl view)))) => if who = odd ∧ odd ∉ view.defaulted then
+  | some (.inr (.inr (.inr (.inl view)))) => if who = odd ∧ odd ∉ view.disqualified then
       some (.reveal odd 1 true) else none
   | some (.inr (.inr (.inr (.inr _)))) => none
 

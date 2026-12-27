@@ -92,9 +92,9 @@ private theorem client_run {α : Type} (observe : Result → α) (profile : Beha
     (SourceProgram.run program profile (draw bit)).map (fun z => observe (result z.state)) =
       (decision profile).map (fun guess => observe ⟨bit, guess, true⟩) := by
   let initial := Config.initial (draw bit)
-  have active : receiver ∉ initial.defaulted := by cases bit <;> decide
+  have active : receiver ∉ initial.disqualified := by cases bit <;> decide
   have choice : (profile receiver).1 rfl (firstView bit) (by exact active) = decision profile := by
-    exact congrArg (fun v : {v : DecisionView receiver context // receiver ∉ v.defaulted} =>
+    exact congrArg (fun v : {v : DecisionView receiver context // receiver ∉ v.disqualified} =>
       (profile receiver).1 rfl v.1 v.2)
       (Subtype.ext (a1 := ⟨firstView bit, active⟩) (a2 := ⟨firstView false, by decide⟩)
         (sameView bit))
@@ -105,7 +105,7 @@ private theorem client_run {α : Type} (observe : Result → α) (profile : Beha
   apply congrArg (PMF.bind (decision profile))
   funext guess
   have live : client ∉ (revealSuccessor 3 HasVar.here.there (Config.initial (draw bit))
-      guess).defaulted := by cases bit <;> cases guess <;> decide
+      guess).disqualified := by cases bit <;> cases guess <;> decide
   simp only [afterReveal, opens, instructions, dite_eq_right live, PMF.pure_bind, PMF.pure_map]
   cases guess <;> cases bit <;> rfl
 

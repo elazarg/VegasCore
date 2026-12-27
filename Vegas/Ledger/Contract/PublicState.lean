@@ -35,7 +35,7 @@ instance (view : PublicView graph) (event : graph.EventId) :
 unopenable handles. This test does not inspect a candidate's hidden meaning. -/
 def BindingIncludable (timeouts : EventTimeouts graph) (view : PublicView graph)
     (message : Message Player (Payload graph)) : Prop :=
-  message.sender ∉ view.observation.defaulted ∧ match message.payload with
+  message.sender ∉ view.observation.disqualified ∧ match message.payload with
   | .commitment event candidate =>
       view.EventReady event ∧
       (match view.activatedAt event with
@@ -141,9 +141,9 @@ theorem State.publicView_bindingIncludable (timeouts : EventTimeouts graph)
       (handle timeouts state ⟨id, .commitment event candidate⟩).isSome := by
   classical
   simp only [PublicView.BindingIncludable, state.publicView_eventReady]
-  change (id.1 ∉ state.config.defaulted ∧ state.config.cut.Ready event ∧
+  change (id.1 ∉ state.config.disqualified ∧ state.config.cut.Ready event ∧
     state.WithinDeadline timeouts event ∧ _) ↔ _
-  by_cases inactive : id.1 ∈ state.config.defaulted
+  by_cases inactive : id.1 ∈ state.config.disqualified
   · simp [inactive, handle, Message.sender]
   simp only [inactive, not_false_eq_true, true_and]
   by_cases ready : state.config.cut.Ready event

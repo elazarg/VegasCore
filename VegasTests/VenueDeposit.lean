@@ -22,7 +22,7 @@ local notation "model" =>
 local notation "bound" => ReactiveApplication.ResponseMenu.bounded (raw) initial horizon scheduler
 local notation "recall" => ReactiveApplication.ResponseMenu.decisionRecall (raw) initial horizon
   scheduler
-local notation "base" => exclusionBase setup rt (fun _ => ()) utility (fun _ => 0) leaks
+local notation "base" => disqualificationBase setup rt (fun _ => ()) utility (fun _ => 0) leaks
 local notation "audit" => (countAudit rt) leaks OddsEvensRaw.evidenceService.sample
 
 /-- With an unfunded sender, any receiver collateral leaves the selected law unimplementable. -/

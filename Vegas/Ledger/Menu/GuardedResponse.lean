@@ -38,7 +38,7 @@ theorem reactiveResolutionPacket_opening {owner : Player}
     (checks : List (GuardCheck graph.layout payload))
     (outputEq : graph.outputLayout event = .publication payload)
     (action : graph.Action event) (view : PlayerView graph)
-    (active : who ∉ view.publicView.observation.defaulted)
+    (active : who ∉ view.publicView.observation.disqualified)
     (discloses : cast (congrArg EventField.Action outputEq) action = true)
     (value : L.Val payload)
     (stored : binding.get? view.observation.store = some (.success value))
@@ -77,7 +77,7 @@ theorem serviceDecision_authentic_opening
     (associated : execution.application.accepted binding.field = some candidate)
     (owned : candidate.1 = owner)
     (fixed : execution.application.candidates.lookup candidate = .openable ⟨payload, value⟩)
-    (active : owner ∉ execution.application.config.defaulted)
+    (active : owner ∉ execution.application.config.disqualified)
     (stored : binding.get? execution.application.config.store = some (.success value)) :
     let app := reactiveApplication timeouts leaks
     serviceDecision timeouts leaks owner (execution.logs owner) (execution.observe app owner)
@@ -109,7 +109,7 @@ theorem serviceDecision_authentic_opening
   have view : (execution.observe app owner).application =
       app.observePlayer execution.application owner := rfl
   have activeView : owner ∉
-      (app.observePlayer execution.application owner).publicView.observation.defaulted := active
+      (app.observePlayer execution.application owner).publicView.observation.disqualified := active
   simp only [serviceDecision, view, reactiveDecision, ite_eq_right activeView, node, packet,
     Option.map_some, normalized]
   change (⟨some ((disclosureSubmission (.opening event candidate

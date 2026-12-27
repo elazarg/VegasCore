@@ -39,7 +39,7 @@ def ownPlay (who : Player) : {Γ : SourceCtx Player L} → {O : Finset VarId} �
       view.elim (fun _ => []) fun later =>
         (ownPlay who next later).map (Prod.map Sum.inr id) ++
           if owner = who ∧
-              who ∉ ((entryView who next later).back (decide (owner = who))).defaulted then
+              who ∉ ((entryView who next later).back (decide (owner = who))).disqualified then
             ((entryView who next later).history.getLast?.map fun action =>
               (Sum.inl ((entryView who next later).back (decide (owner = who))),
                 action)).toList
@@ -48,7 +48,7 @@ def ownPlay (who : Player) : {Γ : SourceCtx Player L} → {O : Finset VarId} �
       view.elim (fun _ => []) fun later =>
         (ownPlay who next later).map (Prod.map Sum.inr id) ++
           if owner = who ∧
-              who ∉ ((entryView who next later).back (decide (owner = who))).defaulted then
+              who ∉ ((entryView who next later).back (decide (owner = who))).disqualified then
             ((entryView who next later).history.getLast?.map fun action =>
               (Sum.inl ((entryView who next later).back (decide (owner = who))),
                 action)).toList
@@ -107,22 +107,22 @@ theorem ownPlay_step (who : Player) : {Γ : SourceCtx Player L} → {O : Finset 
           subst after
           by_cases same : owner = who
           · subst who
-            by_cases inactive : owner ∈ config.defaults.defaulted
+            by_cases inactive : owner ∈ config.disqualifications.disqualified
             · have idle := eq_none_of_actor_ne owner legal
-                (by simp [actor, ProtocolState.observe, Config.defaulted, inactive])
+                (by simp [actor, ProtocolState.observe, Config.disqualified, inactive])
               simp [ProtocolState.observe, ownPlay, Config.view, commitSuccessor,
-                inactive, Config.defaulted, DecisionView.defaulted, DecisionView.back,
+                inactive, Config.disqualified, DecisionView.disqualified, DecisionView.back,
                 idle]
             · cases chosen : joint owner with
               | none =>
                   rw [chosen] at legal
                   exact (legal (by
-                    simp [actor, ProtocolState.observe, Config.defaulted, inactive])).elim
+                    simp [actor, ProtocolState.observe, Config.disqualified, inactive])).elim
               | some action =>
                   rw [chosen] at legal
                   obtain ⟨_, choice, _, rfl⟩ := legal
                   simp [ProtocolState.observe, ownPlay, Config.view, commitSuccessor,
-                    inactive, Config.defaulted, DecisionView.defaulted, DecisionView.back]
+                    inactive, Config.disqualified, DecisionView.disqualified, DecisionView.back]
           · rw [eq_none_of_actor_ne who legal (by
               simp only [actor, ProtocolState.observe, Sum.elim_inl]
               split <;> simp_all)]
@@ -145,22 +145,22 @@ theorem ownPlay_step (who : Player) : {Γ : SourceCtx Player L} → {O : Finset 
           subst after
           by_cases same : owner = who
           · subst who
-            by_cases inactive : owner ∈ config.defaults.defaulted
+            by_cases inactive : owner ∈ config.disqualifications.disqualified
             · have idle := eq_none_of_actor_ne owner legal
-                (by simp [actor, ProtocolState.observe, Config.defaulted, inactive])
+                (by simp [actor, ProtocolState.observe, Config.disqualified, inactive])
               simp [ProtocolState.observe, ownPlay, Config.view, revealSuccessor,
-                inactive, Config.defaulted, DecisionView.defaulted, DecisionView.back,
+                inactive, Config.disqualified, DecisionView.disqualified, DecisionView.back,
                 idle]
             · cases chosen : joint owner with
               | none =>
                   rw [chosen] at legal
                   exact (legal (by
-                    simp [actor, ProtocolState.observe, Config.defaulted, inactive])).elim
+                    simp [actor, ProtocolState.observe, Config.disqualified, inactive])).elim
               | some action =>
                   rw [chosen] at legal
                   obtain ⟨_, disclose, rfl⟩ := legal
                   simp [ProtocolState.observe, ownPlay, Config.view, revealSuccessor,
-                    inactive, Config.defaulted, DecisionView.defaulted, DecisionView.back,
+                    inactive, Config.disqualified, DecisionView.disqualified, DecisionView.back,
                     OwnAction.disclosure]
           · rw [eq_none_of_actor_ne who legal (by
               simp only [actor, ProtocolState.observe, Sum.elim_inl]

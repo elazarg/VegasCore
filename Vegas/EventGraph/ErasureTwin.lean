@@ -10,9 +10,9 @@ public import Vegas.EventGraph.DecisionTwin
 
 Two profiles are twins up to erasure when, at every configuration and ready
 event, their event steps have the same law of erased successors: they act alike,
-or both default the owner with the same output. Twins have the same law of the
+or both disqualify the owner with the same output. Twins have the same law of the
 erased final configuration from every configuration under every public
-scheduler, so every readout that ignores the decisions of defaulted players has
+scheduler, so every readout that ignores the decisions of disqualified players has
 the same law under both.
 -/
 

@@ -14,8 +14,8 @@ One activation optionally transmits one packet. Private strategy memory is
 absent from game actions. Fresh commitment material is fixed by submission. The
 scheduler receives the authored envelope, while the player retains its own output.
 No private staging command is a strategic action of this protocol.
-Public default triggers bounded automatic completion in the same transition;
-the graph configuration is the sole authority for default status.
+Disqualification triggers bounded automatic completion in the same transition;
+the graph configuration is the sole authority for disqualification status.
 An independent observation rule supplies partial knowledge of foreign pending
 packets at activation; its samples are hidden from scheduling.
 -/

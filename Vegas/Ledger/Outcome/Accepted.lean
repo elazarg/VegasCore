@@ -9,10 +9,10 @@ public import Vegas.Ledger.Outcome.EffectiveOpening
 
 /-! # Publication rounds when only accepted openings are timely
 
-A client that opens a publication only when the opening would be accepted stays silent at a
-rejected one, and the publication may expire. The expiry publishes a failure and defaults the
-owner, exactly as the rejected opening of a reference that always opens. A readout that ignores the
-decisions of defaulted players therefore keeps its law, and only accepted openings remain to be
+A client that opens a publication only when the opening would be accepted stays silent at a rejected
+one, and the publication may expire. The expiry publishes a failure and disqualifications the owner,
+exactly as the rejected opening of a reference that always opens. A readout that ignores the
+decisions of disqualified players therefore keeps its law, and only accepted openings remain to be
 checked.
 -/
 
@@ -40,7 +40,7 @@ theorem outcomeDistribution_of_rejected_expiry {Outcome : Type*} {profile : grap
       .resolve owner payload binding checks}
     (node : nodeView graph event = .resolve owner payload binding checks outputEq codeEq)
     (rejected : openingAccepted event config.store = false)
-    (active : owner ∉ config.defaulted) (action : graph.Action event)
+    (active : owner ∉ config.disqualified) (action : graph.Action event)
     (member : next ∈ (config.step event ready action).support) :
     outcomeDistribution profile read next = outcomeDistribution profile read config := by
   have owned : graph.actor? event = some owner := nodeView_resolve_actor outputEq codeEq
@@ -85,7 +85,7 @@ theorem reactive_round_outcome_iff {Outcome : Type*} {profile : graph.Behavioral
       execution).support → outcomeDistribution profile read next.application.config =
         outcomeDistribution profile read execution.application.config) ↔
     ∀ event owner (due : execution.application.Due timeouts event),
-      graph.actor? event = some owner → owner ∉ execution.application.config.defaulted →
+      graph.actor? event = some owner → owner ∉ execution.application.config.disqualified →
       openingAccepted event execution.application.config.store = true →
         outcomeDistribution profile read (execution.application.completeFailure event
           due.ready).config = outcomeDistribution profile read execution.application.config := by

@@ -10,7 +10,7 @@ public import Vegas.Expr.Simple
 /-! # Guard-aware source disclosure normalization
 
 An authentic binding whose guard rejects is withheld by the compiled policy.
-The source step keeps the same values and public default record; its owner's
+The source step keeps the same values and the record of disqualifications; its owner's
 private intention distinguishes the attempted opening from withholding.
 -/
 
@@ -40,9 +40,9 @@ def bound : Config Unit simpleExpr [(0, .commitment () .bool)] :=
   commitSuccessor 0 rejectGuard (Config.initial (Env.empty (CellVal simpleExpr)))
     (some (.success true))
 
-private theorem bound_active : () ∉ bound.defaulted := by
-  simp [bound, commitSuccessor, Config.initial, Config.defaulted, DefaultHistory.defaulted,
-    DefaultHistory.record]
+private theorem bound_active : () ∉ bound.disqualified := by
+  simp [bound, commitSuccessor, Config.initial, Config.disqualified, Disqualifications.disqualified,
+    Disqualifications.record]
 
 example : ((rejectedPolicy.normalizeDisclosures rejectedOpening).2.1 rfl
     (bound.view ()) bound_active) =
@@ -56,14 +56,15 @@ example : ((rejectedPolicy.normalizeDisclosures rejectedOpening).2.1 rfl
 example :
     let attempted := revealSuccessor 1 (name := 0) .here bound true
     let withheld := revealSuccessor 1 (name := 0) .here bound false
-    (attempted.state, attempted.defaults) = (withheld.state, withheld.defaults) := by
+    (attempted.state, attempted.disqualifications) = (withheld.state, withheld.disqualifications) :=
+      by
   rfl
 
 example :
     (revealSuccessor 1 (name := 0) .here bound true).history () ≠
       (revealSuccessor 1 (name := 0) .here bound false).history () := by
-  simp [revealSuccessor, bound, commitSuccessor, Config.initial, Config.defaulted,
-    DefaultHistory.defaulted, DefaultHistory.record]
+  simp [revealSuccessor, bound, commitSuccessor, Config.initial, Config.disqualified,
+    Disqualifications.disqualified, Disqualifications.record]
 
 end
 end VegasTests.DisclosureNormalization

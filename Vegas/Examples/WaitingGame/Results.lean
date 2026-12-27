@@ -59,26 +59,26 @@ theorem result_eq_none (config : graph.Config) (who : Player) :
 /-! ## What stays as it was -/
 
 /-- The commitments stay as the program made them, the time of a player without a result has run
-from the start, and the contract excludes exactly the players with a failure. -/
+from the start, and the contract disqualifies exactly the players with a failure. -/
 structure Kept (state : EventGraphRuntime.State graph) : Prop where
   handle : ∀ who, state.accepted (.inl (sealed who)) = some (who, .initial (sealed who))
   bit : ∀ who, state.candidates.lookup (who, .initial (sealed who)) = .openable ⟨.bool, true⟩
   stored : ∀ who, (commitment who).get? state.config.store = some (.success true)
   entered : ∀ who, result state.config who = none → state.activatedAt (reveal who) = some 0
-  excluded : ∀ who, who ∈ state.config.defaulted ↔ result state.config who = some .failure
+  disqualified : ∀ who, who ∈ state.config.disqualified ↔ result state.config who = some .failure
 
 theorem Kept.ready {state : EventGraphRuntime.State graph} {who : Player}
     (open_ : result state.config who = none) : state.config.cut.Ready (reveal who) :=
   WaitingGame.ready ((result_eq_none _ _).mp open_)
 
-/-- A player that the contract has excluded has nothing left to do. -/
+/-- A player that the contract has disqualified has nothing left to do. -/
 theorem Kept.drain {state : EventGraphRuntime.State graph} (kept : Kept state) :
     state.drain = state := by
   refine state.drain_eq_of_clear fun event automatic => ?_
-  obtain ⟨owner, acting, excluded⟩ := automatic.owned
+  obtain ⟨owner, acting, disqualified⟩ := automatic.owned
   obtain ⟨who, rfl⟩ := reveal_surjective event
   obtain rfl := Option.some.inj ((actor_reveal who).symm.trans acting)
-  have failed := (kept.excluded who).mp excluded
+  have failed := (kept.disqualified who).mp disqualified
   have over := (result_eq_none state.config who).not.mp (by simp [failed])
   exact automatic.1.1 (not_not.mp over)
 
@@ -104,11 +104,11 @@ theorem complete_result {state : EventGraphRuntime.State graph} (kept : Kept sta
     by_cases focal : p = who
     · rw [focal, same, Function.update_self]
     · rw [others p focal, Function.update_of_ne focal]
-  have active : who ∉ state.config.defaulted := fun excluded => by
-    have failed := (kept.excluded who).mp excluded
+  have active : who ∉ state.config.disqualified := fun disqualified => by
+    have failed := (kept.disqualified who).mp disqualified
     rw [open_] at failed
     cases failed
-  have record := state.config.complete_defaults_of_code (reveal who) (Kept.ready open_)
+  have record := state.config.complete_disqualifications_of_code (reveal who) (Kept.ready open_)
     (output_reveal who) (instruction who) (code_reveal who) disclose value
   refine ⟨⟨kept.handle, kept.bit, fun p => ?_, fun p waiting => ?_, fun p => ?_⟩, update⟩
   · exact kept.stored p
@@ -123,22 +123,22 @@ theorem complete_result {state : EventGraphRuntime.State graph} (kept : Kept sta
     unfold State.refreshActivated
     rw [dite_eq_left after, actor_reveal, before]
     rfl
-  · have excluded : next.config.defaulted =
-        if value.isFailure then insert who state.config.defaulted
-        else state.config.defaulted := by
-      change next.config.defaults.defaulted = _
-      rw [show next.config.defaults = _ from record]
-      have decided : (instruction who).actualDecision state.config.defaulted disclose =
+  · have disqualified : next.config.disqualified =
+        if value.isFailure then insert who state.config.disqualified
+        else state.config.disqualified := by
+      change next.config.disqualifications.disqualified = _
+      rw [show next.config.disqualifications = _ from record]
+      have decided : (instruction who).actualDecision state.config.disqualified disclose =
           some disclose := ite_eq_right active
       rw [decided, Option.bind_some]
       cases value with
-      | failure => exact DefaultHistory.defaulted_record_some _ _
+      | failure => exact Disqualifications.disqualified_record_some _ _
       | success => rfl
-    rw [excluded, update]
+    rw [disqualified, update]
     by_cases focal : p = who
     · subst focal
       cases value <;> simp [PublicationResult.isFailure, active]
-    · rw [Function.update_of_ne focal, ← kept.excluded p]
+    · rw [Function.update_of_ne focal, ← kept.disqualified p]
       cases value <;> simp [PublicationResult.isFailure, focal]
 
 /-! ## The steps of the ledger -/
@@ -252,6 +252,6 @@ theorem submit_result {state : (app leaks).State} (kept : Kept state) (who : Pla
       (registered ▸ fixed)).trans registered).trans (kept.bit p)
   · rw [config]; exact kept.stored p
   · rw [config, timers]; exact kept.entered p
-  · rw [config]; exact kept.excluded p
+  · rw [config]; exact kept.disqualified p
 
 end Vegas.Examples.WaitingGame

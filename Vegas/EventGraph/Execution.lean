@@ -11,7 +11,7 @@ public import Vegas.EventGraph.Basic
 Configurations store initial values separately from optional event outputs.
 Their invariant says exactly that an output is present when its event belongs
 to the completed cut. Completion history is chronological and retains actual
-strategic choices and public default events, including a resolving `true` whose
+strategic choices and disqualification events, including a resolving `true` whose
 checked result is failure.
 -/
 
@@ -54,21 +54,21 @@ theorem ext_fields {left right : graph.Config} (inputs : left.inputs = right.inp
   cases history
   rfl
 
-/-- Public default events are derived from the one chronological completion history. -/
-def defaults (config : graph.Config) : DefaultHistory Player :=
-  EventCompletion.defaults config.history
+/-- Disqualification events are derived from the one chronological completion history. -/
+def disqualifications (config : graph.Config) : Disqualifications Player :=
+  EventCompletion.disqualifications config.history
 
-/-- The current public default set has no independent stored copy. -/
-def defaulted [DecidableEq Player] (config : graph.Config) : Finset Player :=
-  config.defaults.defaulted
+/-- The current set of disqualified players has no independent stored copy. -/
+def disqualified [DecidableEq Player] (config : graph.Config) : Finset Player :=
+  config.disqualifications.disqualified
 
 def effectiveAction [DecidableEq Player] (config : graph.Config) (event : graph.EventId)
     (requested : graph.Action event) : graph.Action event :=
-  (graph.nodes event).effectiveAction config.defaulted requested
+  (graph.nodes event).effectiveAction config.disqualified requested
 
 def actualDecision [DecidableEq Player] (config : graph.Config) (event : graph.EventId)
     (requested : graph.Action event) : Option (graph.Action event) :=
-  (graph.nodes event).actualDecision config.defaulted requested
+  (graph.nodes event).actualDecision config.disqualified requested
 
 instance (cut : graph.order.Cut) : Decidable cut.Terminal := by
   unfold EventOrder.Cut.Terminal
@@ -118,7 +118,7 @@ theorem store_available_of_terminal (config : graph.Config)
       rw [EventOrder.Cut.Terminal] at terminal
       simp [terminal]
 
-/-- Read the complete typed field environment without defaults. -/
+/-- Read the complete typed field environment without disqualifications. -/
 def outcome (config : graph.Config) (terminal : config.cut.Terminal) : graph.Outcome :=
   fun field => (config.store field).get (config.store_available_of_terminal terminal field)
 
@@ -134,7 +134,7 @@ def terminalPayoffs (config : graph.Config) (terminal : config.cut.Terminal) :
 
 variable [DecidableEq Player]
 
-/-- Store one event output, extend the cut, and retain actual decisions and public default. -/
+/-- Store one event output, extend the cut, and retain actual decisions and disqualification. -/
 def complete (config : graph.Config) (event : graph.EventId)
     (ready : config.cut.Ready event) (action : graph.Action event)
     (value : (graph.outputLayout event).Value) : graph.Config where
@@ -236,7 +236,7 @@ theorem step_eq_map_of_code (config : graph.Config) (event : graph.EventId)
     (code : EventCode graph.layout output)
     (codeEq : cast (congrArg (EventCode graph.layout) outputEq) (graph.nodes event) = code)
     (action : output.Action) (law : PMF output.Value)
-    (evaluates : code.eval? (code.effectiveAction config.defaulted action)
+    (evaluates : code.eval? (code.effectiveAction config.disqualified action)
       config.store = some law) :
     config.step event ready (cast (congrArg EventField.Action outputEq.symm) action) =
       law.map (fun value => config.complete event ready
@@ -566,122 +566,128 @@ open GameTheory.Math.Probability
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L}
 
-/-- Completing one event records one public default entry in the derived history. -/
-@[simp] theorem complete_defaults (config : graph.Config) (event : graph.EventId)
+/-- Completing one event records one disqualification entry in the derived history. -/
+@[simp] theorem complete_disqualifications (config : graph.Config) (event : graph.EventId)
     (ready : config.cut.Ready event) (action : graph.Action event)
     (value : (graph.outputLayout event).Value) :
-    (config.complete event ready action value).defaults = config.defaults.record
-      (EventGraph.completion graph event (config.actualDecision event action) value).defaultEvent :=
+    (config.complete event ready action value).disqualifications = config.disqualifications.record
+      (EventGraph.completion graph event (config.actualDecision event action)
+        value).newlyDisqualified :=
   by
-  exact EventCompletion.defaults_append config.history _
+  exact EventCompletion.disqualifications_append config.history _
 
-/-- Every event completion preserves all already public defaults. -/
-theorem complete_defaulted_mono (config : graph.Config) (event : graph.EventId)
+/-- Every event completion preserves all already disqualifications. -/
+theorem complete_disqualified_mono (config : graph.Config) (event : graph.EventId)
     (ready : config.cut.Ready event) (action : graph.Action event)
     (value : (graph.outputLayout event).Value) :
-    config.defaulted ⊆ (config.complete event ready action value).defaulted := by
-  change config.defaults.defaulted ⊆
-    (config.complete event ready action value).defaults.defaulted
-  rw [complete_defaults]
-  exact DefaultHistory.defaulted_mono _ _
+    config.disqualified ⊆ (config.complete event ready action value).disqualified := by
+  change config.disqualifications.disqualified ⊆
+    (config.complete event ready action value).disqualifications.disqualified
+  rw [complete_disqualifications]
+  exact Disqualifications.disqualified_mono _ _
 
-/-- No supported step can restore a defaulted player. -/
-theorem defaulted_step (config : graph.Config) (event : graph.EventId)
+/-- No supported step can restore a disqualified player. -/
+theorem disqualified_step (config : graph.Config) (event : graph.EventId)
     (ready : config.cut.Ready event) (action : graph.Action event)
     (next : graph.Config) (supported : next ∈ (config.step event ready action).support) :
-    config.defaulted ⊆ next.defaulted := by
+    config.disqualified ⊆ next.disqualified := by
   rw [step, PMF.support_map] at supported
   obtain ⟨value, _, rfl⟩ := supported
-  exact config.complete_defaulted_mono event ready action value
+  exact config.complete_disqualified_mono event ready action value
 
-/-- A supported step can introduce a default only for its own actor. -/
-theorem step_new_default_actor (before after : graph.Config)
+/-- A supported step can introduce a disqualification only for its own actor. -/
+theorem step_newlyDisqualified_actor (before after : graph.Config)
     (event : graph.EventId) (ready : before.cut.Ready event) (action : graph.Action event)
     (supported : after ∈ (before.step event ready action).support)
-    (owner : Player) (active : owner ∉ before.defaulted) (introduced : owner ∈ after.defaulted) :
+    (owner : Player) (active : owner ∉ before.disqualified)
+      (introduced : owner ∈ after.disqualified) :
     (graph.nodes event).actor = some owner := by
   rw [Config.step, PMF.support_map] at supported
   obtain ⟨value, _, rfl⟩ := supported
-  change owner ∈ (before.complete event ready action value).defaults.defaulted at introduced
-  rw [Config.complete_defaults] at introduced
-  change owner ∈ (before.defaults.record
+  change owner ∈
+    (before.complete event ready action value).disqualifications.disqualified at introduced
+  rw [Config.complete_disqualifications] at introduced
+  change owner ∈ (before.disqualifications.record
     ((before.actualDecision event action).bind fun chosen =>
-      (graph.nodes event).defaultEvent chosen value)).defaulted at introduced
+      (graph.nodes event).newlyDisqualified chosen value)).disqualified at introduced
   cases actor : (graph.nodes event).actor with
   | none =>
       simp only [Config.actualDecision, EventCode.actualDecision, actor, Option.bind_none,
-        DefaultHistory.defaulted_record_none] at introduced
+        Disqualifications.disqualified_record_none] at introduced
       exact (active introduced).elim
   | some who =>
-      by_cases inactive : who ∈ before.defaulted
+      by_cases inactive : who ∈ before.disqualified
       · simp only [Config.actualDecision, EventCode.actualDecision, actor, ite_eq_left inactive,
-          Option.bind_none, DefaultHistory.defaulted_record_none] at introduced
+          Option.bind_none, Disqualifications.disqualified_record_none] at introduced
         exact (active introduced).elim
       · simp only [Config.actualDecision, EventCode.actualDecision, actor, ite_eq_right inactive,
-          Option.bind_some, EventCode.defaultEvent] at introduced
+          Option.bind_some, EventCode.newlyDisqualified] at introduced
         split at introduced
-        · rw [DefaultHistory.defaulted_record_some] at introduced
+        · rw [Disqualifications.disqualified_record_some] at introduced
           rcases Finset.mem_insert.mp introduced with equal | previous
           · subst owner
             rfl
           · exact (active previous).elim
-        · rw [DefaultHistory.defaulted_record_none] at introduced
+        · rw [Disqualifications.disqualified_record_none] at introduced
           exact (active introduced).elim
 
-/-- An ownerless source step preserves the public default set exactly. -/
-theorem step_defaulted_of_actor_none (before after : graph.Config)
+/-- An ownerless source step preserves the set of disqualified players exactly. -/
+theorem step_disqualified_of_actor_none (before after : graph.Config)
     (event : graph.EventId) (ready : before.cut.Ready event) (action : graph.Action event)
     (supported : after ∈ (before.step event ready action).support)
-    (ownerless : (graph.nodes event).actor = none) : after.defaulted = before.defaulted := by
+    (ownerless : (graph.nodes event).actor = none) : after.disqualified = before.disqualified := by
   have noDecision : before.actualDecision event action = none := by
     simp only [Config.actualDecision, EventCode.actualDecision, ownerless]
   rw [Config.step, PMF.support_map] at supported
   obtain ⟨value, _chosen, rfl⟩ := supported
-  change (before.complete event ready action value).defaults.defaulted = before.defaults.defaulted
-  rw [Config.complete_defaults, noDecision]
+  change (before.complete event ready action value).disqualifications.disqualified =
+    before.disqualifications.disqualified
+  rw [Config.complete_disqualifications, noDecision]
   rfl
 
 /-- An active owner records its requested strategic decision. -/
 theorem actualDecision_of_active (config : graph.Config) (event : graph.EventId)
     (owner : Player) (owned : (graph.nodes event).actor = some owner)
-    (active : owner ∉ config.defaulted) (action : graph.Action event) :
+    (active : owner ∉ config.disqualified) (action : graph.Action event) :
     config.actualDecision event action = some action := by
   simp only [actualDecision, EventCode.actualDecision, owned, ite_eq_right active]
 
-/-- A defaulted owner contributes no further actual decision. -/
-theorem actualDecision_of_defaulted (config : graph.Config) (event : graph.EventId)
+/-- A disqualified owner contributes no further actual decision. -/
+theorem actualDecision_of_disqualified (config : graph.Config) (event : graph.EventId)
     (owner : Player) (owned : (graph.nodes event).actor = some owner)
-    (inactive : owner ∈ config.defaulted) (action : graph.Action event) :
+    (inactive : owner ∈ config.disqualified) (action : graph.Action event) :
     config.actualDecision event action = none :=
-  (graph.nodes event).actualDecision_of_defaulted config.defaulted owner owned inactive action
+  (graph.nodes event).actualDecision_of_disqualified config.disqualified owner owned inactive action
 
 /-- A suppressed requested action has no effect on completion metadata. -/
-theorem complete_eq_of_defaulted (config : graph.Config) (event : graph.EventId)
+theorem complete_eq_of_disqualified (config : graph.Config) (event : graph.EventId)
     (ready : config.cut.Ready event) (owner : Player)
-    (owned : (graph.nodes event).actor = some owner) (inactive : owner ∈ config.defaulted)
+    (owned : (graph.nodes event).actor = some owner) (inactive : owner ∈ config.disqualified)
     (first second : graph.Action event) (value : (graph.outputLayout event).Value) :
     config.complete event ready first value = config.complete event ready second value := by
-  have firstSilent := config.actualDecision_of_defaulted event owner owned inactive first
-  have secondSilent := config.actualDecision_of_defaulted event owner owned inactive second
+  have firstSilent := config.actualDecision_of_disqualified event owner owned inactive first
+  have secondSilent := config.actualDecision_of_disqualified event owner owned inactive second
   simp only [complete, firstSilent, secondSilent]
 
-/-- All requested actions of an excluded owner induce exactly the same graph step. -/
-theorem step_eq_of_defaulted (config : graph.Config) (event : graph.EventId)
+/-- All requested actions of a disqualified owner induce exactly the same graph step. -/
+theorem step_eq_of_disqualified (config : graph.Config) (event : graph.EventId)
     (ready : config.cut.Ready event) (owner : Player)
-    (owned : (graph.nodes event).actor = some owner) (inactive : owner ∈ config.defaulted)
+    (owned : (graph.nodes event).actor = some owner) (inactive : owner ∈ config.disqualified)
     (first second : graph.Action event) :
     config.step event ready first = config.step event ready second := by
   have firstEffective :=
-    (graph.nodes event).effectiveAction_of_defaulted config.defaulted owner owned inactive first
+    (graph.nodes event).effectiveAction_of_disqualified config.disqualified owner owned inactive
+      first
   have secondEffective :=
-    (graph.nodes event).effectiveAction_of_defaulted config.defaulted owner owned inactive second
+    (graph.nodes event).effectiveAction_of_disqualified config.disqualified owner owned inactive
+      second
   have effectiveSame : config.effectiveAction event first =
       config.effectiveAction event second := firstEffective.trans secondEffective.symm
   have evaluatedSame := congrArg
     (fun action : graph.Action event => (graph.nodes event).eval? action config.store) effectiveSame
   have completeSame : config.complete event ready first = config.complete event ready second := by
     funext value
-    exact config.complete_eq_of_defaulted event ready owner owned inactive first second value
+    exact config.complete_eq_of_disqualified event ready owner owned inactive first second value
   unfold step
   refine congrArg₂ PMF.map completeSame ?_
   apply Option.some.inj
@@ -694,20 +700,21 @@ namespace Vegas.EventGraph.Config
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L}
 
-/-- The typed compiler code certificate also identifies the exact public default event. -/
-theorem complete_defaults_of_code (config : graph.Config) (event : graph.EventId)
+/-- The typed compiler code certificate also identifies the exact disqualification event. -/
+theorem complete_disqualifications_of_code (config : graph.Config) (event : graph.EventId)
     (ready : config.cut.Ready event) {output : EventField Player L}
     (outputEq : graph.outputLayout event = output)
     (code : EventCode graph.layout output)
     (codeEq : cast (congrArg (EventCode graph.layout) outputEq) (graph.nodes event) = code)
     (action : output.Action) (value : output.Value) :
     (config.complete event ready (cast (congrArg EventField.Action outputEq.symm) action)
-      (cast (congrArg EventField.Value outputEq.symm) value)).defaults =
-        config.defaults.record ((code.actualDecision config.defaulted action).bind fun chosen =>
-          code.defaultEvent chosen value) := by
+      (cast (congrArg EventField.Value outputEq.symm) value)).disqualifications =
+        config.disqualifications.record ((code.actualDecision config.disqualified action).bind
+          fun chosen =>
+          code.newlyDisqualified chosen value) := by
   cases outputEq
   subst code
-  exact config.complete_defaults event ready action value
+  exact config.complete_disqualifications event ready action value
 
 end Vegas.EventGraph.Config
 
@@ -759,11 +766,11 @@ theorem path_inputs_eq {before after : graph.Config}
   | refl => rfl
   | @head before middle moved _ ih => exact ih.trans moved.inputs_eq
 
-/-- A supported transition preserves all public defaults. -/
-theorem defaulted_mono {before after : graph.Config} (moved : Step before after) :
-    before.defaulted ⊆ after.defaulted := by
+/-- A supported transition preserves all disqualifications. -/
+theorem disqualified_mono {before after : graph.Config} (moved : Step before after) :
+    before.disqualified ⊆ after.disqualified := by
   obtain ⟨event, ready, action, supported⟩ := moved
-  exact before.defaulted_step event ready action after supported
+  exact before.disqualified_step event ready action after supported
 
 /-- Every supported transition extends the one authoritative completion history. -/
 theorem history_prefix {before after : graph.Config} (moved : Step before after) :
@@ -773,7 +780,7 @@ theorem history_prefix {before after : graph.Config} (moved : Step before after)
   exact ⟨[EventGraph.completion graph event (before.actualDecision event action) value],
     history.symm⟩
 
-/-- A finite supported execution path retains every recorded decision and default entry. -/
+/-- A finite supported execution path retains every recorded decision and disqualification entry. -/
 theorem path_history_prefix {before after : graph.Config}
     (path : Relation.ReflTransGen Step before after) :
     before.history.IsPrefix after.history := by
@@ -807,12 +814,13 @@ theorem path_reachable {before after : graph.Config}
   | refl => exact id
   | @head before middle moved _ ih => exact fun valid => ih (moved.reachable valid)
 
-/-- Any finite supported execution path preserves all public defaults. -/
-theorem path_defaulted_mono {before after : graph.Config}
-    (path : Relation.ReflTransGen Step before after) : before.defaulted ⊆ after.defaulted := by
+/-- Any finite supported execution path preserves all disqualifications. -/
+theorem path_disqualified_mono {before after : graph.Config}
+    (path : Relation.ReflTransGen Step before after) : before.disqualified ⊆ after.disqualified :=
+      by
   induction path using Relation.ReflTransGen.head_induction_on with
   | refl => exact Finset.Subset.refl _
-  | @head before middle moved _ ih => exact moved.defaulted_mono.trans ih
+  | @head before middle moved _ ih => exact moved.disqualified_mono.trans ih
 
 /-- No supported execution path can change a terminal configuration. -/
 theorem path_eq_of_terminal {before after : graph.Config}
@@ -826,23 +834,23 @@ theorem path_eq_of_terminal {before after : graph.Config}
 
 end Step
 
-/-- A typed code identification determines the exact new public default entry. -/
-theorem completion_defaultEvent_of_code (config : graph.Config) (event : graph.EventId)
+/-- A typed code identification determines the exact new disqualification entry. -/
+theorem completion_newlyDisqualified_of_code (config : graph.Config) (event : graph.EventId)
     {output : EventField Player L} (outputEq : graph.outputLayout event = output)
     (code : EventCode graph.layout output)
     (codeEq : cast (congrArg (EventCode graph.layout) outputEq) (graph.nodes event) = code)
     (action : output.Action) (value : output.Value) :
     (EventGraph.completion graph event
       (config.actualDecision event (cast (congrArg EventField.Action outputEq.symm) action))
-      (cast (congrArg EventField.Value outputEq.symm) value)).defaultEvent =
-      (code.actualDecision config.defaulted action).bind
-        (fun chosen => code.defaultEvent chosen value) := by
+      (cast (congrArg EventField.Value outputEq.symm) value)).newlyDisqualified =
+      (code.actualDecision config.disqualified action).bind
+        (fun chosen => code.newlyDisqualified chosen value) := by
   cases outputEq
   subst code
   rfl
 
-/-- Admitting an opaque binding is not a public default, regardless of its hidden value. -/
-theorem completion_bind_some_defaultEvent (config : graph.Config) (event : graph.EventId)
+/-- Admitting an opaque binding is not a disqualification, regardless of its hidden value. -/
+theorem completion_bind_some_newlyDisqualified (config : graph.Config) (event : graph.EventId)
     (owner : Player) (payload : L.Ty)
     (outputEq : graph.outputLayout event = .binding owner payload)
     (codeEq : cast (congrArg (EventCode graph.layout) outputEq)
@@ -851,15 +859,15 @@ theorem completion_bind_some_defaultEvent (config : graph.Config) (event : graph
     (EventGraph.completion graph event
       (config.actualDecision event
         (cast (congrArg EventField.Action outputEq.symm) (some choice)))
-      (cast (congrArg EventField.Value outputEq.symm) value)).defaultEvent = none := by
-  rw [config.completion_defaultEvent_of_code event outputEq (.bind owner payload)
+      (cast (congrArg EventField.Value outputEq.symm) value)).newlyDisqualified = none := by
+  rw [config.completion_newlyDisqualified_of_code event outputEq (.bind owner payload)
     codeEq (some choice) value]
-  by_cases inactive : owner ∈ config.defaulted <;>
-    simp [EventCode.actualDecision, EventCode.actor, EventCode.defaultEvent,
-      EventCode.causesDefault, inactive]
+  by_cases inactive : owner ∈ config.disqualified <;>
+    simp [EventCode.actualDecision, EventCode.actor, EventCode.newlyDisqualified,
+      EventCode.disqualifies, inactive]
 
-/-- An omission records a new default precisely when its owner was still active. -/
-theorem completion_bind_none_defaultEvent (config : graph.Config) (event : graph.EventId)
+/-- An omission records a new disqualification precisely when its owner was still active. -/
+theorem completion_bind_none_newlyDisqualified (config : graph.Config) (event : graph.EventId)
     (owner : Player) (payload : L.Ty)
     (outputEq : graph.outputLayout event = .binding owner payload)
     (codeEq : cast (congrArg (EventCode graph.layout) outputEq)
@@ -869,16 +877,16 @@ theorem completion_bind_none_defaultEvent (config : graph.Config) (event : graph
       (config.actualDecision event
         (cast (congrArg EventField.Action outputEq.symm)
           (none : Option (PublicationResult (L.Val payload)))))
-      (cast (congrArg EventField.Value outputEq.symm) value)).defaultEvent =
-      if owner ∈ config.defaulted then none else some owner := by
-  rw [config.completion_defaultEvent_of_code event outputEq (.bind owner payload)
+      (cast (congrArg EventField.Value outputEq.symm) value)).newlyDisqualified =
+      if owner ∈ config.disqualified then none else some owner := by
+  rw [config.completion_newlyDisqualified_of_code event outputEq (.bind owner payload)
     codeEq none value]
-  by_cases inactive : owner ∈ config.defaulted <;>
-    simp [EventCode.actualDecision, EventCode.actor, EventCode.defaultEvent,
-      EventCode.causesDefault, inactive]
+  by_cases inactive : owner ∈ config.disqualified <;>
+    simp [EventCode.actualDecision, EventCode.actor, EventCode.newlyDisqualified,
+      EventCode.disqualifies, inactive]
 
-/-- A publication's new public default depends on its result and prior status. -/
-theorem completion_resolve_defaultEvent (config : graph.Config) (event : graph.EventId)
+/-- A publication's new disqualification depends on its result and prior status. -/
+theorem completion_resolve_newlyDisqualified (config : graph.Config) (event : graph.EventId)
     (owner : Player) (payload : L.Ty)
     (binding : FieldRef graph.layout (.binding owner payload))
     (checks : List (GuardCheck graph.layout payload))
@@ -888,13 +896,14 @@ theorem completion_resolve_defaultEvent (config : graph.Config) (event : graph.E
     (disclose : Bool) (value : PublicationResult (L.Val payload)) :
     (EventGraph.completion graph event
       (config.actualDecision event (cast (congrArg EventField.Action outputEq.symm) disclose))
-      (cast (congrArg EventField.Value outputEq.symm) value)).defaultEvent =
-      if owner ∈ config.defaulted then none else if value.isFailure then some owner else none := by
-  rw [config.completion_defaultEvent_of_code event outputEq
+      (cast (congrArg EventField.Value outputEq.symm) value)).newlyDisqualified =
+      if owner ∈ config.disqualified then none else if value.isFailure then some owner else none :=
+        by
+  rw [config.completion_newlyDisqualified_of_code event outputEq
     (.resolve owner payload binding checks) codeEq disclose value]
-  by_cases inactive : owner ∈ config.defaulted <;>
-    simp [EventCode.actualDecision, EventCode.actor, EventCode.defaultEvent,
-      EventCode.causesDefault, inactive]
+  by_cases inactive : owner ∈ config.disqualified <;>
+    simp [EventCode.actualDecision, EventCode.actor, EventCode.newlyDisqualified,
+      EventCode.disqualifies, inactive]
 
 end Vegas.EventGraph.Config
 

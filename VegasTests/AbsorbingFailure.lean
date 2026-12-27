@@ -40,7 +40,7 @@ def initialBindings : State simpleExpr sourceBindings :=
   Env.cons (.success true) (Env.cons (.success false) (Env.empty (CellVal simpleExpr)))
 
 def openingSummary (final : Config Unit simpleExpr twoOpenings.terminalCtx) :=
-  (final.state.get (.there .here), final.state.get .here, final.defaulted, final.history ())
+  (final.state.get (.there .here), final.state.get .here, final.disqualified, final.history ())
 
 /-- A second prescribed disclosure never runs after the first public failure. -/
 private theorem withholding_run :
@@ -50,8 +50,9 @@ private theorem withholding_run :
   simp only [SourceProgram.run, runFrom, twoOpenings, withholdThenOpen, afterReveal,
     revealKernel, Config.initial, Config.view, revealSuccessor,
     Registry.completedBy, Registry.weaken, PublicationResult.isFailure,
-    Config.defaulted, DecisionView.defaulted, DefaultHistory.defaulted, DefaultHistory.record]
-  simp [PMF.pure_map, openingSummary, Config.defaulted, DefaultHistory.defaulted]
+    Config.disqualified, DecisionView.disqualified, Disqualifications.disqualified,
+      Disqualifications.record]
+  simp [PMF.pure_map, openingSummary, Config.disqualified, Disqualifications.disqualified]
 
 def twoBindings : SourceProgram Unit simpleExpr [] ∅ :=
   .commit 0 () (by decide) (openGuard 0) <|
@@ -68,7 +69,7 @@ def omitThenBind : BehavioralProfile twoBindings :=
 def bindingSummary (final : Config Unit simpleExpr twoBindings.terminalCtx) :=
   (final.state.get (.there (.there (.there .here))),
     final.state.get (.there (.there .here)), final.state.get (.there .here),
-    final.state.get .here, final.defaulted, final.history ())
+    final.state.get .here, final.disqualified, final.history ())
 
 /-- Binding omission suppresses every later own binding and opening callback. -/
 private theorem omission_run :
@@ -79,8 +80,9 @@ private theorem omission_run :
   simp only [SourceProgram.run, runFrom, twoBindings, omitThenBind, afterCommit, afterReveal,
     commitKernel, revealKernel, Config.initial, Config.view, commitSuccessor, revealSuccessor,
     Registry.completedBy, Registry.weaken, PublicationResult.isFailure,
-    Config.defaulted, DecisionView.defaulted, DefaultHistory.defaulted, DefaultHistory.record]
-  simp [PMF.pure_map, bindingSummary, Config.defaulted, DefaultHistory.defaulted]
+    Config.disqualified, DecisionView.disqualified, Disqualifications.disqualified,
+      Disqualifications.record]
+  simp [PMF.pure_map, bindingSummary, Config.disqualified, Disqualifications.disqualified]
 
 def unusableThenBind : BehavioralProfile twoBindings :=
   fun _ => (fun _ _ _ => PMF.pure (some .failure),
@@ -100,18 +102,19 @@ private theorem unusable_run :
     Registry.completedBy, Obligation.accepts, openGuard,
     SourceGuard.obligations, SourceGuard.single, SourceClause.accepts, Registry.weaken,
     PublicationResult.isFailure,
-    Config.defaulted, DecisionView.defaulted, DefaultHistory.defaulted, DefaultHistory.record]
-  simp [PMF.pure_map, bindingSummary, Config.defaulted, DefaultHistory.defaulted]
+    Config.disqualified, DecisionView.disqualified, Disqualifications.disqualified,
+      Disqualifications.record]
+  simp [PMF.pure_map, bindingSummary, Config.disqualified, Disqualifications.disqualified]
 
-/-- Hidden setup bindings do not publish an initial default. -/
+/-- Hidden setup bindings do not publish an initial disqualification. -/
 example : (Config.initial (Env.cons (.success true)
       (Env.cons (PublicationResult.failure : PublicationResult Bool)
-        (Env.empty (CellVal simpleExpr))) : State simpleExpr sourceBindings)).defaulted = ∅ :=
+        (Env.empty (CellVal simpleExpr))) : State simpleExpr sourceBindings)).disqualified = ∅ :=
   rfl
 
-/-- Admitting an unusable binding has no immediate public default effect. -/
+/-- Admitting an unusable binding has no immediate disqualification effect. -/
 example : (commitSuccessor 0 (openGuard 0)
-      (Config.initial (Env.empty (CellVal simpleExpr))) (some .failure)).defaulted = ∅ := by
+      (Config.initial (Env.empty (CellVal simpleExpr))) (some .failure)).disqualified = ∅ := by
   exact commitSuccessor_unopenable_opaque 0 (openGuard 0) _
 
 /-- Every public schedule of the compiled program suppresses the later opening
@@ -127,7 +130,7 @@ example (scheduler : (toInformationGraph twoOpenings).PublicScheduler) :
       rw [← PMF.map_comp, scheduled_terminalConfig_distribution_eq]
     _ = _ := withholding_run
 
-/-- Binding omission is compiled to public default and later automatic failure,
+/-- Binding omission is compiled to disqualification and later automatic failure,
 under every public scheduler. -/
 example (scheduler : (toInformationGraph twoBindings).PublicScheduler) :
     ((toInformationGraph twoBindings).terminalOutcomes scheduler
@@ -143,7 +146,7 @@ example (scheduler : (toInformationGraph twoBindings).PublicScheduler) :
     _ = _ := omission_run
 
 /-- An accepted unopenable binding remains active through the next compiled
-binding, and defaults only at its failed opening. -/
+binding, and disqualifications only at its failed opening. -/
 example (scheduler : (toInformationGraph twoBindings).PublicScheduler) :
     ((toInformationGraph twoBindings).terminalOutcomes scheduler
       (compileEventProfile twoBindings unusableThenBind)
@@ -194,17 +197,18 @@ def bobAfterOpening (choice : Option (PublicationResult Bool)) :
     DecisionView true OpenCtx :=
   (revealSuccessor 2 (.there .here) (bobBinding choice) true).view true
 
-/-- Bob observes whether Alice defaulted before his binding. -/
+/-- Bob observes whether Alice disqualified before his binding. -/
 example : (aliceBinding none).view true ≠ (aliceBinding (some .failure)).view true := by
   intro same
-  have status := congrArg DecisionView.defaulted same
+  have status := congrArg DecisionView.disqualified same
   change ({false} : Finset Bool) = ∅ at status
   have contains : false ∈ ({false} : Finset Bool) := by simp
   rw [status] at contains
   exact Finset.notMem_empty false contains
 
 /-- Alice's failed opening eventually gives the two histories the same current status. -/
-example : (bobAfterOpening none).defaulted = (bobAfterOpening (some .failure)).defaulted := rfl
+example : (bobAfterOpening none).disqualified = (bobAfterOpening (some .failure)).disqualified :=
+  rfl
 
 /-- Bob's current typed observation and own chosen action list can also coincide. -/
 example : (bobAfterOpening none).observation = (bobAfterOpening (some .failure)).observation ∧
@@ -212,14 +216,15 @@ example : (bobAfterOpening none).observation = (bobAfterOpening (some .failure))
   constructor <;> rfl
 
 /-- The public history keeps the earlier omission distinct from the later failed opening. -/
-example : (bobAfterOpening none).defaults.events = [none, none, some false] ∧
-    (bobAfterOpening (some .failure)).defaults.events = [some false, none, none] := by
+example : (bobAfterOpening none).disqualifications.events = [none, none, some false] ∧
+    (bobAfterOpening (some .failure)).disqualifications.events = [some false, none, none] := by
   constructor <;> rfl
 
 /-- Retaining public timing prevents the two later views from merging. -/
 example : bobAfterOpening none ≠ bobAfterOpening (some .failure) := by
   intro same
-  have record := congrArg (fun view : DecisionView true OpenCtx => view.defaults.events) same
+  have record := congrArg (fun view : DecisionView true OpenCtx => view.disqualifications.events)
+      same
   change [none, none, some false] = [some false, none, none] at record
   cases record
 
@@ -229,7 +234,7 @@ namespace VegasTests.AbsorbingFailure
 
 open Vegas Vegas.SourceProgram GameTheory.Math.Probability
 
-def observedDefaultGuard {Γ : SourceCtx Bool simpleExpr}
+def observedDisqualificationGuard {Γ : SourceCtx Bool simpleExpr}
     (owner : Bool) (binding : VarId) : SourceGuard simpleExpr Γ owner binding .bool :=
   .single {
     schema := []
@@ -239,15 +244,15 @@ def observedDefaultGuard {Γ : SourceCtx Bool simpleExpr}
     reads := fun member => nomatch member }
 
 def foreignOmission : SourceProgram Bool simpleExpr [] ∅ :=
-  .commit 0 false (by decide) (observedDefaultGuard false 0) <|
-  .commit 1 true (by decide) (observedDefaultGuard true 1) <|
+  .commit 0 false (by decide) (observedDisqualificationGuard false 0) <|
+  .commit 1 true (by decide) (observedDisqualificationGuard true 1) <|
   .reveal 2 false 0 (by decide) (.there .here) (by decide) <|
   .reveal 3 true 1 (by decide) (.there .here) (by decide) <|
   .ret []
 
 def respondToOmission : BehavioralProfile foreignOmission :=
   fun _ => (fun _ _ _ => PMF.pure none,
-    fun _ view _ => PMF.pure (some (.success (decide (false ∈ view.defaulted)))),
+    fun _ view _ => PMF.pure (some (.success (decide (false ∈ view.disqualified)))),
     fun _ _ _ => PMF.pure true, fun _ _ _ => PMF.pure true, PUnit.unit)
 
 def bobChosenBinding (final : Config Bool simpleExpr foreignOmission.terminalCtx) :
@@ -261,8 +266,8 @@ private theorem source_bob_observes_omission :
   simp only [SourceProgram.run, runFrom, foreignOmission, respondToOmission,
     afterCommit, afterReveal, commitKernel, revealKernel, Config.initial, Config.view,
     commitSuccessor, revealSuccessor, Registry.completedBy, Registry.weaken,
-    PublicationResult.isFailure, Config.defaulted, DecisionView.defaulted,
-    DefaultHistory.defaulted, DefaultHistory.record]
+    PublicationResult.isFailure, Config.disqualified, DecisionView.disqualified,
+    Disqualifications.disqualified, Disqualifications.record]
   simp [PMF.pure_map, bobChosenBinding]
 
 /-- Even the greatest-enabled scheduler preserves Bob's reaction to a foreign

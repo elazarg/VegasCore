@@ -12,8 +12,9 @@ namespace Vegas.Examples.OddsEvensExecutableClient
 
 open OddsEvens OddsEvensLedgerClient EventGraphRuntime Interaction
 
-def isDefaulted (view : app.PlayerView) (who : Bool) : Bool :=
-  decide (who ∈ (view.application.publicView.observation.defaults.defaulted : Finset Bool))
+def isDisqualified (view : app.PlayerView) (who : Bool) : Bool :=
+  decide (who ∈ (view.application.publicView.observation.disqualifications.disqualified : Finset
+    Bool))
 
 def completed (view : app.PlayerView) : List (Fin 4) :=
   view.application.publicView.observation.completionOrder
@@ -43,10 +44,10 @@ def pendingEvent (who : Player) (events : List (Fin 4)) : Option (Fin 4) :=
       owns event = who)
 
 /-- Decode a callback using the player's raw view and recall. Only the public
-completion order, defaults, own submissions and ledger certificates enter. -/
+completion order, disqualifications, own submissions and ledger certificates enter. -/
 def readObservation (who : Player) (past : List app.PlayerEntry)
     (view : app.PlayerView) : Observation where
-  pendingTurn := if isDefaulted view who then none else
+  pendingTurn := if isDisqualified view who then none else
     match pendingEvent who (completed view) with
     | none => none
     | some event =>
@@ -96,7 +97,7 @@ theorem readObservation_eq (who : Player) (past : List app.PlayerEntry) (view : 
         cases call : material.call.packet <;> simp [submittedEvent, submittedEvent?, sent, call,
           Payload.event?]
   simp only [readObservation, decodeObservation, readCertificate_eq, pendingEvent_eq,
-    isDefaulted, decide_eq_true_iff, EventPublicObservation.defaulted, recorded]
+    isDisqualified, decide_eq_true_iff, EventPublicObservation.disqualified, recorded]
   rfl
 
 /-- The executable decoder already ignores pending data, including in the

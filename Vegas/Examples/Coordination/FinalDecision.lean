@@ -23,7 +23,7 @@ local notation "raw" => OddsEvens.bounds.rawMenu rt leaks
 local notation "model" =>
   ReactiveApplication.ResponseMenu.information (raw) initial horizon scheduler
 local notation "bound" => ReactiveApplication.ResponseMenu.bounded (raw) initial horizon scheduler
-local notation "base" => exclusionBase setup rt (fun _ => ()) utility (fun _ => 0) leaks
+local notation "base" => disqualificationBase setup rt (fun _ => ()) utility (fun _ => 0) leaks
 local notation "audit" => (countAudit rt) leaks OddsEvensRaw.evidenceService.sample
 
 /-- At this view the owner knows the opening, its associated handle, and that
@@ -56,7 +56,7 @@ theorem FinalOpening.after_choice {who : Player} {candidate : Handle compiled} {
         ((profile who).commit site.1 choice)) h.1).support) :
     ∃ c, final.state = some c ∧ app.terminal (some c) ∧
       app.outputs past ⊆ c.execution.network.inputs ∧
-      (who ∉ c.execution.application.config.defaulted ↔ SendsOpening who candidate bit x) := by
+      (who ∉ c.execution.application.config.disqualified ↔ SendsOpening who candidate bit x) := by
   obtain ⟨n, e, current, logs, viewEq⟩ := (raw).information_control initial horizon scheduler
     who site past view observed h
   obtain ⟨c, state, stopped, kept⟩ := (raw).committed_terminal_recall initial horizon scheduler
@@ -135,7 +135,7 @@ theorem final_disclosure_choice {bit : Bool} {view : app.PlayerView}
       exact sub_le_sub_right (opening.active c trace terminal (live.mpr sends)) _
     · intro loses
       have inactive := Classical.not_not.mp (fun alive => loses (live.mp alive))
-      rw [opening.defaulted c
+      rw [opening.disqualified c
         inactive, zero_sub]
   let gap : UniformContinuationGap assessment (bound).wellFoundedHistories payoff site choice := {
     alternative := (assessment.strategy even).commit site.1 good

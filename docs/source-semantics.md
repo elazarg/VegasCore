@@ -8,7 +8,7 @@ program; the language has no branching or loops.
 
 The tower is intended game -> source game -> dependency graph -> ledger model.
 Each level has one executor. The intended game restricts the source menus;
-source, graph and ledger execution share the same absorbing public defaults.
+source, graph and ledger execution share the same absorbing disqualifications.
 [Compiler correctness](compiler-correctness.md) describes the lower levels.
 
 ## Execution
@@ -17,18 +17,18 @@ source, graph and ledger execution share the same absorbing public defaults.
 `SourceProgram.runFrom` over `Config`. The source protocol uses the same sample,
 binding and revelation successors. Execution returns the complete terminal
 configuration, including typed cells, guard metadata, revelations, actual own
-actions and the public default history.
+actions and the record of disqualifications.
 
 A binding decision is `Option (PublicationResult payload)`:
 
-- `none` omits the binding and publicly defaults its owner immediately.
+- `none` omits the binding and publicly disqualifies its owner immediately.
 - `some (.success value)` accepts an ordinary opaque binding.
 - `some .failure` accepts an opaque but unopenable binding. Its owner remains
-  active until public opening fails, unless another public default occurs.
+  active until public opening fails, unless another disqualification occurs.
 
 Equal hidden failed cells therefore need not imply equal public status.
 At a reveal, withholding, an unopenable binding or guard rejection produces
-public failure and defaults the owner. Every later instruction owned by that
+public failure and disqualifies the owner. Every later instruction owned by that
 player completes automatically with failure. It queries no policy callback and
 adds no invented own action. Other players and public samples continue.
 Automatic openings still resolve their binding and retain guard bookkeeping.
@@ -39,15 +39,15 @@ inputs, and a failed input discharges only the clauses that read it.
 
 ## What players observe
 
-[DefaultHistory](../Vegas/Foundation/DefaultHistory.lean) is the authoritative
+[Disqualifications](../Vegas/Foundation/Disqualifications.lean) is the authoritative
 public record. Every completed instruction contributes an entry, newest first:
-a newly defaulted player or `none`. `Vegas.SourceProgram.Config.defaulted` is
-derived from this record. An empty default set does not imply an empty record.
+a newly disqualified player or `none`. `Vegas.SourceProgram.Config.disqualified` is
+derived from this record. An empty set of disqualified players does not imply an empty record.
 The initialized record is empty regardless of hidden input binding values.
 
 Views retain this entire public record and actual own actions. Players can
-observe when a default happened, even when two histories have the same final
-failed cells and default set. [ObservationRecall](../Vegas/Source/ObservationRecall.lean)
+observe when a disqualification happened, even when two histories have the same final
+failed cells and set of disqualified players. [ObservationRecall](../Vegas/Source/ObservationRecall.lean)
 reconstructs earlier views by removing the last cell, its public entry and,
 only when the player was active, its own action.
 [SetupProtocolRecall](../Vegas/Source/SetupProtocolRecall.lean) proves perfect
@@ -64,7 +64,7 @@ registries and revelations on actual supported terminal configurations.
 
 [DisclosureBehavioral](../Vegas/Source/DisclosureBehavioral.lean) suppresses
 openings that are unopenable or whose retained guards reject publication. This
-preserves the joint typed-state/full-default-history law for arbitrary profiles
+preserves the joint law of typed state and the record of disqualifications for arbitrary profiles
 and initial laws. Private intention lists can differ, so the transformation
 does not assert full configuration equality. Authentic openings remain legal
 even when a guard rejects them.
@@ -76,12 +76,12 @@ retaining public omission and its exact public outcome law.
 without excluding omission. [Honest](../Vegas/Source/Honest.lean) instead
 requires successful admission at every active binding and disclosure at every
 active reveal. [IntendedPlay](../Vegas/Source/IntendedPlay.lean) proves that
-intended play has successful cells and no public defaults.
+intended play has successful cells and no disqualifications.
 
 ## Utility
 
-[Utility](../Vegas/Source/Utility.lean) reads public default membership. A
-defaulted player receives its declared exit payoff; surviving players can value
+[Utility](../Vegas/Source/Utility.lean) reads disqualification membership. A
+disqualified player receives its declared exit payoff; surviving players can value
 all typed cells and the complete public history. Failed-reveal counts are
 diagnostics of publication cells, not the controller. Optional count-penalty
 results use the same execution with another payoff rule. Executable transfers

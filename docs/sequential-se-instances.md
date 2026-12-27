@@ -25,7 +25,7 @@ establishes existence of this extension, not preservation of every full-source S
 
 [The service](../Vegas/Examples/OddsEvens/Service.lean) runs the ordinary
 forced-exit application. Public omission or failed publication permanently
-excludes its owner. Each event has duration six, with reaction and inclusion
+disqualifies its owner. Each event has duration six, with reaction and inclusion
 bounds three and two.
 
 Each cycle processes at most 64 pending envelopes, offers callbacks to Even
@@ -39,7 +39,7 @@ The shared [clock](../Vegas/Ledger/Periodic/Clock.lean),
 [receipt](../Vegas/Ledger/Periodic/Receipts.lean),
 [capacity](../Vegas/Ledger/Periodic/Capacity.lean) and
 [completion](../Vegas/Ledger/Periodic/Completion.lean) proofs concern
-actual raw histories, including deviations and histories after exclusion.
+actual raw histories, including deviations and histories after a disqualification.
 Rejected application calls still receive ledger receipts. The pending bound
 comes from counting every possible callback transmission within the finite
 horizon; it is not inferred from honest play. The same certificate applies to
@@ -79,7 +79,7 @@ question in the [open-problems guide](sequential-se-open-problems.md) remains.
 [The raw equilibrium](../Vegas/Examples/OddsEvens/RawEquilibrium.lean)
 combines the source assessment, actual service and imperfect audit funding.
 Every intended source SE has a raw-runtime SE preserving its readout/payoff
-joint law, with nobody excluded or charged on the supported paths. The runtime
+joint law, with nobody disqualified or charged on the supported paths. The runtime
 and evidence service are fixed before the source equilibrium is chosen.
 Specializing to the explicit fair assessment gives its exact joint law and
 expected payout 100 per player.
@@ -117,7 +117,7 @@ Each selected witness is collected with probability one quarter given the
 actual traffic. The raw
 catalogue contains all seven bid values and two candidate slots per bidder.
 One compiled assessment retains the source correspondence and full
-configuration/settlement law, with no supported defaults, failed reveals or
+configuration/settlement law, with no supported disqualifications, failed reveals or
 audit charges. Its actual executable cash law is preserved too; each bidder's
 expected utility is 8/7. Adding 100 to all terminal utilities, including each
 bidder's exit utility, preserves the deposit of 48. The guaranteed expected
@@ -164,7 +164,7 @@ disclosed venue. Every successful later opening by Alice publishes that venue.
 In every raw Nash profile preserving the intended typed law, the probability that this deviation pays at least 16 before audit is at
 most $(7/2+d/4)/16$ for Alice's deposit $d$. At zero deposit this is $7/32$.
 A continuation that guarantees at least 16 therefore requires $d\ge50$.
-A fixed-venue client can secure its chosen publication and avoid default against
+A fixed-venue client can secure its chosen publication and avoid disqualification against
 every physical opponent. After certified opera, let $p$ and $r$ be Alice's
 probabilities of opening when Bob uses the matching and mismatching clients,
 respectively, against the same Alice continuation. Bob's expected gross
@@ -190,7 +190,7 @@ physical client secures 100 against arbitrary packet policies and fits the
 original two-slot raw menu. Total settlement is at most 200. Thus **every**
 zero-deposit raw Nash or sequential equilibrium gives each player 100 in
 expectation and distributes all 200 on every supported terminal history.
-Joint silence is feasible and pays zero to both, so joint default is excluded
+Joint silence is feasible and pays zero to both, so joint disqualification is excluded
 by incentives. [Source security](../Vegas/Examples/OddsEvens/Security.lean),
 [raw equilibrium value](../Vegas/Examples/OddsEvens/LedgerValue.lean), and
 [reachable settlements](../Vegas/Examples/OddsEvens/SilentDefault.lean).
@@ -227,7 +227,7 @@ the matching upper bound against every independent first pick and every
 randomized switch rule conditioned on the pick and opened door. This gives
 the value of a completed round. The emitted frontend game's 40-unit guest
 and host payouts are checked for every placement, pick and final action. The
-value proof abstracts the hosted round and does not cover default or withholding.
+value proof abstracts the hosted round and does not cover disqualification or withholding.
 [Frontend payout tests](https://github.com/elazarg/vegas/blob/fc688a6/src/test/kotlin/vegas/backend/vegascore/SourceProgramTest.kt)
 
 ## Evaluation scope

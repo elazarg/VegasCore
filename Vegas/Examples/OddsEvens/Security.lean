@@ -15,7 +15,8 @@ open SourceProgram GameTheory.Math.Probability
 
 private abbrev Binding := Option (PublicationResult Bool)
 private abbrev Terminal := Config Bool simpleExpr setup.program.terminalCtx
-private abbrev payouts := exclusionTerminalUtility setup (fun _ => ()) sourceUtility (fun _ => 0)
+private abbrev payouts := disqualificationTerminalUtility setup (fun _ => ()) sourceUtility
+    (fun _ => 0)
 
 private def boundPair (e o : Binding) :=
   commitSuccessor 1 (acceptGuard odd 1) (commitSuccessor 0 (acceptGuard even 0) firstConfig e) o
@@ -37,16 +38,18 @@ private def protectedCash (e o : Binding) (who : Bool) :=
   cash (.success (proposedBit e)) (.success (proposedBit o)) who
 
 private def paid (s : Terminal) (who : Bool) : Int :=
-  if who ∈ s.defaulted then 0
+  if who ∈ s.disqualified then 0
   else cash (s.state.get (.there .here)) (s.state.get .here) who
 
 private theorem paid_eq (s : Terminal) (who : Bool) : payouts s who = (paid s who : ℝ) := by
   unfold payouts
-  by_cases stopped : who ∈ s.defaulted
-  · rw [exclusionTerminalUtility_of_defaulted setup (fun _ => ()) sourceUtility (fun _ => 0)
+  by_cases stopped : who ∈ s.disqualified
+  · rw [disqualificationTerminalUtility_of_disqualified setup (fun _ => ()) sourceUtility
+      (fun _ => 0)
       stopped, paid, ite_eq_left stopped]
     norm_num
-  · rw [exclusionTerminalUtility_of_not_defaulted setup (fun _ => ()) sourceUtility (fun _ => 0)
+  · rw [disqualificationTerminalUtility_of_not_disqualified setup (fun _ => ()) sourceUtility
+      (fun _ => 0)
       stopped, paid, ite_eq_right stopped]
     rfl
 
@@ -61,11 +64,11 @@ private theorem payout_integrable (law : PMF Terminal) (who : Bool) :
   apply payoffIntegrable_of_bounded (C := 200)
   intro terminal
   unfold payouts
-  by_cases stopped : who ∈ terminal.defaulted
-  · rw [exclusionTerminalUtility_of_defaulted setup (fun _ => ()) sourceUtility
+  by_cases stopped : who ∈ terminal.disqualified
+  · rw [disqualificationTerminalUtility_of_disqualified setup (fun _ => ()) sourceUtility
       (fun _ => 0) stopped]
     norm_num
-  · rw [exclusionTerminalUtility_of_not_defaulted setup (fun _ => ()) sourceUtility
+  · rw [disqualificationTerminalUtility_of_not_disqualified setup (fun _ => ()) sourceUtility
       (fun _ => 0) stopped]
     obtain ⟨lo, hi⟩ := sourceUtility_bounds (setup.parameterOutcome (fun _ => ()) terminal) who
     rwa [abs_of_nonneg lo]
@@ -85,20 +88,20 @@ private theorem publication_of_honest (coins : PMF Bool) (profile : BehavioralPr
   obtain rfl := (PMF.mem_support_pure_iff ..).mp finished
   refine ⟨a, b, rfl, ?_⟩
   cases who
-  · have active : even ∉ (boundPair e o).defaulted := by
+  · have active : even ∉ (boundPair e o).disqualified := by
       change e = some (.success (proposedBit e)) at bound
       rw [bound]
       exact (show ∀ (x : Bool) (choice : Binding),
-        even ∉ (boundPair (some (.success x)) choice).defaulted by decide) _ _
+        even ∉ (boundPair (some (.success x)) choice).disqualified by decide) _ _
     rw [dite_eq_right active] at first
     change a ∈ ((profile even).2.2.1 rfl _ _).support at first
     rw [honest] at first
     exact (PMF.mem_support_pure_iff ..).mp first
-  · have active : odd ∉ (firstOpen e o a).defaulted := by
+  · have active : odd ∉ (firstOpen e o a).disqualified := by
       change o = some (.success (proposedBit o)) at bound
       rw [bound]
       exact (show ∀ (choice : Binding) (x send : Bool),
-        odd ∉ (firstOpen choice (some (.success x)) send).defaulted by decide) _ _ _
+        odd ∉ (firstOpen choice (some (.success x)) send).disqualified by decide) _ _ _
     erw [dite_eq_right active] at second
     change b ∈ ((profile odd).2.2.2.1 rfl _ _).support at second
     rw [honest] at second
@@ -131,7 +134,7 @@ private def secondLaw (profile : BehavioralProfile program) (e : Binding) : PMF 
   commitKernel (afterCommit profile)
     ((commitSuccessor 0 (acceptGuard even 0) firstConfig e).view odd)
     ((show ∀ choice : Binding,
-      odd ∉ (commitSuccessor 0 (acceptGuard even 0) firstConfig choice).defaulted by decide) e)
+      odd ∉ (commitSuccessor 0 (acceptGuard even 0) firstConfig choice).disqualified by decide) e)
 
 private theorem run_bindings (profile : BehavioralProfile program) :
     setup.run profile = (firstLaw profile).bind fun e =>
@@ -141,11 +144,11 @@ private theorem run_bindings (profile : BehavioralProfile program) :
   rw [PMF.pure_bind]
   change runFrom program profile firstConfig = _
   unfold program
-  erw [runFrom_commit, dite_eq_right (show even ∉ firstConfig.defaulted by decide)]
+  erw [runFrom_commit, dite_eq_right (show even ∉ firstConfig.disqualified by decide)]
   apply congrArg (PMF.bind (firstLaw profile))
   funext e
   erw [runFrom_commit, dite_eq_right ((show ∀ choice : Binding,
-    odd ∉ (commitSuccessor 0 (acceptGuard even 0) firstConfig choice).defaulted by decide) e)]
+    odd ∉ (commitSuccessor 0 (acceptGuard even 0) firstConfig choice).disqualified by decide) e)]
   rfl
 
 private theorem secondLaw_hidden (profile : BehavioralProfile program) (bit : Bool) :
@@ -190,7 +193,7 @@ theorem fixed_bit_publication (bit who : Bool) (profile : BehavioralProfile prog
     (honest : profile who = sourceBitProfile (PMF.pure bit) (PMF.pure bit) who)
     (s : Config Bool simpleExpr setup.program.terminalCtx)
     (member : s ∈ (setup.run profile).support) :
-    who ∉ s.defaulted ∧
+    who ∉ s.disqualified ∧
       (if who then s.state.get .here else s.state.get (.there .here)) = .success bit := by
   obtain ⟨other, run⟩ := unilateral_run _ profile who honest
   rw [run] at member
@@ -202,7 +205,7 @@ theorem fixed_bit_publication (bit who : Bool) (profile : BehavioralProfile prog
   exact (show ∀ (p v : Bool) (c : Binding) (a b : Bool), (if p then b else a) = true →
     let pair := ownAndOther p v c
     let final := publishedPair pair.1 pair.2 a b
-    p ∉ final.defaulted ∧
+    p ∉ final.disqualified ∧
       (if p then final.state.get .here else final.state.get (.there .here)) = .success v
     by decide) who bit choice a b opened
 
@@ -212,7 +215,7 @@ theorem fair_bit_minimum (profile : BehavioralProfile program) (who : Bool)
     (honest : profile who = sourceBitProfile (uniformLaw Bool) (uniformLaw Bool) who)
     (s : Config Bool simpleExpr setup.program.terminalCtx)
     (member : s ∈ (setup.run profile).support) :
-    74 ≤ exclusionTerminalUtility setup (fun _ => ()) sourceUtility (fun _ => 0) s who := by
+    74 ≤ disqualificationTerminalUtility setup (fun _ => ()) sourceUtility (fun _ => 0) s who := by
   obtain ⟨other, run⟩ := unilateral_run _ profile who honest
   rw [run] at member
   obtain ⟨choice, _, played⟩ := (PMF.mem_support_bind_iff ..).mp member
@@ -227,7 +230,8 @@ every behavioral source policy, including missed bindings and adaptive withholdi
 theorem fair_bit_security (profile : BehavioralProfile program) (who : Bool)
     (honest : profile who = sourceBitProfile (uniformLaw Bool) (uniformLaw Bool) who) :
     100 ≤ expect (setup.run profile)
-      (fun s => exclusionTerminalUtility setup (fun _ => ()) sourceUtility (fun _ => 0) s who) := by
+      (fun s => disqualificationTerminalUtility setup (fun _ => ()) sourceUtility (fun _ => 0) s
+        who) := by
   obtain ⟨other, run⟩ := unilateral_run _ profile who honest
   rw [run]
   erw [expect_bind_tower _ _ _ (payout_integrable _ who), ← expect_constant other 100]

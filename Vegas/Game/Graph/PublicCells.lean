@@ -72,7 +72,7 @@ theorem ProtocolState.cell?_eq_of_shown {name : VarId} {kind : CellTy Player L}
 theorem ProtocolState.shown_eq_of_cells {Γ : SourceCtx Player L} {O : Finset VarId}
     {program : SourceProgram Player L Γ O} (distinct : (Γ.map Prod.fst).Nodup)
     {p q : ProtocolState program} (position : remaining program p = remaining program q)
-    (fails : defaults program p = defaults program q)
+    (fails : disqualifications program p = disqualifications program q)
     (old : ∀ {name kind}, HasVar Γ name kind → (cellField kind).IsPublic →
       cell? program p name kind = cell? program q name kind)
     (new : ∀ event : Fin (eventCount program), (cellField (eventCell program event).2).IsPublic →
@@ -80,7 +80,8 @@ theorem ProtocolState.shown_eq_of_cells {Γ : SourceCtx Player L} {O : Finset Va
         cell? program q (eventCell program event).1 (eventCell program event).2) :
     shown program p = shown program q := by
   have entry {Γ : SourceCtx Player L} (distinct : (Γ.map Prod.fst).Nodup)
-      {first second : Config Player L Γ} (fails : first.defaults = second.defaults)
+      {first second : Config Player L Γ} (fails : first.disqualifications =
+        second.disqualifications)
       (old : ∀ {name kind}, HasVar Γ name kind → (cellField kind).IsPublic →
         State.cell? first.state name kind = State.cell? second.state name kind) :
       first.shown = second.shown := by

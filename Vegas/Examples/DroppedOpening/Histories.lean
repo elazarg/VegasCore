@@ -40,7 +40,7 @@ private theorem opening_eq : opening b =
     canonicalServiceDecision deadlines leaks alice Logs Sees aliceEvent true := by
   have node := nodeView_eq_resolve (graph := nativeGraph) (event := aliceEvent) (owner := alice)
     (payload := .bool) (binding := aliceBinding) (checks := []) rfl rfl
-  have active : alice ∉ (Sees).application.publicView.observation.defaulted :=
+  have active : alice ∉ (Sees).application.publicView.observation.disqualified :=
     (by decide : alice ∉ (∅ : Finset Player))
   have packet := reactiveResolutionPacket_openable alice aliceEvent .bool aliceBinding [] rfl
     (Sees).application active b rfl aliceCandidate rfl rfl
@@ -415,7 +415,7 @@ def betInfo (bit : Bool) (label : Fin 3) (published : Bool) : app.Info :=
     (betControl bit label published).execution.observe app bob)
 
 theorem failed_eq (bit : Bool) (label : Fin 3) (published : Bool) :
-    (postLotteryState bit label published).publicView.observation.defaulted =
+    (postLotteryState bit label published).publicView.observation.disqualified =
       if published then ∅ else {alice} := by
   cases published <;> rfl
 
@@ -504,7 +504,7 @@ theorem bet_root {bit published : Bool} {rep : Fin 3}
     have there : e.application.publicView = (postLotteryState bit label included).publicView := by
       rw [same, ← expiry_physical bit label 0 included]
       rfl
-    have failed := congrArg (fun view : PublicView nativeGraph => view.observation.defaulted)
+    have failed := congrArg (fun view : PublicView nativeGraph => view.observation.disqualified)
       (there.symm.trans shows)
     rw [failed_eq, failed_eq] at failed
     revert failed

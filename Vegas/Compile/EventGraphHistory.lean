@@ -65,7 +65,7 @@ theorem completed_binding_source_record
     (completed : event ∈ final.cut.completed) (owner : Player) (name : VarId) (payload : L.Ty)
     (binding : ((toEventGraph program).withDependencies deps).outputLayout event =
       .binding owner payload)
-    (active : owner ∉ final.defaulted)
+    (active : owner ∉ final.disqualified)
     (decode : ∀ choice : Option (PublicationResult (L.Val payload)),
       decodeEventAction program event
         (cast (congrArg EventField.Action binding.symm) choice) =
@@ -103,8 +103,8 @@ theorem decodeHistory_append_completion {Γ : SourceCtx Player L} {openNames : F
     (history : List (toInformationGraph program).Completion)
     (event : Fin (eventCount program))
     (decision : Option ((toInformationGraph program).Action event))
-    (defaultEvent : Option Player) :
-    decodeHistory program (history ++ [⟨event, decision, defaultEvent⟩]) =
+    (newlyDisqualified : Option Player) :
+    decodeHistory program (history ++ [⟨event, decision, newlyDisqualified⟩]) =
       match decision.bind (decodeEventAction program event) with
       | none => decodeHistory program history
       | some sourceAction =>
@@ -160,7 +160,7 @@ theorem decodeHistory_step {Γ : SourceCtx Player L} {openNames : Finset VarId}
   exact decodeHistory_append_completion program config.history event
     (config.actualDecision event action)
     ((EventGraph.completion (toInformationGraph program) event
-      (config.actualDecision event action) value).defaultEvent)
+      (config.actualDecision event action) value).newlyDisqualified)
 
 /-- A step without an actual source decision leaves decoded own history unchanged. -/
 theorem decodeHistory_step_of_none {Γ : SourceCtx Player L} {openNames : Finset VarId}

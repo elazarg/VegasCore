@@ -33,11 +33,11 @@ private theorem native_chance_clear_endpoint
     (solitary : (serviceGraph setup deps).Solitary event)
     (count rank : Nat) (before after : (serviceApplication setup deps duration leaks).Execution)
     (ordered : before.application.config.cut.IsPrefix rank) (atRank : event.val = rank)
-    (clear : before.application.config.defaulted = ∅)
+    (clear : before.application.config.disqualified = ∅)
     (reached : after ∈ ((serviceApplication setup deps duration leaks).runUntil scheduler players
       (fun current => event ∈ current.application.config.cut.completed) count before).support)
     (completed : event ∈ after.application.config.cut.completed) :
-    after.application.config.defaulted = ∅ ∧
+    after.application.config.disqualified = ∅ ∧
       after.application.config.cut.IsPrefix (rank + 1) ∧
       ∃ ready : before.application.config.cut.Ready event, ∃ action,
         after.application.config ∈ (before.application.config.step event ready action).support := by
@@ -48,19 +48,19 @@ private theorem native_chance_clear_endpoint
   have quiescent (query : (serviceGraph setup deps).EventId) :
       ¬ before.application.AutomaticReady query := by
     intro automatic
-    obtain ⟨owner, _, defaulted⟩ := automatic.owned
-    simp only [clear, Finset.notMem_empty] at defaulted
+    obtain ⟨owner, _, disqualified⟩ := automatic.owned
+    simp only [clear, Finset.notMem_empty] at disqualified
   obtain ⟨action, native, primary, drained⟩ := runUntil_completed_primary_drain
     (serviceTimeouts setup deps duration) leaks scheduler players event count before after ready
     (fun query queryReady => solitary _ queryReady ready) quiescent reached completed
-  have primaryClear : native.config.defaulted = ∅ := by
+  have primaryClear : native.config.disqualified = ∅ := by
     unfold EventGraph.Config.step at primary
     obtain ⟨value, _sampled, recorded⟩ := (PMF.mem_support_map_iff _ _ _).mp primary
     rw [← recorded]
     apply Finset.eq_empty_iff_forall_notMem.mpr
-    intro who defaulted
-    have original := (mem_defaulted_complete_of_actor_ne before.application.config event ready
-      action value who (by rw [ownerless]; intro impossible; cases impossible)).mp defaulted
+    intro who disqualified
+    have original := (mem_disqualified_complete_of_actor_ne before.application.config event ready
+      action value who (by rw [ownerless]; intro impossible; cases impossible)).mp disqualified
     simp only [clear, Finset.notMem_empty] at original
   have configEq : after.application.config = native.config := by
     rw [drained, native.drain_eq_of_empty primaryClear]
@@ -84,13 +84,13 @@ private theorem native_chance_completionBoundary
     (boundary : PrefixBoundary (serviceInitialDistribution setup deps) scheduler players event.val
       before)
     (budget : before.environmentRecall.length ≤ horizon)
-    (clear : before.application.config.defaulted = ∅)
+    (clear : before.application.config.disqualified = ∅)
     (reached : after ∈ ((serviceApplication setup deps duration leaks).runUntilHorizon scheduler
       players (fun current => event ∈ current.application.config.cut.completed) horizon
       before).support)
     (completed : event ∈ after.application.config.cut.completed) :
     PrefixBoundary (serviceInitialDistribution setup deps) scheduler players (event.val + 1) after ∧
-      after.environmentRecall.length ≤ horizon ∧ after.application.config.defaulted = ∅ := by
+      after.environmentRecall.length ≤ horizon ∧ after.application.config.disqualified = ∅ := by
   let G := serviceGraph setup deps
   let app := serviceApplication setup deps duration leaks
   obtain ⟨supported, bounded⟩ :=
@@ -319,11 +319,12 @@ private theorem graphPayoff_fromSequentialConfig
     (setup : Setup (Player := Player) (L := L)) (deps : setup.dataflowGraph.Dependencies)
     {Parameter : Type} (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
-    (excluded : Player → ℝ) (focal : Player) (ghost : setup.informationGraph.Config)
+    (disqualifiedPayoff : Player → ℝ) (focal : Player) (ghost : setup.informationGraph.Config)
     {inputs : setup.informationGraph.Inputs} (reachable : ghost.Reachable inputs) :
-    setup.graphPayoff deps parameter utility excluded focal
+    setup.graphPayoff deps parameter utility disqualifiedPayoff focal
       ((serviceGraph setup deps).fromSequentialConfig ghost) =
-        setup.graphPayoff setup.informationDependencies parameter utility excluded focal ghost := by
+        setup.graphPayoff setup.informationDependencies parameter utility disqualifiedPayoff focal
+          ghost := by
   unfold Setup.graphPayoff
   by_cases terminal : ghost.cut.Terminal
   · have nativeTerminal : ((serviceGraph setup deps).fromSequentialConfig ghost).cut.Terminal :=
@@ -338,7 +339,7 @@ private theorem graphPayoff_fromSequentialConfig
         rankedConfig_terminal _ _⟩ : setup.informationGraph.gameSignature.Outcome) =
         ⟨rankedConfig (graph := setup.informationGraph) ghost terminal,
           rankedConfig_terminal _ _⟩ := Subtype.ext (nativeRanked.trans ranked.symm)
-    exact congrArg (fun outcome => exclusionUtility setup.program excluded utility
+    exact congrArg (fun outcome => disqualificationUtility setup.program disqualifiedPayoff utility
       (setup.eventParameterOutcome parameter outcome) focal) same
   · have nativeNonterminal :
         ¬ ((serviceGraph setup deps).fromSequentialConfig ghost).cut.Terminal := terminal
@@ -392,9 +393,11 @@ theorem BoundedAt.ended {rest : SourceProgram Player L Γ names}
     refine (setup.graphTerminalPayoff_le D.deps D.parameter D.charge
       ⟨run.execution.application.config, terminal run supported⟩ facts.reachable
         D.focal).trans_eq ?_
-    rw [setup.graphPayoff_factors D.deps D.parameter D.utility D.excluded D.focal _ _ here.key]
+    rw [setup.graphPayoff_factors D.deps D.parameter D.utility D.disqualifiedPayoff D.focal _ _
+      here.key]
     obtain ⟨_, reachable⟩ := here.position.reachable
-    exact graphPayoff_fromSequentialConfig setup D.deps D.parameter D.utility D.excluded D.focal
+    exact graphPayoff_fromSequentialConfig setup D.deps D.parameter D.utility D.disqualifiedPayoff
+      D.focal
       run.ghost reachable
   refine ⟨D.reference D.focal, ?_⟩
   have program : (prior.bind fun run =>

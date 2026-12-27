@@ -240,7 +240,7 @@ theorem tick_distribution (serial : Fin 2) :
     (included serial).environmentStep app (.application .advanceClock) =
       PMF.pure (tick (included serial)) := by
   have clear : ({ (included serial).application with
-      clock := (included serial).application.clock + 1 } : app.State).config.defaulted = ∅ := by
+      clock := (included serial).application.clock + 1 } : app.State).config.disqualified = ∅ := by
     rw [included_application]
     rfl
   have law : app.environment (included serial).application .advanceClock =
@@ -268,8 +268,8 @@ theorem expireCompleted_distribution (serial : Fin 2) :
   change (((environmentStep (timeouts (setup 2)) (tick (included serial)).application
     (.expire 0)).map State.drain).map _).map _ = _
   rw [environmentStep_expire_of_not_ready _ _ _ notReady, PMF.pure_map]
-  have clear : (tick (included serial)).application.config.defaulted = ∅ := by
-    change (included serial).application.config.defaulted = ∅
+  have clear : (tick (included serial)).application.config.disqualified = ∅ := by
+    change (included serial).application.config.disqualified = ∅
     rw [included_config]
     rfl
   rw [State.drain_eq_of_empty _ clear, PMF.pure_map, PMF.pure_map]
@@ -395,8 +395,8 @@ theorem opening_correct_handle :
 
 private theorem opened_drain : opened.drain = opened :=
   State.drain_eq_of_empty _ (by
-    simp only [opened, State.complete, EventGraph.Config.defaulted,
-      EventGraph.Config.complete_defaults]
+    simp only [opened, State.complete, EventGraph.Config.disqualified,
+      EventGraph.Config.complete_disqualifications]
     rw [secondActivation_config]
     rfl)
 

@@ -88,12 +88,12 @@ theorem betState_injective {other : Bool} {mark : Fin 3} {left : Bool}
     Sum.inl.inj (Sum.inr.inj (Option.some.inj same))
   have bits := congrArg (fun config => config.state.get (.there .here)) configs
   have labels := congrArg (fun config => (config.state.get (.there (.there .here))).val) configs
-  have gone := congrArg (fun config => alice ∈ config.defaulted) configs
+  have gone := congrArg (fun config => alice ∈ config.disqualified) configs
   refine ⟨PublicationResult.success.inj bits, Fin.ext ?_, ?_⟩
   · change (label.val : Int) = (mark.val : Int) at labels
     exact_mod_cast labels
   · have left_iff (bit : Bool) (label : Fin 3) (opens : Bool) :
-        alice ∈ (afterAliceConfig bit label opens).defaulted ↔ opens = false := by
+        alice ∈ (afterAliceConfig bit label opens).disqualified ↔ opens = false := by
       cases opens
       · exact iff_of_true (by decide : alice ∈ ({alice} : Finset Player)) rfl
       · exact iff_of_false (by decide : alice ∉ (∅ : Finset Player)) nofun
@@ -311,10 +311,10 @@ theorem exists_reached {assessment : (M).BehavioralAssessment}
 /-- Bob bets on the answer, and opens the bet. -/
 def betAction (answer : Answer) : setup.ProtocolView bob → Option (OwnAction Player simpleExpr)
   | some (.inr (.inl observed)) =>
-      if bob ∉ observed.defaulted then
+      if bob ∉ observed.disqualified then
         some (.commit bob 3 (.range 0 5) (some (.success answer))) else none
   | some (.inr (.inr (.inl observed))) =>
-      if bob ∉ observed.defaulted then some (.reveal bob 3 true) else none
+      if bob ∉ observed.disqualified then some (.reveal bob 3 true) else none
   | _ => none
 
 theorem betAction_mem (answer : Answer) (view : setup.ProtocolView bob) :

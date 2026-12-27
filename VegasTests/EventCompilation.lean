@@ -15,7 +15,7 @@ public import VegasTests.SourceSemantics
 
 /-! # Source-ranked compiler regressions
 
-Information dependencies retain source order, public default timing and actual
+Information dependencies retain source order, public disqualification timing and actual
 choices. Arbitrary schedulers and deviations use exact full-configuration laws.
 Heterogeneous values, correlated initial inputs and public chance stay supported.
 -/
@@ -66,7 +66,7 @@ private theorem step_first :
 
 example : completedFirst.history.map Vegas.EventCompletion.event = [first] := rfl
 example : completedFirst.cut.Ready second := by decide
-example : completedFirst.defaults = ⟨[none]⟩ := rfl
+example : completedFirst.disqualifications = ⟨[none]⟩ := rfl
 
 example : completedFirst ∈
     (pairConfig.step first first_ready (some (.success false))).support := by
@@ -82,7 +82,7 @@ def firstState (choice : Bool) :
     State simpleExpr [(0, CellTy.commitment false simpleExpr.bool)] :=
   Env.cons (PublicationResult.success choice) (Env.empty (CellVal simpleExpr))
 
-/-- Hidden cells require neither a fabricated value nor an in-domain default. -/
+/-- Hidden cells require neither a fabricated value nor an in-domain disqualification. -/
 example (choice : Bool) :
     decodeObservation? true firstRefs (pairGraph.playerStore true pairConfig.store) =
       some (sourceObserve true (firstState choice)) := by
@@ -202,24 +202,24 @@ example : decodeHistory SourceSemantics.falseGuardProgram
      SourceProgram.OwnAction.reveal SourceSemantics.Player.alice 20 true] := by
   rfl
 
-def defaultChain : SourceProgram Bool simpleExpr [] ∅ :=
+def omissionChain : SourceProgram Bool simpleExpr [] ∅ :=
   .commit 0 false (by decide) (unrestricted false 0) <|
   .reveal 1 false 0 (by decide) .here (by decide) <|
   .commit 2 false (by decide) (unrestricted false 2) <|
   .reveal 3 false 2 (by decide) .here (by decide) <| .ret []
 
-abbrev defaultGraph := (toInformationGraph defaultChain).sequentialize
+abbrev omissionGraph := (toInformationGraph omissionChain).sequentialize
 
-def defaultInitial : EventGraphRuntime.State defaultGraph :=
+def omissionInitial : EventGraphRuntime.State omissionGraph :=
   .initial (encodeInputs (Env.empty (CellVal simpleExpr)))
 
-def omitted : EventGraphRuntime.State defaultGraph :=
-  defaultInitial.completeFailure ⟨0, by decide⟩ (by decide)
+def omitted : EventGraphRuntime.State omissionGraph :=
+  omissionInitial.completeFailure ⟨0, by decide⟩ (by decide)
 
 theorem firstAutomatic : omitted.AutomaticReady ⟨1, by decide⟩ := by
   constructor
   · decide
-  · change false ∈ omitted.config.defaulted
+  · change false ∈ omitted.config.disqualified
     decide
 
 def afterFirstAutomatic := omitted.completeAutomatic ⟨1, by decide⟩ firstAutomatic
@@ -227,7 +227,7 @@ def afterFirstAutomatic := omitted.completeAutomatic ⟨1, by decide⟩ firstAut
 theorem secondAutomatic : afterFirstAutomatic.AutomaticReady ⟨2, by decide⟩ := by
   constructor
   · decide
-  · change false ∈ afterFirstAutomatic.config.defaulted
+  · change false ∈ afterFirstAutomatic.config.disqualified
     decide
 
 def afterSecondAutomatic :=
@@ -236,14 +236,15 @@ def afterSecondAutomatic :=
 theorem thirdAutomatic : afterSecondAutomatic.AutomaticReady ⟨3, by decide⟩ := by
   constructor
   · decide
-  · change false ∈ afterSecondAutomatic.config.defaulted
+  · change false ∈ afterSecondAutomatic.config.disqualified
     decide
 
 def afterThirdAutomatic :=
   afterSecondAutomatic.completeAutomatic ⟨3, by decide⟩ thirdAutomatic
 
 /-- Three automatic instructions retain their own public completion positions. -/
-example : afterThirdAutomatic.config.defaults.events = [none, none, none, some false] := rfl
+example : afterThirdAutomatic.config.disqualifications.events = [none, none, none, some false] :=
+  rfl
 
 /-- Mechanical work records no further strategic decision. -/
 example : afterThirdAutomatic.config.history.map (fun completion => completion.decision.isSome) =
@@ -251,19 +252,19 @@ example : afterThirdAutomatic.config.history.map (fun completion => completion.d
 
 /-- Every continuation profile has the same complete endpoint after these
 automatic instructions, including profiles that request different actions. -/
-example (profile : defaultGraph.BehavioralProfile) :
-    defaultGraph.runPlan (defaultGraph.policyPlan profile defaultGraph.canonicalScheduler)
+example (profile : omissionGraph.BehavioralProfile) :
+    omissionGraph.runPlan (omissionGraph.policyPlan profile omissionGraph.canonicalScheduler)
       omitted.config.remaining omitted.config = PMF.pure afterThirdAutomatic.config := by
   calc
-    _ = defaultGraph.runPlan (defaultGraph.policyPlan profile defaultGraph.canonicalScheduler)
+    _ = omissionGraph.runPlan (omissionGraph.policyPlan profile omissionGraph.canonicalScheduler)
           afterFirstAutomatic.config.remaining afterFirstAutomatic.config :=
       EventGraphRuntime.State.completeAutomatic_runPlan_canonical _ profile omitted
         ⟨1, by decide⟩ firstAutomatic
-    _ = defaultGraph.runPlan (defaultGraph.policyPlan profile defaultGraph.canonicalScheduler)
+    _ = omissionGraph.runPlan (omissionGraph.policyPlan profile omissionGraph.canonicalScheduler)
           afterSecondAutomatic.config.remaining afterSecondAutomatic.config :=
       EventGraphRuntime.State.completeAutomatic_runPlan_canonical _ profile afterFirstAutomatic
         ⟨2, by decide⟩ secondAutomatic
-    _ = defaultGraph.runPlan (defaultGraph.policyPlan profile defaultGraph.canonicalScheduler)
+    _ = omissionGraph.runPlan (omissionGraph.policyPlan profile omissionGraph.canonicalScheduler)
           afterThirdAutomatic.config.remaining afterThirdAutomatic.config :=
       EventGraphRuntime.State.completeAutomatic_runPlan_canonical _ profile afterSecondAutomatic
         ⟨3, by decide⟩ thirdAutomatic

@@ -33,17 +33,19 @@ theorem asyncClientDeviation_settlement {Player : Type} [DecidableEq Player]
       bound turns firstTurnTiming (normalizeDisclosureProfile setup.program original)
     ∃ policy : BehavioralPolicy who setup.program,
       (app.roundsFrom (initialDistribution setup) scheduler (Function.update clients who
-        alternative) horizon).map (fun e => exclusionBase setup timeouts parameter utility exit
+        alternative) horizon).map (fun e => disqualificationBase setup timeouts parameter utility
+          exit
           leaks (app.finished e)) =
         (setup.run (Function.update original who policy)).map
-          (exclusionTerminalUtility setup parameter utility exit) := by
+          (disqualificationTerminalUtility setup parameter utility exit) := by
   intro app clients
   let runs := app.roundsFrom (initialDistribution setup) scheduler
     (Function.update clients who alternative) horizon
   let read := fun e : app.Execution => sourceReadout setup timeouts leaks (app.finished e)
-  let pair := fun s : Config Player L setup.program.terminalCtx => (s.state, s.defaults)
-  let amount := fun result : Option (State L setup.program.terminalCtx × DefaultHistory Player) =>
-    result.elim (fun _ => 0) fun p => exclusionUtility setup.program exit utility
+  let pair := fun s : Config Player L setup.program.terminalCtx => (s.state, s.disqualifications)
+  let amount := fun result : Option (State L setup.program.terminalCtx × Disqualifications Player)
+      =>
+    result.elim (fun _ => 0) fun p => disqualificationUtility setup.program exit utility
       (parameter (initialState setup.program p.1), ⟨sourcePublicEnv p.1, p.2⟩)
   obtain ⟨policy, law⟩ := asyncClientDeviation_readout_distribution setup leaks contract timely
     turns original who alternative
@@ -62,15 +64,18 @@ theorem asyncClientDeviation_settlement {Player : Type} [DecidableEq Player]
       | none => simp [decoded] at known
       | some terminal =>
         funext actor
-        have same := exclusionBase_eq_readout_of_readout setup timeouts parameter utility exit
+        have same := disqualificationBase_eq_readout_of_readout setup timeouts parameter utility
+            exit
           leaks (app.finished e) terminal decoded actor
-        change _ = exclusionReadoutUtility setup parameter utility exit (read e) actor at same
+        change _ =
+          disqualificationReadoutUtility setup parameter utility exit (read e) actor at same
         rw [decoded] at same
         exact same
     _ = _ := by
       have projected := congrArg (PMF.map amount) law
       have evaluates (s : Config Player L setup.program.terminalCtx) :
-          amount (some (pair s)) = exclusionTerminalUtility setup parameter utility exit s := rfl
+          amount (some (pair s)) = disqualificationTerminalUtility setup parameter utility exit s :=
+            rfl
       simpa only [PMF.map_comp, Function.comp_def, evaluates, source] using projected
 
 end Vegas

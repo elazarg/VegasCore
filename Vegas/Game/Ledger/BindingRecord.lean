@@ -6,7 +6,7 @@ public import Vegas.Game.Ledger.Basic
 public import Vegas.Ledger.Execution.CompletionRecords
 public import Vegas.Compile.EventGraphHistory
 public import Vegas.Ledger.Concurrent.BindingRecords
-public import Vegas.EventGraph.DefaultFailure
+public import Vegas.EventGraph.DisqualificationFailure
 public import Vegas.Ledger.Execution.GraphSteps
 
 @[expose] public section
@@ -34,7 +34,7 @@ private theorem handle_binding_owner_active
     (owner : Player) (payload : L.Ty)
     (binding : graph.outputLayout event = .binding owner payload)
     (named : message.payload.event? graph = some event)
-    (accepted : handle timeouts state message = some next) : owner ∉ next.config.defaulted := by
+    (accepted : handle timeouts state message = some next) : owner ∉ next.config.disqualified := by
   rcases message with ⟨id, packet⟩
   cases packet with
   | malformed raw => simp [handle] at accepted
@@ -50,9 +50,10 @@ private theorem handle_binding_owner_active
         (cast (congrArg EventField.Action outputEq.symm)
           (some (state.bindingResult candidate actualPayload)))
         (cast (congrArg EventField.Value outputEq.symm)
-          (state.bindingResult candidate actualPayload))).defaults.defaulted
-      rw [EventGraph.Config.complete_defaults, state.config.completion_bind_some_defaultEvent
-        event actualOwner actualPayload outputEq codeEq, DefaultHistory.defaulted_record_none,
+          (state.bindingResult candidate actualPayload))).disqualifications.disqualified
+      rw [EventGraph.Config.complete_disqualifications,
+        state.config.completion_bind_some_newlyDisqualified
+        event actualOwner actualPayload outputEq codeEq, Disqualifications.disqualified_record_none,
         ← sender]
       exact active
   | opening query candidate raw =>
@@ -82,7 +83,7 @@ private theorem environment_submitted_binding_active
     (result : PublicationResult (L.Val payload))
     (played : OwnAction.binding owner name payload
       (decodeActionAt setup.program event after.application.config.history) = some result) :
-    owner ∉ after.application.config.defaulted := by
+    owner ∉ after.application.config.disqualified := by
   classical
   let G := serviceGraph setup deps
   let read := fun record : G.Completion => OwnAction.binding owner name payload
@@ -115,7 +116,7 @@ private theorem environment_submitted_binding_active
       present with accepted | expired | nature | automatic
   · obtain ⟨message, _pending, native, _ledger, _receipt, named, _sender, handled, drained,
       _primary⟩ := accepted
-    rw [← drained, native.drain_defaulted]
+    rw [← drained, native.drain_disqualified]
     exact handle_binding_owner_active timeouts before.application native
       ⟨message.id, message.payload.call⟩ record.event owner payload binding named handled
   · obtain ⟨_command, _entered, _activated, _due, action, value, expired, recordEq⟩ := expired
@@ -128,8 +129,8 @@ private theorem environment_submitted_binding_active
         ((before.application.config.actualDecision record.event action).bind
           (decodeEventAction setup.program record.event)) = none
       rw [actionEq]
-      by_cases inactive : owner ∈ before.application.config.defaulted
-      · rw [before.application.config.actualDecision_of_defaulted record.event owner owned
+      by_cases inactive : owner ∈ before.application.config.disqualified
+      · rw [before.application.config.actualDecision_of_disqualified record.event owner owned
           inactive]
         simp [OwnAction.binding]
       · rw [before.application.config.actualDecision_of_active record.event owner owned inactive]
@@ -166,7 +167,7 @@ private theorem round_submitted_binding_active
     (result : PublicationResult (L.Val payload))
     (played : OwnAction.binding owner name payload
       (decodeActionAt setup.program event after.application.config.history) = some result) :
-    owner ∉ after.application.config.defaulted := by
+    owner ∉ after.application.config.disqualified := by
   let app := reactiveApplication timeouts leaks
   obtain ⟨command, _, dispatched⟩ := (PMF.mem_support_bind_iff _ _ _).mp reached
   obtain ⟨middle, moved, resumed⟩ := (PMF.mem_support_bind_iff _ _ _).mp dispatched
@@ -204,7 +205,7 @@ private theorem runUntil_submitted_binding_active_of_pending
       ∀ result : PublicationResult (L.Val payload),
         OwnAction.binding owner name payload
           (decodeActionAt setup.program event after.application.config.history) = some result →
-        owner ∉ after.application.config.defaulted := by
+        owner ∉ after.application.config.disqualified := by
   classical
   let app := reactiveApplication timeouts leaks
   intro count
@@ -230,7 +231,7 @@ private theorem runUntil_submitted_binding_active_of_pending
           moved event owner name payload binding decode pending result played
       · exact ih middle after done rest result played
 
-/-- A stopped submitted binding of an active owner cannot introduce a default,
+/-- A stopped submitted binding of an active owner cannot introduce a disqualification,
 including when independent bindings are concurrently ready. -/
 theorem runUntil_submitted_binding_active
     (timeouts : EventTimeouts (serviceGraph setup deps))
@@ -244,13 +245,13 @@ theorem runUntil_submitted_binding_active
         (cast (congrArg EventField.Action binding.symm) choice) =
           some (.commit owner name payload choice))
     (count : Nat) (before after : (reactiveApplication timeouts leaks).Execution)
-    (active : owner ∉ before.application.config.defaulted)
+    (active : owner ∉ before.application.config.disqualified)
     (reached : after ∈ ((reactiveApplication timeouts leaks).runUntil scheduler players
       (fun current => event ∈ current.application.config.cut.completed) count before).support)
     (result : PublicationResult (L.Val payload))
     (played : OwnAction.binding owner name payload
       (decodeActionAt setup.program event after.application.config.history) = some result) :
-    owner ∉ after.application.config.defaulted := by
+    owner ∉ after.application.config.disqualified := by
   classical
   by_cases done : event ∈ before.application.config.cut.completed
   · rw [(reactiveApplication timeouts leaks).runUntil_of_stop scheduler players _ count before

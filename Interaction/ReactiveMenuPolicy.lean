@@ -9,7 +9,7 @@ public import Interaction.ReactivePolicy
 
 /-! # Representing covered policies in a finite menu
 
-The total representation chooses a default only at inputs where coverage fails.
+The total representation chooses a disqualification only at inputs where coverage fails.
 Local coverage gives exact response laws. An admissibility certificate extends
 this equality to every legal decision history and complete continuation.
 -/

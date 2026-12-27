@@ -52,7 +52,7 @@ theorem complete_sample_agrees {Γ : SourceCtx Player L} {payload : L.Ty}
     exact congrArg some (castInverse (congrArg EventGraph.EventField.Value outputEq) _)
 
 /-- Completing a binding stores its effective admitted value, including omission
-and automatic failure after public default. -/
+and automatic failure after disqualification. -/
 theorem complete_commit_agrees
     {Γ : SourceCtx Player L} {owner : Player} {payload : L.Ty}
     (name : VarId) (guard : SourceGuard L Γ owner name payload)
@@ -129,19 +129,19 @@ theorem compiled_disclosure_result {Γ : SourceCtx Player L}
     (disclose : Bool) :
     EventGraph.EventCode.resolveOutput? (refs.get selected)
         (compileChecks (published := published) refs source.registry source.revelations selected)
-        (if owner ∈ source.defaulted then false else disclose) (graph.playerStore owner store) =
+        (if owner ∈ source.disqualified then false else disclose) (graph.playerStore owner store) =
       some (disclosureResult published selected source disclose) := by
   rw [EventGraph.EventCode.resolveOutput?_playerStore]
   have evaluated := compileResolve_eval? refs source.registry source.revelations
     source.state store agree (published := published) selected
-      (if owner ∈ source.defaulted then false else disclose)
+      (if owner ∈ source.disqualified then false else disclose)
   rw [EventGraph.EventCode.resolve_eval?] at evaluated
   change _ = some (PMF.pure (disclosureResult published selected source disclose)) at evaluated
   change Option.map PMF.pure _ =
     some (PMF.pure (disclosureResult published selected source disclose)) at evaluated
   cases result : EventGraph.EventCode.resolveOutput? (refs.get selected)
       (compileChecks (published := published) refs source.registry source.revelations selected)
-      (if owner ∈ source.defaulted then false else disclose) store with
+      (if owner ∈ source.disqualified then false else disclose) store with
   | none => simp only [result, Option.map_none, reduceCtorEq] at evaluated
   | some value =>
       rw [result, Option.map_some, Option.some.injEq] at evaluated

@@ -8,12 +8,12 @@ public import Vegas.Game.Concurrent.Correspondence
 
 @[expose] public section
 
-/-! # The same ledger has a Nash equilibrium that excludes nobody
+/-! # The same ledger has a Nash equilibrium that disqualifies nobody
 
 The Nash theorem for concurrent execution applies to this ledger: its builder is timely, and a
 failure does not pay in any play of the program. So the compiled clients are a Nash equilibrium in
-which nobody is excluded, for the payoffs for which every sequential equilibrium excludes a player
-(`Vegas.Examples.WaitingGame.nash_but_not_sequential`).
+which nobody is disqualified, for the payoffs for which every sequential equilibrium disqualifies a
+player (`Vegas.Examples.WaitingGame.nash_but_not_sequential`).
 -/
 
 noncomputable section
@@ -125,10 +125,10 @@ theorem clients_nash (positive : 0 ≤ loss)
     (utility loss reward) profile _ (setup.intendedSourceProfile_extends _ _) finiteBindingTypes
     utility_bounded (failures_unprofitable positive) 0 0).mp (program_nash profile)
 
-/-- **The compiled clients exclude nobody.** -/
-theorem clients_exclude_nobody (profile : Profile setup.intendedModel.behavioralSignature) :
+/-- **The compiled clients disqualify nobody.** -/
+theorem clients_disqualify_nobody (profile : Profile setup.intendedModel.behavioralSignature) :
     ∀ e ∈ ((app leaks).roundsFrom (initial leaks) (scheduler leaks) (clients leaks profile)
-      horizon).support, e.application.config.defaulted = ∅ := fun e reached =>
+      horizon).support, e.application.config.disqualified = ∅ := fun e reached =>
   ((native_compileIntendedExtension_payoff_distribution setup dependencies (fun _ => 2) leaks
     (scheduler leaks) (fun _ => 1) contract relaxed wellFormed timely (fun _ => ())
     (utility 0 0) profile _ (setup.intendedSourceProfile_extends _ _) 0).1 e reached).2.1
@@ -142,21 +142,21 @@ theorem payoff_zero (state : (app leaks).ProtocolState) (who : Player) :
   rw [mul_zero, sub_zero]
 
 /-- **Concurrency preserves Nash equilibrium here, and not sequential equilibrium.** On one ledger,
-with one builder and the same payoffs, the compiled clients are a Nash equilibrium that excludes
-nobody, there is a sequential equilibrium, and every sequential equilibrium excludes a player with
-probability one. -/
+with one builder and the same payoffs, the compiled clients are a Nash equilibrium that disqualifies
+nobody, there is a sequential equilibrium, and every sequential equilibrium disqualifies a player
+with probability one. -/
 theorem nash_but_not_sequential [leaks.FiniteSupport] (positive : 0 < loss)
     (ordered : loss < reward) (profile : Profile setup.intendedModel.behavioralSignature) :
     (IsεNash (game leaks)
         (setup.graphConfigPayoff dependencies (fun _ => ()) (utility loss reward)) 0
         (clients leaks profile) ∧
       ∀ e ∈ ((app leaks).roundsFrom (initial leaks) (scheduler leaks) (clients leaks profile)
-        horizon).support, e.application.config.defaulted = ∅) ∧
+        horizon).support, e.application.config.disqualified = ∅) ∧
     (∃ assessment, IsEquilibrium leaks loss reward 0 assessment) ∧
     ∀ assessment, IsEquilibrium leaks loss reward 0 assessment →
-      ∀ e ∈ (execution assessment.strategy).support, e.application.config.defaulted.Nonempty :=
-  ⟨⟨clients_nash positive.le profile, clients_exclude_nobody profile⟩,
+      ∀ e ∈ (execution assessment.strategy).support, e.application.config.disqualified.Nonempty :=
+  ⟨⟨clients_nash positive.le profile, clients_disqualify_nobody profile⟩,
     equilibrium_exists leaks loss reward 0,
-    fun _ equilibrium => equilibrium_excludes positive ordered (fun _ => le_rfl) equilibrium⟩
+    fun _ equilibrium => equilibrium_disqualifies positive ordered (fun _ => le_rfl) equilibrium⟩
 
 end Vegas.Examples.WaitingGame

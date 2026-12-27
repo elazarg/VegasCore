@@ -4,15 +4,14 @@ module
 
 public import Vegas.Source.FailedBindingDeviation
 public import Vegas.Source.IntendedForPlayer
-public import Vegas.Source.DefaultControl
+public import Vegas.Source.Disqualification
 public import Vegas.Source.PublicObservation
 
 @[expose] public section
 
-/-! # Public exclusion and available failure choices
+/-! # Disqualified players and available failure choices
 
-Exclusion is membership in the authoritative public default set. Hidden
-unusable bindings are handled by failed-binding debt and do not exclude an
+A hidden unusable binding is handled by failed-binding debt. It does not disqualify its
 owner before a public omission or failed publication. Every active decision
 admits a public failure choice, independently of binding admission.
 -/
@@ -28,28 +27,23 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 namespace ProtocolState
 
 /-- A source point intended for one player keeps that player publicly active. -/
-theorem not_excluded_of_intendedFor (who : Player) :
+theorem not_disqualified_of_intendedFor (who : Player) :
     {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → (state : ProtocolState program) →
-    IntendedFor who program state → who ∉ defaulted program state
+    IntendedFor who program state → who ∉ disqualified program state
   | _, _, .ret _, _, intended => intended.active
   | _, _, .sample _ _ _ next, state, intended => by
       cases state with
       | inl _ => exact intended.active
-      | inr rest => exact not_excluded_of_intendedFor who next rest intended
+      | inr rest => exact not_disqualified_of_intendedFor who next rest intended
   | _, _, .commit _ _ _ _ next, state, intended => by
       cases state with
       | inl _ => exact intended.active
-      | inr rest => exact not_excluded_of_intendedFor who next rest intended
+      | inr rest => exact not_disqualified_of_intendedFor who next rest intended
   | _, _, .reveal _ _ _ _ _ _ next, state, intended => by
       cases state with
       | inl _ => exact intended.active
-      | inr rest => exact not_excluded_of_intendedFor who next rest intended
-
-/-- Exclusion is read from the sole public default record at the current position. -/
-def Excluded (who : Player) {Γ : SourceCtx Player L} {O : Finset VarId}
-    (program : SourceProgram Player L Γ O) (state : ProtocolState program) : Prop :=
-  who ∈ defaulted program state
+      | inr rest => exact not_disqualified_of_intendedFor who next rest intended
 
 /-- A player's view determines what it observes of the cells of the program
 point's entry context. -/
@@ -96,113 +90,114 @@ theorem sourceObserve_base_eq_of_observe_eq (who : Player) :
               exact sourceObserve_tail_eq
                 (sourceObserve_base_eq_of_observe_eq who next first second (Sum.inr.inj same))
 
-/-- No position of intended play has a publicly defaulted player. -/
-theorem not_excluded_of_intended (who : Player) : {Γ : SourceCtx Player L} → {O : Finset VarId} →
+/-- No position of intended play has a disqualified player. -/
+theorem not_disqualified_of_intended (who : Player) : {Γ : SourceCtx Player L} → {O : Finset VarId}
+    →
     (program : SourceProgram Player L Γ O) → (state : ProtocolState program) →
-    Intended program state → ¬ Excluded who program state
-  | _, _, .ret _, _, intended => intended.not_defaulted who
+    Intended program state → who ∉ disqualified program state
+  | _, _, .ret _, _, intended => intended.not_disqualified who
   | _, _, .sample _ _ _ next, state, intended => by
       cases state with
-      | inl _ => exact intended.1.not_defaulted who
-      | inr rest => exact not_excluded_of_intended who next rest intended
+      | inl _ => exact intended.1.not_disqualified who
+      | inr rest => exact not_disqualified_of_intended who next rest intended
   | _, _, .commit _ _ _ _ next, state, intended => by
       cases state with
-      | inl _ => exact intended.1.not_defaulted who
-      | inr rest => exact not_excluded_of_intended who next rest intended
+      | inl _ => exact intended.1.not_disqualified who
+      | inr rest => exact not_disqualified_of_intended who next rest intended
   | _, _, .reveal _ _ _ _ _ _ next, state, intended => by
       cases state with
-      | inl _ => exact intended.1.not_defaulted who
-      | inr rest => exact not_excluded_of_intended who next rest intended.2
+      | inl _ => exact intended.1.not_disqualified who
+      | inr rest => exact not_disqualified_of_intended who next rest intended.2
 
 /-- Every failed publication created by a completed instruction has its owner
-in the current authoritative public default set. Setup publication cells are
+in the current set of disqualified players. Setup publication cells are
 not generated instructions and impose no initialization premise here. -/
-def PublicationsDefaulted : {Γ : SourceCtx Player L} → {O : Finset VarId} →
+def PublicationsDisqualified : {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → ProtocolState program → Prop
   | _, _, .ret _ => fun _ => True
-  | _, _, .sample _ _ _ next => Sum.elim (fun _ => True) (PublicationsDefaulted next)
-  | _, _, .commit _ _ _ _ next => Sum.elim (fun _ => True) (PublicationsDefaulted next)
+  | _, _, .sample _ _ _ next => Sum.elim (fun _ => True) (PublicationsDisqualified next)
+  | _, _, .commit _ _ _ _ next => Sum.elim (fun _ => True) (PublicationsDisqualified next)
   | _, _, .reveal _ owner _ _ _ _ next => Sum.elim (fun _ => True)
-      (fun rest => ((base next rest).get .here = .failure → owner ∈ defaulted next rest) ∧
-        PublicationsDefaulted next rest)
+      (fun rest => ((base next rest).get .here = .failure → owner ∈ disqualified next rest) ∧
+        PublicationsDisqualified next rest)
 
 /-- No generated instruction has completed at entry, for any incoming configuration. -/
-theorem publicationsDefaulted_entry {Γ : SourceCtx Player L} {O : Finset VarId}
+theorem publicationsDisqualified_entry {Γ : SourceCtx Player L} {O : Finset VarId}
     (program : SourceProgram Player L Γ O) (config : Config Player L Γ) :
-    PublicationsDefaulted program (entry program config) := by
+    PublicationsDisqualified program (entry program config) := by
   cases program <;> trivial
 
 /-- Actual publication failure and absorbing default preserve the provenance invariant. -/
-theorem publicationsDefaulted_step : {Γ : SourceCtx Player L} → {O : Finset VarId} →
+theorem publicationsDisqualified_step : {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → (before after : ProtocolState program) →
     (joint : Player → Option (OwnAction Player L)) →
-    PublicationsDefaulted program before → after ∈ (step program before joint).support →
-    PublicationsDefaulted program after
+    PublicationsDisqualified program before → after ∈ (step program before joint).support →
+    PublicationsDisqualified program after
   | _, _, .ret _, _, _, _, _, _ => trivial
   | _, _, .sample _ _ _ next, before, after, joint, valid, reached => by
       cases before with
       | inl config =>
           obtain ⟨value, _, rfl⟩ := PMF.support_map .. ▸ reached
-          exact publicationsDefaulted_entry next _
+          exact publicationsDisqualified_entry next _
       | inr rest =>
           obtain ⟨target, supported, rfl⟩ := PMF.support_map .. ▸ reached
-          exact publicationsDefaulted_step next rest target joint valid supported
+          exact publicationsDisqualified_step next rest target joint valid supported
   | _, _, .commit _ _ _ _ next, before, after, joint, valid, reached => by
       cases before with
       | inl config =>
           have same := (PMF.mem_support_pure_iff _ _).mp reached
           subst after
-          exact publicationsDefaulted_entry next _
+          exact publicationsDisqualified_entry next _
       | inr rest =>
           obtain ⟨target, supported, rfl⟩ := PMF.support_map .. ▸ reached
-          exact publicationsDefaulted_step next rest target joint valid supported
+          exact publicationsDisqualified_step next rest target joint valid supported
   | _, _, .reveal published owner name _ selected _ next,
       before, after, joint, valid, reached => by
       cases before with
       | inl config =>
           have same := (PMF.mem_support_pure_iff _ _).mp reached
           subst after
-          refine ⟨?_, publicationsDefaulted_entry next _⟩
-          rw [base_entry, defaulted_entry]
+          refine ⟨?_, publicationsDisqualified_entry next _⟩
+          rw [base_entry, disqualified_entry]
           intro failed
-          rw [revealSuccessor_defaulted_of_failure published selected config _ failed]
+          rw [revealSuccessor_disqualified_of_failure published selected config _ failed]
           exact Finset.mem_insert_self owner _
       | inr rest =>
           obtain ⟨target, supported, rfl⟩ := PMF.support_map .. ▸ reached
-          refine ⟨?_, publicationsDefaulted_step next rest target joint valid.2 supported⟩
+          refine ⟨?_, publicationsDisqualified_step next rest target joint valid.2 supported⟩
           intro failed
           have earlier : (base next rest).get .here = .failure := by
             rw [← base_step next rest joint target supported]
             exact failed
-          exact defaulted_step next rest target joint supported (valid.1 earlier)
+          exact disqualified_step next rest target joint supported (valid.1 earlier)
 
-/-- The complete terminal configuration retains the current public defaults. -/
-theorem defaulted_eq_of_readout : {Γ : SourceCtx Player L} → {O : Finset VarId} →
+/-- The complete terminal configuration retains the current disqualifications. -/
+theorem disqualified_eq_of_readout : {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → (state : ProtocolState program) →
     {final : Config Player L program.terminalCtx} → readout program state = some final →
-    defaulted program state = final.defaulted
+    disqualified program state = final.disqualified
   | _, _, .ret _, _, _, read => by cases read; rfl
   | _, _, .sample _ _ _ next, state, _, read => by
       cases state with
       | inl _ => cases read
-      | inr rest => exact defaulted_eq_of_readout next rest read
+      | inr rest => exact disqualified_eq_of_readout next rest read
   | _, _, .commit _ _ _ _ next, state, _, read => by
       cases state with
       | inl _ => cases read
-      | inr rest => exact defaulted_eq_of_readout next rest read
+      | inr rest => exact disqualified_eq_of_readout next rest read
   | _, _, .reveal _ _ _ _ _ _ next, state, _, read => by
       cases state with
       | inl _ => cases read
-      | inr rest => exact defaulted_eq_of_readout next rest read
+      | inr rest => exact disqualified_eq_of_readout next rest read
 
 /-- An owed failure at a terminal point is a generated failed publication;
 unresolved guard or binding debt cannot remain at the empty terminal obligation set. -/
-theorem defaulted_of_owesFailure_of_publicationsDefaulted (who : Player) :
+theorem disqualified_of_owesFailure_of_publicationsDisqualified (who : Player) :
     {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → (state : ProtocolState program) →
-    PublicationsDefaulted program state → OwesFailure who program state →
+    PublicationsDisqualified program state → OwesFailure who program state →
     {final : Config Player L program.terminalCtx} → readout program state = some final →
-    who ∈ final.defaulted
+    who ∈ final.disqualified
   | _, _, .ret _, _, _, owed, _, _ =>
       owed.elim (fun debt => (Config.Indebted.not_resolved debt).elim)
         (fun debt => (Config.FailedBinding.not_resolved debt).elim)
@@ -210,99 +205,101 @@ theorem defaulted_of_owesFailure_of_publicationsDefaulted (who : Player) :
       cases state with
       | inl _ => cases read
       | inr rest =>
-          exact defaulted_of_owesFailure_of_publicationsDefaulted who next rest valid owed read
+          exact disqualified_of_owesFailure_of_publicationsDisqualified who next rest valid owed
+            read
   | _, _, .commit _ _ _ _ next, state, valid, owed, _, read => by
       cases state with
       | inl _ => cases read
       | inr rest =>
-          exact defaulted_of_owesFailure_of_publicationsDefaulted who next rest valid owed read
+          exact disqualified_of_owesFailure_of_publicationsDisqualified who next rest valid owed
+            read
   | _, _, .reveal _ owner _ _ _ _ next, state, valid, owed, final, read => by
       cases state with
       | inl _ => cases read
       | inr rest =>
           have published : (owner = who ∧ (base next rest).get .here = .failure) →
-              who ∈ final.defaulted := by
+              who ∈ final.disqualified := by
             rintro ⟨rfl, failed⟩
-            rw [← defaulted_eq_of_readout next rest read]
+            rw [← disqualified_eq_of_readout next rest read]
             exact valid.1 failed
           rcases owed with (failed | debt) | (failed | debt)
           · exact published failed
-          · exact defaulted_of_owesFailure_of_publicationsDefaulted who next rest valid.2
+          · exact disqualified_of_owesFailure_of_publicationsDisqualified who next rest valid.2
               (Or.inl debt) read
           · exact published failed
-          · exact defaulted_of_owesFailure_of_publicationsDefaulted who next rest valid.2
+          · exact disqualified_of_owesFailure_of_publicationsDisqualified who next rest valid.2
               (Or.inr debt) read
 
 end ProtocolState
 
 namespace ProtocolView
 
-/-- A publicly defaulted player never becomes the active actor again. -/
-theorem actor_ne_of_defaulted (who : Player) :
+/-- A disqualified player never becomes the active actor again. -/
+theorem actor_ne_of_disqualified (who : Player) :
     {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → (view : ProtocolView who program) →
-    who ∈ defaulted who program view → actor who program view ≠ some who
+    who ∈ disqualified who program view → actor who program view ≠ some who
   | _, _, .ret _, _, _ => by simp [actor]
   | _, _, .sample _ _ _ next, view, inactive => by
       cases view with
       | inl _ => simp [actor]
-      | inr later => exact actor_ne_of_defaulted who next later inactive
+      | inr later => exact actor_ne_of_disqualified who next later inactive
   | _, _, .commit _ owner _ _ next, view, inactive => by
       cases view with
       | inl current =>
           by_cases own : owner = who
           · subst owner
-            change who ∈ current.defaulted at inactive
+            change who ∈ current.disqualified at inactive
             simp [actor, inactive]
           · simp [actor, own]
-      | inr later => exact actor_ne_of_defaulted who next later inactive
+      | inr later => exact actor_ne_of_disqualified who next later inactive
   | _, _, .reveal _ owner _ _ _ _ next, view, inactive => by
       cases view with
       | inl current =>
           by_cases own : owner = who
           · subst owner
-            change who ∈ current.defaulted at inactive
+            change who ∈ current.disqualified at inactive
             simp [actor, inactive]
           · simp [actor, own]
-      | inr later => exact actor_ne_of_defaulted who next later inactive
+      | inr later => exact actor_ne_of_disqualified who next later inactive
 
 end ProtocolView
 
 namespace Setup
 
-/-- Every initialized source history records the public default of every failed
+/-- Every initialized source history records the disqualification of every failed
 publication generated by the program; initial hidden cells need no such premise. -/
-theorem publicationsDefaulted_trace (setup : Setup (Player := Player) (L := L))
+theorem publicationsDisqualified_trace (setup : Setup (Player := Player) (L := L))
     (admission : CommitmentInterface setup.program) :
     ∀ {state} (_ : (setup.executionProtocol admission).Trace state),
-      state.elim True (ProtocolState.PublicationsDefaulted setup.program)
+      state.elim True (ProtocolState.PublicationsDisqualified setup.program)
   | _, .start => trivial
   | _, .extend (source := before) (target := after) prior joint _ reached => by
-      have earlier := setup.publicationsDefaulted_trace admission prior
+      have earlier := setup.publicationsDisqualified_trace admission prior
       cases before with
       | none =>
           change after ∈ (setup.initialDistribution.map fun initial =>
             some (ProtocolState.entry setup.program (Config.initial initial))).support at reached
           obtain ⟨initial, _, rfl⟩ := PMF.support_map .. ▸ reached
-          exact ProtocolState.publicationsDefaulted_entry setup.program _
+          exact ProtocolState.publicationsDisqualified_entry setup.program _
       | some state =>
           change after ∈ ((ProtocolState.step setup.program state joint).map some).support
             at reached
           obtain ⟨target, supported, rfl⟩ := PMF.support_map .. ▸ reached
-          exact ProtocolState.publicationsDefaulted_step setup.program state target joint
+          exact ProtocolState.publicationsDisqualified_step setup.program state target joint
             earlier supported
 
 /-- Actual initialized terminal histories turn any owed failure into public
 default, including hidden unusable bindings that only fail at their later reveal. -/
-theorem defaulted_of_owesFailure_trace (setup : Setup (Player := Player) (L := L))
+theorem disqualified_of_owesFailure_trace (setup : Setup (Player := Player) (L := L))
     (admission : CommitmentInterface setup.program)
     {state : SourceProgram.ProtocolState setup.program}
     (trace : (setup.executionProtocol admission).Trace (some state)) (who : Player)
     (owed : ProtocolState.OwesFailure who setup.program state)
     {final : Config Player L setup.program.terminalCtx}
-    (read : ProtocolState.readout setup.program state = some final) : who ∈ final.defaulted :=
-  ProtocolState.defaulted_of_owesFailure_of_publicationsDefaulted who setup.program state
-    (setup.publicationsDefaulted_trace admission trace) owed read
+    (read : ProtocolState.readout setup.program state = some final) : who ∈ final.disqualified :=
+  ProtocolState.disqualified_of_owesFailure_of_publicationsDisqualified who setup.program state
+    (setup.publicationsDisqualified_trace admission trace) owed read
 
 end Setup
 

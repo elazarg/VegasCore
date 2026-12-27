@@ -13,7 +13,7 @@ public import Vegas.EventGraph.PrefixPolicy
 The next selected event identifies the stopping point in a deterministic public
 scheduler's transcript. At a binding decision, the source-prefix observation
 therefore recovers the actual chronological observation when private binding
-completions have introduced no default markers. The initial inputs may be
+completions have introduced no disqualification markers. The initial inputs may be
 arbitrarily correlated.
 -/
 
@@ -26,12 +26,12 @@ open GameTheory.Math.Probability
 variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L] {graph : Vegas.EventGraph Player L}
 
-/-- A prefix's default entries can be read from the immutable records of its extension. -/
-theorem path_history_map_defaults {before after : graph.Config}
+/-- A prefix's disqualification entries can be read from the immutable records of its extension. -/
+theorem path_history_map_disqualifications {before after : graph.Config}
     (path : Relation.ReflTransGen Config.Step before after) :
-    before.history.map EventCompletion.defaultEvent =
+    before.history.map EventCompletion.newlyDisqualified =
       (before.history.map EventCompletion.event).map fun event =>
-        (completionOf after event).bind EventCompletion.defaultEvent := by
+        (completionOf after event).bind EventCompletion.newlyDisqualified := by
   rw [List.map_map]
   apply List.map_congr_left
   intro completion member
@@ -41,14 +41,15 @@ theorem path_history_map_defaults {before after : graph.Config}
   rfl
 
 /-- Equal chronological prefixes have equal public observations when their endpoint public
-stores and per-event default entries agree. The endpoint completed sets need not agree. -/
+stores and per-event disqualification entries agree. The endpoint completed sets need not agree. -/
 theorem publicObserve_eq_of_path_events_eq {left right middle other : graph.Config}
     (leftPath : Relation.ReflTransGen Config.Step middle left)
     (rightPath : Relation.ReflTransGen Config.Step other right)
     (events : middle.history.map EventCompletion.event = other.history.map EventCompletion.event)
     (publicSame : graph.publicStore left.store = graph.publicStore right.store)
-    (defaultsSame : ∀ event, (completionOf left event).bind EventCompletion.defaultEvent =
-      (completionOf right event).bind EventCompletion.defaultEvent) :
+    (disqualificationsSame : ∀ event, (completionOf left event).bind
+      EventCompletion.newlyDisqualified =
+      (completionOf right event).bind EventCompletion.newlyDisqualified) :
     graph.publicObserve middle = graph.publicObserve other := by
   have cuts := cut_eq_of_completionOrder_eq middle other events
   have stores : graph.publicStore middle.store = graph.publicStore other.store := by
@@ -75,13 +76,15 @@ theorem publicObserve_eq_of_path_events_eq {left right middle other : graph.Conf
           Option.not_isSome_iff_eq_none.mp fun present =>
             otherPending ((other.output_available event).mp present)
         simp only [publicStore, Config.store_output, middleNone, otherNone]
-  have defaults : middle.defaults = other.defaults := by
-    change EventCompletion.defaults middle.history = EventCompletion.defaults other.history
-    simp only [EventCompletion.defaults]
-    rw [path_history_map_defaults leftPath, path_history_map_defaults rightPath, events]
-    exact congrArg (fun entries => DefaultHistory.mk entries.reverse)
-      (List.map_congr_left fun event _ => defaultsSame event)
-  exact EventPublicObservation.ext events stores defaults
+  have disqualifications : middle.disqualifications = other.disqualifications := by
+    change EventCompletion.disqualifications middle.history = EventCompletion.disqualifications
+      other.history
+    simp only [EventCompletion.disqualifications]
+    rw [path_history_map_disqualifications leftPath, path_history_map_disqualifications rightPath,
+      events]
+    exact congrArg (fun entries => Disqualifications.mk entries.reverse)
+      (List.map_congr_left fun event _ => disqualificationsSame event)
+  exact EventPublicObservation.ext events stores disqualifications
 
 omit [DecidableEq Player] in
 open Classical in
@@ -119,8 +122,9 @@ theorem assigned_history_events_eq_of_same_next {profile : graph.BehavioralProfi
     (leftSelected : assignedSelection assignment left leftReady.not_terminal = event)
     (rightSelected : assignedSelection assignment right rightReady.not_terminal = event)
     (publicSame : graph.publicStore left.store = graph.publicStore right.store)
-    (defaultsSame : ∀ prior, (completionOf left prior).bind EventCompletion.defaultEvent =
-      (completionOf right prior).bind EventCompletion.defaultEvent) :
+    (disqualificationsSame : ∀ prior, (completionOf left prior).bind
+      EventCompletion.newlyDisqualified =
+      (completionOf right prior).bind EventCompletion.newlyDisqualified) :
     left.history.map EventCompletion.event = right.history.map EventCompletion.event := by
   have prefixes : ∀ length, length ≤ left.history.length → length ≤ right.history.length →
       (left.history.map EventCompletion.event).take length =
@@ -147,7 +151,7 @@ theorem assigned_history_events_eq_of_same_next {profile : graph.BehavioralProfi
           other.history.map EventCompletion.event := by
         rw [middleHistory, otherHistory, List.map_take, List.map_take, earlier]
       have publicEq := publicObserve_eq_of_path_events_eq leftRest.toPath rightRest.toPath events
-        publicSame defaultsSame
+        publicSame disqualificationsSame
       obtain ⟨middleActive, leftEvent⟩ := leftRest.next_event (by omega)
       obtain ⟨otherActive, rightEvent⟩ := rightRest.next_event (by omega)
       have selections := assignedSelection_eq_of_publicObserve_eq assignment middleActive
@@ -166,8 +170,8 @@ theorem assigned_history_events_eq_of_same_next {profile : graph.BehavioralProfi
       (aReady : a.cut.Ready event) (bReady : b.cut.Ready event)
       (selected : assignedSelection assignment a aReady.not_terminal = event)
       (stores : graph.publicStore a.store = graph.publicStore b.store)
-      (records : ∀ prior, (completionOf a prior).bind EventCompletion.defaultEvent =
-        (completionOf b prior).bind EventCompletion.defaultEvent)
+      (records : ∀ prior, (completionOf a prior).bind EventCompletion.newlyDisqualified =
+        (completionOf b prior).bind EventCompletion.newlyDisqualified)
       (samePrefix : (a.history.map EventCompletion.event).take a.history.length =
         (b.history.map EventCompletion.event).take a.history.length) :
       ¬ a.history.length < b.history.length := by
@@ -199,13 +203,13 @@ theorem assigned_history_events_eq_of_same_next {profile : graph.BehavioralProfi
     by_contra notLe
     have shorter : right.history.length < left.history.length := Nat.lt_of_not_ge notLe
     exact cannotShorter rightReach leftReach rightReady leftReady rightSelected publicSame.symm
-      (fun prior => (defaultsSame prior).symm)
+      (fun prior => (disqualificationsSame prior).symm)
       (prefixes right.history.length shorter.le le_rfl).symm shorter
   have rightLe : right.history.length ≤ left.history.length := by
     by_contra notLe
     have shorter : left.history.length < right.history.length := Nat.lt_of_not_ge notLe
     exact cannotShorter leftReach rightReach leftReady rightReady leftSelected publicSame
-      defaultsSame (prefixes left.history.length le_rfl shorter.le) shorter
+      disqualificationsSame (prefixes left.history.length le_rfl shorter.le) shorter
   have whole := prefixes left.history.length le_rfl leftLe
   have leftTake : (left.history.map EventCompletion.event).take left.history.length =
       left.history.map EventCompletion.event := List.take_of_length_le (by simp)
@@ -239,7 +243,7 @@ theorem normalizedOwnActions_before_ready (relaxed : graph.RevealRelaxedOrdered)
   simpa only [decide_eq_true_eq] using before
 
 /-- A ready binding selected next by one assigned scheduler has its actual observation uniquely
-determined by its source-prefix observation, when private completions record no public default. -/
+determined by its source-prefix observation, when private completions record no disqualification. -/
 theorem assigned_playerObserve_eq_of_prefix {profile : graph.BehavioralProfile}
     {assignment : graph.ScheduleSite → Option graph.EventId} {first second : graph.Inputs}
     {left right : graph.Config}
@@ -253,9 +257,9 @@ theorem assigned_playerObserve_eq_of_prefix {profile : graph.BehavioralProfile}
     (leftSelected : assignedSelection assignment left leftReady.not_terminal = event)
     (rightSelected : assignedSelection assignment right rightReady.not_terminal = event)
     (leftPrivate : ∀ prior, ¬ (graph.outputLayout prior).IsPublic →
-      (completionOf left prior).bind EventCompletion.defaultEvent = none)
+      (completionOf left prior).bind EventCompletion.newlyDisqualified = none)
     (rightPrivate : ∀ prior, ¬ (graph.outputLayout prior).IsPublic →
-      (completionOf right prior).bind EventCompletion.defaultEvent = none)
+      (completionOf right prior).bind EventCompletion.newlyDisqualified = none)
     (same : graph.prefixObservation who event (graph.playerObserve who left) =
       graph.prefixObservation who event (graph.playerObserve who right)) :
     graph.playerObserve who left = graph.playerObserve who right := by
@@ -264,10 +268,11 @@ theorem assigned_playerObserve_eq_of_prefix {profile : graph.BehavioralProfile}
   have publicSame : graph.publicStore left.store = graph.publicStore right.store := by
     rw [← publicStore_playerStore who left.store, ← publicStore_playerStore who right.store]
     exact congrArg graph.publicStore stores
-  have prefixDefaults := congrArg (fun observation => observation.defaults.events.reverse) same
-  simp only [prefixObservation, List.reverse_reverse] at prefixDefaults
-  have records : ∀ prior, (completionOf left prior).bind EventCompletion.defaultEvent =
-      (completionOf right prior).bind EventCompletion.defaultEvent := by
+  have prefixDisqualifications := congrArg (fun observation =>
+      observation.disqualifications.events.reverse) same
+  simp only [prefixObservation, List.reverse_reverse] at prefixDisqualifications
+  have records : ∀ prior, (completionOf left prior).bind EventCompletion.newlyDisqualified =
+      (completionOf right prior).bind EventCompletion.newlyDisqualified := by
     intro prior
     by_cases isPublic : (graph.outputLayout prior).IsPublic
     · by_cases earlier : prior.val < event.val
@@ -275,8 +280,8 @@ theorem assigned_playerObserve_eq_of_prefix {profile : graph.BehavioralProfile}
           simp only [decisionPrefix, List.mem_filter, List.mem_finRange, decide_eq_true_eq,
             true_and]
           exact earlier
-        have sameMarker := List.map_inj_left.mp prefixDefaults prior member
-        simpa only [ite_eq_left isPublic, observedDefaultOf_playerObserve] using sameMarker
+        have sameMarker := List.map_inj_left.mp prefixDisqualifications prior member
+        simpa only [ite_eq_left isPublic, observedDisqualification_playerObserve] using sameMarker
       · have absent (config : graph.Config) (ready : config.cut.Ready event) :
             completionOf config prior = none := by
           have notCompleted : prior ∉ config.cut.completed := by
@@ -319,7 +324,7 @@ theorem assigned_playerObserve_eq_of_prefix {profile : graph.BehavioralProfile}
   · exact stores
   · simpa only [normalizeObservation_playerObserve] using owns
   · rw [sorted]
-    exact congrArg (fun entries => DefaultHistory.mk entries.reverse)
+    exact congrArg (fun entries => Disqualifications.mk entries.reverse)
       (List.map_congr_left fun prior _ => records prior)
 
 end Vegas.EventGraph

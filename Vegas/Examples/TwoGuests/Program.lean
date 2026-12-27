@@ -159,7 +159,8 @@ theorem publicTransfers_eq {n : Nat} (outcome : PublicOutcome (program n)) (who 
   rw [entries]
   cases who <;> simp [transferAmount]
 
-/-- Each player's utility is the money it receives, with the exit transfer after a default. -/
+/-- Each player's utility is the money it receives, with the exit transfer after a disqualification.
+-/
 def utility {n : Nat} (result : Unit × PublicOutcome (program n)) (who : Player) : ℝ :=
   (setup n).transfers result.2 who
 

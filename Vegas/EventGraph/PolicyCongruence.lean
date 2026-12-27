@@ -32,7 +32,7 @@ theorem runPolicies_canonical_eq_of_reachable
       ∀ (offset : Nat), config.cut.IsPrefix offset →
       ∀ (event : graph.EventId), config.cut.Ready event → event.val = offset →
       ∀ (who : Player) (actor : graph.actor? event = some who)
-        (active : who ∉ config.defaulted),
+        (active : who ∉ config.disqualified),
         left who event actor (graph.playerObserve who config) active =
           right who event actor (graph.playerObserve who config) active) :
     graph.runPolicies graph.canonicalScheduler left inputs =
@@ -77,10 +77,10 @@ theorem runPolicies_canonical_eq_of_reachable
               apply bind_congr_on_support _
               exact tails _
           | some who =>
-              by_cases inactive : who ∈ config.defaulted
-              · rw [runPlan_canonical_defaulted left fuel config event ready least who actor
+              by_cases inactive : who ∈ config.disqualified
+              · rw [runPlan_canonical_disqualified left fuel config event ready least who actor
                     inactive ((graph.nodes event).failureAction who actor),
-                  runPlan_canonical_defaulted right fuel config event ready least who actor
+                  runPlan_canonical_disqualified right fuel config event ready least who actor
                     inactive ((graph.nodes event).failureAction who actor)]
                 apply bind_congr_on_support _
                 exact tails _
@@ -184,10 +184,11 @@ theorem runPlan_canonical_prefix_congr
           apply bind_congr_on_support _
           exact tails _
       | some who =>
-          by_cases inactive : who ∈ origin.defaulted
-          · rw [runPlan_canonical_defaulted left count origin event ready least who actor inactive
+          by_cases inactive : who ∈ origin.disqualified
+          · rw [runPlan_canonical_disqualified left count origin event ready least who actor
+              inactive
                 ((graph.nodes event).failureAction who actor),
-              runPlan_canonical_defaulted right count origin event ready least who actor inactive
+              runPlan_canonical_disqualified right count origin event ready least who actor inactive
                 ((graph.nodes event).failureAction who actor)]
             apply bind_congr_on_support _
             exact tails _

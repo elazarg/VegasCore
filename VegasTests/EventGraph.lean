@@ -65,7 +65,7 @@ example : openBinding.eval? true (fun _ => some .failure) =
 example : openBinding.eval? true (fun _ => some (.success true)) =
     some (PMF.pure (.success true)) := rfl
 
-/-- Withholding produces failure, not an ordinary Boolean default. -/
+/-- Withholding produces failure, not an ordinary Boolean disqualification. -/
 example : openBinding.eval? false (fun _ => some (.success true)) =
     some (PMF.pure .failure) := rfl
 
@@ -248,7 +248,7 @@ theorem secondAccepted_ready0 : secondAccepted.cut.Ready (0 : Fin 2) := by
 /-- This is an actual binding transition, not just a reordered submission. -/
 example : pairInitial.step (1 : Fin 2) (pairInitial_ready 1) (some (.success true)) =
     PMF.pure secondAccepted := by
-  have active : true ∉ pairInitial.defaulted := by decide
+  have active : true ∉ pairInitial.disqualified := by decide
   simp [Vegas.EventGraph.Config.step, Vegas.EventGraph.EventCode.eval?, secondAccepted,
     Vegas.EventGraph.Config.effectiveAction, Vegas.EventGraph.EventCode.effectiveAction,
     Vegas.EventGraph.EventCode.actor, active, PMF.pure_map]
@@ -310,8 +310,8 @@ example :
     Vegas.EventGraph.EventCode.actor,
     pairInitial, Vegas.EventGraph.Config.initial, pairGraph, pairOrder,
     EventOrder.Cut.enabled, EventOrder.Cut.empty, EventOrder.Cut.Ready, minUniv,
-    Vegas.EventGraph.Config.defaulted, Vegas.EventGraph.Config.defaults,
-    Vegas.EventCompletion.defaults, Vegas.DefaultHistory.defaulted, PMF.pure_map]
+    Vegas.EventGraph.Config.disqualified, Vegas.EventGraph.Config.disqualifications,
+    Vegas.EventCompletion.disqualifications, Vegas.Disqualifications.disqualified, PMF.pure_map]
 
 example :
     (pairGraph.policyPlan pairProfile pairGraph.greatestScheduler pairInitial
@@ -326,14 +326,14 @@ example :
     Vegas.EventGraph.EventCode.actor,
     pairInitial, Vegas.EventGraph.Config.initial, pairGraph, pairOrder,
     EventOrder.Cut.enabled, EventOrder.Cut.empty, EventOrder.Cut.Ready, maxUniv,
-    Vegas.EventGraph.Config.defaulted, Vegas.EventGraph.Config.defaults,
-    Vegas.EventCompletion.defaults, Vegas.DefaultHistory.defaulted, PMF.pure_map]
+    Vegas.EventGraph.Config.disqualified, Vegas.EventGraph.Config.disqualifications,
+    Vegas.EventCompletion.disqualifications, Vegas.Disqualifications.disqualified, PMF.pure_map]
 
 /-- Both schedule traces consist of supported semantic binding transitions. -/
 example :
     pairInitial.step (0 : Fin 2) (pairInitial_ready 0) (some (.success false)) =
     PMF.pure firstAccepted := by
-  have active : false ∉ pairInitial.defaulted := by decide
+  have active : false ∉ pairInitial.disqualified := by decide
   simp [Vegas.EventGraph.Config.step, Vegas.EventGraph.EventCode.eval?, firstAccepted,
     Vegas.EventGraph.Config.effectiveAction, Vegas.EventGraph.EventCode.effectiveAction,
     Vegas.EventGraph.EventCode.actor, active, PMF.pure_map]
@@ -341,14 +341,14 @@ example :
 example :
     firstAccepted.step (1 : Fin 2) firstAccepted_ready1 (some (.success true)) =
     PMF.pure canonicalResult := by
-  have active : true ∉ firstAccepted.defaulted := by decide
+  have active : true ∉ firstAccepted.disqualified := by decide
   simp [Vegas.EventGraph.Config.step, Vegas.EventGraph.EventCode.eval?, canonicalResult,
     Vegas.EventGraph.Config.effectiveAction, Vegas.EventGraph.EventCode.effectiveAction,
     Vegas.EventGraph.EventCode.actor, active, PMF.pure_map]
 
 example : secondAccepted.step (0 : Fin 2) secondAccepted_ready0 (some (.success false)) =
     PMF.pure reverseResult := by
-  have active : false ∉ secondAccepted.defaulted := by decide
+  have active : false ∉ secondAccepted.disqualified := by decide
   simp [Vegas.EventGraph.Config.step, Vegas.EventGraph.EventCode.eval?, reverseResult,
     Vegas.EventGraph.Config.effectiveAction, Vegas.EventGraph.EventCode.effectiveAction,
     Vegas.EventGraph.EventCode.actor, active, PMF.pure_map]

@@ -94,11 +94,11 @@ theorem answer_binding_accepts (bit : Bool) (label : Fin 3) (published : Bool)
   change Fin 3 at event
   fin_cases event
   · exact automatic.1.1 (by change aliceEvent ∈ insert bobBindEvent {aliceEvent}; decide)
-  · exact (show bob ∉ (boundAnswer bit label published answer).config.defaulted by
+  · exact (show bob ∉ (boundAnswer bit label published answer).config.disqualified by
         cases published
         · exact (by decide : bob ∉ ({alice} : Finset Player))
         · exact Finset.notMem_empty bob) automatic.2
-  · exact (show bob ∉ (boundAnswer bit label published answer).config.defaulted by
+  · exact (show bob ∉ (boundAnswer bit label published answer).config.disqualified by
         cases published
         · exact (by decide : bob ∉ ({alice} : Finset Player))
         · exact Finset.notMem_empty bob) automatic.2
@@ -144,7 +144,7 @@ theorem answer_opening_accepts (bit : Bool) (label : Fin 3) (published : Bool)
   rw [reactiveApplication_handle_of_tokenValid deadlines leaks _ _ rfl]
   change (handle deadlines s ⟨(bob, 1), .opening bobRevealEvent answerCandidate
     ⟨.range 0 5, answer⟩⟩).map _ = _
-  have active : bob ∉ s.config.defaulted := by
+  have active : bob ∉ s.config.disqualified := by
     cases published
     · exact (by decide : bob ∉ ({alice} : Finset Player))
     · exact Finset.notMem_empty bob
@@ -198,7 +198,7 @@ theorem reply_readout {execution : app.Execution} (bit : Bool) (label : Fin 3) (
   apply congrArg some
   cases published <;> congr 1 <;> funext who <;> fin_cases who <;> rfl
 
-/-- After the same default and initial draw, the two bit guesses change the sender's
+/-- After the same disqualification and initial draw, the two bit guesses change the sender's
 payoff by exactly the reward, independently of the forfeit. -/
 theorem reply_payoff_difference (reward forfeit : ℝ) (bit : Bool)
     {guessOne guessZero : app.Execution}

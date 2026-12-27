@@ -33,14 +33,14 @@ def fixAction (profile : graph.BehavioralProfile) (event : graph.EventId)
 
 theorem fixAction_self (profile : graph.BehavioralProfile) {event : graph.EventId}
     (action : graph.Action event) (who : Player) (actor : graph.actor? event = some who)
-    (observation : graph.PlayerObservation who) (active : who ∉ observation.defaulted) :
+    (observation : graph.PlayerObservation who) (active : who ∉ observation.disqualified) :
     fixAction profile event action who event actor observation active = PMF.pure action := by
   simp only [fixAction, dite_true]
 
 theorem fixAction_of_ne (profile : graph.BehavioralProfile) {event current : graph.EventId}
     (action : graph.Action event) (different : current ≠ event) (who : Player)
     (actor : graph.actor? current = some who) (observation : graph.PlayerObservation who)
-    (active : who ∉ observation.defaulted) :
+    (active : who ∉ observation.disqualified) :
     fixAction profile event action who current actor observation active =
       profile who current actor observation active := by
   simp only [fixAction, dite_eq_right different]
@@ -48,7 +48,7 @@ theorem fixAction_of_ne (profile : graph.BehavioralProfile) {event current : gra
 /-- While its owner is active, the event has the fixed action. -/
 theorem actionDistribution_fixAction (profile : graph.BehavioralProfile) {event : graph.EventId}
     (action : graph.Action event) (config : graph.Config) {owner : Player}
-    (owned : graph.actor? event = some owner) (active : owner ∉ config.defaulted) :
+    (owned : graph.actor? event = some owner) (active : owner ∉ config.disqualified) :
     actionDistribution (fixAction profile event action) config event = PMF.pure action := by
   rw [actionDistribution_of_actor _ _ owned, dite_eq_right active, fixAction_self]
 
@@ -113,7 +113,7 @@ theorem exists_canonical_policy_splice
       owned]
     | some owner =>
         rw [actionDistribution_of_actor _ _ owned, actionDistribution_of_actor _ _ owned]
-        by_cases inactive : owner ∈ config.defaulted
+        by_cases inactive : owner ∈ config.disqualified
         · rw [dite_eq_left inactive, dite_eq_left inactive]
         · rw [dite_eq_right inactive, dite_eq_right inactive]
           by_cases same : owner = focal

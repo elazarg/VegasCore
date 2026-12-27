@@ -71,7 +71,7 @@ def GuardsAcceptFrom : {Γ : SourceCtx Player L} → {O : Finset VarId} →
       ∀ value ∈ (L.evalDist law (sourcePublicEnv config.state)).support,
         GuardsAcceptFrom k (afterSample profile) (sampleSuccessor sampleName config value)
   | _, _, .commit cellName owner _ guard k, profile, config =>
-      ∀ choice ∈ (if inactive : owner ∈ config.defaulted then PMF.pure none
+      ∀ choice ∈ (if inactive : owner ∈ config.disqualified then PMF.pure none
           else commitKernel profile (config.view owner) inactive).support,
         GuardsAcceptFrom k (afterCommit profile) (commitSuccessor cellName guard config choice)
   | _, _, .reveal published owner _ _ source _ k, profile, config =>
@@ -79,7 +79,7 @@ def GuardsAcceptFrom : {Γ : SourceCtx Player L} → {O : Finset VarId} →
         (Registry.completedBy (published := published) config.registry config.revelations
           source).all (·.accepts (Revelations.reveal config.revelations source)
             (Env.cons (.success value) config.state)) = true) ∧
-      ∀ disclose ∈ (if inactive : owner ∈ config.defaulted then PMF.pure false
+      ∀ disclose ∈ (if inactive : owner ∈ config.disqualified then PMF.pure false
           else revealKernel profile (config.view owner) inactive).support,
         GuardsAcceptFrom k (afterReveal profile)
           (revealSuccessor published source config disclose)
@@ -87,10 +87,10 @@ def GuardsAcceptFrom : {Γ : SourceCtx Player L} → {O : Finset VarId} →
 private theorem runFrom_successful :
     {Γ : SourceCtx Player L} → {O : Finset VarId} → (program : SourceProgram Player L Γ O) →
     (profile : BehavioralProfile program) → (∀ who, Honest program (profile who)) →
-    (config : Config Player L Γ) → Successful config.state → config.defaulted = ∅ →
+    (config : Config Player L Γ) → Successful config.state → config.disqualified = ∅ →
     GuardsAcceptFrom program profile config →
     ∀ terminal ∈ (runFrom program profile config).support,
-      Successful terminal.state ∧ terminal.defaulted = ∅
+      Successful terminal.state ∧ terminal.disqualified = ∅
   | _, _, .ret _, _, _, _, successful, clear, _, terminal, reached => by
       rw [runFrom, PMF.mem_support_pure_iff] at reached
       subst terminal
@@ -108,7 +108,7 @@ private theorem runFrom_successful :
         clear (guards value supported) terminal continued
   | _, _, .commit name owner _ guard next, profile, honest, config, successful, clear,
       guards, terminal, reached => by
-      have active : owner ∉ config.defaulted := by simp [clear]
+      have active : owner ∉ config.disqualified := by simp [clear]
       rw [runFrom_commit, dite_eq_right active, PMF.support_bind] at reached
       obtain ⟨choice, supported, continued⟩ := Set.mem_iUnion₂.mp reached
       obtain ⟨value, rfl⟩ := (honest owner).1 rfl (config.view owner) active choice supported
@@ -122,10 +122,10 @@ private theorem runFrom_successful :
               | there prior => exact successful.bindings prior
             publications := fun member => match member with
               | .there prior => successful.publications prior }
-      · rw [commitSuccessor_defaulted_of_accepted, clear]
+      · rw [commitSuccessor_disqualified_of_accepted, clear]
   | _, _, .reveal published owner _ _ selected _ next, profile, honest, config,
       successful, clear, guards, terminal, reached => by
-      have active : owner ∉ config.defaulted := by simp [clear]
+      have active : owner ∉ config.disqualified := by simp [clear]
       rw [runFrom_reveal, dite_eq_right active, PMF.support_bind] at reached
       obtain ⟨disclose, supported, continued⟩ := Set.mem_iUnion₂.mp reached
       have opens : disclose = true := by
@@ -148,10 +148,10 @@ private theorem runFrom_successful :
             publications := fun member => match member with
               | .here => ⟨value, head⟩
               | .there prior => successful.publications prior }
-      · unfold Config.defaulted
-        rw [revealSuccessor_defaults, head]
+      · unfold Config.disqualified
+        rw [revealSuccessor_disqualifications, head]
         simpa only [PublicationResult.isFailure, Bool.false_eq_true, ite_false, ite_self,
-          DefaultHistory.defaulted_record_none, Config.defaulted] using clear
+          Disqualifications.disqualified_record_none, Config.disqualified] using clear
 
 /-- Honest play with accepting guards preserves every successful typed cell
 and keeps every player active throughout initialized execution. -/
@@ -161,7 +161,7 @@ theorem run_successful {Γ : SourceCtx Player L} {O : Finset VarId}
     (state : State L Γ) (successful : Successful state)
     (guards : GuardsAcceptFrom program profile (Config.initial state)) :
     ∀ terminal ∈ (run program profile state).support,
-      Successful terminal.state ∧ terminal.defaulted = ∅ :=
+      Successful terminal.state ∧ terminal.disqualified = ∅ :=
   runFrom_successful program profile honest (Config.initial state) successful rfl guards
 
 end Vegas.SourceProgram

@@ -87,7 +87,7 @@ private theorem actionDistribution_diagonal {g : Vegas.EventGraph Player L}
     actor]
   | some owner =>
     rw [actionDistribution_of_actor _ _ actor, actionDistribution_of_actor _ _ actor]
-    by_cases inactive : owner ∈ config.defaulted
+    by_cases inactive : owner ∈ config.disqualified
     · simp only [dite_eq_left inactive]
     · simp only [dite_eq_right inactive]
       by_cases same : owner = focal

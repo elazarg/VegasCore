@@ -86,7 +86,7 @@ instance (prior : PMF (Player → Bid)) : (setup prior).FiniteInitialSupport whe
 
 def valuation (types : Player → Bid) (outcome : PublicOutcome program) : Player → ℝ :=
   BoundedPaymentAuction.valuation 6 (fun who => (types who).val)
-    ⟨outcome.values, outcome.defaults⟩
+    ⟨outcome.values, outcome.disqualifications⟩
 
 def utility (outcome : (Player → Bid) × PublicOutcome program) : Player → ℝ :=
   program.paymentSumUtility (valuation outcome.1) outcome.2
@@ -173,7 +173,7 @@ theorem truthful_run_initial (types : Player → Bid) :
       PMF.pure (finalConfig types (types .alice) (types .bob)) := by
   simp only [SourceProgram.run, program, truthful, alicePolicy, bobPolicy, initial,
     runFrom, commitKernel, revealKernel, afterCommit, afterReveal, PMF.pure_bind,
-    Config.initial_defaulted, Finset.notMem_empty, ↓reduceDIte]
+    Config.initial_disqualified, Finset.notMem_empty, ↓reduceDIte]
   rw [dite_eq_right (by change Player.bob ∉ (∅ : Finset Player); decide), PMF.pure_bind]
   rw [dite_eq_right (by change Player.alice ∉ (∅ : Finset Player); decide), PMF.pure_bind]
   rw [dite_eq_right (by change Player.bob ∉ (∅ : Finset Player); decide), PMF.pure_bind]

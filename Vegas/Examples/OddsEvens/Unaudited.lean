@@ -18,9 +18,9 @@ local notation "rt" => OddsEvensService.timeouts
 local notation "builder" => OddsEvensService.scheduler
 local notation "one" => OddsEvens.bounds.onePacketMenu rt leaks
 local notation "raw" => OddsEvens.bounds.rawMenu rt leaks
-local notation "base" => exclusionBase OddsEvens.setup rt (fun _ => ())
+local notation "base" => disqualificationBase OddsEvens.setup rt (fun _ => ())
   OddsEvens.sourceUtility (fun _ => 0) leaks
-local notation "read" => readoutExclusion OddsEvens.setup rt leaks OddsEvens.bounds
+local notation "read" => readoutDisqualification OddsEvens.setup rt leaks OddsEvens.bounds
   initial horizon builder (fun _ => ()) OddsEvens.sourceUtility (fun _ => 0)
 
 /-- Without audit transfers the raw game admits a sequential equilibrium. Finite-game

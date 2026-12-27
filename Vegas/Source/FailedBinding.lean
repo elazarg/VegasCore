@@ -65,7 +65,7 @@ theorem failedBinding_commit {who : Player} {name : VarId} {payload : L.Ty}
       (insert name unresolved) where
   unique := namesNodup_cons fresh unique
   pending := ⟨name, payload, .here, Finset.mem_insert_self _ _, by
-    by_cases inactive : who ∈ config.defaulted <;> simp [commitSuccessor, inactive]⟩
+    by_cases inactive : who ∈ config.disqualified <;> simp [commitSuccessor, inactive]⟩
 
 omit [IExpr.ResultTypes L] in
 /-- Public omission stores an unresolved failed binding until its automatic opening. -/
@@ -76,7 +76,7 @@ theorem failedBinding_omission {who : Player} {name : VarId} {payload : L.Ty}
     (commitSuccessor name guard config none).FailedBinding who (insert name unresolved) where
   unique := namesNodup_cons fresh unique
   pending := ⟨name, payload, .here, Finset.mem_insert_self _ _, by
-    by_cases inactive : who ∈ config.defaulted <;> simp [commitSuccessor, inactive]⟩
+    by_cases inactive : who ∈ config.disqualified <;> simp [commitSuccessor, inactive]⟩
 
 omit [IExpr.ResultTypes L] in
 theorem FailedBinding.reveal {who owner : Player} {payload : L.Ty} {name published : VarId}

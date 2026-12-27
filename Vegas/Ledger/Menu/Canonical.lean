@@ -41,7 +41,7 @@ theorem canonicalReactiveDecision_transmission (timeouts : EventTimeouts graph)
       ∃ material,
         (canonicalReactiveDecision timeouts leaks who event choice view).transmission =
             some material ∧ material.call.packet.event? graph = some event := by
-  by_cases inactive : who ∈ view.publicView.observation.defaulted
+  by_cases inactive : who ∈ view.publicView.observation.disqualified
   · exact Or.inl (by simp only [canonicalReactiveDecision, ite_eq_left inactive])
   · simp only [canonicalReactiveDecision, ite_eq_right inactive]
     cases node : nodeView graph event with
@@ -282,8 +282,8 @@ theorem canonical_resolution_retained (who : Player)
         (cast (congrArg EventField.Action outputEq.symm) choice) ∈
       bounds.canonicalActions timeouts leaks who past view := by
   classical
-  by_cases inactive : who ∈ view.application.publicView.observation.defaulted
-  · rw [canonicalServiceDecision_defaulted timeouts leaks who past view event _ inactive]
+  by_cases inactive : who ∈ view.application.publicView.observation.disqualified
+  · rw [canonicalServiceDecision_disqualified timeouts leaks who past view event _ inactive]
     exact bounds.silence_canonical timeouts leaks who past view
   apply bounds.canonical_decision_retained timeouts leaks who past view event _ turn owned ready
     timely unsent

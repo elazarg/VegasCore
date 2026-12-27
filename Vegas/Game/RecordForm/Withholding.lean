@@ -35,7 +35,7 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 /-- The players that have failed, as `who` sees it. -/
 def failedView (who : Player) (view : setup.ProtocolView who) : Finset Player :=
-  view.elim ∅ (ProtocolView.defaulted who setup.program)
+  view.elim ∅ (ProtocolView.disqualified who setup.program)
 
 /-- Everyone sees who has failed. -/
 theorem coe_failedView (who : Player) (state : setup.ProtocolState) :
@@ -45,7 +45,7 @@ theorem coe_failedView (who : Player) (state : setup.ProtocolState) :
   | none => exact Finset.coe_empty
   | some state =>
       ext player
-      rw [mem_out, ← ProtocolState.defaulted_observe who]
+      rw [mem_out, ← ProtocolState.disqualified_observe who]
       exact Finset.mem_coe
 
 /-- **Play in which nobody has failed is intended play.** -/
@@ -129,7 +129,7 @@ private theorem failed_of_extra [Finite Player] (wellFormed : setup.WellFormed)
     | none => exact gone.elim
     | some state =>
         obtain ⟨_, moved, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp reached
-        exact mem_out.mpr (ProtocolState.defaulted_step _ _ _ _ moved (mem_out.mp gone))
+        exact mem_out.mpr (ProtocolState.disqualified_step _ _ _ _ moved (mem_out.mp gone))
   · refine (failed_step wellFormed (h := setup.withholdingRestriction.history history.1) legal
       reached who).mpr (.inr ?_)
     cases offered : action.1 with
@@ -148,7 +148,7 @@ private theorem failed_of_extra [Finite Player] (wellFormed : setup.WellFormed)
         | some view => exact ⟨menu.1, ProtocolView.offered_false_of_sent sends _ _ menu.2⟩
 
 variable {Parameter : Type} (parameter : State L setup.context → Parameter)
-  (utility : Parameter × PublicOutcome setup.program → Player → ℝ) (excludedPayoff : Player → ℝ)
+  (utility : Parameter × PublicOutcome setup.program → Player → ℝ) (disqualifiedPayoff : Player → ℝ)
 
 /-- **An equilibrium of a program survives if players may omit their actions.** Every sequential
 equilibrium of the intended game extends to one of the game with omissions, if nobody gets less than
@@ -159,14 +159,14 @@ theorem withholding_sequentialEquilibrium_preserved [Finite Player]
     (wellFormed : setup.WellFormed)
     (below : ∀ (final : setup.intendedProtocol.History) terminal,
       setup.protocolReadout final.state = some terminal →
-        ∀ who, excludedPayoff who ≤ utility (setup.parameterOutcome parameter terminal) who)
+        ∀ who, disqualifiedPayoff who ≤ utility (setup.parameterOutcome parameter terminal) who)
     {intended : setup.intendedModel.BehavioralAssessment}
     (equilibrium : setup.IntendedSequentialEquilibrium parameter utility intended) :
     ∃ target : (setup.offeredModel true).BehavioralAssessment,
       target.IsSequentialEquilibrium
         (setup.offeredModel_decisionRecall true).decisionInformationAntichain
         (setup.offered_bounded true).wellFoundedHistories
-        (programPayoff parameter utility excludedPayoff) ∧
+        (programPayoff parameter utility disqualifiedPayoff) ∧
       (∀ who (site : (setup.offeredModel true).InformationSite who),
         setup.failedView who site.1 = ∅ →
           (target.strategy who site.1).map Subtype.val =
@@ -176,10 +176,10 @@ theorem withholding_sequentialEquilibrium_preserved [Finite Player]
                 fun history => setup.withholdingRestriction.history history.1) ∧
       ((setup.offeredModel true).runBehavioral target.strategy
           (instructionCount setup.program + 1)).map
-          (programReadoutExclusion setup parameter utility excludedPayoff) =
+          (programReadoutDisqualification setup parameter utility disqualifiedPayoff) =
         (setup.intendedModel.runBehavioral intended.strategy
           (instructionCount setup.program + 1)).map
-          (programReadoutExclusion setup parameter utility excludedPayoff) := by
+          (programReadoutDisqualification setup parameter utility disqualifiedPayoff) := by
   classical
   let restriction := setup.withholdingRestriction
   have : Finite (setup.offeredProtocol true).History := setup.offered_finite_history true finite
@@ -200,20 +200,21 @@ theorem withholding_sequentialEquilibrium_preserved [Finite Player]
     exact ⟨uniformLaw _, mem_support_uniformLaw⟩
   choose law full using mixed
   have pays (who : Player) (history : setup.intendedProtocol.History) :=
-    setup.intended_exclusionReadoutUtility wellFormed parameter utility excludedPayoff history who
+    setup.intended_disqualificationReadoutUtility wellFormed parameter utility disqualifiedPayoff
+      history who
   obtain ⟨target, sequential, agrees, beliefs, -, law⟩ :=
     restriction.sequentialEquilibrium_extends_of_comparator_unclocked
       setup.intended_decision_antichain setup.intended_bounded.wellFoundedHistories
       (setup.offered_bounded true).wellFoundedHistories (.ofStrategy law)
       (fun who site => full who site.1) (setup.offeredModel_decisionRecall true) _
-      (programPayoff parameter utility excludedPayoff) pays
+      (programPayoff parameter utility disqualifiedPayoff) pays
       (fun _ _ _ => PMF.pure (Classical.arbitrary _))
       (by
         intro sourceProfile targetProfile _ who site action extra history
         have failed := failed_of_extra wellFormed (setup.offered_bounded true).wellFoundedHistories
           targetProfile who site action extra history
         calc
-          _ ≤ excludedPayoff who := by
+          _ ≤ disqualifiedPayoff who := by
             refine expect_le_const _ _ (payoffIntegrable_of_finite _ _) _ fun final supported => ?_
             obtain ⟨gone, over⟩ := failed final supported
             obtain ⟨terminal, read⟩ :=
@@ -222,12 +223,15 @@ theorem withholding_sequentialEquilibrium_preserved [Finite Player]
             cases state with
             | none => exact gone.elim
             | some state =>
-                rw [mem_out, ProtocolState.defaulted_eq_of_readout setup.program state read] at gone
-                refine (congrArg (fun readout => exclusionReadoutUtility setup parameter utility
-                  excludedPayoff readout who) read).trans_le ?_
-                exact (exclusionTerminalUtility_of_defaulted setup parameter utility excludedPayoff
+                rw [mem_out,
+                  ProtocolState.disqualified_eq_of_readout setup.program state read] at gone
+                refine (congrArg (fun readout => disqualificationReadoutUtility setup parameter
+                  utility
+                  disqualifiedPayoff readout who) read).trans_le ?_
+                exact (disqualificationTerminalUtility_of_disqualified setup parameter utility
+                  disqualifiedPayoff
                   gone).le
-          _ = expect _ fun _ => excludedPayoff who := (expect_constant _ _).symm
+          _ = expect _ fun _ => disqualifiedPayoff who := (expect_constant _ _).symm
           _ ≤ _ := by
             refine expect_mono (fun final supported => ?_) (payoffIntegrable_constant _ _)
               (payoffIntegrable_of_finite _ _)

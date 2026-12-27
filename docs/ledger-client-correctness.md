@@ -14,7 +14,7 @@ is the deployment target for the
 
 ## What the honest client must remember
 
-At each callback, the client checks its exclusion status and owned ready event.
+At each callback, the client checks whether it is disqualified and owned ready event.
 If it has already submitted a packet for that event, it waits for a receipt or
 the next contract state. This uses its own recorded action, even before ledger
 inclusion. It needs neither a pending-pool query nor a retry heuristic.
@@ -24,8 +24,8 @@ from the ledger, matching them against Even's accepted binding handle and
 checking the Boolean type. A matching certificate selects the opposite bit;
 without one, the candidate chooses fairly. At either opening, the client uses
 the stored private value through the existing canonical service decision.
-It sends one ordinary opening and continues after the opponent's exclusion.
-Its own exclusion returns silence.
+It sends one ordinary opening and continues after the opponent is disqualified.
+Once disqualified, it returns silence.
 
 The [ledger projection](../Interaction/ReactiveLedgerPolicy.lean) also removes
 pending observations from each historical view. Removing only the current
@@ -50,9 +50,9 @@ operations.
 | Situation | Contract behavior | Consequence for the player |
 | --- | --- | --- |
 | The opponent delays within its deadline | Expiry before tick six leaves the state unchanged. | A delay alone supplies no reason to abandon the game. |
-| A premature opening is included | The call is rejected and its receipt records failure. The game state and excluded set stay unchanged. | Rejection alone supplies no reason to exit. The packet's information remains observable. |
-| The opponent misses its commitment deadline | The opponent is permanently excluded. The survivor can still open; the excluded owner's later opening automatically fails. | Finishing pays the survivor 200. Voluntary exit would pay 0. |
-| The player itself has been excluded | Its base utility is fixed at the declared exit value, here 0, for every remaining horizon and activation status. | Additional messages cannot improve that base utility and can create audit liability. Silence is the natural fallback. |
+| A premature opening is included | The call is rejected and its receipt records failure. The game state and the set of disqualified players stay unchanged. | Rejection alone supplies no reason to exit. The packet's information remains observable. |
+| The opponent misses its commitment deadline | The opponent is disqualified for good. The survivor can still open; the disqualified owner's later opening automatically fails. | Finishing pays the survivor 200. Voluntary exit would pay 0. |
+| The player itself has been disqualified | Its base utility is fixed at the declared exit value, here 0, for every remaining horizon and activation status. | Additional messages cannot improve that base utility and can create audit liability. Silence is the natural fallback. |
 | An accepted commitment is opened prematurely with an authentic certificate | The opening lacks its event's readiness token and is rejected, while the certificate remains visible in the ledger. | A player that has yet to commit can use the disclosed bit. Its ordinary response packets remain permitted by the audit rules. |
 
 ### The informative rejection

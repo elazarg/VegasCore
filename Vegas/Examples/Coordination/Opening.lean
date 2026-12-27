@@ -39,14 +39,14 @@ theorem publicationCode (who : Player) :
         BaseTy.bool (venueBinding who)
         (venueChecks who) := by cases who <;> rfl
 
-/-- A successful publication precludes default by its owner in every raw
+/-- A successful publication precludes disqualification by its owner in every raw
 history of the two-venue program. -/
 theorem active_of_publication (c : app.Control)
     (trace : (app.protocol initial horizon scheduler).Trace (some c))
     (who : Player) (bit : Bool)
     (published : c.execution.application.config.outputs (publicationEvent who) =
       some (cast (congrArg EventField.Value (publicationLayout who).symm) (.success bit))) :
-    who ∉ c.execution.application.config.defaulted := by
+    who ∉ c.execution.application.config.disqualified := by
   apply active_of_paired_publication (timeouts := OddsEvensService.timeouts) (leaks := leaks)
     c trace who (bindingEvent who) (publicationEvent who) _ .bool (venueBinding who) rfl
     (venueChecks who) (publicationLayout who) (publicationCode who) bit
@@ -93,7 +93,7 @@ theorem final_opening_of_survival (c : app.Control)
       (publicationEvent who) = some entered)
     (last : entry.beforeView.application.publicView.clock =
       PeriodicService.lastTimelyCycle (entered + 6))
-    (active : who ∉ c.execution.application.config.defaulted) :
+    (active : who ∉ c.execution.application.config.disqualified) :
     ∃ message candidate bit, entry.emitted = some message ∧ message.payload.tokenValid = true ∧
       message.payload.call = .opening (publicationEvent who) candidate ⟨.bool, bit⟩ ∧
       c.execution.application.accepted (venueBinding who).field = some candidate ∧
@@ -124,7 +124,7 @@ theorem survives_iff_final_opening (c : app.Control)
       (publicationEvent who) = some entered)
     (last : entry.beforeView.application.publicView.clock =
       PeriodicService.lastTimelyCycle (entered + 6)) :
-    who ∉ c.execution.application.config.defaulted ↔
+    who ∉ c.execution.application.config.disqualified ↔
       ∃ message, entry.emitted = some message ∧
         message.payload.call = .opening (publicationEvent who) candidate ⟨.bool, bit⟩ ∧
         message.payload.token = some ⟨publicationEvent who⟩ := by

@@ -18,7 +18,7 @@ public import Vegas.Game.Ledger.Payoffs
 /-! # Full source continuations at compiled graph checkpoints
 
 The suffix correspondence and source-position embedding identify the ordinary
-graph runner's full terminal readout with the source continuation. Public defaults,
+graph runner's full terminal readout with the source continuation. Disqualifications,
 actual own choices and source metadata travel through the same configuration reader.
 No additional source transition system or readout is introduced.
 -/
@@ -44,7 +44,7 @@ theorem ProgramPoint.terminal_readout {Γ : SourceCtx Player L} {names : Finset 
             (point.lift (ProtocolState.terminalState rest terminal)) := by
   have count := point.aligned.graphSuffix.countEq
   have transport := point.transport (eventCount rest) final.store
-    (decodeHistory setup.program final.history) final.defaults
+    (decodeHistory setup.program final.history) final.disqualifications
   rw [count] at transport
   unfold Setup.protocolReadout sourceServicePrefix? serviceSourcePrefix?
   rw [transport,
@@ -107,7 +107,7 @@ theorem SourceResidual.runPlan_readout_distribution {rank : Nat}
     residual.program residual.point.restProfile residual.point.refs residual.source
     residual.point.embedding residual.point.refsBefore rank residual.reads.aligned config
     residual.reads.checkpoint.ordered
-    residual.reads.checkpoint.agrees history residual.reads.checkpoint.defaults
+    residual.reads.checkpoint.agrees history residual.reads.checkpoint.disqualifications
   have terminalEq (terminal : SourceProgram.Config Player L residual.program.terminalCtx) :
       terminalLaw terminal = PMF.pure (ProtocolState.readout setup.program
         (residual.point.lift (ProtocolState.terminalState residual.program terminal))) :=

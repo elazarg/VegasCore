@@ -10,7 +10,7 @@ public import Vegas.EventGraph.Execution
 
 Two distinct events that are ready at the same cut cannot read one another's
 outputs. Their evaluator footprints and typed output writes therefore remain independent.
-The actual executor also carries absorbing defaults; no general law commuting
+The actual executor also carries absorbing disqualifications; no general law commuting
 its completed decisions is asserted.
 -/
 

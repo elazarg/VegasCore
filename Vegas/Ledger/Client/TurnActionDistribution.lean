@@ -22,7 +22,7 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 local notation "app" => reactiveApplication timeouts leaks
 
 /-- At an owner's actual turn the ledger callback implements the graph action law,
-including forced failure after a default. -/
+including forced failure after a disqualification. -/
 theorem referencePolicy_actionDistribution (reference : graph.BehavioralProfile) (owner : Player)
     (current : (app).Execution) (event : graph.EventId)
     (selected : current.application.publicView.ownTurn? owner = some event)
@@ -39,11 +39,12 @@ theorem referencePolicy_actionDistribution (reference : graph.BehavioralProfile)
     selected
   rw [turn]
   simp only [dite_eq_left owned]
-  by_cases inactive : owner ∈ current.application.config.defaulted
-  · rw [dite_eq_left inactive, PMF.pure_map, canonicalServiceDecision_defaulted timeouts leaks owner
+  by_cases inactive : owner ∈ current.application.config.disqualified
+  · rw [dite_eq_left inactive, PMF.pure_map, canonicalServiceDecision_disqualified timeouts leaks
+      owner
       (current.logs owner) (current.observe (app) owner) event _ inactive]
     exact dite_eq_left inactive
-  · have observed : owner ∉ (current.observe (app) owner).application.observation.defaulted :=
+  · have observed : owner ∉ (current.observe (app) owner).application.observation.disqualified :=
       inactive
     simp only [dite_eq_right inactive, dite_eq_right observed]
     rfl

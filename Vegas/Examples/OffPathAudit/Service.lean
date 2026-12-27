@@ -145,7 +145,7 @@ def specification (service : EvidenceReportService (CountEvidence graph))
   · intro h k i
     have le := ClientSpec.basePayoffGap_le_of_readoutBounds
       (setup := setup) (timeouts := deadlines) (parameter := fun _ => ())
-      (utility := fun _ _ => 0) (excludedPayoff := fun _ => 0) (leaks := leaks)
+      (utility := fun _ _ => 0) (disqualifiedPayoff := fun _ => 0) (leaks := leaks)
       (fun _ => 0) (fun _ => 0) (fun _ _ => ⟨le_rfl, le_rfl⟩) h.1.state k.1.state i
     simp only [max_self, min_self, sub_self] at le
     simpa using le.trans (mul_nonneg (hobs i) (hdel i))

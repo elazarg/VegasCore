@@ -96,8 +96,8 @@ theorem disclosed_receiver_window (p : Player → app.Policy) (e : app.Execution
     rw [state]; exact r.clear.1 ▸ r.handle
   · change final.application.publicView.EventReady _
     rw [publicEq, middle.application.publicView_eventReady, config]; decide
-  · change odd ∉ final.application.publicView.observation.defaulted
-    rw [publicEq]; change odd ∉ middle.application.config.defaulted
+  · change odd ∉ final.application.publicView.observation.disqualified
+    rw [publicEq]; change odd ∉ middle.application.config.disqualified
     rw [config]; decide
   · change final.application.publicView.InclusionFitsDeadline rt _ _
     unfold PublicView.InclusionFitsDeadline

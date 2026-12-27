@@ -34,19 +34,19 @@ local notation "E" => ReactiveApplication.ResponseMenu.protocol
   (bounds.onePacketMenu timeouts leaks) initial horizon scheduler
 
 /-- A full typed source readout law determines the joint native readout and base payoff law. -/
-theorem readoutExclusion_distribution_of_full_readout
+theorem readoutDisqualification_distribution_of_full_readout
     {Parameter : Type} (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
-    (excludedPayoff : Player → ℝ)
+    (disqualifiedPayoff : Player → ℝ)
     (native : PMF (E).History) (source : PMF (Config Player L setup.program.terminalCtx))
     (law : native.map (fun final => sourceReadout setup timeouts leaks final.state) =
       source.map some) :
-    native.map (readoutExclusion setup timeouts leaks bounds initial horizon scheduler
-      parameter utility excludedPayoff) =
+    native.map (readoutDisqualification setup timeouts leaks bounds initial horizon scheduler
+      parameter utility disqualifiedPayoff) =
       source.map (fun terminal => (some terminal,
-        exclusionTerminalUtility setup parameter utility excludedPayoff terminal)) := by
+        disqualificationTerminalUtility setup parameter utility disqualifiedPayoff terminal)) := by
   let attach := fun readout : Option (Config Player L setup.program.terminalCtx) =>
-    (readout, exclusionReadoutUtility setup parameter utility excludedPayoff readout)
+    (readout, disqualificationReadoutUtility setup parameter utility disqualifiedPayoff readout)
   change native.map _ = source.map (attach ∘ some)
   rw [← PMF.map_comp, ← law, PMF.map_comp]
   apply map_congr_on_support
@@ -59,13 +59,14 @@ theorem readoutExclusion_distribution_of_full_readout
   apply Prod.ext
   · rfl
   · funext who
-    exact exclusionBase_eq_readout_of_readout setup timeouts parameter utility excludedPayoff leaks
+    exact disqualificationBase_eq_readout_of_readout setup timeouts parameter utility
+      disqualifiedPayoff leaks
       final.state terminal same.symm who
 
 variable {setup timeouts leaks bounds horizon scheduler}
 
 /-- Clean-boundary fidelity retains the complete typed source configuration
-jointly with the actual native exclusion payoff vector. -/
+jointly with the actual native disqualification payoff vector. -/
 theorem OnePacketAssessmentFidelity.continuation_jointDistribution
     {intended : setup.intendedModel.BehavioralAssessment}
     {native : (onePacketModel setup timeouts leaks bounds (initialDistribution setup) horizon
@@ -74,7 +75,7 @@ theorem OnePacketAssessmentFidelity.continuation_jointDistribution
       intended native)
     {Parameter : Type} (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
-    (excludedPayoff : Player → ℝ)
+    (disqualifiedPayoff : Player → ℝ)
     (rank : Nat)
     (start : ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon
       scheduler).History)
@@ -86,13 +87,15 @@ theorem OnePacketAssessmentFidelity.continuation_jointDistribution
     (valid : ProtocolState.Intended setup.program point) :
     ((bounds.onePacketMenu timeouts leaks).runFrom (initialDistribution setup) horizon scheduler
         native.strategy start).map
-        (readoutExclusion setup timeouts leaks bounds (initialDistribution setup) horizon scheduler
-          parameter utility excludedPayoff) =
+        (readoutDisqualification setup timeouts leaks bounds (initialDistribution setup) horizon
+          scheduler
+          parameter utility disqualifiedPayoff) =
       (setup.continuationDistribution (setup.intendedOpeningProfile intended.strategy)
         (some point)).map
         (fun terminal => (some terminal,
-          exclusionTerminalUtility setup parameter utility excludedPayoff terminal)) := by
-  apply readoutExclusion_distribution_of_full_readout
+          disqualificationTerminalUtility setup parameter utility disqualifiedPayoff terminal)) :=
+            by
+  apply readoutDisqualification_distribution_of_full_readout
   simpa only [sourceContinuation, decoded] using
     fidelity.continuation rank start anchor state boundary point decoded valid
 

@@ -17,12 +17,12 @@ namespace Vegas.Examples.OddsEvens
 open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
   GameTheory.Protocol.InformationModel GameTheory.Math.Probability
 
-def publicationOutcome (defaults : DefaultHistory Player)
+def publicationOutcome (disqualifications : Disqualifications Player)
     (re ro : PublicationResult Bool) : PublicOutcome program :=
-  ⟨Env.cons ro (Env.cons re (Env.empty _)), defaults⟩
+  ⟨Env.cons ro (Env.cons re (Env.empty _)), disqualifications⟩
 
 theorem publicationOutcome_eta (outcome : PublicOutcome program) :
-    outcome = publicationOutcome outcome.defaults
+    outcome = publicationOutcome outcome.disqualifications
       (outcome.values.get (.there .here)) (outcome.values.get .here) := by
   suffices values : outcome.values =
       Env.cons (outcome.values.get .here)
@@ -37,9 +37,9 @@ theorem publicationOutcome_eta (outcome : PublicOutcome program) :
       | here => rfl
       | there absent => cases absent
 
-theorem failedReveals_publicationOutcome (defaults : DefaultHistory Player)
+theorem failedReveals_publicationOutcome (disqualifications : Disqualifications Player)
     (re ro : PublicationResult Bool) (who : Player) :
-    failedReveals program who (publicationOutcome defaults re ro) =
+    failedReveals program who (publicationOutcome disqualifications re ro) =
       if (if who then ro else re).isFailure then 1 else 0 := by
   cases who <;> cases re <;> cases ro <;> rfl
 
@@ -147,15 +147,15 @@ theorem fair_full_source_equilibrium_exists :
     sourceCertificate setup.intended_bounded]
   have same : (fun final : setup.intendedProtocol.History =>
       (setup.protocolReadout final.state, fun who => terminalUtility who final)) =
-      programReadoutExclusion setup (fun _ => ()) sourceUtility (fun _ => 0) := by
+      programReadoutDisqualification setup (fun _ => ()) sourceUtility (fun _ => 0) := by
     funext final
     apply Prod.ext
     · rfl
     · funext who
       change terminalUtility who final =
-        exclusionReadoutUtility setup (fun _ => ()) sourceUtility (fun _ => 0)
+        disqualificationReadoutUtility setup (fun _ => ()) sourceUtility (fun _ => 0)
           (setup.protocolReadout final.state) who
-      exact (setup.intended_exclusionReadoutUtility wellFormed (fun _ => ()) sourceUtility
+      exact (setup.intended_disqualificationReadoutUtility wellFormed (fun _ => ()) sourceUtility
         (fun _ => 0) final who).symm
   rw [same]
   exact uniform_source_joint_distribution

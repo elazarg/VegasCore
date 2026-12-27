@@ -94,7 +94,7 @@ theorem publicRun_initial (report : Player → Int → Int) (types : Player → 
       PMF.pure (result (report .alice (types .alice)) (report .bob (types .bob))) := by
   simp only [SourceProgram.run, program, profile, alicePolicy, bobPolicy, initial,
     runFrom, commitKernel, revealKernel, afterCommit, afterReveal, PMF.pure_bind,
-    Config.initial_defaulted, Finset.notMem_empty, ↓reduceDIte]
+    Config.initial_disqualified, Finset.notMem_empty, ↓reduceDIte]
   rw [dite_eq_right (by change Player.bob ∉ (∅ : Finset Player); decide), PMF.pure_bind]
   rw [dite_eq_right (by change Player.alice ∉ (∅ : Finset Player); decide), PMF.pure_bind]
   rw [dite_eq_right (by change Player.bob ∉ (∅ : Finset Player); decide), PMF.pure_bind,
@@ -121,7 +121,7 @@ theorem truthful_parameterRun (prior : PMF (Player → Int)) :
 /-- Type-dependent utility reuses the same public second-price settlement. -/
 def utility (forfeiture : ℝ) (outcome : (Player → Int) × PublicOutcome program) : Player → ℝ :=
   CommitRevealAuction.utility (fun who => outcome.1 who) forfeiture
-    ⟨outcome.2.values, outcome.2.defaults⟩
+    ⟨outcome.2.values, outcome.2.disqualifications⟩
 
 /-- Two bindings and two disclosures, independently of the private values. -/
 theorem eventCount : Vegas.eventCount program = 4 := rfl

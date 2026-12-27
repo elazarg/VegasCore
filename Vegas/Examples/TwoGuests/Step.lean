@@ -6,7 +6,7 @@ public import Vegas.Examples.TwoGuests.Program
 
 @[expose] public section
 
-/-! # Steps of a run in which nobody has defaulted -/
+/-! # Steps of a run in which nobody is disqualified -/
 
 noncomputable section
 
@@ -17,9 +17,9 @@ open SourceProgram
 variable {Γ : SourceCtx Player simpleExpr} {name published : VarId} {payload : simpleExpr.Ty}
   {owner : Player} {config : Config Player simpleExpr Γ}
 
-/-- A player who has not defaulted binds the result it chooses. -/
+/-- A player who has not disqualified binds the result it chooses. -/
 theorem commit_success {guard : SourceGuard simpleExpr Γ owner name payload}
-    (clean : config.defaulted = ∅) (result : PublicationResult (simpleExpr.Val payload)) :
+    (clean : config.disqualified = ∅) (result : PublicationResult (simpleExpr.Val payload)) :
     (commitSuccessor name guard config (some result)).state = Env.cons
       (Val := CellVal simpleExpr) (x := name) (τ := .commitment owner payload)
         result config.state := by
@@ -34,24 +34,24 @@ def Accepts (published : VarId) (config : Config Player simpleExpr Γ)
       (Env.cons (Val := CellVal simpleExpr) (x := published) (τ := .publication payload)
         result config.state))
 
-/-- A reveal whose completed guards accept publishes the commitment, without default. -/
+/-- A reveal whose completed guards accept publishes the commitment, without disqualification. -/
 theorem reveal_success {source : HasVar Γ name (.commitment owner payload)}
-    (clean : config.defaulted = ∅) {value : simpleExpr.Val payload}
+    (clean : config.disqualified = ∅) {value : simpleExpr.Val payload}
     (bound : config.state.get source = .success value)
     (accepted : Accepts published config source (.success value) = true) :
-    (revealSuccessor published source config true).defaulted = ∅ ∧
+    (revealSuccessor published source config true).disqualified = ∅ ∧
       (revealSuccessor published source config true).state = Env.cons
         (Val := CellVal simpleExpr) (x := published) (τ := .publication payload)
           (.success value) config.state := by
-  have active : owner ∉ config.defaulted := by simp [clean]
-  have clean' : config.defaults.defaulted = ∅ := clean
+  have active : owner ∉ config.disqualified := by simp [clean]
+  have clean' : config.disqualifications.disqualified = ∅ := clean
   unfold Accepts at accepted
   constructor
   · simp only [revealSuccessor, active, ite_false, ite_true, bound, accepted]
-    simpa [Config.defaulted, PublicationResult.isFailure] using clean'
+    simpa [Config.disqualified, PublicationResult.isFailure] using clean'
   · simp only [revealSuccessor, active, ite_false, ite_true, bound, accepted]
 
-/-- A commitment whose active owner submits a fixed result has one successor. A defaulted owner
+/-- A commitment whose active owner submits a fixed result has one successor. A disqualified owner
 submits nothing, and `commitSuccessor` then ignores the choice. -/
 theorem runFrom_commit_pure {Open : Finset VarId} {fresh : name ∉ Γ.map Prod.fst}
     {guard : SourceGuard simpleExpr Γ owner name payload}
@@ -63,10 +63,10 @@ theorem runFrom_commit_pure {Open : Finset VarId} {fresh : name ∉ Γ.map Prod.
     runFrom (.commit name owner fresh guard next) profile config =
       runFrom next (afterCommit profile) (commitSuccessor name guard config choice) := by
   rw [runFrom_commit]
-  split_ifs with defaulted
+  split_ifs with disqualified
   · rw [PMF.pure_bind]
-    simp only [commitSuccessor, defaulted, ite_true]
-  · exact (congrArg (PMF.bind · _) (chosen defaulted)).trans (PMF.pure_bind _ _)
+    simp only [commitSuccessor, disqualified, ite_true]
+  · exact (congrArg (PMF.bind · _) (chosen disqualified)).trans (PMF.pure_bind _ _)
 
 theorem runFrom_reveal_pure {Open : Finset VarId} {fresh : published ∉ Γ.map Prod.fst}
     {source : HasVar Γ name (.commitment owner payload)} {unresolved : name ∈ Open}
@@ -79,10 +79,10 @@ theorem runFrom_reveal_pure {Open : Finset VarId} {fresh : published ∉ Γ.map 
       runFrom next (afterReveal profile)
         (revealSuccessor published source config disclose) := by
   rw [runFrom_reveal]
-  split_ifs with defaulted
+  split_ifs with disqualified
   · rw [PMF.pure_bind]
-    simp only [revealSuccessor, defaulted, ite_true]
-  · exact (congrArg (PMF.bind · _) (chosen defaulted)).trans (PMF.pure_bind _ _)
+    simp only [revealSuccessor, disqualified, ite_true]
+  · exact (congrArg (PMF.bind · _) (chosen disqualified)).trans (PMF.pure_bind _ _)
 
 /-- The configuration after both picks are published. -/
 abbrev afterPicks (car annPick bobPick : Door 3) :=
@@ -94,7 +94,7 @@ abbrev afterPicks (car annPick bobPick : Door 3) :=
   revealSuccessor 4 (.there .here) annPublished true
 
 theorem afterPicks_clean (car annPick bobPick : Door 3) :
-    (afterPicks car annPick bobPick).defaulted = ∅ := by
+    (afterPicks car annPick bobPick).disqualified = ∅ := by
   refine (reveal_success ?_ rfl rfl).1
   exact (reveal_success rfl rfl rfl).1
 
@@ -117,14 +117,14 @@ abbrev afterOpenDoor (car annPick bobPick opened : Door 3) :=
     (afterPicks car annPick bobPick) (some (.success opened))
 
 theorem afterOpenDoor_clean (car annPick bobPick opened : Door 3) :
-    (afterOpenDoor car annPick bobPick opened).defaulted = ∅ :=
-  (commitSuccessor_defaulted_of_accepted _ _ _ _).trans (afterPicks_clean _ _ _)
+    (afterOpenDoor car annPick bobPick opened).disqualified = ∅ :=
+  (commitSuccessor_disqualified_of_accepted _ _ _ _).trans (afterPicks_clean _ _ _)
 
 /-- An open door that neither guest picked is published, whatever it hides: the clause about the
 car is not complete yet. -/
 theorem openDoor_published (car annPick bobPick opened : Door 3)
     (unpicked : opened ≠ annPick ∧ opened ≠ bobPick) :
-    (revealSuccessor 6 .here (afterOpenDoor car annPick bobPick opened) true).defaulted = ∅ ∧
+    (revealSuccessor 6 .here (afterOpenDoor car annPick bobPick opened) true).disqualified = ∅ ∧
       (revealSuccessor 6 .here (afterOpenDoor car annPick bobPick opened) true).state.get .here =
         .success opened := by
   have published := reveal_success (published := 6) (source := .here)

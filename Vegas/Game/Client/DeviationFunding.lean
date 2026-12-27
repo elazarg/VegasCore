@@ -25,7 +25,7 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player]
   {scheduler : (application setup timeouts leaks).Scheduler}
   {Parameter : Type} {parameter : State L setup.context → Parameter}
   {utility : Parameter × PublicOutcome setup.program → Player → ℝ}
-  {excludedPayoff : Player → ℝ}
+  {disqualifiedPayoff : Player → ℝ}
 
 local notation "Initial" => initialDistribution setup
 local notation "app" => application setup timeouts leaks
@@ -33,7 +33,8 @@ local notation "raw" => bounds.rawMenu timeouts leaks
 local notation "model" => ReactiveApplication.ResponseMenu.information
   (bounds.rawMenu timeouts leaks) Initial horizon scheduler
 
-local notation "base" => exclusionBase setup timeouts parameter utility excludedPayoff leaks
+local notation "base" => disqualificationBase setup timeouts parameter utility disqualifiedPayoff
+  leaks
 local notation "sourceRun" => setup.intendedModel.runBehavioral
 
 /-- Reproducing the source's complete typed outcome distribution fixes the
@@ -51,7 +52,8 @@ theorem expected_base_eq_of_source_law (formed : setup.WellFormed)
         (fun h => (setup.protocolReadout h.state).elim 0
           (fun t => utility (setup.parameterOutcome parameter t) who)) := by
   let read := fun s => sourceReadout setup timeouts leaks s
-  let val := fun o => exclusionReadoutUtility setup parameter utility excludedPayoff o who
+  let val := fun o => disqualificationReadoutUtility setup parameter utility disqualifiedPayoff o
+      who
   have projected := congrArg (fun law => expect law val) preserves
   simp only [expect_map, Function.comp_def] at projected
   refine Eq.trans (expect_congr_on_support ?_) (projected.trans (expect_congr_on_support ?_))
@@ -66,14 +68,16 @@ theorem expected_base_eq_of_source_law (formed : setup.WellFormed)
     have stopped := setup.intendedModel.runBehavioralTerminalFrom_support_terminal _ _ _ j source
     obtain ⟨t, actual⟩ := setup.exists_protocolReadout_of_terminal
       (CommitmentInterface.values setup.program) stopped
-    exact exclusionBase_eq_readout_of_readout setup timeouts parameter utility excludedPayoff
+    exact disqualificationBase_eq_readout_of_readout setup timeouts parameter utility
+      disqualifiedPayoff
       leaks h.state t (same.symm.trans actual) who
   · intro h _
     cases readout : setup.protocolReadout h.state with
     | none => rfl
     | some t =>
-      exact exclusionTerminalUtility_of_not_defaulted setup parameter utility excludedPayoff
-        (setup.not_defaulted_of_intendedState (setup.intendedState_trace formed h.trace)
+      exact disqualificationTerminalUtility_of_not_disqualified setup parameter utility
+        disqualifiedPayoff
+        (setup.not_disqualified_of_intendedState (setup.intendedState_trace formed h.trace)
           who readout)
 
 omit [Fintype Player] in
@@ -157,7 +161,8 @@ theorem native_deviation_gain_le_audit [(app).FiniteNature Initial scheduler]
   have compared := native_deviation_gross_le profile audit deposit error optimal who
     alternative admitted
   dsimp only at compared
-  rw [expected_audited_payoff, expected_base_eq_of_source_law (excludedPayoff := excludedPayoff)
+  rw [expected_audited_payoff, expected_base_eq_of_source_law
+    (disqualifiedPayoff := disqualifiedPayoff)
     formed intended profile preserves who] at compared
   change expect deviating _ ≤ _ at compared
   dsimp only [charge]

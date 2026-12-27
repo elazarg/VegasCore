@@ -54,7 +54,7 @@ open GameTheory.Math.Probability
 variable {Player : Type} [DecidableEq Player] {L : IExpr}
   {Γ : SourceCtx Player L} {name : VarId} {owner : Player} {payload : L.Ty}
 
-/-- The reveal's publication, including default control and deferred guard checks. -/
+/-- The reveal's publication, including disqualification and deferred guard checks. -/
 def disclosureResult (published : VarId)
     (source : HasVar Γ name (.commitment owner payload))
     (config : Config Player L Γ) (disclose : Bool) : PublicationResult (L.Val payload) :=
@@ -77,8 +77,8 @@ theorem disclosureResult_observation_congr (published : VarId)
     disclosureResult published source left disclose =
       disclosureResult published source right disclose := by
   have observed := congrArg DecisionView.observation sameView
-  have defaults := congrArg DecisionView.defaulted sameView
-  change left.defaulted = right.defaulted at defaults
+  have disqualifications := congrArg DecisionView.disqualified sameView
+  change left.disqualified = right.disqualified at disqualifications
   have own : left.state.get source = right.state.get source := by
     have same := congrArg (fun view => view.cells.get source) observed
     change (if owner = owner then some (left.state.get source) else none) =
@@ -106,7 +106,7 @@ theorem disclosureResult_observation_congr (published : VarId)
         | .here => rfl
         | .there prior => publicationEq prior)
   simp only [disclosureResult, revealSuccessor, Env.cons_get_here, registry, revelations, own,
-    defaults]
+    disqualifications]
   rw [accepted]
 
 /-- The canonical Boolean choice suppresses an ineffective request to reveal. -/
@@ -165,7 +165,8 @@ def effectiveDisclosureView (published : VarId)
     (registry : Registry Γ) (revelations : Revelations Γ)
     (view : DecisionView owner Γ) (disclose : Bool) : Bool :=
   effectiveDisclosure published source
-    ⟨view.observation.guardState, registry, revelations, fun _ => view.history, view.defaults⟩
+    ⟨view.observation.guardState, registry, revelations, fun _ => view.history,
+      view.disqualifications⟩
     disclose
 
 theorem effectiveDisclosureView_observe (published : VarId)
@@ -176,11 +177,11 @@ theorem effectiveDisclosureView_observe (published : VarId)
       effectiveDisclosure published source config disclose := by
   unfold effectiveDisclosureView
   have sameView := congrArg (fun observed =>
-      (⟨observed, config.defaults, config.history owner⟩ : DecisionView owner Γ))
+      (⟨observed, config.disqualifications, config.history owner⟩ : DecisionView owner Γ))
     (SourceObservation.observe_guardState config.state)
   exact effectiveDisclosure_observation_congr published source
     ⟨(sourceObserve owner config.state).guardState, config.registry,
-      config.revelations, fun _ => config.history owner, config.defaults⟩ config rfl rfl
+      config.revelations, fun _ => config.history owner, config.disqualifications⟩ config rfl rfl
     sameView disclose
 
 @[simp] theorem effectiveDisclosureView_false (published : VarId)
@@ -211,7 +212,8 @@ theorem effectiveDisclosureView_authentic (published : VarId)
   | success value => simp only [PublicationResult.isSuccess, Bool.and_true]
   | failure =>
       let config : Config Player L Γ :=
-        ⟨view.observation.guardState, registry, revelations, fun _ => view.history, view.defaults⟩
+        ⟨view.observation.guardState, registry, revelations, fun _ => view.history,
+          view.disqualifications⟩
       have unopenable : config.state.get source = .failure := binding
       have rejected : disclosureResult published source config disclose = .failure := by
         simp only [disclosureResult, revealSuccessor, Env.cons_get_here, unopenable, ite_self]

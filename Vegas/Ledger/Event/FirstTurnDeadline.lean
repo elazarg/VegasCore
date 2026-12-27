@@ -64,7 +64,7 @@ private theorem turnHasFreshCall_round {event : graph.EventId}
     (answered : ActivationsAnswered timeouts leaks execution)
     (atTurn : OwnSubmissionsAtTurn timeouts leaks execution owner)
     (submits : execution.application.config.cut.Ready event →
-      owner ∉ execution.application.config.defaulted →
+      owner ∉ execution.application.config.disqualified →
       ∀ action ∈ (actionDistribution reference execution.application.config event).support,
         EffectiveAction execution.application.config event action ∧ ¬ SilentAction event action)
     (called : TurnHasFreshCall bound execution owner event)
@@ -150,7 +150,7 @@ private theorem turnHasFreshCall_round {event : graph.EventId}
     leaks reference bound turns owner middle event first owned unrecorded fitsMiddle
   rw [follows, law, PMF.support_map] at chosen
   obtain ⟨action, supported, rfl⟩ := chosen
-  have activeMiddle : owner ∉ middle.application.config.defaulted := by
+  have activeMiddle : owner ∉ middle.application.config.disqualified := by
     rwa [appEq]
   rw [← appEq] at submits
   obtain ⟨effective, loud⟩ := submits ready activeMiddle action supported
@@ -188,7 +188,7 @@ theorem firstTurn_withinDeadline_runRounds {horizon remaining count : Nat}
     (called : TurnHasFreshCall bound execution owner event)
     (submits : ∀ config : graph.Config,
       Relation.ReflTransGen Config.Step config next.application.config →
-      config.cut.Ready event → owner ∉ config.defaulted →
+      config.cut.Ready event → owner ∉ config.disqualified →
       ∀ action ∈ (actionDistribution reference config event).support,
         EffectiveAction config event action ∧ ¬ SilentAction event action)
     (reached : next ∈ ((app).runRounds scheduler players count execution).support)

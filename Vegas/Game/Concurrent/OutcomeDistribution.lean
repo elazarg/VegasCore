@@ -18,7 +18,7 @@ public import Vegas.Ledger.Concurrent.HonestPlay
 
 /-! # Exact outcomes of intended source-prefix clients
 
-Effective-opening prefix clients retain a default-free canonical continuation across
+Effective-opening prefix clients retain a disqualification-free canonical continuation across
 private binding intervals, publication intervals with repeated owners, and chance steps.
 Forcing source disclosure leaves these physical clients exactly unchanged. Every intended
 extension therefore has its intended full source configuration and payoff law under the
@@ -75,7 +75,8 @@ private theorem native_intended_distribution_of_disclosing (setup : Setup (Playe
     (relaxed : (serviceGraph setup deps).RevealRelaxedOrdered)
     (wellFormed : setup.WellFormed) {Parameter : Type}
     (parameter : State L setup.context → Parameter)
-    (utility : Parameter × PublicOutcome setup.program → Player → ℝ) (excluded : Player → ℝ)
+    (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
+      (disqualifiedPayoff : Player → ℝ)
     (intended : Profile setup.intendedModel.behavioralSignature)
     (target : Profile (setup.informationModel
       (CommitmentInterface.forfeiture setup.program)).behavioralSignature)
@@ -99,8 +100,8 @@ private theorem native_intended_distribution_of_disclosing (setup : Setup (Playe
     let clients := turnPolicy (serviceTimeouts setup deps duration) leaks bound turns
       firstTurnTiming reference
     let native := app.roundsFrom (serviceInitialDistribution setup deps) scheduler clients horizon
-    (∀ final ∈ native.support, final.application.config.defaulted = ∅) ∧
-      native.map (fun final => setup.graphObservation deps parameter utility excluded
+    (∀ final ∈ native.support, final.application.config.disqualified = ∅) ∧
+      native.map (fun final => setup.graphObservation deps parameter utility disqualifiedPayoff
         final.application.config) =
         (setup.intendedModel.runBehavioral intended (instructionCount setup.program + 1)).map
           (fun final => (setup.protocolReadout final.state, fun who =>
@@ -118,7 +119,7 @@ private theorem native_intended_distribution_of_disclosing (setup : Setup (Playe
   have baseSubmits : G.SubmitsBindings base := submitsBindings_submitProfile G raw
   have opensBase : ∀ owner event (actor : G.actor? event = some owner)
       (publication : (G.outputLayout event).IsPublication) (view : G.PlayerObservation owner)
-      (active : owner ∉ view.defaulted),
+      (active : owner ∉ view.disqualified),
       base owner event actor view active = PMF.pure (EventField.openAction _ publication) := by
     intro owner event actor publication view active
     change (compileEventPolicy setup.program owner (source owner) event actor view active).map
@@ -130,7 +131,7 @@ private theorem native_intended_distribution_of_disclosing (setup : Setup (Playe
       (EventField.submitted_of_publication _ publication _)
   have opensOrdinary : ∀ owner event (actor : G.actor? event = some owner)
       (publication : (G.outputLayout event).IsPublication) (view : G.PlayerObservation owner)
-      (active : owner ∉ view.defaulted),
+      (active : owner ∉ view.disqualified),
       ordinary owner event actor view active = PMF.pure (EventField.openAction _ publication) := by
     intro owner event actor publication view active
     exact compilePrescribedProfile_publication setup.program deps source disclosing owner event
@@ -138,50 +139,51 @@ private theorem native_intended_distribution_of_disclosing (setup : Setup (Playe
   have twins : ErasureTwins reference ordinary :=
     erasureTwins_effectiveOpening_honest ordinary opensOrdinary
   have graphClean (outcome : G.gameSignature.Outcome) (member : outcome ∈ graphPlay.support) :
-      outcome.1.defaulted = ∅ := by
+      outcome.1.disqualified = ∅ := by
     have clean := (setup.compileIntendedExtension_clean deps relaxed wellFormed intended target
       agrees disclosing G.canonicalScheduler outcome member).1
-    change (rankedConfig (graph := G) outcome.1 outcome.2).defaulted = ∅ at clean
-    rwa [defaulted_rankedConfig] at clean
-  have defaultsKey (left right : G.Config) (same : runKey left = runKey right) :
-      left.defaulted = right.defaulted :=
-    defaulted_eq_of_completionOf_eq (congrArg (fun key => key.2.2) same)
+    change (rankedConfig (graph := G) outcome.1 outcome.2).disqualified = ∅ at clean
+    rwa [disqualified_rankedConfig] at clean
+  have disqualificationsKey (left right : G.Config) (same : runKey left = runKey right) :
+      left.disqualified = right.disqualified :=
+    disqualified_eq_of_completionOf_eq (congrArg (fun key => key.2.2) same)
   have initialClean : (serviceInitialDistribution setup deps).bind (fun state =>
-      outcomeDistribution ordinary Config.defaulted state.config) = PMF.pure ∅ := by
-    rw [← service_play_outcomeDistribution setup deps ordinary Config.defaulted]
+      outcomeDistribution ordinary Config.disqualified state.config) = PMF.pure ∅ := by
+    rw [← service_play_outcomeDistribution setup deps ordinary Config.disqualified]
     exact (map_congr_on_support _ graphClean).trans (pmf_map_fun_const _ _)
   have initialEffectiveClean : (serviceInitialDistribution setup deps).bind (fun state =>
-      outcomeDistribution reference Config.defaulted state.config) = PMF.pure ∅ := by
+      outcomeDistribution reference Config.disqualified state.config) = PMF.pure ∅ := by
     calc
       _ = (serviceInitialDistribution setup deps).bind (fun state =>
-          outcomeDistribution ordinary Config.defaulted state.config) :=
+          outcomeDistribution ordinary Config.disqualified state.config) :=
         bind_congr_on_support _ (fun state _ => twins.runPlan_map_of_erase_invariant
-          G.canonicalScheduler Config.defaulted Config.erase_defaulted _ state.config)
+          G.canonicalScheduler Config.disqualified Config.erase_disqualified _ state.config)
       _ = _ := initialClean
   have baseSafe : (serviceInitialDistribution setup deps).bind (fun state => outcomeDistribution
-      (effectiveOpening (G.prefixProfile base)) Config.defaulted state.config) = PMF.pure ∅ := by
+      (effectiveOpening (G.prefixProfile base)) Config.disqualified state.config) = PMF.pure ∅ := by
     rw [ordinaryEq]
     exact initialEffectiveClean
-  have nativeDefaultLaw := honest_prefix_roundsFrom_outcomeDistribution
+  have nativeDisqualificationLaw := honest_prefix_roundsFrom_outcomeDistribution
     (turns := turns) scheduler bound
-    relaxed contract timely base baseSubmits opensBase Config.defaulted defaultsKey
-    Config.erase_defaulted baseSafe
-  dsimp only at nativeDefaultLaw
-  rw [ordinaryEq] at nativeDefaultLaw
+    relaxed contract timely base baseSubmits opensBase Config.disqualified disqualificationsKey
+    Config.erase_disqualified baseSafe
+  dsimp only at nativeDisqualificationLaw
+  rw [ordinaryEq] at nativeDisqualificationLaw
   have nativeClean (final : app.Execution) (selected : final ∈ native.support) :
-      final.application.config.defaulted = ∅ := by
-    have observed : final.application.config.defaulted ∈
-        (native.map (fun final => final.application.config.defaulted)).support :=
+      final.application.config.disqualified = ∅ := by
+    have observed : final.application.config.disqualified ∈
+        (native.map (fun final => final.application.config.disqualified)).support :=
       (PMF.mem_support_map_iff _ _ _).mpr ⟨final, selected, rfl⟩
-    change (native.map (fun final => final.application.config.defaulted)) =
-      (serviceInitialDistribution setup deps).bind _ at nativeDefaultLaw
-    rw [nativeDefaultLaw, initialEffectiveClean, PMF.mem_support_pure_iff] at observed
+    change (native.map (fun final => final.application.config.disqualified)) =
+      (serviceInitialDistribution setup deps).bind _ at nativeDisqualificationLaw
+    rw [nativeDisqualificationLaw, initialEffectiveClean, PMF.mem_support_pure_iff] at observed
     exact observed
   refine ⟨nativeClean, ?_⟩
   let read := fun config : G.Config =>
-    setup.graphObservation deps parameter utility excluded config.erase
+    setup.graphObservation deps parameter utility disqualifiedPayoff config.erase
   have keyed (left right : G.Config) (same : runKey left = runKey right) : read left = read right :=
-    setup.graphObservation_factors deps parameter utility excluded _ _ (erasedKey_congr same)
+    setup.graphObservation_factors deps parameter utility disqualifiedPayoff _ _
+      (erasedKey_congr same)
   have invariant (config : G.Config) : read config.erase = read config := by
     simp only [read, Config.erase_erase]
   have physical := honest_prefix_roundsFrom_outcomeDistribution
@@ -197,23 +199,23 @@ private theorem native_intended_distribution_of_disclosing (setup : Setup (Playe
       G.canonicalScheduler read invariant _ state.config)
   have sourceDistribution := setup.compileIntendedExtension_distribution deps relaxed wellFormed
     parameter utility
-    excluded intended target agrees disclosing G.canonicalScheduler
+    disqualifiedPayoff intended target agrees disclosing G.canonicalScheduler
   calc
     _ = native.map (fun final => read final.application.config) := by
       apply map_congr_on_support
       intro final selected
       dsimp only [read]
-      rw [final.application.config.erase_eq_of_defaulted_empty (nativeClean final selected)]
+      rw [final.application.config.erase_eq_of_disqualified_empty (nativeClean final selected)]
     _ = (serviceInitialDistribution setup deps).bind
         (fun state => outcomeDistribution ordinary read state.config) := physicalOrdinary
     _ = graphPlay.map (fun outcome => read outcome.1) :=
       (service_play_outcomeDistribution setup deps ordinary read).symm
     _ = graphPlay.map (fun outcome => (some (setup.graphReadout deps outcome), fun who =>
-        setup.graphPayoff deps parameter utility excluded who outcome.1)) := by
+        setup.graphPayoff deps parameter utility disqualifiedPayoff who outcome.1)) := by
       apply map_congr_on_support
       intro outcome selected
       dsimp only [read]
-      rw [outcome.1.erase_eq_of_defaulted_empty (graphClean outcome selected)]
+      rw [outcome.1.erase_eq_of_disqualified_empty (graphClean outcome selected)]
       unfold Setup.graphObservation
       rw [dite_eq_left outcome.2]
       rfl
@@ -223,7 +225,8 @@ private theorem native_intended_distribution_of_disclosing (setup : Setup (Playe
 private theorem native_clean_of_intended_distribution (setup : Setup (Player := Player) (L := L))
     [Finite Player] (deps : setup.dataflowGraph.Dependencies) (wellFormed : setup.WellFormed)
     {Parameter : Type} (parameter : State L setup.context → Parameter)
-    (utility : Parameter × PublicOutcome setup.program → Player → ℝ) (excluded : Player → ℝ)
+    (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
+      (disqualifiedPayoff : Player → ℝ)
     (intended : Profile setup.intendedModel.behavioralSignature)
     (duration : (serviceGraph setup deps).EventId → Nat)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph setup deps)))
@@ -235,7 +238,7 @@ private theorem native_clean_of_intended_distribution (setup : Setup (Player := 
     (clients : Player → (serviceApplication setup deps duration leaks).Policy)
     (law : ((serviceApplication setup deps duration leaks).roundsFrom
       (serviceInitialDistribution setup deps) scheduler clients horizon).map (fun final =>
-        setup.graphObservation deps parameter utility excluded final.application.config) =
+        setup.graphObservation deps parameter utility disqualifiedPayoff final.application.config) =
           (setup.intendedModel.runBehavioral intended (instructionCount setup.program + 1)).map
             (fun final => (setup.protocolReadout final.state, fun who =>
               (setup.protocolReadout final.state).elim 0
@@ -243,7 +246,7 @@ private theorem native_clean_of_intended_distribution (setup : Setup (Player := 
     (final : (serviceApplication setup deps duration leaks).Execution)
     (selected : final ∈ ((serviceApplication setup deps duration leaks).roundsFrom
       (serviceInitialDistribution setup deps) scheduler clients horizon).support) :
-    final.application.config.cut.Terminal ∧ final.application.config.defaulted = ∅ ∧
+    final.application.config.cut.Terminal ∧ final.application.config.disqualified = ∅ ∧
       ∃ terminal, serviceRankedReadout setup deps duration leaks
         ((serviceApplication setup deps duration leaks).finished final) = some terminal ∧
           ∀ who, failedReveals setup.program who (publicOutcome setup.program terminal) = 0 := by
@@ -257,7 +260,8 @@ private theorem native_clean_of_intended_distribution (setup : Setup (Player := 
   have complete : final.application.config.cut.Terminal := contract.completes _ trace
     (by exact ⟨Nat.sub_self _, rfl⟩)
   let terminal := setup.graphReadout deps ⟨final.application.config, complete⟩
-  have observed : setup.graphObservation deps parameter utility excluded final.application.config ∈
+  have observed : setup.graphObservation deps parameter utility disqualifiedPayoff
+      final.application.config ∈
       ((setup.intendedModel.runBehavioral intended (instructionCount setup.program + 1)).map
         (fun final => (setup.protocolReadout final.state, fun who =>
           (setup.protocolReadout final.state).elim 0
@@ -273,12 +277,12 @@ private theorem native_clean_of_intended_distribution (setup : Setup (Player := 
         some (setup.graphReadout deps ⟨final.application.config, stopped⟩) else none) at read
     simpa only [dite_eq_left complete] using read
   have intendedState := setup.intendedState_trace wellFormed history.trace
-  have sourceClear : terminal.defaulted = ∅ := Finset.eq_empty_iff_forall_notMem.mpr
-    (fun who => setup.not_defaulted_of_intendedState intendedState who sourceRead)
-  have nativeClear : final.application.config.defaulted = ∅ := by
+  have sourceClear : terminal.disqualified = ∅ := Finset.eq_empty_iff_forall_notMem.mpr
+    (fun who => setup.not_disqualified_of_intendedState intendedState who sourceRead)
+  have nativeClear : final.application.config.disqualified = ∅ := by
     change (rankedConfig (graph := G)
-      final.application.config complete).defaulted = ∅ at sourceClear
-    rwa [defaulted_rankedConfig] at sourceClear
+      final.application.config complete).disqualified = ∅ at sourceClear
+    rwa [disqualified_rankedConfig] at sourceClear
   refine ⟨complete, nativeClear, terminal, ?_, fun who =>
     setup.failedReveals_eq_zero_of_intendedState intendedState who sourceRead⟩
   unfold serviceRankedReadout ReactiveApplication.finished
@@ -297,14 +301,16 @@ private theorem native_clean_of_intended_distribution (setup : Setup (Player := 
   rw [storeEq] at decoded
   exact decoded
 
-/-- Every intended extension has its full native configuration and payoff law, with no defaults.
-The clients open effectively; no source disclosure or equilibrium premise is required. -/
+/-- Every intended extension has its full native configuration and payoff law, with no
+disqualifications. The clients open effectively; no source disclosure or equilibrium premise is
+required. -/
 theorem native_compileIntendedExtension_distribution (setup : Setup (Player := Player) (L := L))
     [Finite Player] (deps : setup.dataflowGraph.Dependencies)
     (relaxed : (serviceGraph setup deps).RevealRelaxedOrdered)
     (wellFormed : setup.WellFormed) {Parameter : Type}
     (parameter : State L setup.context → Parameter)
-    (utility : Parameter × PublicOutcome setup.program → Player → ℝ) (excluded : Player → ℝ)
+    (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
+      (disqualifiedPayoff : Player → ℝ)
     (intended : Profile setup.intendedModel.behavioralSignature)
     (target : Profile (setup.informationModel
       (CommitmentInterface.forfeiture setup.program)).behavioralSignature)
@@ -327,11 +333,11 @@ theorem native_compileIntendedExtension_distribution (setup : Setup (Player := P
       firstTurnTiming reference
     let native := app.roundsFrom (serviceInitialDistribution setup deps) scheduler clients horizon
     (∀ final ∈ native.support,
-      final.application.config.cut.Terminal ∧ final.application.config.defaulted = ∅ ∧
+      final.application.config.cut.Terminal ∧ final.application.config.disqualified = ∅ ∧
         ∃ terminal, serviceRankedReadout setup deps duration leaks (app.finished final) =
           some terminal ∧ ∀ who,
             failedReveals setup.program who (publicOutcome setup.program terminal) = 0) ∧
-      native.map (fun final => setup.graphObservation deps parameter utility excluded
+      native.map (fun final => setup.graphObservation deps parameter utility disqualifiedPayoff
         final.application.config) =
         (setup.intendedModel.runBehavioral intended (instructionCount setup.program + 1)).map
           (fun final => (setup.protocolReadout final.state, fun who =>
@@ -341,7 +347,7 @@ theorem native_compileIntendedExtension_distribution (setup : Setup (Player := P
   intro app source reference clients native
   have result := native_intended_distribution_of_disclosing
     (turns := turns) setup deps relaxed wellFormed
-    parameter utility excluded intended (setup.disclosingSourceProfile target)
+    parameter utility disqualifiedPayoff intended (setup.disclosingSourceProfile target)
     (setup.disclosingSourceProfile_extends intended target agrees)
     (setup.disclosingSourceProfile_disclosing target) duration leaks scheduler bound contract timely
   dsimp only at result
@@ -349,7 +355,8 @@ theorem native_compileIntendedExtension_distribution (setup : Setup (Player := P
     effectiveOpening_compilePrescribedProfile_forceDisclose] at result
   refine ⟨?_, result.2⟩
   intro final selected
-  exact native_clean_of_intended_distribution setup deps wellFormed parameter utility excluded
+  exact native_clean_of_intended_distribution setup deps wellFormed parameter utility
+    disqualifiedPayoff
     intended
     duration leaks scheduler bound contract clients result.2 final selected
 

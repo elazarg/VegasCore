@@ -66,7 +66,7 @@ theorem owesFailure_of_deviation (who : Player) :
       cases state with
       | inl config =>
           have same : owner = who := by
-            simpa [ProtocolView.actor, observe, intended.1.not_defaulted owner] using acts
+            simpa [ProtocolView.actor, observe, intended.1.not_disqualified owner] using acts
           subst who
           obtain ⟨choice, _admits, rfl⟩ := available
           have same := (PMF.mem_support_pure_iff _ _).mp reached
@@ -99,7 +99,7 @@ theorem owesFailure_of_deviation (who : Player) :
       cases state with
       | inl config =>
           have same : owner = who := by
-            simpa [ProtocolView.actor, observe, intended.1.not_defaulted owner] using acts
+            simpa [ProtocolView.actor, observe, intended.1.not_disqualified owner] using acts
           subst who
           obtain ⟨disclose, rfl⟩ := available
           cases disclose with

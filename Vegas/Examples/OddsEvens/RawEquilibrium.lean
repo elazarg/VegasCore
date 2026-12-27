@@ -72,7 +72,7 @@ def boundedSpecification
   funded compliant deviating who := by
     have compared := ClientSpec.basePayoffGap_le_of_readoutBounds
       (setup := OddsEvens.setup) (timeouts := rt) (parameter := fun _ => ())
-      (utility := utility) (excludedPayoff := fun _ => 0) (leaks := leaks)
+      (utility := utility) (disqualifiedPayoff := fun _ => 0) (leaks := leaks)
       (fun _ => 0) (fun _ => upper) (fun _ i => bounded _ i)
       compliant.1.state deviating.1.state who
     simp only [min_self, max_eq_right nonneg, sub_zero] at compared
@@ -105,7 +105,7 @@ theorem intended_equilibrium_preserved
         (fun who final => specification.game.payoff who final.state) ∧
       (∀ final ∈ (raw.run initial steps serviceScheduler target.strategy).support,
         ∀ control, final.state = some control →
-          control.execution.application.config.defaulted = ∅) ∧
+          control.execution.application.config.disqualified = ∅) ∧
       (∀ final ∈ (raw.run initial steps serviceScheduler target.strategy).support,
         ∀ who, TerminalAudit.charge observe audit final.state who = 0) ∧
       (raw.run initial steps serviceScheduler target.strategy).bind
@@ -113,7 +113,7 @@ theorem intended_equilibrium_preserved
           (sourceReadout OddsEvens.setup rt leaks final.state, payoffs)) =
         (OddsEvens.setup.intendedModel.runBehavioral intended.strategy
           (instructionCount OddsEvens.setup.program + 1)).map
-          (programReadoutExclusion OddsEvens.setup (fun _ => ()) OddsEvens.sourceUtility
+          (programReadoutDisqualification OddsEvens.setup (fun _ => ()) OddsEvens.sourceUtility
             (fun _ => 0)) := by
   intro raw observe audit settle
   let : app.FiniteNature (Vegas.initialDistribution OddsEvens.setup) serviceScheduler :=
@@ -122,7 +122,7 @@ theorem intended_equilibrium_preserved
     specification intended equilibrium
   let target := compiled.assessment
   have rational := compiled.equilibrium
-  have clear := compiled.noDefaults
+  have clear := compiled.noneDisqualified
   have noCharges := compiled.noCharges
   have joint := compiled.outcomeDistribution_eq
   refine ⟨target, ?_, clear, noCharges, joint⟩
@@ -150,7 +150,7 @@ theorem withholding_equilibrium_preserved
           (fun final => specification.game.observation final.state) =
         ((OddsEvens.setup.offeredModel true).runBehavioral assessment.strategy
           (instructionCount OddsEvens.setup.program + 1)).map
-          (programReadoutExclusion OddsEvens.setup (fun _ => ()) OddsEvens.sourceUtility
+          (programReadoutDisqualification OddsEvens.setup (fun _ => ()) OddsEvens.sourceUtility
             (fun _ => 0)) := by
   obtain ⟨target, fidelity, rational, _, law⟩ := Vegas.offered_raw_sequentialEquilibrium_preserved
     specification.toLedgerSpec (SourceProgram.Setup.independentInputs_of_eq_pure rfl)
@@ -203,7 +203,7 @@ theorem fair_equilibrium_exists :
         (fun who final => specification.game.payoff who final.state) ∧
       (∀ final ∈ (raw.run initial steps serviceScheduler target.strategy).support,
         ∀ control, final.state = some control →
-          control.execution.application.config.defaulted = ∅) ∧
+          control.execution.application.config.disqualified = ∅) ∧
       (∀ final ∈ (raw.run initial steps serviceScheduler target.strategy).support,
         ∀ who, TerminalAudit.charge observe audit final.state who = 0) ∧
       (raw.run initial steps serviceScheduler target.strategy).bind

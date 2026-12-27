@@ -8,7 +8,7 @@ public import Vegas.Source.InitialState
 
 @[expose] public section
 
-/-! # Typed cells and public defaults at source prefixes -/
+/-! # Typed cells and disqualifications at source prefixes -/
 
 noncomputable section
 
@@ -18,28 +18,30 @@ open GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
-/-- The typed environment at the current instruction and the full public default record. -/
+/-- The typed environment at the current instruction and the full record of disqualifications. -/
 abbrev PrefixReadout (Player : Type) (L : IExpr) :=
-  Σ Γ : SourceCtx Player L, State L Γ × DefaultHistory Player
+  Σ Γ : SourceCtx Player L, State L Γ × Disqualifications Player
 
-/-- Read the source cells and public defaults at an arbitrary source program point. -/
+/-- Read the source cells and disqualifications at an arbitrary source program point. -/
 def ProtocolState.prefixReadout : {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → ProtocolState program → PrefixReadout Player L
-  | _, _, .ret _, config => ⟨_, config.state, config.defaults⟩
+  | _, _, .ret _, config => ⟨_, config.state, config.disqualifications⟩
   | _, _, .sample _ _ _ next, state =>
-      state.elim (fun config => ⟨_, config.state, config.defaults⟩) (prefixReadout next)
+      state.elim (fun config => ⟨_, config.state, config.disqualifications⟩) (prefixReadout next)
   | _, _, .commit _ _ _ _ next, state =>
-      state.elim (fun config => ⟨_, config.state, config.defaults⟩) (prefixReadout next)
+      state.elim (fun config => ⟨_, config.state, config.disqualifications⟩) (prefixReadout next)
   | _, _, .reveal _ _ _ _ _ _ next, state =>
-      state.elim (fun config => ⟨_, config.state, config.defaults⟩) (prefixReadout next)
+      state.elim (fun config => ⟨_, config.state, config.disqualifications⟩) (prefixReadout next)
 
-/-- The initial default record is recoverable by removing the entries for the suffix. -/
-private theorem initialDefaults_runFrom
+/-- The initial record of disqualifications is recoverable by removing the entries for the suffix.
+-/
+private theorem initialDisqualifications_runFrom
     {Γ : SourceCtx Player L} {O : Finset VarId}
     (program : SourceProgram Player L Γ O) (profile : BehavioralProfile program)
     (config : Config Player L Γ) (final : Config Player L program.terminalCtx)
     (reached : final ∈ (runFrom program profile config).support) :
-    DefaultHistory.back^[instructionCount program] final.defaults = config.defaults := by
+    Disqualifications.back^[instructionCount program] final.disqualifications =
+      config.disqualifications := by
   induction program with
   | ret payoffs =>
       have same := (PMF.mem_support_pure_iff _ _).mp reached
@@ -49,25 +51,25 @@ private theorem initialDefaults_runFrom
       rw [runFrom_sample, PMF.support_bind] at reached
       obtain ⟨value, _, present⟩ := Set.mem_iUnion₂.mp reached
       rw [instructionCount, Function.iterate_succ_apply', ih _ _ _ present]
-      exact DefaultHistory.back_record _ _
+      exact Disqualifications.back_record _ _
   | commit name owner fresh guard next ih =>
       rw [runFrom_commit, PMF.support_bind] at reached
       obtain ⟨choice, _, present⟩ := Set.mem_iUnion₂.mp reached
       rw [instructionCount, Function.iterate_succ_apply', ih _ _ _ present]
-      exact DefaultHistory.back_record _ _
+      exact Disqualifications.back_record _ _
   | reveal published owner name fresh selected unresolved next ih =>
       rw [runFrom_reveal, PMF.support_bind] at reached
       obtain ⟨disclose, _, present⟩ := Set.mem_iUnion₂.mp reached
       rw [instructionCount, Function.iterate_succ_apply', ih _ _ _ present]
-      exact DefaultHistory.back_record _ _
+      exact Disqualifications.back_record _ _
 
-/-- Later instructions only add typed cells and public default entries, so the terminal
+/-- Later instructions only add typed cells and disqualification entries, so the terminal
 readout determines the readout after any given number of instructions. -/
 def terminalPrefixReadout : {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → Nat →
-      State L program.terminalCtx × DefaultHistory Player → PrefixReadout Player L
+      State L program.terminalCtx × Disqualifications Player → PrefixReadout Player L
   | Γ, _, program, 0, final =>
-      ⟨Γ, initialState program final.1, DefaultHistory.back^[instructionCount program] final.2⟩
+      ⟨Γ, initialState program final.1, Disqualifications.back^[instructionCount program] final.2⟩
   | Γ, _, .ret _, _ + 1, final => ⟨Γ, final⟩
   | _, _, .sample _ _ _ next, count + 1, final => terminalPrefixReadout next count final
   | _, _, .commit _ _ _ _ next, count + 1, final => terminalPrefixReadout next count final
@@ -75,26 +77,26 @@ def terminalPrefixReadout : {Γ : SourceCtx Player L} → {O : Finset VarId} →
 
 private theorem ProtocolState.prefixReadout_entry {Γ : SourceCtx Player L} {O : Finset VarId}
     (program : SourceProgram Player L Γ O) (config : Config Player L Γ) :
-    prefixReadout program (entry program config) = ⟨Γ, config.state, config.defaults⟩ := by
+    prefixReadout program (entry program config) = ⟨Γ, config.state, config.disqualifications⟩ := by
   cases program <;> rfl
 
 private theorem terminalPrefixReadout_entry {Γ : SourceCtx Player L} {O : Finset VarId}
     (program : SourceProgram Player L Γ O) (profile : BehavioralProfile program)
     (config : Config Player L Γ) (final : Config Player L program.terminalCtx)
     (reached : final ∈ (runFrom program profile config).support) :
-    terminalPrefixReadout program 0 (final.state, final.defaults) =
-      ⟨Γ, config.state, config.defaults⟩ := by
+    terminalPrefixReadout program 0 (final.state, final.disqualifications) =
+      ⟨Γ, config.state, config.disqualifications⟩ := by
   simp only [terminalPrefixReadout, initialState_runFrom _ _ _ _ reached,
-    initialDefaults_runFrom _ _ _ _ reached]
+    initialDisqualifications_runFrom _ _ _ _ reached]
 
 private theorem terminalPrefixReadout_zero
     {Γ : SourceCtx Player L} {O : Finset VarId}
     (program : SourceProgram Player L Γ O) (profile : BehavioralProfile program)
     (config : Config Player L Γ) :
     (runFrom program profile config).map (fun final =>
-      terminalPrefixReadout program 0 (final.state, final.defaults)) =
-      PMF.pure ⟨Γ, config.state, config.defaults⟩ := by
-  rw [map_congr_on_support _ (g := fun _ => ⟨Γ, config.state, config.defaults⟩) ?_,
+      terminalPrefixReadout program 0 (final.state, final.disqualifications)) =
+      PMF.pure ⟨Γ, config.state, config.disqualifications⟩ := by
+  rw [map_congr_on_support _ (g := fun _ => ⟨Γ, config.state, config.disqualifications⟩) ?_,
     pmf_map_fun_const]
   exact terminalPrefixReadout_entry program profile config
 
@@ -108,7 +110,7 @@ private theorem ProtocolState.remaining_le_length {Γ : SourceCtx Player L} {O :
       | inl => exact le_rfl
       | inr p => exact Nat.le_succ_of_le (ih p)
 
-/-- Every supported continuation retains the typed cells and defaults observed at
+/-- Every supported continuation retains the typed cells and disqualifications observed at
 its starting instruction, including at a return. -/
 theorem ProtocolState.terminalPrefixReadout_of_continuation
     {Γ : SourceCtx Player L} {O : Finset VarId}
@@ -117,7 +119,7 @@ theorem ProtocolState.terminalPrefixReadout_of_continuation
     (position : rank + remaining program point = instructionCount program)
     (final : Config Player L program.terminalCtx)
     (reached : final ∈ (continuationDistribution program profile point).support) :
-    terminalPrefixReadout program rank (final.state, final.defaults) =
+    terminalPrefixReadout program rank (final.state, final.disqualifications) =
       prefixReadout program point := by
   induction program generalizing rank with
   | ret payoffs =>
@@ -138,7 +140,7 @@ theorem ProtocolState.terminalPrefixReadout_of_continuation
           | succ rank => exact ih _ p rank (by omega) final reached
 
 /-- The list actually sampled by successive source steps is determined by the
-terminal typed cells and defaults. The observer may read each rank differently. -/
+terminal typed cells and disqualifications. The observer may read each rank differently. -/
 theorem behavioralStatePath_readout_eq [Fintype Player] {Obs : Type*}
     {Γ : SourceCtx Player L} {O : Finset VarId} (program : SourceProgram Player L Γ O)
     (profile : BehavioralProfile program) (config : Config Player L Γ) (count : Nat)
@@ -148,11 +150,11 @@ theorem behavioralStatePath_readout_eq [Fintype Player] {Obs : Type*}
         (ProtocolState.entry program config) =
       (runFrom program profile config).map fun final =>
         (List.range' 0 (count + 1)).map fun i =>
-          read i (terminalPrefixReadout program i (final.state, final.defaults)) := by
+          read i (terminalPrefixReadout program i (final.state, final.disqualifications)) := by
   classical
   rw [← ProtocolState.continuationDistribution_entry program profile config]
   apply observedPath_eq_map _ _ (fun _ => ProtocolState.continuationDistribution program profile)
-    (fun i final => read i (terminalPrefixReadout program i (final.state, final.defaults)))
+    (fun i final => read i (terminalPrefixReadout program i (final.state, final.disqualifications)))
     (fun i p => i + ProtocolState.remaining program p = instructionCount program)
     (instructionCount program) _ _ _ 0 count (by omega) _ (by simp)
   · intro i hi p position next reached
@@ -178,7 +180,7 @@ theorem behavioralStatePrefix_readout_eq [Fintype Player]
     ((fun law => law.bind (ProtocolState.behavioralStateStep program profile))^[count]
       (PMF.pure (ProtocolState.entry program config))).map (ProtocolState.prefixReadout program) =
       (runFrom program profile config).map (fun final =>
-        terminalPrefixReadout program count (final.state, final.defaults)) := by
+        terminalPrefixReadout program count (final.state, final.disqualifications)) := by
   induction program generalizing count with
   | ret payoffs =>
       have fixed :
@@ -208,7 +210,7 @@ theorem behavioralStatePrefix_readout_eq [Fintype Player]
             terminalPrefixReadout_zero]
       | succ count =>
           rw [ProtocolState.behavioralStatePrefix_commit, runFrom_commit]
-          simp only [Config.view_defaulted, PMF.map_bind, PMF.map_comp, Function.comp_def,
+          simp only [Config.view_disqualified, PMF.map_bind, PMF.map_comp, Function.comp_def,
             terminalPrefixReadout, ProtocolState.prefixReadout, Sum.elim_inr]
           exact bind_congr_on_support _ fun choice _ => ih _ _ _
   | reveal published owner name fresh selected unresolved next ih =>
@@ -218,7 +220,7 @@ theorem behavioralStatePrefix_readout_eq [Fintype Player]
             terminalPrefixReadout_zero]
       | succ count =>
           rw [ProtocolState.behavioralStatePrefix_reveal, runFrom_reveal]
-          simp only [Config.view_defaulted, PMF.map_bind, PMF.map_comp, Function.comp_def,
+          simp only [Config.view_disqualified, PMF.map_bind, PMF.map_comp, Function.comp_def,
             terminalPrefixReadout, ProtocolState.prefixReadout, Sum.elim_inr]
           exact bind_congr_on_support _ fun disclose _ => ih _ _ _
 
@@ -232,7 +234,7 @@ theorem Setup.behavioralStatePath_readout_eq [Fintype Player] {Obs : Type*}
         (fun i p => read i (ProtocolState.prefixReadout setup.program p)) 0 count
         (ProtocolState.entry setup.program (Config.initial initial))) =
       (setup.run profile).map fun final => (List.range' 0 (count + 1)).map fun i =>
-        read i (terminalPrefixReadout setup.program i (final.state, final.defaults)) := by
+        read i (terminalPrefixReadout setup.program i (final.state, final.disqualifications)) := by
   simp only [Setup.run, SourceProgram.run, PMF.map_bind]
   exact bind_congr_on_support _ fun initial _ =>
     SourceProgram.behavioralStatePath_readout_eq setup.program profile (Config.initial initial)
@@ -247,7 +249,7 @@ theorem Setup.behavioralStatePrefix_readout_eq [Fintype Player]
         (PMF.pure (ProtocolState.entry setup.program (Config.initial initial)))).map
           (ProtocolState.prefixReadout setup.program) =
       (setup.run profile).map (fun final =>
-        terminalPrefixReadout setup.program count (final.state, final.defaults)) := by
+        terminalPrefixReadout setup.program count (final.state, final.disqualifications)) := by
   simp only [Setup.run, SourceProgram.run, PMF.map_bind]
   exact bind_congr_on_support _ fun initial _ =>
     SourceProgram.behavioralStatePrefix_readout_eq setup.program profile (Config.initial initial)

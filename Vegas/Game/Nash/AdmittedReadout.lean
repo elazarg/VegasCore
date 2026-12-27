@@ -41,7 +41,7 @@ theorem physical_deviation_parameterOutcome_distribution
   let fuel := instructionCount setup.program + 1
   let decoded := setup.decodeBehavioralProfile admission source
   let observe := setup.parameterOutcome parameter
-  let project := fun pair : State L setup.program.terminalCtx × DefaultHistory Player =>
+  let project := fun pair : State L setup.program.terminalCtx × Disqualifications Player =>
     ((parameter (initialState setup.program pair.1), ⟨sourcePublicEnv pair.1, pair.2⟩) :
       Parameter × PublicOutcome setup.program)
   obtain ⟨original, matched⟩ := asyncClientDeviation_readout_distribution setup service.leaks
@@ -97,8 +97,8 @@ theorem physical_deviation_parameterOutcome_distribution
       rw [lottery, PMF.map_bind]
       exact congrArg mix.bind (funext fun plan => (one plan).symm)
 
-/-- The native and admitted unilateral deviation sets realize the same joint laws of the
-initial parameter, public cells and defaults against the other players' first-turn clients. -/
+/-- The native and admitted unilateral deviation sets realize the same joint laws of the initial
+parameter, public cells and disqualifications against the other players' first-turn clients. -/
 theorem physical_deviation_parameterOutcome_range_eq
     (service : AsyncServiceSpec Player L) (admission : CommitmentInterface service.setup.program)
     {Parameter : Type} (parameter : State L service.setup.context → Parameter) (turns : Nat)
@@ -131,7 +131,8 @@ theorem physical_deviation_parameterOutcome_range_eq
           Setup.decodeBehavioralProfile, changed, Profile.update_of_ne _ _ same]
     dsimp only
     rw [update]
-    let project := fun pair : State L service.setup.program.terminalCtx × DefaultHistory Player =>
+    let project := fun pair : State L service.setup.program.terminalCtx × Disqualifications Player
+        =>
       ((parameter (initialState service.setup.program pair.1),
         ⟨sourcePublicEnv pair.1, pair.2⟩) : Parameter × PublicOutcome service.setup.program)
     have honest := sourceServiceClientPolicy_source_observation_distribution_eq (turns := turns)

@@ -170,7 +170,7 @@ theorem actionDistribution_map_shownAction_of_submits {reference : graph.Behavio
     (submits : graph.SubmitsBindings reference) (config : graph.Config) {event : graph.EventId}
     {owner : Player} {payload : L.Ty}
     (outputEq : graph.outputLayout event = .binding owner payload)
-    (active : owner ∉ config.defaulted) (store : EventGraph.Store graph.layout) :
+    (active : owner ∉ config.disqualified) (store : EventGraph.Store graph.layout) :
     (actionDistribution reference config event).map (shownAction store event) =
       PMF.pure (some none) := by
   have codeEq := EventCode.cast_eq_bind (graph.nodes event) outputEq
@@ -341,9 +341,9 @@ theorem canonicalServiceDecision_traffic_congr {who actor : Player} (different :
           (right.observe (app) actor) event rightAction)) := by
   have publics : left.application.publicView = right.application.publicView :=
     congrArg (fun value => value.2.2.2.2.2) same
-  have leftActive : actor ∉ left.application.config.defaulted :=
+  have leftActive : actor ∉ left.application.config.disqualified :=
     left.application.active_of_ready_owned leftFacts.quiescent leftReady owned
-  have rightActive : actor ∉ right.application.config.defaulted :=
+  have rightActive : actor ∉ right.application.config.disqualified :=
     right.application.active_of_ready_owned rightFacts.quiescent rightReady owned
   apply bindingTraffic_respond_other different same
   cases seen : shownAction left.application.config.store event leftAction with
@@ -423,7 +423,7 @@ theorem canonicalServiceDecision_traffic_congr {who actor : Player} (different :
           obtain rfl : rightCandidate = candidate :=
             Option.some.inj (acceptedOther.symm.trans rightAccepted)
           have decision (current : (app).Execution) (facts : LegalFacts timeouts leaks current)
-              (active : owner ∉ current.application.config.defaulted)
+              (active : owner ∉ current.application.config.disqualified)
               (accepted : current.application.accepted binding.field = some rightCandidate)
               (fixed : current.application.candidates.lookup rightCandidate =
                 .openable ⟨payload, result⟩)

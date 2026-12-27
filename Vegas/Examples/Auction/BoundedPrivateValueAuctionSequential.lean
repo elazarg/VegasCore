@@ -42,13 +42,13 @@ def intendedBidAction (value : Bid) (who : Player) (view : (setup prior).Protoco
     Option (OwnAction Player simpleExpr) :=
   match view with
   | none => none
-  | some (.inl view) => if who = .alice ∧ Player.alice ∉ view.defaulted then
+  | some (.inl view) => if who = .alice ∧ Player.alice ∉ view.disqualified then
       some (.commit .alice 0 (.range 0 6) (some (.success value))) else none
-  | some (.inr (.inl view)) => if who = .bob ∧ Player.bob ∉ view.defaulted then
+  | some (.inr (.inl view)) => if who = .bob ∧ Player.bob ∉ view.disqualified then
       some (.commit .bob 1 (.range 0 6) (some (.success value))) else none
-  | some (.inr (.inr (.inl view))) => if who = .alice ∧ Player.alice ∉ view.defaulted then
+  | some (.inr (.inr (.inl view))) => if who = .alice ∧ Player.alice ∉ view.disqualified then
       some (.reveal .alice 0 true) else none
-  | some (.inr (.inr (.inr (.inl view)))) => if who = .bob ∧ Player.bob ∉ view.defaulted then
+  | some (.inr (.inr (.inr (.inl view)))) => if who = .bob ∧ Player.bob ∉ view.disqualified then
       some (.reveal .bob 1 true) else none
   | some (.inr (.inr (.inr (.inr _)))) => none
 
@@ -196,9 +196,9 @@ private theorem reveals_runFrom (profile : BehavioralProfile revealProgram)
     runFrom revealProgram profile config =
       PMF.pure (revealSuccessor 3 (.there .here)
         (revealSuccessor 2 (.there .here) config true) true) := by
-  have active := intended.not_defaulted Player.alice
+  have active := intended.not_disqualified Player.alice
   have after := (intended.reveal (name := 0) (published := 2) (by decide) (.there .here)).1
-  have activeAfter := after.not_defaulted Player.bob
+  have activeAfter := after.not_disqualified Player.bob
   have first : (profile Player.alice).1 rfl (config.view Player.alice) active = PMF.pure true :=
     eq_pure_true_of_false_not_mem ((honest Player.alice).1 rfl (config.view Player.alice) active)
   have second : (profile Player.bob).2.1 rfl
@@ -280,7 +280,7 @@ private theorem bob_payoff_bound (profile : BehavioralProfile bobProgram)
     (supported : terminal ∈ (runFrom bobProgram profile config).support) :
     terminalPayoff terminal .bob ≤
       surplus (aliceTypes config) alice (aliceTypes config .bob) .bob := by
-  have active := intended.not_defaulted Player.bob
+  have active := intended.not_disqualified Player.bob
   rw [runFrom_commit, dite_eq_right active, PMF.support_bind] at supported
   simp only [Set.mem_iUnion] at supported
   obtain ⟨choice, chosen, continued⟩ := supported
@@ -319,14 +319,14 @@ private theorem bob_runFrom_fixed (profile : BehavioralProfile bobProgram)
     (honest : ∀ who, Honest bobProgram (profile who))
     (config : Config Player simpleExpr aliceCtx) (intended : config.Intended {0})
     (value : Bid)
-    (kernel : commitKernel profile (config.view Player.bob) (intended.not_defaulted .bob) =
+    (kernel : commitKernel profile (config.view Player.bob) (intended.not_disqualified .bob) =
       PMF.pure (some (.success value))) :
     runFrom bobProgram profile config =
       PMF.pure (revealSuccessor 3 (.there .here)
         (revealSuccessor 2 (.there .here)
           (commitSuccessor 1 (BoundedPaymentAuction.acceptGuard .bob 1) config
             (some (.success value))) true) true) := by
-  rw [runFrom_commit, dite_eq_right (intended.not_defaulted .bob), kernel, PMF.pure_bind]
+  rw [runFrom_commit, dite_eq_right (intended.not_disqualified .bob), kernel, PMF.pure_bind]
   apply reveals_runFrom _ (fun who => (honest who).2)
   exact intended.commit (name := 1) (by decide) (BoundedPaymentAuction.acceptGuard .bob 1)
     value (accepts_bid .bob 1 config.state value)
@@ -337,7 +337,7 @@ private theorem bob_truthful_value (config : Config Player simpleExpr aliceCtx)
     expect (runFrom bobProgram (afterCommit truthful) config)
       (fun terminal => terminalPayoff terminal .bob) =
         surplus (aliceTypes config) alice (aliceTypes config .bob) .bob := by
-  have active := intended.not_defaulted Player.bob
+  have active := intended.not_disqualified Player.bob
   have nextIntended := intended.commit (name := 1) (by decide)
     (BoundedPaymentAuction.acceptGuard .bob 1) (aliceTypes config .bob)
       (accepts_bid .bob 1 config.state _)
@@ -369,18 +369,18 @@ private theorem bob_continuation_optimal (profile : BehavioralProfile bobProgram
 private theorem alice_runFrom (profile : BehavioralProfile program)
     (config : Config Player simpleExpr context) :
     runFrom program profile config =
-      (if inactive : Player.alice ∈ config.defaulted then PMF.pure none
+      (if inactive : Player.alice ∈ config.disqualified then PMF.pure none
         else commitKernel profile (config.view Player.alice) inactive).bind fun choice =>
           runFrom bobProgram (afterCommit profile)
             (commitSuccessor 0 (BoundedPaymentAuction.acceptGuard .alice 0) config choice) := rfl
 
 private theorem commit_state {Γ : SourceCtx Player simpleExpr} {owner : Player}
     {name : VarId} (guard : SourceGuard simpleExpr Γ owner name (.range 0 6))
-    (config : Config Player simpleExpr Γ) (active : owner ∉ config.defaulted) (value : Bid) :
+    (config : Config Player simpleExpr Γ) (active : owner ∉ config.disqualified) (value : Bid) :
     (commitSuccessor name guard config (some (.success value))).state =
       Env.cons (x := name) (τ := .commitment owner (.range 0 6)) (.success value) config.state := by
   change Env.cons (x := name) (τ := .commitment owner (.range 0 6))
-    ((if owner ∈ config.defaulted then (none : Option (PublicationResult Bid)) else
+    ((if owner ∈ config.disqualified then (none : Option (PublicationResult Bid)) else
       some (.success value)).getD .failure) config.state = _
   rw [ite_eq_right active]
   rfl
@@ -415,7 +415,7 @@ private theorem alice_payoff_bound (profile : BehavioralProfile program)
     terminalPayoff terminal .alice ≤
       surplus (values config.state) (values config.state .alice) (values config.state .bob)
         .alice := by
-  have active := intended.not_defaulted Player.alice
+  have active := intended.not_disqualified Player.alice
   rw [alice_runFrom, dite_eq_right active, PMF.support_bind] at supported
   obtain ⟨choice, chosen, continued⟩ := Set.mem_iUnion₂.mp supported
   obtain ⟨value, rfl⟩ := (honest Player.alice).1 rfl (config.view Player.alice) active choice chosen
@@ -430,16 +430,16 @@ private theorem alice_payoff_bound (profile : BehavioralProfile program)
     (accepts_bid .bob 1 _ (values config.state .bob))
   rw [reveals_payoff _ second value (values config.state .bob)]
   · exact truthful_alice_payoff_ge (values config.state) value (values config.state .bob)
-  · rw [commit_state _ _ (first.not_defaulted Player.bob), Env.cons_get_there,
+  · rw [commit_state _ _ (first.not_disqualified Player.bob), Env.cons_get_there,
       commit_state _ _ active, Env.cons_get_here]
-  · rw [commit_state _ _ (first.not_defaulted Player.bob), Env.cons_get_here]
+  · rw [commit_state _ _ (first.not_disqualified Player.bob), Env.cons_get_here]
 
 private theorem alice_truthful_value (config : Config Player simpleExpr context)
     (intended : config.Intended ∅) :
     expect (runFrom program truthful config) (fun terminal => terminalPayoff terminal .alice) =
       surplus (values config.state) (values config.state .alice) (values config.state .bob)
         .alice := by
-  have active := intended.not_defaulted Player.alice
+  have active := intended.not_disqualified Player.alice
   have first := intended.commit (name := 0) (by decide)
     (BoundedPaymentAuction.acceptGuard .alice 0) (values config.state .alice)
     (accepts_bid .alice 0 config.state (values config.state .alice))
@@ -452,9 +452,9 @@ private theorem alice_truthful_value (config : Config Player simpleExpr context)
   rw [kernel, PMF.pure_bind, alice_tail_fixed truthful truthful_honest rfl config intended,
     expect_pure]
   apply reveals_payoff _ second (values config.state .alice) (values config.state .bob)
-  · rw [commit_state _ _ (first.not_defaulted Player.bob), Env.cons_get_there,
+  · rw [commit_state _ _ (first.not_disqualified Player.bob), Env.cons_get_there,
       commit_state _ _ active, Env.cons_get_here]
-  · rw [commit_state _ _ (first.not_defaulted Player.bob), Env.cons_get_here]
+  · rw [commit_state _ _ (first.not_disqualified Player.bob), Env.cons_get_here]
 
 private theorem alice_continuation_optimal (profile : BehavioralProfile program)
     (honest : ∀ who, Honest program (profile who))
@@ -485,7 +485,7 @@ private theorem bob_reveal_runFrom (profile : BehavioralProfile bobRevealProgram
     (intended : config.Intended (({1, 0} : Finset VarId).erase 0)) :
     runFrom bobRevealProgram profile config =
       PMF.pure (revealSuccessor 3 (.there .here) config true) := by
-  have active := intended.not_defaulted Player.bob
+  have active := intended.not_disqualified Player.bob
   have kernel : (profile Player.bob).1 rfl (config.view Player.bob) active = PMF.pure true :=
     eq_pure_true_of_false_not_mem ((honest Player.bob).1 rfl (config.view Player.bob) active)
   simp only [bobRevealProgram, runFrom, revealKernel, dite_eq_right active,
@@ -506,7 +506,7 @@ private theorem source_optimal_of_active (prior : PMF (Player → Bid)) (who : P
       rcases state with _ | (config | (config | (config | (config | config))))
       · exact active.elim
       · exact alice_continuation_optimal profile honest (other .bob (by decide)) config intended.1
-      · change (if Player.bob ∈ config.defaulted then none else some Player.bob) =
+      · change (if Player.bob ∈ config.disqualified then none else some Player.bob) =
           some Player.alice at active
         split_ifs at active; cases active
       · change expect (runFrom revealProgram (afterCommit (afterCommit profile)) config) _ ≤
@@ -517,7 +517,7 @@ private theorem source_optimal_of_active (prior : PMF (Player → Bid)) (who : P
           (fun actor => (truthful_honest actor).2.2) config intended.1
         exact (congrArg (fun law => expect law (fun terminal => terminalPayoff terminal .alice))
           (leftLaw.trans rightLaw.symm)).le
-      · change (if Player.bob ∈ config.defaulted then none else some Player.bob) =
+      · change (if Player.bob ∈ config.disqualified then none else some Player.bob) =
           some Player.alice at active
         split_ifs at active; cases active
       · change none = some Player.alice at active
@@ -525,12 +525,12 @@ private theorem source_optimal_of_active (prior : PMF (Player → Bid)) (who : P
   | bob =>
       rcases state with _ | (config | (config | (config | (config | config))))
       · exact active.elim
-      · change (if Player.alice ∈ config.defaulted then none else some Player.alice) =
+      · change (if Player.alice ∈ config.disqualified then none else some Player.alice) =
           some Player.bob at active
         split_ifs at active; cases active
       · exact bob_continuation_optimal (afterCommit profile) (fun actor => (honest actor).2)
           config intended.1
-      · change (if Player.alice ∈ config.defaulted then none else some Player.alice) =
+      · change (if Player.alice ∈ config.disqualified then none else some Player.alice) =
           some Player.bob at active
         split_ifs at active; cases active
       · change expect (runFrom bobRevealProgram

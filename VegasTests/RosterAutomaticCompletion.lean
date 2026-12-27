@@ -113,7 +113,7 @@ private theorem earlyReadyAfterExpiry
 private theorem earlyReadyMetadata :
     (atClock 1).clock = 1 ∧ (atClock 1).activatedAt bob = some 1 ∧
       (atClock 1).config.cut.Ready bob ∧
-      (atClock 1).config.defaulted = ({false} : Finset Bool) := by decide
+      (atClock 1).config.disqualified = ({false} : Finset Bool) := by decide
 
 /-- A clock command increments the native clock while preserving readiness. -/
 private theorem clockTick
@@ -179,7 +179,7 @@ example (leaks : MessageNetwork.ObservationRule Bool (WitnessedPacket compiled))
         { initialLedger with clock := 1 } (.expire first) = PMF.pure (atClock 1) ∧
       (atClock 1).clock = 1 ∧ (atClock 1).activatedAt bob = some 1 ∧
       (atClock 1).config.cut.Ready bob ∧
-      (atClock 1).config.defaulted = ({false} : Finset Bool) :=
+      (atClock 1).config.disqualified = ({false} : Finset Bool) :=
   ⟨earlyReadyAfterExpiry leaks, earlyReadyMetadata⟩
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]

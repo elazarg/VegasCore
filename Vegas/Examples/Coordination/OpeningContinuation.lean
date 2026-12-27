@@ -81,18 +81,18 @@ theorem OpenedAtLast.no_prior (who : Player) (handle : Handle compiled) (bit : B
     (by cases who <;> rfl) entry member msg call
   exact ((c.execution.application.publicView_eventReady _).mp ready).1 settled.2
 
-/-- The paired binding and the last useful opening rule preclude default,
-including when the opponent defaulted earlier. -/
+/-- The paired binding and the last useful opening rule preclude disqualification,
+including when the opponent was disqualified earlier. -/
 theorem active_of_last_responses (c : app.Control)
     (trace : (app.protocol initial horizon scheduler).Trace (some c))
     (terminal : (app.protocol initial horizon scheduler).terminal (some c))
     (who : Player) (handle : Handle compiled) (bit : Bool)
     (associated : c.execution.application.accepted (venueBinding who).field = some handle)
     (opened : OpenedAtLast who handle bit c.execution) :
-    who ∉ c.execution.application.config.defaulted := by
+    who ∉ c.execution.application.config.disqualified := by
   intro inactive
   obtain ⟨event, owned, failed, entry, member, ready, entered, stamp, time⟩ :=
-    PeriodicService.expiry_response_of_default (roster := Equiv.refl Bool) venue_checks_succeed
+    PeriodicService.expiry_response_of_disqualified (roster := Equiv.refl Bool) venue_checks_succeed
       c trace who inactive
   have events : event = bindingEvent who ∨ event = publicationEvent who := by
     cases who <;> fin_cases event <;> first | exact Or.inl rfl | exact Or.inr rfl | cases owned
@@ -133,7 +133,8 @@ theorem publication_of_last_responses (c : app.Control)
   | failure =>
     exfalso
     apply active
-    apply (ExclusionEvidence.history_defaulted_iff rt leaks _ horizon scheduler trace who).mpr
+    apply (DisqualificationEvidence.history_disqualified_iff rt leaks _ horizon scheduler trace
+      who).mpr
     refine ⟨publicationEvent who, by cases who <;> rfl, Or.inr ?_⟩
     rw [State.publicationFailed, nodeView_eq_resolve kind (publicationCode who), stored]
     simp

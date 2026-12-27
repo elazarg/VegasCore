@@ -37,7 +37,7 @@ private theorem submitted_compile_oblivious (setup : Setup (Player := Player) (L
     graph.submitProfile (compileEventProfile setup.program source)
   have opens (who : Player) (event : graph.EventId) (actor : graph.actor? event = some who)
       (publication : (graph.outputLayout event).IsPublication)
-      (observation : graph.PlayerObservation who) (active : who ∉ observation.defaulted) :
+      (observation : graph.PlayerObservation who) (active : who ∉ observation.disqualified) :
       submitted who event actor observation active =
         PMF.pure (EventField.openAction _ publication) := by
     change (compileEventPolicy setup.program who (source who) event actor observation active).map
@@ -60,22 +60,24 @@ theorem isεNash_compilePrescribedProfile (setup : Setup (Player := Player) (L :
     (finite : setup.program.FiniteBindingTypes) [setup.FiniteInitialSupport] {Parameter : Type}
     (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
-    (excluded : Player → ℝ) (low : ∀ outcome who, excluded who ≤ utility outcome who)
+    (disqualifiedPayoff : Player → ℝ) (low : ∀ outcome who,
+      disqualifiedPayoff who ≤ utility outcome who)
     (source : BehavioralProfile setup.program) (submits : ∀ who, SourceProgram.SubmitsBindings
       setup.program (source who))
     (disclosing : ∀ who, Disclosing setup.program (source who))
     (ε : ℝ)
     (equilibrium : IsεNash (setup.parameterGameForm parameter)
-      (exclusionUtility setup.program excluded utility) ε source)
+      (disqualificationUtility setup.program disqualifiedPayoff utility) ε source)
     (scheduler : (setup.dataflowGraph.withDependencies deps).PublicScheduler) :
     IsεNash ((setup.dataflowGraph.withDependencies deps).gameForm (setup.graphInputs deps)
       scheduler)
-      (fun outcome who => setup.graphPayoff deps parameter utility excluded who outcome.1) ε
+      (fun outcome who => setup.graphPayoff deps parameter utility disqualifiedPayoff who outcome.1)
+        ε
       (compilePrescribedProfile setup.program deps source) := by
   let graph := setup.dataflowGraph.withDependencies deps
   let compiled : graph.BehavioralProfile := compileEventProfile setup.program source
   let submitted : graph.BehavioralProfile := graph.submitProfile compiled
-  let payoff := exclusionUtility setup.program excluded utility
+  let payoff := disqualificationUtility setup.program disqualifiedPayoff utility
   have actions : graph.FiniteActions := toInformationGraph_finiteActions setup.program finite
   have oblivious : graph.ObliviousAtPublications submitted :=
     submitted_compile_oblivious setup deps source
@@ -114,20 +116,22 @@ theorem isεNash_compilePrescribedProfile (setup : Setup (Player := Player) (L :
     exact runPolicies_canonical_submit_compile_update setup.program deps source who
       (fun owner _ => submits owner) policy initial
   change IsεNash (graph.gameForm (setup.graphInputs deps) scheduler)
-    (fun outcome who => setup.graphPayoff deps parameter utility excluded who outcome.1) ε
+    (fun outcome who => setup.graphPayoff deps parameter utility disqualifiedPayoff who outcome.1) ε
     (graph.prefixProfile submitted)
   apply relaxed.isεNash_prefixProfile actions submitted (submitsBindings_submitProfile _ _)
     oblivious decisive
-    (fun who => setup.graphPayoff deps parameter utility excluded who)
-    (fun who => setup.graphPayoff_factors deps parameter utility excluded who) excluded
-    (fun who => setup.le_graphPayoff deps parameter utility excluded who (fun outcome => low
+    (fun who => setup.graphPayoff deps parameter utility disqualifiedPayoff who)
+    (fun who => setup.graphPayoff_factors deps parameter utility disqualifiedPayoff who)
+      disqualifiedPayoff
+    (fun who => setup.le_graphPayoff deps parameter utility disqualifiedPayoff who
+      (fun outcome => low
       outcome who))
-    (fun who => setup.graphPayoff_of_defaulted deps parameter utility excluded who)
+    (fun who => setup.graphPayoff_of_disqualified deps parameter utility disqualifiedPayoff who)
     (setup.graphInputs deps) (setup.graphInputs_support_finite deps) ε
   intro who policy _submits _oblivious
   rw [repairUpdate, repair,
-    setup.expect_graphPayoff_canonical deps parameter utility excluded who,
-    setup.expect_graphPayoff_canonical deps parameter utility excluded who]
+    setup.expect_graphPayoff_canonical deps parameter utility disqualifiedPayoff who,
+    setup.expect_graphPayoff_canonical deps parameter utility disqualifiedPayoff who]
   exact canonicalBound who policy
 
 /-- Submitting, disclosing source policies retain the joint full-configuration and fixed-exit
@@ -138,15 +142,15 @@ private theorem compilePrescribedProfile_run_distribution (setup : Setup (Player
     (relaxed : (setup.dataflowGraph.withDependencies deps).RevealRelaxedOrdered)
     {Parameter : Type} (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
-    (excluded : Player → ℝ) (source : BehavioralProfile setup.program)
+    (disqualifiedPayoff : Player → ℝ) (source : BehavioralProfile setup.program)
     (submits : ∀ who, SourceProgram.SubmitsBindings setup.program (source who))
     (disclosing : ∀ who, Disclosing setup.program (source who))
     (scheduler : (setup.dataflowGraph.withDependencies deps).PublicScheduler) :
     ((setup.graphInputs deps).bind ((setup.dataflowGraph.withDependencies deps).runPolicies
         scheduler (compilePrescribedProfile setup.program deps source))).map
-        (setup.graphObservation deps parameter utility excluded) =
+        (setup.graphObservation deps parameter utility disqualifiedPayoff) =
       (setup.run source).map fun terminal =>
-        (some terminal, fun who => exclusionUtility setup.program excluded utility
+        (some terminal, fun who => disqualificationUtility setup.program disqualifiedPayoff utility
           (setup.parameterOutcome parameter terminal) who) := by
   let graph := setup.dataflowGraph.withDependencies deps
   let compiled : graph.BehavioralProfile := compileEventProfile setup.program source
@@ -155,8 +159,8 @@ private theorem compilePrescribedProfile_run_distribution (setup : Setup (Player
     submitted_compile_oblivious setup deps source
       disclosing
   have law := relaxed.runPolicies_prefixProfile_map_eq_canonical submitted oblivious scheduler
-    (setup.graphInputs deps) (setup.graphObservation deps parameter utility excluded)
-    (setup.graphObservation_factors deps parameter utility excluded)
+    (setup.graphInputs deps) (setup.graphObservation deps parameter utility disqualifiedPayoff)
+    (setup.graphObservation_factors deps parameter utility disqualifiedPayoff)
   have canonical : (setup.graphInputs deps).bind
       (graph.runPolicies graph.canonicalScheduler (graph.prefixProfile submitted)) =
       (setup.graphInputs deps).bind (graph.runPolicies graph.canonicalScheduler compiled) := by
@@ -168,11 +172,12 @@ private theorem compilePrescribedProfile_run_distribution (setup : Setup (Player
   rw [canonical] at law
   change ((setup.graphInputs deps).bind (graph.runPolicies scheduler
     (graph.prefixProfile submitted))).map _ = _
-  refine law.trans ((setup.canonical_graphObservation_distribution deps parameter utility excluded
+  refine law.trans ((setup.canonical_graphObservation_distribution deps parameter utility
+    disqualifiedPayoff
     compiled).trans ?_)
   have sourceDistribution := canonical_setup_distribution setup source
   have mapped := congrArg (PMF.map fun terminal : Config Player L setup.program.terminalCtx =>
-    (some terminal, fun who => exclusionUtility setup.program excluded utility
+    (some terminal, fun who => disqualificationUtility setup.program disqualifiedPayoff utility
       (setup.parameterOutcome parameter terminal) who)) sourceDistribution
   rw [PMF.map_comp] at mapped
   exact mapped
@@ -184,26 +189,27 @@ theorem compilePrescribedProfile_distribution (setup : Setup (Player := Player) 
     (relaxed : (setup.dataflowGraph.withDependencies deps).RevealRelaxedOrdered)
     {Parameter : Type} (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
-    (excluded : Player → ℝ) (source : BehavioralProfile setup.program)
+    (disqualifiedPayoff : Player → ℝ) (source : BehavioralProfile setup.program)
     (submits : ∀ who, SourceProgram.SubmitsBindings setup.program (source who))
     (disclosing : ∀ who, Disclosing setup.program (source who))
     (scheduler : (setup.dataflowGraph.withDependencies deps).PublicScheduler) :
     (((setup.dataflowGraph.withDependencies deps).gameForm (setup.graphInputs deps) scheduler).play
         (compilePrescribedProfile setup.program deps source)).map
         (fun outcome => (some (setup.graphReadout deps outcome), fun who =>
-          setup.graphPayoff deps parameter utility excluded who outcome.1)) =
+          setup.graphPayoff deps parameter utility disqualifiedPayoff who outcome.1)) =
       (setup.run source).map fun terminal =>
-        (some terminal, fun who => exclusionUtility setup.program excluded utility
+        (some terminal, fun who => disqualificationUtility setup.program disqualifiedPayoff utility
           (setup.parameterOutcome parameter terminal) who) := by
   let graph := setup.dataflowGraph.withDependencies deps
   have observed : (fun outcome : graph.gameSignature.Outcome =>
       (some (setup.graphReadout deps outcome), fun who =>
-        setup.graphPayoff deps parameter utility excluded who outcome.1)) =
-      setup.graphObservation deps parameter utility excluded ∘ Subtype.val := by
+        setup.graphPayoff deps parameter utility disqualifiedPayoff who outcome.1)) =
+      setup.graphObservation deps parameter utility disqualifiedPayoff ∘ Subtype.val := by
     funext outcome
     simp only [Function.comp_apply, graphObservation, dite_eq_left outcome.2, graphReadout]
   rw [observed, ← PMF.map_comp, gameForm_play_map_val]
-  exact setup.compilePrescribedProfile_run_distribution deps relaxed parameter utility excluded
+  exact setup.compilePrescribedProfile_run_distribution deps relaxed parameter utility
+    disqualifiedPayoff
     source
     submits disclosing scheduler
 
@@ -216,7 +222,8 @@ theorem isεNash_compileIntendedExtension (setup : Setup (Player := Player) (L :
     (wellFormed : setup.WellFormed) {Parameter : Type}
     (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
-    (excluded : Player → ℝ) (low : ∀ outcome who, excluded who ≤ utility outcome who)
+    (disqualifiedPayoff : Player → ℝ) (low : ∀ outcome who,
+      disqualifiedPayoff who ≤ utility outcome who)
     (intended : Profile setup.intendedModel.behavioralSignature)
     (target : Profile (setup.informationModel
       (CommitmentInterface.forfeiture setup.program)).behavioralSignature)
@@ -231,7 +238,8 @@ theorem isεNash_compileIntendedExtension (setup : Setup (Player := Player) (L :
     (scheduler : (setup.dataflowGraph.withDependencies deps).PublicScheduler) :
     IsεNash ((setup.dataflowGraph.withDependencies deps).gameForm (setup.graphInputs deps)
       scheduler)
-      (fun outcome who => setup.graphPayoff deps parameter utility excluded who outcome.1) ε
+      (fun outcome who => setup.graphPayoff deps parameter utility disqualifiedPayoff who outcome.1)
+        ε
       (compilePrescribedProfile setup.program deps
         (setup.decodeBehavioralProfile (CommitmentInterface.forfeiture setup.program) target)) := by
   let admission := CommitmentInterface.forfeiture setup.program
@@ -239,10 +247,11 @@ theorem isεNash_compileIntendedExtension (setup : Setup (Player := Player) (L :
   let source := setup.decodeBehavioralProfile admission repaired
   have extension := setup.submittedSourceProfile_extends wellFormed intended target agrees
   have protocolNash := (setup.intended_isεNash_preserved admission finite wellFormed parameter
-    utility excluded (fun _ _ _ who => low _ who) intended repaired extension ε equilibrium).1
+    utility disqualifiedPayoff (fun _ _ _ who => low _ who) intended repaired extension ε
+      equilibrium).1
   have sourceNash := (setup.parameterProtocol_isεNash_iff admission
     (fun _ policy => policy.admitted_forfeiture setup.program) parameter
-    (exclusionUtility setup.program excluded utility) ε repaired).mp protocolNash
+    (disqualificationUtility setup.program disqualifiedPayoff utility) ε repaired).mp protocolNash
   have clientsEq : compilePrescribedProfile setup.program deps source =
       compilePrescribedProfile setup.program deps
         (setup.decodeBehavioralProfile admission target) := by
@@ -250,7 +259,7 @@ theorem isεNash_compileIntendedExtension (setup : Setup (Player := Player) (L :
     rw [setup.decodeBehavioralProfile_submittedSourceProfile,
       compilePrescribedProfile_submitBindings]
   have result := setup.isεNash_compilePrescribedProfile deps relaxed finite parameter utility
-    excluded low source (setup.submittedSourceProfile_submits target)
+    disqualifiedPayoff low source (setup.submittedSourceProfile_submits target)
     (fun who => setup.submittedSourceProfile_disclosing target who (disclosing who))
     ε sourceNash scheduler
   rw [clientsEq] at result
@@ -264,7 +273,7 @@ theorem compileIntendedExtension_distribution (setup : Setup (Player := Player) 
     (wellFormed : setup.WellFormed) {Parameter : Type}
     (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
-    (excluded : Player → ℝ) (intended : Profile setup.intendedModel.behavioralSignature)
+    (disqualifiedPayoff : Player → ℝ) (intended : Profile setup.intendedModel.behavioralSignature)
     (target : Profile (setup.informationModel
       (CommitmentInterface.forfeiture setup.program)).behavioralSignature)
     (agrees : (setup.intendedRestriction
@@ -276,7 +285,7 @@ theorem compileIntendedExtension_distribution (setup : Setup (Player := Player) 
         (compilePrescribedProfile setup.program deps (setup.decodeBehavioralProfile
           (CommitmentInterface.forfeiture setup.program) target))).map
         (fun outcome => (some (setup.graphReadout deps outcome), fun who =>
-          setup.graphPayoff deps parameter utility excluded who outcome.1)) =
+          setup.graphPayoff deps parameter utility disqualifiedPayoff who outcome.1)) =
       (setup.intendedModel.runBehavioral intended (instructionCount setup.program + 1)).map
         (fun final => (setup.protocolReadout final.state, fun who =>
           (setup.protocolReadout final.state).elim 0
@@ -284,7 +293,7 @@ theorem compileIntendedExtension_distribution (setup : Setup (Player := Player) 
   let admission := CommitmentInterface.forfeiture setup.program
   let repaired := setup.submittedSourceProfile target
   let source := setup.decodeBehavioralProfile admission repaired
-  let exclusion := exclusionUtility setup.program excluded utility
+  let disqualification := disqualificationUtility setup.program disqualifiedPayoff utility
   have clientsEq : compilePrescribedProfile setup.program deps source =
       compilePrescribedProfile setup.program deps
         (setup.decodeBehavioralProfile admission target) := by
@@ -292,16 +301,16 @@ theorem compileIntendedExtension_distribution (setup : Setup (Player := Player) 
     rw [setup.decodeBehavioralProfile_submittedSourceProfile,
       compilePrescribedProfile_submitBindings]
   have sourceDistribution := setup.compilePrescribedProfile_distribution deps relaxed parameter
-    utility excluded
+    utility disqualifiedPayoff
     source (setup.submittedSourceProfile_submits target)
     (fun who => setup.submittedSourceProfile_disclosing target who (disclosing who)) scheduler
   rw [clientsEq] at sourceDistribution
   refine sourceDistribution.trans ?_
   have protocolLaw := (setup.protocol_readout_distribution_eq admission).1 repaired
   have viaSome : (setup.run source).map (fun terminal => (some terminal, fun who =>
-      exclusion (setup.parameterOutcome parameter terminal) who)) =
+      disqualification (setup.parameterOutcome parameter terminal) who)) =
       ((setup.run source).map some).map (fun readout => (readout, fun who =>
-        readout.elim 0 (fun terminal => exclusion (setup.parameterOutcome parameter terminal)
+        readout.elim 0 (fun terminal => disqualification (setup.parameterOutcome parameter terminal)
           who))) := by
     rw [PMF.map_comp]
     rfl
@@ -314,16 +323,16 @@ theorem compileIntendedExtension_distribution (setup : Setup (Player := Player) 
   intro final _
   refine Prod.ext rfl (funext fun who => ?_)
   change (setup.protocolReadout final.state).elim 0
-    (fun terminal => exclusion (setup.parameterOutcome parameter terminal) who) = _
+    (fun terminal => disqualification (setup.parameterOutcome parameter terminal) who) = _
   cases read : setup.protocolReadout final.state with
   | none => rfl
   | some terminal =>
     simp only [Option.elim_some]
-    apply exclusionUtility_of_not_defaulted
-    exact setup.not_defaulted_of_intendedState
+    apply disqualificationUtility_of_not_disqualified
+    exact setup.not_disqualified_of_intendedState
       (setup.intendedState_trace wellFormed final.trace) who read
 
-/-- Every disclosing intended extension produces neither public defaults nor failed reveals. -/
+/-- Every disclosing intended extension produces neither disqualifications nor failed reveals. -/
 theorem compileIntendedExtension_clean (setup : Setup (Player := Player) (L := L))
     [Finite Player] (deps : setup.dataflowGraph.Dependencies)
     (relaxed : (setup.dataflowGraph.withDependencies deps).RevealRelaxedOrdered)
@@ -341,7 +350,7 @@ theorem compileIntendedExtension_clean (setup : Setup (Player := Player) (L := L
       (setup.graphInputs deps) scheduler).play (compilePrescribedProfile setup.program deps
         (setup.decodeBehavioralProfile (CommitmentInterface.forfeiture setup.program)
           target))).support) :
-    (setup.graphReadout deps outcome).defaulted = ∅ ∧
+    (setup.graphReadout deps outcome).disqualified = ∅ ∧
       ∀ who, failedReveals setup.program who (publicOutcome setup.program
         (setup.graphReadout deps outcome)) = 0 := by
   have law := setup.compileIntendedExtension_distribution deps relaxed wellFormed (fun _ => ())
@@ -356,7 +365,7 @@ theorem compileIntendedExtension_clean (setup : Setup (Player := Player) (L := L
   obtain ⟨final, _, read⟩ := (PMF.mem_support_map_iff _ _ _).mp observed
   have known := setup.intendedState_trace wellFormed final.trace
   exact ⟨Finset.eq_empty_iff_forall_notMem.mpr (fun who =>
-    setup.not_defaulted_of_intendedState known who read),
+    setup.not_disqualified_of_intendedState known who read),
     fun who => setup.failedReveals_eq_zero_of_intendedState known who read⟩
 
 end Vegas.SourceProgram.Setup

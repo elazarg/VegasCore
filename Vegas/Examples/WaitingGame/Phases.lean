@@ -10,7 +10,7 @@ public import Vegas.Examples.WaitingGame.Clients
 
 A player can publish in the block after its first turn, or in the last block, which takes a packet
 of one player only. Between these two blocks nothing changes (`Vegas.Examples.WaitingGame.quiet`),
-and after the last block nobody can publish any more (`Vegas.Examples.WaitingGame.excluded`). If
+and after the last block nobody can publish any more (`Vegas.Examples.WaitingGame.disqualified`). If
 one of the players has published early, then the last block is for the other one. A player that
 opens in this situation surely publishes (`Vegas.Examples.WaitingGame.served`).
 -/
@@ -98,13 +98,13 @@ theorem quiet_of_unpublished {remaining : ℕ} {e : (app leaks).Execution} {who 
       | success bit => exact (nobody ⟨bit, known⟩).elim
 
 /-- After the last block a player without a result can only get a failure. -/
-def Excluded (who : Player) (c : (app leaks).Control) : Prop :=
+def Disqualified (who : Player) (c : (app leaks).Control) : Prop :=
   OnSchedule c ∧ 8 ≤ c.execution.environmentRecall.length ∧
     (result c.execution.application.config who = none ∨
       result c.execution.application.config who = some .failure)
 
-theorem excluded (who : Player) :
-    (app leaks).TurnInvariant (scheduler leaks) (fun _ _ _ => True) (Excluded who) where
+theorem disqualified (who : Player) :
+    (app leaks).TurnInvariant (scheduler leaks) (fun _ _ _ => True) (Disqualified who) where
   respond remaining p e action valid _ := by
     refine ⟨onSchedule.respond remaining p e action valid.1 trivial, ?_, ?_⟩
     · change 8 ≤ (e.respond (app leaks) p action).environmentRecall.length

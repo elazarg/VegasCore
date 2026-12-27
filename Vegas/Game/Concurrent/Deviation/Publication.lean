@@ -62,7 +62,7 @@ private theorem prescribed_independent (D : ClientDeviation setup Parameter) :
     ReadyIndependent D.prescribed := by
   have opens (owner : Player) (event : D.graph.EventId) (actor : D.graph.actor? event = some owner)
       (publication : (D.graph.outputLayout event).IsPublication)
-      (observation : D.graph.PlayerObservation owner) (active : owner ∉ observation.defaulted) :
+      (observation : D.graph.PlayerObservation owner) (active : owner ∉ observation.disqualified) :
       D.graph.submitProfile (compileEventProfile setup.program D.profile) owner event actor
         observation active = PMF.pure (EventField.openAction _ publication) := by
     change (compileEventPolicy setup.program owner (D.profile owner) event actor observation
@@ -86,11 +86,11 @@ variable {point : ProgramPoint setup D.profile rest start}
 /-- From a position on, the program's players are never disqualified. -/
 private theorem Position.outcome_clear [Finite Player] {hidden}
     (position : D.Position point hidden) :
-    outcomeDistribution D.prescribed Config.defaulted (D.graph.fromSequentialConfig hidden.2) =
+    outcomeDistribution D.prescribed Config.disqualified (D.graph.fromSequentialConfig hidden.2) =
       PMF.pure ∅ := by
   obtain ⟨_, reachable⟩ := position.reachable
   obtain ⟨history, historyAt⟩ := position.history
-  exact position.residual.prescribed_defaultDistribution_fromSequential D.deps D.wellFormed
+  exact position.residual.prescribed_disqualificationDistribution_fromSequential D.deps D.wellFormed
     (CommitmentInterface.forfeiture setup.program) D.intended D.target D.agrees D.submits reachable
     history (historyAt.trans position.reads.decode.symm)
 
@@ -142,7 +142,7 @@ private theorem Position.run_reveal {published name : VarId} {owner : Player} {p
       setup.informationGraph.runPlan (setup.informationGraph.policyPlan
         (setup.informationGraph.prefixProfile D.reference)
         setup.informationGraph.canonicalScheduler) count (point.revealNext true hidden).2 := by
-  have active : owner ∉ hidden.2.defaulted := by
+  have active : owner ∉ hidden.2.disqualified := by
     rw [position.ghost_clear]
     exact Finset.notMem_empty owner
   have publication : (setup.informationGraph.outputLayout point.event).IsPublication := by
@@ -206,7 +206,7 @@ private theorem exists_reveals [Finite Player] (D : ClientDeviation setup Parame
 
 /-- The deviating client has not been disqualified. -/
 private abbrev Run.survives (run : D.Run Γ) : Bool :=
-  decide (D.focal ∉ run.execution.application.config.defaulted)
+  decide (D.focal ∉ run.execution.application.config.disqualified)
 
 private theorem Run.At.phaseBoundary {run : D.Run Γ}
     {point : ProgramPoint setup D.profile rest rank} (at_ : run.At point) :
@@ -233,7 +233,7 @@ private theorem Run.At.after_reveals [Finite Player]
     {final : D.app.Execution}
     (reached : final ∈ (run.runUntil fun current =>
       BlockDone finish current.application.config).support)
-    (survived : D.focal ∉ final.application.config.defaulted) :
+    (survived : D.focal ∉ final.application.config.disqualified) :
     (run.after hidden final).At last := by
   have ordered : (D.graph.fromSequentialConfig hidden.2).cut.IsPrefix finish :=
     position.reads.checkpoint.ordered
@@ -344,7 +344,7 @@ theorem BoundedAt.reveals [Finite Player] (point : ProgramPoint setup D.profile 
     intro run _
     apply map_congr_on_support _
     intro final _
-    by_cases failed : D.focal ∈ final.application.config.defaulted <;>
+    by_cases failed : D.focal ∈ final.application.config.disqualified <;>
       simp [Run.survives, failed]
   obtain ⟨policy, compare⟩ := exists_policy_of_good staged id Run.survives (eventCount tail)
     (fun run member failed => by

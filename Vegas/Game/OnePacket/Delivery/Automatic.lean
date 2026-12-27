@@ -100,7 +100,7 @@ theorem follow_start (placed : (D).place h = some (x, d)) (before : h.state = no
           obtain ⟨initial, _, here⟩ := (PMF.mem_support_map_iff _ _ _).mp reached
           have rests : O.outline.settle (first.extend drawing reached) =
               first.extend drawing reached := Outline.settle_eq .refl
-            (O.rests_of_clear here.symm (ProtocolState.defaulted_entry _ _))
+            (O.rests_of_clear here.symm (ProtocolState.disqualified_entry _ _))
           rw [Function.comp_apply, rests]
           rfl]
   rw [draw, PMF.map_comp]

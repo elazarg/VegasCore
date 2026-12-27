@@ -6,12 +6,11 @@ public import Vegas.Ledger.Execution.FailureEvidence
 
 @[expose] public section
 
-/-! # Native public default provenance
+/-! # Native disqualification provenance
 
-Default status comes from the graph public record. Inherited defaults account
-for a saved source frontier; every later default has an owned public failure
-witness. Native admission, chance, expiry and automatic service preserve this
-same invariant.
+The set of disqualified players comes from the graph public record. Inherited disqualifications
+account for a saved source frontier; every later disqualification has an owned public failure
+witness. Native admission, chance, expiry and automatic service preserve this same invariant.
 -/
 
 noncomputable section
@@ -26,54 +25,54 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L}
 
 /-- Exact public failure provenance relative to an inherited source frontier. -/
-structure ExclusionEvidence (low : Nat) (inherited : Finset Player)
+structure DisqualificationEvidence (low : Nat) (inherited : Finset Player)
     (state : State graph) : Prop where
   receipts : state.ReceiptsComplete
   below : ∀ event : graph.EventId, event.val < low → event ∈ state.config.cut.completed
-  defaulted : ∀ owner, owner ∈ state.config.defaulted ↔ owner ∈ inherited ∨
+  disqualified : ∀ owner, owner ∈ state.config.disqualified ↔ owner ∈ inherited ∨
     ∃ event : graph.EventId, low ≤ event.val ∧ graph.actor? event = some owner ∧
       state.PublicFailure event
 
-namespace ExclusionEvidence
+namespace DisqualificationEvidence
 
 variable {low : Nat} {inherited : Finset Player} {state : State graph}
 
-private theorem advance (valid : ExclusionEvidence low inherited state)
+private theorem advance (valid : DisqualificationEvidence low inherited state)
     (next : State graph) (step : CompletionStep state next)
     (newEvidence : ∀ event, event ∉ state.config.cut.completed →
       next.PublicFailure event → ∀ owner, graph.actor? event = some owner →
-        owner ∈ next.config.defaulted)
-    (newMembers : ∀ owner ∈ next.config.defaulted, owner ∈ state.config.defaulted ∨
+        owner ∈ next.config.disqualified)
+    (newMembers : ∀ owner ∈ next.config.disqualified, owner ∈ state.config.disqualified ∨
       ∃ event, low ≤ event.val ∧ graph.actor? event = some owner ∧ next.PublicFailure event) :
-    ExclusionEvidence low inherited next := by
+    DisqualificationEvidence low inherited next := by
   refine ⟨valid.receipts.step step, ?_, fun owner => ⟨?_, ?_⟩⟩
   · intro event lower
     exact step.completed_mono (valid.below event lower)
   · intro member
     rcases newMembers owner member with previous | witness
-    · rcases (valid.defaulted owner).mp previous with inheritedOwner |
+    · rcases (valid.disqualified owner).mp previous with inheritedOwner |
         ⟨query, lower, acting, failed⟩
       · exact Or.inl inheritedOwner
       · exact Or.inr ⟨query, lower, acting,
           (step.publicFailure_iff_of_completed failed.completed).mpr failed⟩
     · exact Or.inr witness
   · rintro (inheritedOwner | ⟨query, lower, acting, failed⟩)
-    · exact step.defaulted_mono ((valid.defaulted owner).mpr (Or.inl inheritedOwner))
+    · exact step.disqualified_mono ((valid.disqualified owner).mpr (Or.inl inheritedOwner))
     · by_cases completed : query ∈ state.config.cut.completed
-      · apply step.defaulted_mono
-        exact (valid.defaulted owner).mpr (Or.inr ⟨query, lower, acting,
+      · apply step.disqualified_mono
+        exact (valid.disqualified owner).mpr (Or.inr ⟨query, lower, acting,
           (step.publicFailure_iff_of_completed completed).mp failed⟩)
       · exact newEvidence query completed failed owner acting
 
 open Classical in
-private theorem advance_owned (valid : ExclusionEvidence low inherited state)
+private theorem advance_owned (valid : DisqualificationEvidence low inherited state)
     (next : State graph) (step : CompletionStep state next) (event : graph.EventId)
     (ready : state.config.cut.Ready event) (action : graph.Action event)
     (supported : next.config ∈ (state.config.step event ready action).support)
     (owner : Player) (acting : graph.actor? event = some owner)
-    (defaults : next.config.defaulted =
-      if next.PublicFailure event then insert owner state.config.defaulted
-        else state.config.defaulted) : ExclusionEvidence low inherited next := by
+    (disqualifications : next.config.disqualified =
+      if next.PublicFailure event then insert owner state.config.disqualified
+        else state.config.disqualified) : DisqualificationEvidence low inherited next := by
   classical
   apply valid.advance next step ?_ ?_
   · intro query unfinished failed who owned
@@ -81,10 +80,10 @@ private theorem advance_owned (valid : ExclusionEvidence low inherited state)
     subst query
     have ownerEq : owner = who := Option.some.inj (acting.symm.trans owned)
     cases ownerEq
-    rw [defaults, ite_eq_left failed]
+    rw [disqualifications, ite_eq_left failed]
     exact Finset.mem_insert_self _ _
   · intro who member
-    rw [defaults] at member
+    rw [disqualifications] at member
     by_cases failed : next.PublicFailure event
     · rw [ite_eq_left failed, Finset.mem_insert] at member
       rcases member with rfl | prior
@@ -112,10 +111,10 @@ private theorem publication_completion_failure (state : State graph) (event : gr
       node, State.complete, Config.complete, PublicationResult.isFailure]
 
 /-- Accepted bindings remain opaque admissions; accepted publication failure records its owner. -/
-theorem handle (valid : ExclusionEvidence low inherited state)
+theorem handle (valid : DisqualificationEvidence low inherited state)
     (timeouts : EventTimeouts graph) (message : Message Player (Payload graph))
     (next : State graph) (accepted : EventGraphRuntime.handle timeouts state message = some next) :
-    ExclusionEvidence low inherited next := by
+    DisqualificationEvidence low inherited next := by
   classical
   have footprint := completionStep_handle timeouts state next message accepted
   obtain ⟨event, named, ready, action, supported⟩ :=
@@ -140,15 +139,16 @@ theorem handle (valid : ExclusionEvidence low inherited state)
           rw [next.publicView.missedBinding_of_accepted actual candidate receipt] at missed
           cases missed
         · simp only [State.publicationFailed, node, Bool.false_eq_true] at publication
-      have defaults : next.config.defaulted = state.config.defaulted := by
+      have disqualifications : next.config.disqualified = state.config.disqualified := by
         rw [nextEq]
-        change (state.config.complete actual _ _ _).defaults.defaulted =
-          state.config.defaults.defaulted
-        rw [Config.complete_defaults, state.config.completion_bind_some_defaultEvent actual
+        change (state.config.complete actual _ _ _).disqualifications.disqualified =
+          state.config.disqualifications.disqualified
+        rw [Config.complete_disqualifications,
+          state.config.completion_bind_some_newlyDisqualified actual
           owner payload outputEq codeEq]
         rfl
       apply valid.advance_owned next footprint actual ready action supported owner acting
-      simpa only [ite_eq_right noFailure] using defaults
+      simpa only [ite_eq_right noFailure] using disqualifications
   | opening actual candidate raw =>
       have same : actual = event := Option.some.inj named
       subst event
@@ -165,27 +165,28 @@ theorem handle (valid : ExclusionEvidence low inherited state)
           outputEq codeEq node true result
       apply valid.advance_owned next footprint actual ready action supported owner acting
       rw [failed, nextEq]
-      change (state.config.complete actual _ _ _).defaults.defaulted = _
-      rw [Config.complete_defaults, state.config.completion_resolve_defaultEvent actual owner
+      change (state.config.complete actual _ _ _).disqualifications.disqualified = _
+      rw [Config.complete_disqualifications, state.config.completion_resolve_newlyDisqualified
+        actual owner
         payload binding checks outputEq codeEq]
-      cases result <;> by_cases inactive : owner ∈ state.config.defaults.defaulted <;>
-        simp_all [Config.defaulted, PublicationResult.isFailure]
+      cases result <;> by_cases inactive : owner ∈ state.config.disqualifications.disqualified <;>
+        simp_all [Config.disqualified, PublicationResult.isFailure]
 
 /-- A public-silent native update with the same graph configuration preserves evidence. -/
 theorem sameConfig {before after : State graph}
-    (valid : ExclusionEvidence low inherited before)
+    (valid : DisqualificationEvidence low inherited before)
     (step : CompletionStep before after) (same : after.config = before.config) :
-    ExclusionEvidence low inherited after := by
+    DisqualificationEvidence low inherited after := by
   apply valid.advance after step ?_ ?_
   · intro event unfinished failed _owner _acting
     exact (unfinished (same ▸ failed.completed)).elim
   · intro owner member
     exact Or.inl (same ▸ member)
 
-/-- Automatic failure cannot default an owner who was active before the step. -/
-theorem completeAutomatic (valid : ExclusionEvidence low inherited state)
+/-- Automatic failure cannot disqualify an owner who was active before the step. -/
+theorem completeAutomatic (valid : DisqualificationEvidence low inherited state)
     (event : graph.EventId) (eligible : state.AutomaticReady event) :
-    ExclusionEvidence low inherited (state.completeAutomatic event eligible) := by
+    DisqualificationEvidence low inherited (state.completeAutomatic event eligible) := by
   obtain ⟨owner, acting, inactive⟩ := eligible.owned
   obtain ⟨action, supported⟩ := state.completeAutomatic_step event eligible
   have footprint : CompletionStep state (state.completeAutomatic event eligible) :=
@@ -195,31 +196,31 @@ theorem completeAutomatic (valid : ExclusionEvidence low inherited state)
     have same := State.completed_event_eq_of_step supported unfinished failed.completed
     subst query
     have ownerEq : owner = who := Option.some.inj (acting.symm.trans owned)
-    rw [state.completeAutomatic_defaulted event eligible]
+    rw [state.completeAutomatic_disqualified event eligible]
     exact ownerEq ▸ inactive
   · intro who member
-    rw [state.completeAutomatic_defaulted event eligible] at member
+    rw [state.completeAutomatic_disqualified event eligible] at member
     exact Or.inl member
 
 /-- Bounded automatic service preserves exact native failure provenance. -/
-theorem drainFuel (fuel : Nat) (valid : ExclusionEvidence low inherited state) :
-    ExclusionEvidence low inherited (State.drainFuel fuel state) :=
-  State.drainFuel_induction (ExclusionEvidence low inherited)
+theorem drainFuel (fuel : Nat) (valid : DisqualificationEvidence low inherited state) :
+    DisqualificationEvidence low inherited (State.drainFuel fuel state) :=
+  State.drainFuel_induction (DisqualificationEvidence low inherited)
     (fun _ event eligible previous => previous.completeAutomatic event eligible) fuel state valid
 
 /-- Full automatic service preserves exact native failure provenance. -/
-theorem drain (valid : ExclusionEvidence low inherited state) :
-    ExclusionEvidence low inherited state.drain := valid.drainFuel _
+theorem drain (valid : DisqualificationEvidence low inherited state) :
+    DisqualificationEvidence low inherited state.drain := valid.drainFuel _
 
-/-- At the initial frontier, every default has an owned public failure witness. -/
-theorem defaulted_zero {state : State graph}
-    (valid : ExclusionEvidence 0 ∅ state) (owner : Player) :
-    owner ∈ state.config.defaulted ↔
+/-- At the initial frontier, every disqualification has an owned public failure witness. -/
+theorem disqualified_zero {state : State graph}
+    (valid : DisqualificationEvidence 0 ∅ state) (owner : Player) :
+    owner ∈ state.config.disqualified ↔
       ∃ event, graph.actor? event = some owner ∧ state.PublicFailure event := by
-  simpa only [Finset.notMem_empty, false_or, Nat.zero_le, true_and] using valid.defaulted owner
+  simpa only [Finset.notMem_empty, false_or, Nat.zero_le, true_and] using valid.disqualified owner
 
-/-- Initial graph state has no default or public failure evidence. -/
-theorem initial (inputs : graph.Inputs) : ExclusionEvidence 0 ∅ (State.initial inputs) := by
+/-- Initial graph state has no disqualification or public failure evidence. -/
+theorem initial (inputs : graph.Inputs) : DisqualificationEvidence 0 ∅ (State.initial inputs) := by
   refine ⟨State.ReceiptsComplete.initial inputs, fun event lower => by omega, fun owner => ?_⟩
   constructor
   · intro member
@@ -231,12 +232,12 @@ theorem initial (inputs : graph.Inputs) : ExclusionEvidence 0 ∅ (State.initial
       change event ∈ (∅ : Finset graph.EventId) at impossible
       exact (Finset.notMem_empty _ impossible).elim
 
-/-- A private submission changes neither graph defaults nor public receipt provenance. -/
-theorem submit (valid : ExclusionEvidence low inherited state)
+/-- A private submission changes neither graph disqualifications nor public receipt provenance. -/
+theorem submit (valid : DisqualificationEvidence low inherited state)
     (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (who : Player) (submission : WitnessedSubmission graph) :
-    ExclusionEvidence low inherited ((reactiveApplication timeouts leaks).submit state who
+    DisqualificationEvidence low inherited ((reactiveApplication timeouts leaks).submit state who
       submission) := by
   have publicEq := reactiveApplication_submit_publicView timeouts leaks state who submission
   have configEq : ((reactiveApplication timeouts leaks).submit state who submission).config =
@@ -247,16 +248,16 @@ theorem submit (valid : ExclusionEvidence low inherited state)
   exact Or.inl ⟨configEq, congrArg PublicView.accepted publicEq,
     congrArg PublicView.activatedAt publicEq⟩
 
-/-- An actual owned failure records its owner in the authoritative default history. -/
-theorem completeFailure (valid : ExclusionEvidence low inherited state)
+/-- An actual owned failure records its owner in the authoritative record of disqualifications. -/
+theorem completeFailure (valid : DisqualificationEvidence low inherited state)
     (event : graph.EventId) (ready : state.config.cut.Ready event) (owner : Player)
     (acting : graph.actor? event = some owner) :
-    ExclusionEvidence low inherited (state.completeFailure event ready) := by
+    DisqualificationEvidence low inherited (state.completeFailure event ready) := by
   classical
   apply valid.advance_owned _ (State.completeFailure_completionStep state event ready acting)
     event ready _ (state.completeFailure_step event ready acting) owner acting
   rw [ite_eq_left (State.completeFailure_publicFailure state valid.receipts event ready acting)]
-  exact State.completeFailure_defaulted state event ready owner acting
+  exact State.completeFailure_disqualified state event ready owner acting
 
 private theorem expired_eq_completeFailure (timeouts : EventTimeouts graph)
     (native next : State graph) (event : graph.EventId)
@@ -298,23 +299,23 @@ private theorem expired_eq_completeFailure (timeouts : EventTimeouts graph)
         actor payload binding checks outputEq codeEq node, PMF.mem_support_pure_iff] at reached
       simpa only [State.completeFailure, node] using reached
 
-/-- If expiry completes its addressed owned event, the owner has defaulted. -/
-theorem defaulted_of_expiry_completion (timeouts : EventTimeouts graph)
+/-- If expiry completes its addressed owned event, the owner is disqualified. -/
+theorem disqualified_of_expiry_completion (timeouts : EventTimeouts graph)
     (before after : State graph) (event : graph.EventId) (owner : Player)
     (actor : graph.actor? event = some owner)
     (moved : after ∈ (EventGraphRuntime.environmentStep timeouts before (.expire event)).support)
     (unfinished : event ∉ before.config.cut.completed) (done : event ∈ after.config.cut.completed) :
-    owner ∈ after.config.defaulted := by
+    owner ∈ after.config.disqualified := by
   obtain ⟨ready, rfl⟩ := expired_eq_completeFailure timeouts before after event moved
     (fun same => unfinished (same ▸ done)) owner actor
-  rw [State.completeFailure_defaulted before event ready owner actor]
+  rw [State.completeFailure_disqualified before event ready owner actor]
   exact Finset.mem_insert_self _ _
 
 /-- Native chance, clocks and expiry preserve exact public failure provenance. -/
-theorem environmentStep (valid : ExclusionEvidence low inherited state)
+theorem environmentStep (valid : DisqualificationEvidence low inherited state)
     (timeouts : EventTimeouts graph) (command : EnvironmentCommand graph) (next : State graph)
     (reached : next ∈ (EventGraphRuntime.environmentStep timeouts state command).support) :
-    ExclusionEvidence low inherited next := by
+    DisqualificationEvidence low inherited next := by
   have footprint := completionStep_environmentStep timeouts state next command reached
   cases command with
   | advanceClock =>
@@ -341,7 +342,7 @@ theorem environmentStep (valid : ExclusionEvidence low inherited state)
             have ownerless : graph.actor? event = none :=
               (EventCode.actor_cast outputEq (graph.nodes event)).symm.trans
                 (congrArg EventCode.actor codeEq)
-            have defaults := EventGraph.Config.step_defaulted_of_actor_none
+            have disqualifications := EventGraph.Config.step_disqualified_of_actor_none
               state.config next.config event ready
               action supported ownerless
             apply valid.advance next footprint ?_ ?_
@@ -351,7 +352,7 @@ theorem environmentStep (valid : ExclusionEvidence low inherited state)
               rw [ownerless] at _acting
               cases _acting
             · intro owner member
-              exact Or.inl (defaults ▸ member)
+              exact Or.inl (disqualifications ▸ member)
   | expire event =>
       by_cases same : next.config = state.config
       · exact valid.sameConfig footprint same
@@ -364,7 +365,7 @@ theorem environmentStep (valid : ExclusionEvidence low inherited state)
                 expired_eq_completeFailure timeouts state next event reached same owner actor
               exact valid.completeFailure event ready owner actor
           | none =>
-              have defaults := EventGraph.Config.step_defaulted_of_actor_none
+              have disqualifications := EventGraph.Config.step_disqualified_of_actor_none
                 state.config next.config event ready action supported actor
               apply valid.advance next footprint ?_ ?_
               · intro query unfinished failed _owner _acting
@@ -373,25 +374,25 @@ theorem environmentStep (valid : ExclusionEvidence low inherited state)
                 rw [actor] at _acting
                 cases _acting
               · intro owner member
-                exact Or.inl (defaults ▸ member)
+                exact Or.inl (disqualifications ▸ member)
 
 /-- Included authenticated packets are followed by the same native automatic service. -/
-theorem reactiveHandle (valid : ExclusionEvidence low inherited state)
+theorem reactiveHandle (valid : DisqualificationEvidence low inherited state)
     (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (message : Message Player (WitnessedPacket graph)) (next : State graph)
     (accepted : (reactiveApplication timeouts leaks).handle state message = some next) :
-    ExclusionEvidence low inherited next := by
+    DisqualificationEvidence low inherited next := by
   obtain ⟨native, handled, rfl⟩ := reactiveHandle_call accepted
   exact (valid.handle timeouts _ native handled).drain
 
 /-- Environment service and automatic service preserve the same native evidence invariant. -/
-theorem environment (valid : ExclusionEvidence low inherited state)
+theorem environment (valid : DisqualificationEvidence low inherited state)
     (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (command : EnvironmentCommand graph) (next : State graph)
     (reached : next ∈ ((reactiveApplication timeouts leaks).environment state command).support) :
-    ExclusionEvidence low inherited next := by
+    DisqualificationEvidence low inherited next := by
   change next ∈ ((EventGraphRuntime.environmentStep timeouts state command).map State.drain).support
     at reached
   obtain ⟨native, moved, rfl⟩ := PMF.support_map .. ▸ reached
@@ -400,14 +401,14 @@ theorem environment (valid : ExclusionEvidence low inherited state)
 /-- Every operation preserves the same native evidence invariant. -/
 theorem invariant (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)) :
-    (reactiveApplication timeouts leaks).Invariant (ExclusionEvidence low inherited) where
+    (reactiveApplication timeouts leaks).Invariant (DisqualificationEvidence low inherited) where
   submit _state who submission valid := valid.submit timeouts leaks who submission
   handle _state message next valid accepted :=
     valid.reactiveHandle timeouts leaks message next accepted
   environment _state command next valid reached :=
     valid.environment timeouts leaks command next reached
 
-/-- Every initialized native history has exact public default provenance. -/
+/-- Every initialized native history has exact disqualification provenance. -/
 theorem history (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (inputs : PMF graph.Inputs) (horizon : Nat)
@@ -415,14 +416,14 @@ theorem history (timeouts : EventTimeouts graph)
     {state : (reactiveApplication timeouts leaks).ProtocolState}
     (trace : ((reactiveApplication timeouts leaks).protocol (inputs.map State.initial)
       horizon scheduler).Trace state) :
-    ReactiveApplication.stateInvariant (ExclusionEvidence 0 ∅) state := by
+    ReactiveApplication.stateInvariant (DisqualificationEvidence 0 ∅) state := by
   apply (invariant timeouts leaks).history (inputs.map State.initial) horizon scheduler ?_ trace
   intro state supported
   obtain ⟨input, _member, rfl⟩ := PMF.support_map .. ▸ supported
   exact initial input
 
-/-- At native histories public default membership is exactly owned public failure. -/
-theorem history_defaulted_iff (timeouts : EventTimeouts graph)
+/-- At native histories disqualification membership is exactly owned public failure. -/
+theorem history_disqualified_iff (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (inputs : PMF graph.Inputs) (horizon : Nat)
     (scheduler : (reactiveApplication timeouts leaks).Scheduler)
@@ -430,14 +431,14 @@ theorem history_defaulted_iff (timeouts : EventTimeouts graph)
     (trace : ((reactiveApplication timeouts leaks).protocol (inputs.map State.initial)
       horizon scheduler).Trace state) :
     ReactiveApplication.stateInvariant (fun state : State graph => ∀ owner,
-      owner ∈ state.config.defaulted ↔
+      owner ∈ state.config.disqualified ↔
         ∃ event, graph.actor? event = some owner ∧ state.PublicFailure event) state := by
   have valid := history timeouts leaks inputs horizon scheduler trace
   cases state with
   | none => trivial
-  | some control => exact fun owner => valid.defaulted_zero owner
+  | some control => exact fun owner => valid.disqualified_zero owner
 
-end ExclusionEvidence
+end DisqualificationEvidence
 
 end
 
@@ -474,14 +475,15 @@ theorem State.mem_failureOwners (state : State graph) (owner : Player) :
     rw [ite_eq_left failed]
     simpa using acting
 
-/-- The native failure readout equals the authoritative graph default set. -/
-theorem ExclusionEvidence.failureOwners_eq {state : State graph}
-    (valid : ExclusionEvidence 0 ∅ state) : state.failureOwners = state.config.defaulted := by
+/-- The native failure readout equals the authoritative graph set of disqualified players. -/
+theorem DisqualificationEvidence.failureOwners_eq {state : State graph}
+    (valid : DisqualificationEvidence 0 ∅ state) : state.failureOwners = state.config.disqualified
+      := by
   ext owner
-  exact (state.mem_failureOwners owner).trans (valid.defaulted_zero owner).symm
+  exact (state.mem_failureOwners owner).trans (valid.disqualified_zero owner).symm
 
-/-- Initialized native histories identify failure owners with graph default membership. -/
-theorem ExclusionEvidence.history_failureOwners_eq (timeouts : EventTimeouts graph)
+/-- Initialized native histories identify the owners of failures with the disqualified players. -/
+theorem DisqualificationEvidence.history_failureOwners_eq (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (inputs : PMF graph.Inputs) (horizon : Nat)
     (scheduler : (reactiveApplication timeouts leaks).Scheduler)
@@ -489,8 +491,8 @@ theorem ExclusionEvidence.history_failureOwners_eq (timeouts : EventTimeouts gra
     (trace : ((reactiveApplication timeouts leaks).protocol (inputs.map State.initial)
       horizon scheduler).Trace state) :
     ReactiveApplication.stateInvariant
-      (fun native : State graph => native.failureOwners = native.config.defaulted) state := by
-  have valid := ExclusionEvidence.history timeouts leaks inputs horizon scheduler trace
+      (fun native : State graph => native.failureOwners = native.config.disqualified) state := by
+  have valid := DisqualificationEvidence.history timeouts leaks inputs horizon scheduler trace
   cases state with
   | none => trivial
   | some control => exact valid.failureOwners_eq

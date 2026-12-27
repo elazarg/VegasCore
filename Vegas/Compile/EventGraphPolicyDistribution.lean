@@ -48,13 +48,13 @@ structure CompiledPolicySuffix
   policyEq : ∀ (who : Player) (index : Fin (eventCount program))
       (actor : (toInformationGraph whole).actor? (embedding.event index) = some who)
       (observation : (toInformationGraph whole).PlayerObservation who)
-      (active : who ∉ observation.defaulted),
+      (active : who ∉ observation.disqualified),
     cast (congrArg PMF
       (congrArg Vegas.EventGraph.EventField.Action (embedding.layout_eq index)))
       ((compileEventProfile whole wholeProfile) who
         (embedding.event index) actor observation active) =
     compilePolicyTable program refs embedding.ref who
-      (profile who) index observation.store observation.defaults
+      (profile who) index observation.store observation.disqualifications
       (decodeCompletions whole observation.ownActions)
   actionEq : ∀ (index : Fin (eventCount program))
       (action : Vegas.EventGraph.EventField.Action
@@ -125,7 +125,7 @@ theorem CompiledPolicySuffix.sampleTail
     change _ = compilePolicyTable next
       (refs.cons (embedding.ref ⟨0, by simp [eventCount]⟩))
       (fun tail => embedding.ref (Fin.succ tail)) who (profile who) index
-      observation.store observation.defaults
+      observation.store observation.disqualifications
       (decodeCompletions whole observation.ownActions) at current
     have outputsEq : (fun tail => embedding.ref (Fin.succ tail)) =
         (embedding.tail next (by simp [eventCount]) (fun _ => rfl)).ref := by
@@ -182,7 +182,7 @@ theorem CompiledPolicySuffix.commitTail
     change _ = compilePolicyTable next
       (refs.cons (embedding.ref ⟨0, by simp [eventCount]⟩))
       (fun tail => embedding.ref (Fin.succ tail)) who ((profile who).2) index
-      observation.store observation.defaults
+      observation.store observation.disqualifications
       (decodeCompletions whole observation.ownActions) at current
     have outputsEq : (fun tail => embedding.ref (Fin.succ tail)) =
         (embedding.tail next (by simp [eventCount]) (fun _ => rfl)).ref := by
@@ -251,7 +251,7 @@ theorem CompiledPolicySuffix.revealTail
     change _ = compilePolicyTable next
       (refs.cons resultRef)
       (fun tail => embedding.ref (Fin.succ tail)) who ((profile who).2) index
-      observation.store observation.defaults
+      observation.store observation.disqualifications
       (decodeCompletions whole observation.ownActions) at current
     have outputsEq : (fun tail => embedding.ref (Fin.succ tail)) =
         (embedding.tail next (by simp [eventCount]) (fun _ => rfl)).ref := by
@@ -261,7 +261,7 @@ theorem CompiledPolicySuffix.revealTail
     change _ = compilePolicyTable next
       (refs.cons resultRef)
       (embedding.tail next (by simp [eventCount]) (fun _ => rfl)).ref who
-      ((profile who).2) index observation.store observation.defaults
+      ((profile who).2) index observation.store observation.disqualifications
       (decodeCompletions whole observation.ownActions)
     exact current
   · intro index action

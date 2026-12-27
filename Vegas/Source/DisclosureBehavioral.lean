@@ -13,8 +13,8 @@ public import GameTheory.Math.Probability.Support
 
 The compiler withholds precisely the requests whose publication would fail.
 The owner computes this choice from its view and the static guard obligations.
-The joint terminal typed state and full public default record are preserved.
-The private action history of an owner that defaults may differ, since that
+The joint terminal typed state and full record of disqualifications are preserved.
+The private action history of an owner that is disqualified may differ, since that
 owner has no later strategic callback.
 -/
 
@@ -28,77 +28,82 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 omit [IExpr.ResultTypes L] in
 private theorem active_history_update_eq
-    (before after : DefaultHistory Player) (monotone : before.defaulted ⊆ after.defaulted)
+    (before after : Disqualifications Player) (monotone : before.disqualified ⊆ after.disqualified)
     (left right : History Player L)
-    (agree : ∀ who, who ∉ before.defaulted → left who = right who)
+    (agree : ∀ who, who ∉ before.disqualified → left who = right who)
     (owner : Player) (action : OwnAction Player L) :
-    ∀ who, who ∉ after.defaulted →
+    ∀ who, who ∉ after.disqualified →
       Function.update left owner (left owner ++ [action]) who =
         Function.update right owner (right owner ++ [action]) who := by
   intro who active
-  have prior : who ∉ before.defaulted := fun excluded => active (monotone excluded)
+  have prior : who ∉ before.disqualified := fun disqualified => active (monotone disqualified)
   by_cases same : who = owner
   · subst who
     simp only [Function.update_self, agree owner prior]
   · simp only [Function.update_of_ne same, agree who prior]
 
-/-- Once an owner defaults its remembered intention cannot affect another
+/-- Once an owner disqualifications its remembered intention cannot affect another
 callback. Histories of precisely the still-active owners suffice for execution. -/
 private theorem runFrom_active_histories_eq
     {Γ : SourceCtx Player L} {O : Finset VarId} (program : SourceProgram Player L Γ O) :
     ∀ (profile : BehavioralProfile program) (state : State L Γ) (registry : Registry Γ)
-      (revelations : Revelations Γ) (defaults : DefaultHistory Player)
+      (revelations : Revelations Γ) (disqualifications : Disqualifications Player)
       (left right : History Player L),
-      (∀ who, who ∉ defaults.defaulted → left who = right who) →
-      (runFrom program profile ⟨state, registry, revelations, left, defaults⟩).map
-          (fun final => (final.state, final.defaults)) =
-        (runFrom program profile ⟨state, registry, revelations, right, defaults⟩).map
-          (fun final => (final.state, final.defaults)) := by
+      (∀ who, who ∉ disqualifications.disqualified → left who = right who) →
+      (runFrom program profile ⟨state, registry, revelations, left, disqualifications⟩).map
+          (fun final => (final.state, final.disqualifications)) =
+        (runFrom program profile ⟨state, registry, revelations, right, disqualifications⟩).map
+          (fun final => (final.state, final.disqualifications)) := by
   induction program with
   | ret payoffs =>
-      intro profile state registry revelations defaults left right agree
+      intro profile state registry revelations disqualifications left right agree
       simp only [runFrom, PMF.pure_map]
   | sample name fresh law next ih =>
-      intro profile state registry revelations defaults left right agree
+      intro profile state registry revelations disqualifications left right agree
       simp only [runFrom, PMF.map_bind]
       apply bind_congr_on_support _
       intro value _
       apply ih
       intro who active
-      exact agree who (fun excluded => active (defaults.defaulted_mono none excluded))
+      exact agree who (fun disqualified => active
+        (disqualifications.disqualified_mono none disqualified))
   | commit name owner fresh guard next ih =>
-      intro profile state registry revelations defaults left right agree
-      by_cases inactive : owner ∈ defaults.defaulted
-      · simp only [runFrom, Config.defaulted, inactive, dite_true, PMF.pure_bind,
+      intro profile state registry revelations disqualifications left right agree
+      by_cases inactive : owner ∈ disqualifications.disqualified
+      · simp only [runFrom, Config.disqualified, inactive, dite_true, PMF.pure_bind,
           commitSuccessor, ite_true]
         apply ih
         intro who active
-        exact agree who (fun excluded => active (defaults.defaulted_mono none excluded))
+        exact agree who (fun disqualified => active
+          (disqualifications.disqualified_mono none disqualified))
       · have ownerHistory := agree owner inactive
-        simp only [runFrom, Config.defaulted, inactive, dite_false, Config.view, ownerHistory,
+        simp only [runFrom, Config.disqualified, inactive, dite_false, Config.view, ownerHistory,
           PMF.map_bind]
         apply bind_congr_on_support _
         intro choice _
-        simp only [commitSuccessor, Config.defaulted, inactive, ite_false]
+        simp only [commitSuccessor, Config.disqualified, inactive, ite_false]
         apply ih
-        exact active_history_update_eq defaults _ (defaults.defaulted_mono _) left right agree
+        exact active_history_update_eq disqualifications _ (disqualifications.disqualified_mono _)
+          left right agree
           owner (.commit owner name _ choice)
   | reveal published owner name fresh selected unresolved next ih =>
-      intro profile state registry revelations defaults left right agree
-      by_cases inactive : owner ∈ defaults.defaulted
-      · simp only [runFrom, Config.defaulted, inactive, dite_true, PMF.pure_bind,
+      intro profile state registry revelations disqualifications left right agree
+      by_cases inactive : owner ∈ disqualifications.disqualified
+      · simp only [runFrom, Config.disqualified, inactive, dite_true, PMF.pure_bind,
           revealSuccessor, ite_true]
         apply ih
         intro who active
-        exact agree who (fun excluded => active (defaults.defaulted_mono none excluded))
+        exact agree who (fun disqualified => active
+          (disqualifications.disqualified_mono none disqualified))
       · have ownerHistory := agree owner inactive
-        simp only [runFrom, Config.defaulted, inactive, dite_false, Config.view, ownerHistory,
+        simp only [runFrom, Config.disqualified, inactive, dite_false, Config.view, ownerHistory,
           PMF.map_bind]
         apply bind_congr_on_support _
         intro disclose _
-        simp only [revealSuccessor, Config.defaulted, inactive, ite_false]
+        simp only [revealSuccessor, Config.disqualified, inactive, ite_false]
         apply ih
-        exact active_history_update_eq defaults _ (defaults.defaulted_mono _) left right agree
+        exact active_history_update_eq disqualifications _ (disqualifications.disqualified_mono _)
+          left right agree
           owner (.reveal owner name disclose)
 
 /-- Normalize disclosures using the static guard registry and publication positions
@@ -288,7 +293,7 @@ private theorem revealKernel_normalizeDisclosuresFrom
     {selected : HasVar Γ name (.commitment owner payload)} {unresolved : name ∈ O}
     {next : SourceProgram Player L ((published, .publication payload) :: Γ) (O.erase name)}
     (profile : BehavioralProfile (.reveal published owner name fresh selected unresolved next))
-    (config : Config Player L Γ) (active : owner ∉ config.defaulted) :
+    (config : Config Player L Γ) (active : owner ∉ config.disqualified) :
     revealKernel (normalizeDisclosureProfileFrom _ config.registry config.revelations profile)
         (config.view owner) active =
       (revealKernel profile (config.view owner) active).map fun disclose =>
@@ -297,14 +302,15 @@ private theorem revealKernel_normalizeDisclosuresFrom
     BehavioralPolicy.normalizeDisclosuresFrom, effectiveDisclosureView_observe]
 
 /-- Normalization from actual static metadata preserves the joint law of every
-cell and the complete public default record under the sole source evaluator. -/
+cell and the complete record of disqualifications under the sole source evaluator. -/
 theorem runFrom_normalizeDisclosures_eq
     {Γ : SourceCtx Player L} {O : Finset VarId} (program : SourceProgram Player L Γ O) :
     ∀ (profile : BehavioralProfile program) (config : Config Player L Γ),
       (runFrom program
         (normalizeDisclosureProfileFrom program config.registry config.revelations profile)
-          config).map (fun final => (final.state, final.defaults)) =
-        (runFrom program profile config).map (fun final => (final.state, final.defaults)) := by
+          config).map (fun final => (final.state, final.disqualifications)) =
+        (runFrom program profile config).map (fun final => (final.state, final.disqualifications))
+          := by
   induction program with
   | ret payoffs =>
       intro profile config
@@ -317,7 +323,7 @@ theorem runFrom_normalizeDisclosures_eq
       exact ih (afterSample profile) (sampleSuccessor name config value)
   | commit name owner fresh guard next ih =>
       intro profile config
-      change ((if inactive : owner ∈ config.defaulted then PMF.pure none
+      change ((if inactive : owner ∈ config.disqualified then PMF.pure none
           else commitKernel profile (config.view owner) inactive).bind fun choice =>
         runFrom next (normalizeDisclosureProfileFrom next
           (commitSuccessor name guard config choice).registry
@@ -329,7 +335,7 @@ theorem runFrom_normalizeDisclosures_eq
       exact ih (afterCommit profile) (commitSuccessor name guard config choice)
   | reveal published owner name fresh selected unresolved next ih =>
       intro profile config
-      by_cases inactive : owner ∈ config.defaulted
+      by_cases inactive : owner ∈ config.disqualified
       · simp only [runFrom, inactive, dite_true, PMF.pure_bind]
         exact ih (afterReveal profile) (revealSuccessor published selected config false)
       · rw [runFrom, runFrom, dite_eq_right inactive, dite_eq_right inactive,
@@ -344,7 +350,7 @@ theorem runFrom_normalizeDisclosures_eq
             (effectiveDisclosure published selected config disclose)).revelations
           (afterReveal profile)) (revealSuccessor published selected config
             (effectiveDisclosure published selected config disclose))).map
-              (fun final => (final.state, final.defaults)) = _
+              (fun final => (final.state, final.disqualifications)) = _
         rw [ih]
         cases disclose with
         | false => rw [effectiveDisclosure_false]
@@ -358,7 +364,7 @@ theorem runFrom_normalizeDisclosures_eq
                   config.registry.weaken, Revelations.reveal config.revelations selected,
                   Function.update config.history owner
                     (config.history owner ++ [.reveal owner name choice]),
-                  config.defaults.record (if
+                  config.disqualifications.record (if
                     (disclosureResult published selected config choice).isFailure then
                       some owner else none)⟩ := by
               simp only [disclosureResult, revealSuccessor, inactive, ite_false, Env.cons_get_here]
@@ -372,37 +378,37 @@ theorem runFrom_normalizeDisclosures_eq
               exact active (by simp)
             simp only [Function.update_of_ne different]
 
-/-- Initialized execution preserves all typed values and public defaults after
+/-- Initialized execution preserves all typed values and disqualifications after
 uniform behavioral disclosure normalization. -/
 theorem run_normalizeDisclosures_eq
     {Γ : SourceCtx Player L} {O : Finset VarId} (program : SourceProgram Player L Γ O)
     (profile : BehavioralProfile program) (state : State L Γ) :
     (run program (normalizeDisclosureProfile program profile) state).map
-        (fun final => (final.state, final.defaults)) =
-      (run program profile state).map (fun final => (final.state, final.defaults)) :=
+        (fun final => (final.state, final.disqualifications)) =
+      (run program profile state).map (fun final => (final.state, final.disqualifications)) :=
   runFrom_normalizeDisclosures_eq program profile (Config.initial state)
 
-/-- Uniform normalization preserves the complete typed-state/default law for
+/-- Uniform normalization preserves the complete law of typed state and disqualifications for
 an arbitrary initial source law. -/
 theorem Setup.run_normalizeDisclosures_eq (setup : Setup (Player := Player) (L := L))
     (profile : BehavioralProfile setup.program) :
     (setup.run (normalizeDisclosureProfile setup.program profile)).map
-        (fun final => (final.state, final.defaults)) =
-      (setup.run profile).map (fun final => (final.state, final.defaults)) := by
+        (fun final => (final.state, final.disqualifications)) =
+      (setup.run profile).map (fun final => (final.state, final.disqualifications)) := by
   simp only [Setup.run, PMF.map_bind]
   apply bind_congr_on_support _
   intro initial _
   exact SourceProgram.run_normalizeDisclosures_eq setup.program profile initial
 
 /-- Normalizing only the opponents preserves every typed cell and the complete
-public default record against an arbitrary unchanged replacement policy. -/
+record of disqualifications against an arbitrary unchanged replacement policy. -/
 theorem Setup.run_update_normalizeDisclosures_eq
     (setup : Setup (Player := Player) (L := L)) (profile : BehavioralProfile setup.program)
     (who : Player) (policy : BehavioralPolicy who setup.program) :
     (setup.run (Function.update (normalizeDisclosureProfile setup.program profile) who policy)).map
-        (fun final => (final.state, final.defaults)) =
+        (fun final => (final.state, final.disqualifications)) =
       (setup.run (Function.update profile who policy)).map
-        (fun final => (final.state, final.defaults)) := by
+        (fun final => (final.state, final.disqualifications)) := by
   have normalized : normalizeDisclosureProfile setup.program
         (Function.update (normalizeDisclosureProfile setup.program profile) who policy) =
       normalizeDisclosureProfile setup.program (Function.update profile who policy) := by

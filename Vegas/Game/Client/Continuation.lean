@@ -26,7 +26,7 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player]
   {scheduler : (application setup timeouts leaks).Scheduler}
   {Parameter : Type} {parameter : State L setup.context → Parameter}
   {utility : Parameter × PublicOutcome setup.program → Player → ℝ}
-  {excludedPayoff : Player → ℝ}
+  {disqualifiedPayoff : Player → ℝ}
 
 local notation "Initial" => initialDistribution setup
 local notation "app" => application setup timeouts leaks
@@ -44,7 +44,7 @@ local notation "RP" => ReactiveApplication.ResponseMenu.protocol
 the complete normalized terminal history jointly with its realized settlement. -/
 theorem ClientAssessmentRefinement.continuation_settlement
     (spec : ClientSpec setup timeouts leaks bounds horizon scheduler
-      parameter utility excludedPayoff)
+      parameter utility disqualifiedPayoff)
     {intended : setup.intendedModel.BehavioralAssessment} {target : (R).BehavioralAssessment}
     (refinement : ClientAssessmentRefinement setup timeouts leaks bounds horizon scheduler
       intended target)
@@ -62,13 +62,14 @@ theorem ClientAssessmentRefinement.continuation_settlement
       ((one).runFrom Initial horizon scheduler refinement.native.strategy nativeStart).map
         (fun final =>
           ((bounds.onePacketRestriction timeouts leaks Initial horizon scheduler).history final,
-            exclusionBase setup timeouts parameter utility excludedPayoff leaks final.state)) := by
+            disqualificationBase setup timeouts parameter utility disqualifiedPayoff leaks
+              final.state)) := by
   let normalize := (reactiveNormalization timeouts leaks).history (raw)
     (bounds.rawMenu_recall timeouts leaks) Initial horizon scheduler
   let embed := (bounds.onePacketRestriction timeouts leaks Initial horizon scheduler).history
   let nativeRun := (one).runFrom Initial horizon scheduler refinement.native.strategy nativeStart
   let rawRun := (raw).runFrom Initial horizon scheduler target.strategy rawStart
-  let base := exclusionBase setup timeouts parameter utility excludedPayoff leaks
+  let base := disqualificationBase setup timeouts parameter utility disqualifiedPayoff leaks
   have histories : rawRun.map normalize = nativeRun.map embed :=
     refinement.continuation nativeStart rawStart same
   have chargeZero (final : (RP).History) (supported : final ∈ rawRun.support) (who : Player) :
@@ -87,7 +88,8 @@ theorem ClientAssessmentRefinement.continuation_settlement
       (reactiveNormalization timeouts leaks)] using clean
   refine ⟨chargeZero, ?_⟩
   have normalBase (final : (RP).History) : base (normalize final).state = base final.state :=
-    exclusionBase_normalization setup timeouts parameter utility excludedPayoff leaks final.state
+    disqualificationBase_normalization setup timeouts parameter utility disqualifiedPayoff leaks
+      final.state
   have retainedBase (final : (EP).History) : base (embed final).state = base final.state := rfl
   calc
     _ = rawRun.map (fun final => (normalize final, base final.state)) := by
@@ -107,7 +109,7 @@ theorem ClientAssessmentRefinement.continuation_settlement
 
 omit [Fintype Player] in
 /-- Every configuration in an intended continuation from an actually reached
-intended source point has no public default or failed reveal. -/
+intended source point has no disqualification or failed reveal. -/
 theorem intendedOpening_continuation_clean
     [Finite Player] (wellFormed : setup.WellFormed)
     (intended : ∀ who, setup.intendedModel.BehavioralPolicy who)
@@ -115,7 +117,7 @@ theorem intendedOpening_continuation_clean
     (terminal : Config Player L setup.program.terminalCtx)
     (supported : terminal ∈ (setup.continuationDistribution
       (setup.intendedOpeningProfile intended) (some point)).support) :
-    terminal.defaulted = ∅ ∧
+    terminal.disqualified = ∅ ∧
       ∀ who, failedReveals setup.program who (publicOutcome setup.program terminal) = 0 := by
   let := Fintype.ofFinite Player
   obtain ⟨history, state⟩ := reached
@@ -128,14 +130,14 @@ theorem intendedOpening_continuation_clean
   rw [← law] at observed
   obtain ⟨final, _finalSupport, read⟩ := (PMF.mem_support_map_iff _ _ _).mp observed
   exact ⟨Finset.eq_empty_iff_forall_notMem.mpr fun who =>
-    setup.not_defaulted_of_intendedState (setup.intendedState_trace wellFormed final.trace)
+    setup.not_disqualified_of_intendedState (setup.intendedState_trace wellFormed final.trace)
       who read, setup.intended_no_failed_reveals wellFormed final read⟩
 
 /-- The exact source configuration and ordinary utility law at a clean
 boundary is also the actual raw realized-settlement law. -/
 theorem ClientAssessmentRefinement.continuation_source_settlement
     (spec : ClientSpec setup timeouts leaks bounds horizon scheduler
-      parameter utility excludedPayoff)
+      parameter utility disqualifiedPayoff)
     {intended : setup.intendedModel.BehavioralAssessment} {target : (R).BehavioralAssessment}
     (refinement : ClientAssessmentRefinement setup timeouts leaks bounds horizon scheduler
       intended target)
@@ -170,20 +172,21 @@ theorem ClientAssessmentRefinement.continuation_source_settlement
         ((bounds.onePacketRestriction timeouts leaks Initial horizon scheduler).history
           history).state = sourceReadout setup timeouts leaks history.state := rfl
   have nativeDistribution := refinement.fidelity.continuation_jointDistribution parameter utility
-    excludedPayoff
+    disqualifiedPayoff
     rank nativeStart anchor state boundary point decoded valid
   have readoutJoint :
       ((raw).runFrom Initial horizon scheduler target.strategy rawStart).bind
         (fun final => spec.game.observation final.state) =
       ((one).runFrom Initial horizon scheduler refinement.native.strategy nativeStart).map
-        (readoutExclusion setup timeouts leaks bounds Initial horizon scheduler parameter
-          utility excludedPayoff) := by
+        (readoutDisqualification setup timeouts leaks bounds Initial horizon scheduler parameter
+          utility disqualifiedPayoff) := by
     change ((raw).runFrom Initial horizon scheduler target.strategy rawStart).bind
         (fun final => (spec.game.settlement final.state).map
           (fun payoffs => (sourceReadout setup timeouts leaks final.state, payoffs))) =
       ((one).runFrom Initial horizon scheduler refinement.native.strategy nativeStart).map
         (fun final => (sourceReadout setup timeouts leaks final.state,
-          exclusionBase setup timeouts parameter utility excludedPayoff leaks final.state))
+          disqualificationBase setup timeouts parameter utility disqualifiedPayoff leaks
+            final.state))
     simpa only [PMF.map_bind, PMF.map_comp, Function.comp_def, normalRead,
       retainedRead] using projected
   refine readoutJoint.trans (nativeDistribution.trans ?_)
@@ -196,14 +199,15 @@ theorem ClientAssessmentRefinement.continuation_source_settlement
   apply Prod.ext
   · rfl
   · funext who
-    exact exclusionTerminalUtility_of_not_defaulted setup parameter utility excludedPayoff
+    exact disqualificationTerminalUtility_of_not_disqualified setup parameter utility
+      disqualifiedPayoff
       (by rw [clean.1]; exact Finset.notMem_empty who)
 
 /-- Every supported raw continuation from a represented clean source boundary
-finishes with a complete source readout, no public defaults and no failed reveal. -/
+finishes with a complete source readout, no disqualifications and no failed reveal. -/
 theorem ClientAssessmentRefinement.continuation_source_clean
     (spec : ClientSpec setup timeouts leaks bounds horizon scheduler
-      parameter utility excludedPayoff)
+      parameter utility disqualifiedPayoff)
     {intended : setup.intendedModel.BehavioralAssessment} {target : (R).BehavioralAssessment}
     (refinement : ClientAssessmentRefinement setup timeouts leaks bounds horizon scheduler
       intended target)
@@ -221,7 +225,7 @@ theorem ClientAssessmentRefinement.continuation_source_clean
       ∃ (control : (app).Control) (terminal : Config Player L setup.program.terminalCtx),
         final.state = some control ∧
         sourceReadout setup timeouts leaks final.state = some terminal ∧
-        control.execution.application.config.defaulted = ∅ ∧
+        control.execution.application.config.disqualified = ∅ ∧
         (∀ who, failedReveals setup.program who (publicOutcome setup.program terminal) = 0) := by
   have settled := refinement.continuation_source_settlement spec nativeStart rawStart same rank
     anchor state boundary point decoded valid
@@ -265,17 +269,19 @@ theorem ClientAssessmentRefinement.continuation_source_clean
       have readAt : sourceReadout setup timeouts leaks (some control) = some terminal := by
         rw [← current]
         exact read
-      have defaults := serviceSourceReadout_defaults setup setup.informationDependencies
+      have disqualifications := serviceSourceReadout_disqualifications setup
+          setup.informationDependencies
         timeouts.duration leaks
         control terminal readAt
       exact ⟨control, terminal, rfl, readAt,
-        (congrArg DefaultHistory.defaulted defaults).symm.trans sourceClean.1, sourceClean.2⟩
+        (congrArg Disqualifications.disqualified disqualifications).symm.trans sourceClean.1,
+          sourceClean.2⟩
 
 /-- Decoding the selected raw strategy preserves the complete intended joint
 source-configuration and realized-settlement law from every represented clean boundary. -/
 theorem ClientAssessmentRefinement.physical_continuation_source_settlement
     (spec : ClientSpec setup timeouts leaks bounds horizon scheduler
-      parameter utility excludedPayoff)
+      parameter utility disqualifiedPayoff)
     {intended : setup.intendedModel.BehavioralAssessment} {target : (R).BehavioralAssessment}
     (refinement : ClientAssessmentRefinement setup timeouts leaks bounds horizon scheduler
       intended target)
@@ -304,7 +310,7 @@ theorem ClientAssessmentRefinement.physical_continuation_source_settlement
 /-- Every decoded physical continuation from represented starts incurs no audit charge. -/
 theorem ClientAssessmentRefinement.physical_continuation_noCharges
     (spec : ClientSpec setup timeouts leaks bounds horizon scheduler
-      parameter utility excludedPayoff)
+      parameter utility disqualifiedPayoff)
     {intended : setup.intendedModel.BehavioralAssessment} {target : (R).BehavioralAssessment}
     (refinement : ClientAssessmentRefinement setup timeouts leaks bounds horizon scheduler
       intended target)
@@ -325,10 +331,10 @@ theorem ClientAssessmentRefinement.physical_continuation_noCharges
   exact (refinement.continuation_settlement spec nativeStart rawStart same).1 final member who
 
 /-- Every supported decoded physical continuation from a represented clean
-source boundary has a complete readout, no public default and no failed reveal. -/
+source boundary has a complete readout, no disqualification and no failed reveal. -/
 theorem ClientAssessmentRefinement.physical_continuation_source_clean
     (spec : ClientSpec setup timeouts leaks bounds horizon scheduler
-      parameter utility excludedPayoff)
+      parameter utility disqualifiedPayoff)
     {intended : setup.intendedModel.BehavioralAssessment} {target : (R).BehavioralAssessment}
     (refinement : ClientAssessmentRefinement setup timeouts leaks bounds horizon scheduler
       intended target)
@@ -348,7 +354,7 @@ theorem ClientAssessmentRefinement.physical_continuation_source_clean
     ∃ (control : (app).Control) (terminal : Config Player L setup.program.terminalCtx),
       outcome = some control ∧
       sourceReadout setup timeouts leaks outcome = some terminal ∧
-      control.execution.application.config.defaulted = ∅ ∧
+      control.execution.application.config.disqualified = ∅ ∧
       (∀ who, failedReveals setup.program who (publicOutcome setup.program terminal) = 0) := by
   rw [← (raw).runFrom_stateDistribution Initial horizon scheduler target.strategy rawStart]
     at supported
@@ -360,7 +366,7 @@ theorem ClientAssessmentRefinement.physical_continuation_source_clean
 assessment refinement at every matching pair of legal histories. -/
 theorem ClientAssessmentRefinement.continuation_correct
     (spec : ClientSpec setup timeouts leaks bounds horizon scheduler
-      parameter utility excludedPayoff)
+      parameter utility disqualifiedPayoff)
     {intended : setup.intendedModel.BehavioralAssessment} {target : (R).BehavioralAssessment}
     (refinement : ClientAssessmentRefinement setup timeouts leaks bounds horizon scheduler
       intended target) :

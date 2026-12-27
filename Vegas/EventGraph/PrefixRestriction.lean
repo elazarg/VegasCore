@@ -316,7 +316,7 @@ theorem Config.Step.path_active_binding_record
     (event : graph.EventId) (pending : event ∉ origin.cut.completed)
     (completed : event ∈ final.cut.completed) (owner : Player) (payload : L.Ty)
     (binding : graph.outputLayout event = .binding owner payload)
-    (active : owner ∉ final.defaulted) :
+    (active : owner ∉ final.disqualified) :
     ∃ result : PublicationResult (L.Val payload),
       completionOf final event = some (EventGraph.completion graph event
         (some (cast (congrArg EventField.Action binding.symm) (some result)))
@@ -329,8 +329,8 @@ theorem Config.Step.path_active_binding_record
     EventCode.cast_eq_bind _ binding
   have owned : (graph.nodes event).actor = some owner :=
     EventCode.actor_eq_of_binding (graph.nodes event) binding
-  have beforeActive : owner ∉ current.defaulted := fun bad => active
-    (Config.Step.path_defaulted_mono
+  have beforeActive : owner ∉ current.disqualified := fun bad => active
+    (Config.Step.path_disqualified_mono
       ((Relation.ReflTransGen.single ⟨event, ready, action, moved⟩).trans suffix) bad)
   let choice := cast (congrArg EventField.Action binding) action
   have actionEq : action = cast (congrArg EventField.Action binding.symm) choice := by
@@ -345,13 +345,14 @@ theorem Config.Step.path_active_binding_record
   | none =>
       exfalso
       apply active
-      apply Config.Step.path_defaulted_mono suffix
+      apply Config.Step.path_disqualified_mono suffix
       change owner ∈ (current.complete event ready
         (cast (congrArg EventField.Action binding.symm) choice)
-        (cast (congrArg EventField.Value binding.symm) (choice.getD .failure))).defaults.defaulted
-      rw [chosen, Config.complete_defaults,
-        current.completion_bind_none_defaultEvent event owner payload binding codeEq,
-        ite_eq_right beforeActive, DefaultHistory.defaulted_record_some]
+        (cast (congrArg EventField.Value binding.symm)
+          (choice.getD .failure))).disqualifications.disqualified
+      rw [chosen, Config.complete_disqualifications,
+        current.completion_bind_none_newlyDisqualified event owner payload binding codeEq,
+        ite_eq_right beforeActive, Disqualifications.disqualified_record_some]
       exact Finset.mem_insert_self _ _
   | some result =>
       refine ⟨result, ?_, ?_⟩

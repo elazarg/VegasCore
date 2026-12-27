@@ -6,17 +6,17 @@ public import Vegas.EventGraph.SchedulerErasure
 
 @[expose] public section
 
-/-! # Decisions of defaulted players are invisible
+/-! # Decisions of disqualified players are invisible
 
-A completion records its event, the actual decision and the public default. A
+A completion records its event, the actual decision and the disqualification. A
 player's decision is observed only by that player, through its own completions.
-Once the player has defaulted, every later kernel of that player is forced, so
+Once the player is disqualified, every later kernel of that player is forced, so
 its recorded decisions influence nothing. Erasing the decisions recorded for
-defaulted players therefore commutes with execution: every runner law, read
+disqualified players therefore commutes with execution: every runner law, read
 through the erasure, is the same from a configuration and from its erasure.
 
 In particular two completions of an event of an active owner that store the
-same value and default that owner yield configurations with one erasure, and
+same value and disqualify that owner yield configurations with one erasure, and
 so the same law of every erasure-invariant readout.
 -/
 
@@ -32,22 +32,23 @@ variable {graph : Vegas.EventGraph Player L}
 
 open Classical in
 variable (graph) in
-/-- Erase the decision of a completion whose owner is in `defaulted`. -/
-def eraseCompletion (defaulted : Finset Player) (completion : graph.Completion) :
+/-- Erase the decision of a completion whose owner is in `disqualified`. -/
+def eraseCompletion (disqualified : Finset Player) (completion : graph.Completion) :
     graph.Completion :=
-  if ∃ owner, graph.actor? completion.event = some owner ∧ owner ∈ defaulted then
-    ⟨completion.event, none, completion.defaultEvent⟩
+  if ∃ owner, graph.actor? completion.event = some owner ∧ owner ∈ disqualified then
+    ⟨completion.event, none, completion.newlyDisqualified⟩
   else completion
 
-@[simp] theorem eraseCompletion_event (defaulted : Finset Player)
+@[simp] theorem eraseCompletion_event (disqualified : Finset Player)
     (completion : graph.Completion) :
-    (graph.eraseCompletion defaulted completion).event = completion.event := by
+    (graph.eraseCompletion disqualified completion).event = completion.event := by
   unfold eraseCompletion
   split <;> rfl
 
-@[simp] theorem eraseCompletion_defaultEvent (defaulted : Finset Player)
+@[simp] theorem eraseCompletion_newlyDisqualified (disqualified : Finset Player)
     (completion : graph.Completion) :
-    (graph.eraseCompletion defaulted completion).defaultEvent = completion.defaultEvent := by
+    (graph.eraseCompletion disqualified completion).newlyDisqualified = completion.newlyDisqualified
+      := by
   unfold eraseCompletion
   split <;> rfl
 
@@ -61,7 +62,7 @@ theorem eraseCompletion_absorb {smaller larger : Finset Player} (subset : smalle
     have later : ∃ owner, graph.actor? completion.event = some owner ∧ owner ∈ larger :=
       ⟨owner, actor, subset member⟩
     have first : graph.eraseCompletion smaller completion =
-        ⟨completion.event, none, completion.defaultEvent⟩ := by
+        ⟨completion.event, none, completion.newlyDisqualified⟩ := by
       unfold eraseCompletion
       exact ite_eq_left ⟨owner, actor, member⟩
     rw [first]
@@ -74,16 +75,16 @@ theorem eraseCompletion_absorb {smaller larger : Finset Player} (subset : smalle
 
 namespace Config
 
-/-- A configuration with the decisions recorded for its defaulted players erased. -/
+/-- A configuration with the decisions recorded for its disqualified players erased. -/
 def erase (config : graph.Config) : graph.Config where
   inputs := config.inputs
   cut := config.cut
   outputs := config.outputs
   output_available := config.output_available
-  history := config.history.map (graph.eraseCompletion config.defaulted)
+  history := config.history.map (graph.eraseCompletion config.disqualified)
   history_nodup := by
     rw [List.map_map]
-    have same : EventCompletion.event ∘ graph.eraseCompletion config.defaulted =
+    have same : EventCompletion.event ∘ graph.eraseCompletion config.disqualified =
         EventCompletion.event := by
       funext completion
       exact eraseCompletion_event _ completion
@@ -92,7 +93,7 @@ def erase (config : graph.Config) : graph.Config where
   history_exact := by
     intro event
     rw [List.map_map]
-    have same : EventCompletion.event ∘ graph.eraseCompletion config.defaulted =
+    have same : EventCompletion.event ∘ graph.eraseCompletion config.disqualified =
         EventCompletion.event := by
       funext completion
       exact eraseCompletion_event _ completion
@@ -100,7 +101,7 @@ def erase (config : graph.Config) : graph.Config where
     exact config.history_exact event
 
 theorem erase_history (config : graph.Config) :
-    config.erase.history = config.history.map (graph.eraseCompletion config.defaulted) := rfl
+    config.erase.history = config.history.map (graph.eraseCompletion config.disqualified) := rfl
 
 theorem erase_events (config : graph.Config) :
     config.erase.history.map EventCompletion.event = config.history.map EventCompletion.event := by
@@ -109,52 +110,55 @@ theorem erase_events (config : graph.Config) :
   funext completion
   exact eraseCompletion_event _ completion
 
-theorem erase_defaults (config : graph.Config) : config.erase.defaults = config.defaults := by
-  unfold Config.defaults EventCompletion.defaults
+theorem erase_disqualifications (config : graph.Config) : config.erase.disqualifications =
+    config.disqualifications := by
+  unfold Config.disqualifications EventCompletion.disqualifications
   rw [erase_history, List.map_map]
-  simp only [Function.comp_def, eraseCompletion_defaultEvent]
+  simp only [Function.comp_def, eraseCompletion_newlyDisqualified]
 
-theorem erase_defaulted (config : graph.Config) : config.erase.defaulted = config.defaulted := by
-  unfold Config.defaulted
-  rw [erase_defaults]
+theorem erase_disqualified (config : graph.Config) : config.erase.disqualified = config.disqualified
+    := by
+  unfold Config.disqualified
+  rw [erase_disqualifications]
 
 theorem erase_actualDecision (config : graph.Config) (event : graph.EventId)
     (action : graph.Action event) :
     config.erase.actualDecision event action = config.actualDecision event action := by
   unfold Config.actualDecision
-  rw [erase_defaulted]
+  rw [erase_disqualified]
 
 theorem erase_effectiveAction (config : graph.Config) (event : graph.EventId)
     (action : graph.Action event) :
     config.erase.effectiveAction event action = config.effectiveAction event action := by
   unfold Config.effectiveAction
-  rw [erase_defaulted]
+  rw [erase_disqualified]
 
 theorem erase_erase (config : graph.Config) : config.erase.erase = config.erase := by
   refine ext_fields rfl rfl rfl ?_
-  rw [erase_history, erase_defaulted, erase_history, List.map_map]
+  rw [erase_history, erase_disqualified, erase_history, List.map_map]
   congr 1
   funext completion
   exact eraseCompletion_absorb (subset_refl _) completion
 
-theorem defaulted_subset_complete (config : graph.Config) (event : graph.EventId)
+theorem disqualified_subset_complete (config : graph.Config) (event : graph.EventId)
     (ready : config.cut.Ready event) (action : graph.Action event)
     (value : (graph.outputLayout event).Value) :
-    config.defaulted ⊆ (config.complete event ready action value).defaulted := by
-  unfold Config.defaulted Config.defaults
+    config.disqualified ⊆ (config.complete event ready action value).disqualified := by
+  unfold Config.disqualified Config.disqualifications
   rw [complete_history]
-  exact EventCompletion.defaults_mono _ _
+  exact EventCompletion.disqualifications_mono _ _
 
-theorem complete_defaulted_erase (config : graph.Config) (event : graph.EventId)
+theorem complete_disqualified_erase (config : graph.Config) (event : graph.EventId)
     (ready : config.cut.Ready event) (action : graph.Action event)
     (value : (graph.outputLayout event).Value) :
-    (config.erase.complete event ready action value).defaulted =
-      (config.complete event ready action value).defaulted := by
-  unfold Config.defaulted Config.defaults
-  rw [complete_history, complete_history, EventCompletion.defaults_append,
-    EventCompletion.defaults_append, erase_actualDecision]
-  change (config.erase.defaults.record _).defaulted = (config.defaults.record _).defaulted
-  rw [erase_defaults]
+    (config.erase.complete event ready action value).disqualified =
+      (config.complete event ready action value).disqualified := by
+  unfold Config.disqualified Config.disqualifications
+  rw [complete_history, complete_history, EventCompletion.disqualifications_append,
+    EventCompletion.disqualifications_append, erase_actualDecision]
+  change (config.erase.disqualifications.record _).disqualified =
+    (config.disqualifications.record _).disqualified
+  rw [erase_disqualifications]
 
 /-- Completing an erased configuration and erasing again is erasing the completion. -/
 theorem erase_complete_erase (config : graph.Config) (event : graph.EventId)
@@ -163,12 +167,12 @@ theorem erase_complete_erase (config : graph.Config) (event : graph.EventId)
     (config.erase.complete event ready action value).erase =
       (config.complete event ready action value).erase := by
   refine ext_fields rfl rfl rfl ?_
-  rw [erase_history, erase_history, complete_defaulted_erase, complete_history, complete_history,
+  rw [erase_history, erase_history, complete_disqualified_erase, complete_history, complete_history,
     erase_actualDecision, erase_history, List.map_append, List.map_append, List.map_map]
   congr 1
   apply List.map_congr_left
   intro completion _
-  exact eraseCompletion_absorb (defaulted_subset_complete config event ready action value)
+  exact eraseCompletion_absorb (disqualified_subset_complete config event ready action value)
     completion
 
 /-- A ready step of an erased configuration has the step's evaluator law. -/
@@ -188,9 +192,9 @@ theorem erase_step (config : graph.Config) (event : graph.EventId)
 
 end Config
 
-theorem ownCompletions_map_erase (who : Player) (defaulted : Finset Player)
-    (active : who ∉ defaulted) (history : List graph.Completion) :
-    graph.ownCompletions who (history.map (graph.eraseCompletion defaulted)) =
+theorem ownCompletions_map_erase (who : Player) (disqualified : Finset Player)
+    (active : who ∉ disqualified) (history : List graph.Completion) :
+    graph.ownCompletions who (history.map (graph.eraseCompletion disqualified)) =
       graph.ownCompletions who history := by
   induction history with
   | nil => rfl
@@ -198,7 +202,7 @@ theorem ownCompletions_map_erase (who : Player) (defaulted : Finset Player)
       unfold ownCompletions at ih ⊢
       rw [List.map_cons, List.filter_cons, List.filter_cons, ih]
       by_cases actor : graph.actor? head.event = some who
-      · have same : graph.eraseCompletion defaulted head = head := by
+      · have same : graph.eraseCompletion disqualified head = head := by
           unfold eraseCompletion
           refine ite_eq_right ?_
           rintro ⟨owner, owned, member⟩
@@ -217,28 +221,28 @@ theorem ownCompletions_map_erase (who : Player) (defaulted : Finset Player)
         simp
 
 theorem playerObserve_erase (who : Player) (config : graph.Config)
-    (active : who ∉ config.defaulted) :
+    (active : who ∉ config.disqualified) :
     graph.playerObserve who config.erase = graph.playerObserve who config := by
   unfold playerObserve
-  rw [Config.erase_events, Config.erase_defaults, Config.erase_history,
+  rw [Config.erase_events, Config.erase_disqualifications, Config.erase_history,
     ownCompletions_map_erase who _ active]
   rfl
 
 theorem publicObserve_erase (config : graph.Config) :
     graph.publicObserve config.erase = graph.publicObserve config := by
   unfold publicObserve
-  rw [Config.erase_events, Config.erase_defaults]
+  rw [Config.erase_events, Config.erase_disqualifications]
   rfl
 
 private theorem policy_congr {who : Player} (policy : graph.BehavioralPolicy who)
     (event : graph.EventId) (actor : (graph.nodes event).actor = some who)
     {left right : graph.PlayerObservation who} (same : left = right)
-    (leftActive : who ∉ left.defaulted) (rightActive : who ∉ right.defaulted) :
+    (leftActive : who ∉ left.disqualified) (rightActive : who ∉ right.disqualified) :
     policy event actor left leftActive = policy event actor right rightActive := by
   subst same
   rfl
 
-/-- Every action law ignores the decisions of defaulted players. -/
+/-- Every action law ignores the decisions of disqualified players. -/
 theorem actionDistribution_erase (profile : graph.BehavioralProfile) (config : graph.Config)
     (event : graph.EventId) :
     actionDistribution profile config.erase event = actionDistribution profile config event := by
@@ -247,13 +251,13 @@ theorem actionDistribution_erase (profile : graph.BehavioralProfile) (config : g
       rw [actionDistribution_of_ownerless _ _ ownerEq, actionDistribution_of_ownerless _ _ ownerEq]
   | some owner =>
       rw [actionDistribution_of_actor _ _ ownerEq, actionDistribution_of_actor _ _ ownerEq]
-      by_cases inactive : owner ∈ config.defaulted
-      · rw [dite_eq_left (by rw [Config.erase_defaulted]; exact inactive), dite_eq_left inactive]
-      · rw [dite_eq_right (by rw [Config.erase_defaulted]; exact inactive),
+      by_cases inactive : owner ∈ config.disqualified
+      · rw [dite_eq_left (by rw [Config.erase_disqualified]; exact inactive), dite_eq_left inactive]
+      · rw [dite_eq_right (by rw [Config.erase_disqualified]; exact inactive),
           dite_eq_right inactive]
         exact policy_congr _ event ownerEq (playerObserve_erase owner config inactive) _ _
 
-/-- **Runs ignore the decisions of defaulted players.** Every policy run, read
+/-- **Runs ignore the decisions of disqualified players.** Every policy run, read
 through the erasure, has the same law from a configuration and from its
 erasure, for every public scheduler. -/
 theorem runPlan_map_erase (profile : graph.BehavioralProfile) (scheduler : graph.PublicScheduler) :
@@ -290,7 +294,7 @@ theorem runPlan_map_erase (profile : graph.BehavioralProfile) (scheduler : graph
         rw [ih, ih (config.erase.complete selected.1 ready action value),
           Config.erase_complete_erase]
 
-/-- A readout that ignores the decisions of defaulted players has the same run
+/-- A readout that ignores the decisions of disqualified players has the same run
 law from a configuration and from its erasure. -/
 theorem runPlan_map_of_erase_invariant {Outcome : Type*} (profile : graph.BehavioralProfile)
     (scheduler : graph.PublicScheduler) (read : graph.Config → Outcome)
@@ -304,15 +308,15 @@ theorem runPlan_map_of_erase_invariant {Outcome : Type*} (profile : graph.Behavi
   rw [factored, ← PMF.map_comp, ← PMF.map_comp, runPlan_map_erase profile scheduler fuel left,
     runPlan_map_erase profile scheduler fuel right, same]
 
-/-- **Decisions that default their owner are interchangeable.** Two completions
-of an active owner's ready event storing the same value, each defaulting the
+/-- **Decisions that disqualify their owner are interchangeable.** Two completions
+of an active owner's ready event storing the same value, each disqualifying the
 owner, give configurations with one erasure. -/
-theorem Config.erase_complete_of_defaulting (config : graph.Config) (event : graph.EventId)
+theorem Config.erase_complete_of_disqualifying (config : graph.Config) (event : graph.EventId)
     (ready : config.cut.Ready event) (owner : Player)
-    (owned : graph.actor? event = some owner) (active : owner ∉ config.defaulted)
+    (owned : graph.actor? event = some owner) (active : owner ∉ config.disqualified)
     (first second : graph.Action event) (value : (graph.outputLayout event).Value)
-    (firstDefaults : (graph.nodes event).defaultEvent first value = some owner)
-    (secondDefaults : (graph.nodes event).defaultEvent second value = some owner) :
+    (firstDisqualifications : (graph.nodes event).newlyDisqualified first value = some owner)
+    (secondDisqualifications : (graph.nodes event).newlyDisqualified second value = some owner) :
     (config.complete event ready first value).erase =
       (config.complete event ready second value).erase := by
   have decision (action : graph.Action event) :
@@ -322,25 +326,27 @@ theorem Config.erase_complete_of_defaulting (config : graph.Config) (event : gra
     rw [owned']
     simp [active]
   have completionEq (action : graph.Action event)
-      (defaults : (graph.nodes event).defaultEvent action value = some owner) :
+      (disqualifications : (graph.nodes event).newlyDisqualified action value = some owner) :
       EventGraph.completion graph event (config.actualDecision event action) value =
         ⟨event, some action, some owner⟩ := by
     rw [decision]
-    simp [EventGraph.completion, defaults]
-  have defaultedEq : (config.complete event ready first value).defaulted =
-      (config.complete event ready second value).defaulted := by
-    unfold Config.defaulted Config.defaults
-    rw [complete_history, complete_history, EventCompletion.defaults_append,
-      EventCompletion.defaults_append, completionEq first firstDefaults,
-      completionEq second secondDefaults]
-  have member : owner ∈ (config.complete event ready first value).defaulted := by
-    unfold Config.defaulted Config.defaults
-    rw [complete_history, EventCompletion.defaults_append, completionEq first firstDefaults]
-    rw [DefaultHistory.defaulted_record_some]
+    simp [EventGraph.completion, disqualifications]
+  have disqualifiedEq : (config.complete event ready first value).disqualified =
+      (config.complete event ready second value).disqualified := by
+    unfold Config.disqualified Config.disqualifications
+    rw [complete_history, complete_history, EventCompletion.disqualifications_append,
+      EventCompletion.disqualifications_append, completionEq first firstDisqualifications,
+      completionEq second secondDisqualifications]
+  have member : owner ∈ (config.complete event ready first value).disqualified := by
+    unfold Config.disqualified Config.disqualifications
+    rw [complete_history, EventCompletion.disqualifications_append,
+      completionEq first firstDisqualifications]
+    rw [Disqualifications.disqualified_record_some]
     exact Finset.mem_insert_self _ _
   refine Config.ext_fields rfl rfl rfl ?_
-  rw [Config.erase_history, Config.erase_history, ← defaultedEq, complete_history,
-    complete_history, completionEq first firstDefaults, completionEq second secondDefaults,
+  rw [Config.erase_history, Config.erase_history, ← disqualifiedEq, complete_history,
+    complete_history, completionEq first firstDisqualifications, completionEq second
+      secondDisqualifications,
     List.map_append, List.map_append]
   congr 1
   simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true]
@@ -348,15 +354,15 @@ theorem Config.erase_complete_of_defaulting (config : graph.Config) (event : gra
   rw [ite_eq_left ⟨owner, owned, member⟩, ite_eq_left ⟨owner, owned, member⟩]
 
 omit [DecidableEq Player] in
-/-- A failed publication defaults its owner whatever is disclosed. -/
-theorem defaultEvent_of_failed_publication (event : graph.EventId) {owner : Player}
+/-- A failed publication disqualifies its owner whatever is disclosed. -/
+theorem newlyDisqualified_of_failed_publication (event : graph.EventId) {owner : Player}
     {payload : L.Ty} {binding : FieldRef graph.layout (.binding owner payload)}
     {checks : List (GuardCheck graph.layout payload)}
     (outputEq : graph.outputLayout event = .publication payload)
     (codeEq : cast (congrArg (EventCode graph.layout) outputEq) (graph.nodes event) =
       .resolve owner payload binding checks)
     (action : graph.Action event) :
-    (graph.nodes event).defaultEvent action
+    (graph.nodes event).newlyDisqualified action
       (cast (congrArg EventField.Value outputEq.symm) .failure) = some owner := by
   obtain ⟨disclose, rfl⟩ : ∃ disclose : Bool,
       action = cast (congrArg EventField.Action outputEq.symm) disclose :=
@@ -365,8 +371,9 @@ theorem defaultEvent_of_failed_publication (event : graph.EventId) {owner : Play
       (code : EventCode graph.layout output)
       (sameCode : cast (congrArg (EventCode graph.layout) same) (graph.nodes event) = code)
       (choice : output.Action) (value : output.Value) :
-      (graph.nodes event).defaultEvent (cast (congrArg EventField.Action same.symm) choice)
-        (cast (congrArg EventField.Value same.symm) value) = code.defaultEvent choice value := by
+      (graph.nodes event).newlyDisqualified (cast (congrArg EventField.Action same.symm) choice)
+        (cast (congrArg EventField.Value same.symm) value) = code.newlyDisqualified choice value :=
+          by
     cases same
     subst sameCode
     rfl
@@ -374,7 +381,7 @@ theorem defaultEvent_of_failed_publication (event : graph.EventId) {owner : Play
   rfl
 
 /-- After a publication fails, the two recorded decisions have identical continuation
-laws for every readout that ignores the decisions of defaulted owners. -/
+laws for every readout that ignores the decisions of disqualified owners. -/
 theorem runPlan_map_of_failed_publication {Outcome : Type*} (profile : graph.BehavioralProfile)
     (scheduler : graph.PublicScheduler) (read : graph.Config → Outcome)
     (invariant : ∀ config, read config.erase = read config) (fuel : Nat)
@@ -384,7 +391,7 @@ theorem runPlan_map_of_failed_publication {Outcome : Type*} (profile : graph.Beh
     (outputEq : graph.outputLayout event = .publication payload)
     (codeEq : cast (congrArg (EventCode graph.layout) outputEq) (graph.nodes event) =
       .resolve owner payload binding checks)
-    (active : owner ∉ config.defaulted) (first second : graph.Action event) :
+    (active : owner ∉ config.disqualified) (first second : graph.Action event) :
     (graph.runPlan (graph.policyPlan profile scheduler) fuel (config.complete event ready first
         (cast (congrArg EventField.Value outputEq.symm) .failure))).map read =
       (graph.runPlan (graph.policyPlan profile scheduler) fuel (config.complete event ready second
@@ -394,14 +401,14 @@ theorem runPlan_map_of_failed_publication {Outcome : Type*} (profile : graph.Beh
     rw [codeEq] at actorEq
     exact actorEq.symm
   exact runPlan_map_of_erase_invariant profile scheduler read invariant fuel
-    (Config.erase_complete_of_defaulting config event ready owner owned active first second _
-      (defaultEvent_of_failed_publication event outputEq codeEq first)
-      (defaultEvent_of_failed_publication event outputEq codeEq second))
+    (Config.erase_complete_of_disqualifying config event ready owner owned active first second _
+      (newlyDisqualified_of_failed_publication event outputEq codeEq first)
+      (newlyDisqualified_of_failed_publication event outputEq codeEq second))
 
 /-- The completion record of an event in an erasure is the erased record. -/
 theorem completionOf_erase (config : graph.Config) (event : graph.EventId) :
     completionOf config.erase event =
-      (completionOf config event).map (graph.eraseCompletion config.defaulted) := by
+      (completionOf config event).map (graph.eraseCompletion config.disqualified) := by
   unfold completionOf
   rw [Config.erase_history]
   generalize config.history = history
@@ -418,12 +425,12 @@ namespace Vegas.EventGraph.Config
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
-/-- Erasure is the identity when no player has defaulted. -/
-theorem erase_eq_of_defaulted_empty {graph : Vegas.EventGraph Player L}
-    (config : graph.Config) (clean : config.defaulted = ∅) : config.erase = config := by
+/-- Erasure is the identity when no player is disqualified. -/
+theorem erase_eq_of_disqualified_empty {graph : Vegas.EventGraph Player L}
+    (config : graph.Config) (clean : config.disqualified = ∅) : config.erase = config := by
   apply Config.ext_fields (left := config.erase) (right := config) rfl rfl rfl
   rw [Config.erase_history]
-  have unchanged : graph.eraseCompletion config.defaulted = id := by
+  have unchanged : graph.eraseCompletion config.disqualified = id := by
     funext completion
     simp [eraseCompletion, clean]
   rw [unchanged, List.map_id]

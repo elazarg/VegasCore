@@ -86,7 +86,7 @@ def referencePolicy (reference : graph.BehavioralProfile)
     | some event =>
         if owned : graph.actor? event = some who then
           let observed := identity ▸ view.application.observation
-          if inactive : who ∈ observed.defaulted then PMF.pure ⟨none⟩ else
+          if inactive : who ∈ observed.disqualified then PMF.pure ⟨none⟩ else
             (reference who event owned observed inactive).map
               (canonicalServiceDecision timeouts leaks who past view event)
         else PMF.pure ⟨none⟩
@@ -309,7 +309,7 @@ theorem turnPolicy_eq_of_kernel_at_turn
         rw [policies]
       · rw [turnPolicy_later actor serving first, turnPolicy_later actor serving first]
 
-/-- At an owned turn, the total client is silent after public default and
+/-- At an owned turn, the total client is silent after disqualification and
 otherwise realizes the active compiled callback. -/
 theorem referencePolicy_at_turn (reference : graph.BehavioralProfile)
     (who : Player) (execution : (app).Execution)
@@ -318,7 +318,7 @@ theorem referencePolicy_at_turn (reference : graph.BehavioralProfile)
     (owned : graph.actor? event = some who) :
     referencePolicy timeouts leaks reference who (execution.logs who)
         (execution.observe (app) who) =
-      if inactive : who ∈ execution.application.config.defaulted then PMF.pure ⟨none⟩ else
+      if inactive : who ∈ execution.application.config.disqualified then PMF.pure ⟨none⟩ else
         (reference who event owned
           (id (graph.playerObserve who execution.application.config))
           inactive).map

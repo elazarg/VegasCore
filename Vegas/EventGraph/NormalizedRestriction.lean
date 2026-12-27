@@ -149,11 +149,11 @@ theorem normalizeObservation_playerObserve_restrict (who : Player)
     congrArg EventPlayerObservation.ownActions same
   have histories : (((List.finRange graph.order.eventCount).filter fun event =>
       (completionOf large event).isSome).map fun event =>
-        (completionOf large event).bind EventCompletion.defaultEvent).reverse =
+        (completionOf large event).bind EventCompletion.newlyDisqualified).reverse =
       (((List.finRange graph.order.eventCount).filter fun event =>
         (completionOf large' event).isSome).map fun event =>
-          (completionOf large' event).bind EventCompletion.defaultEvent).reverse :=
-    congrArg (fun view => view.defaults.events) same
+          (completionOf large' event).bind EventCompletion.newlyDisqualified).reverse :=
+    congrArg (fun view => view.disqualifications.events) same
   have present (event : graph.EventId) :
       (completionOf large event).isSome = (completionOf large' event).isSome := by
     have member := congrArg (fun list => event ∈ list) orders
@@ -173,9 +173,9 @@ theorem normalizeObservation_playerObserve_restrict (who : Player)
       (List.finRange graph.order.eventCount).filter fun event =>
         (completionOf large' event).isSome :=
     List.filter_congr fun event _ => present event
-  have defaultsEach : ∀ event, (completionOf large event).isSome →
-      (completionOf large event).bind EventCompletion.defaultEvent =
-        (completionOf large' event).bind EventCompletion.defaultEvent := by
+  have disqualificationsEach : ∀ event, (completionOf large event).isSome →
+      (completionOf large event).bind EventCompletion.newlyDisqualified =
+        (completionOf large' event).bind EventCompletion.newlyDisqualified := by
     intro event isPresent
     rw [sameFilter, List.reverse_inj] at histories
     exact (List.map_inj_left.mp histories) event
@@ -212,7 +212,7 @@ theorem normalizeObservation_playerObserve_restrict (who : Player)
     split
     · exact own event
     · rfl
-  · change DefaultHistory.mk _ = DefaultHistory.mk _
+  · change Disqualifications.mk _ = Disqualifications.mk _
     rw [smallFilter]
     congr 2
     apply List.map_congr_left
@@ -224,7 +224,7 @@ theorem normalizeObservation_playerObserve_restrict (who : Player)
     rw [restricted.records, restricted'.records]
     split at isPresent
     · rw [ite_eq_left (by assumption), ite_eq_left (by assumption)]
-      exact defaultsEach event isPresent
+      exact disqualificationsEach event isPresent
     · simp at isPresent
 
 end Vegas.EventGraph

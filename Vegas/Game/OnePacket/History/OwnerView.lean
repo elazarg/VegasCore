@@ -251,16 +251,18 @@ theorem playerView_eq_of_settled {packets : List (Message Player (WitnessedPacke
       after.config.history.map EventCompletion.event :=
     congrArg (fun view : PublicView setup.informationGraph => view.observation.completionOrder)
       publicEq
-  have defaults : before.config.defaults = after.config.defaults :=
-    congrArg (fun view : PublicView setup.informationGraph => view.observation.defaults) publicEq
+  have disqualifications : before.config.disqualifications = after.config.disqualifications :=
+    congrArg (fun view : PublicView setup.informationGraph => view.observation.disqualifications)
+      publicEq
   have keys : before.config.history.map EventCompletion.publicEvent =
       after.config.history.map EventCompletion.publicEvent := by
-    have events := congrArg (fun defaults => defaults.events.reverse) defaults
-    change (before.config.history.map EventCompletion.defaultEvent).reverse.reverse =
-      (after.config.history.map EventCompletion.defaultEvent).reverse.reverse at events
+    have events := congrArg (fun disqualifications => disqualifications.events.reverse)
+        disqualifications
+    change (before.config.history.map EventCompletion.newlyDisqualified).reverse.reverse =
+      (after.config.history.map EventCompletion.newlyDisqualified).reverse.reverse at events
     simp only [List.reverse_reverse] at events
-    change before.config.history.map (fun x => (x.event, x.defaultEvent)) =
-      after.config.history.map (fun x => (x.event, x.defaultEvent))
+    change before.config.history.map (fun x => (x.event, x.newlyDisqualified)) =
+      after.config.history.map (fun x => (x.event, x.newlyDisqualified))
     rw [← List.zip_map', ← List.zip_map', orders, events]
   have inputs : ∀ input, setup.informationGraph.fieldVisibleTo who (.inl input) →
       before.config.inputs input = after.config.inputs input := fun input visible =>
@@ -319,7 +321,7 @@ theorem playerView_eq_of_settled {packets : List (Message Player (WitnessedPacke
           ((candidates _).trans (earlier'.grows.2.1 _ fresh'))
   unfold State.playerView
   congr 1
-  · exact EventPlayerObservation.ext orders stores own defaults
+  · exact EventPlayerObservation.ext orders stores own disqualifications
   · exact funext meanings
 
 end States

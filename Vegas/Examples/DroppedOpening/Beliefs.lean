@@ -42,9 +42,9 @@ theorem betInfo_ne {bit : Bool} {label mark : Fin 3} {published other : Bool}
     (different : published ≠ other) : betInfo bit label published ≠ betInfo bit mark other := by
   intro same
   have failed := congrArg (fun view : app.PlayerView =>
-    view.application.publicView.observation.defaulted) (congrArg Prod.snd (Option.some.inj same))
-  change (afterExpiry bit label 0 published).application.publicView.observation.defaulted =
-    (afterExpiry bit mark 0 other).application.publicView.observation.defaulted at failed
+    view.application.publicView.observation.disqualified) (congrArg Prod.snd (Option.some.inj same))
+  change (afterExpiry bit label 0 published).application.publicView.observation.disqualified =
+    (afterExpiry bit mark 0 other).application.publicView.observation.disqualified at failed
   rw [expiry_physical, expiry_physical, failed_eq, failed_eq] at failed
   revert failed different
   cases published <;> cases other <;> decide

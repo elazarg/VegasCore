@@ -68,7 +68,7 @@ theorem native_equilibrium :
     IsεNash (serviceGame setup dependencies serviceDuration leaks serviceScheduler serviceHorizon)
       (setup.graphConfigPayoff dependencies (fun _ => ()) sourceUtility) 0 clients ∧
     (∀ final ∈ native.support,
-      final.application.config.cut.Terminal ∧ final.application.config.defaulted = ∅ ∧
+      final.application.config.cut.Terminal ∧ final.application.config.disqualified = ∅ ∧
         ∃ terminal,
           serviceRankedReadout setup dependencies serviceDuration leaks (app.finished final) =
             some terminal ∧ ∀ who,

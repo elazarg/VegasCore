@@ -146,7 +146,7 @@ revelations, a value in every commitment cell, revealed commitments publishing
 their bindings, and every retained guard predicted to accept its subject's
 binding. -/
 structure Intended (unresolved : Finset VarId) (config : Config Player L Γ) : Prop where
-  clear : config.defaulted = ∅
+  clear : config.disqualified = ∅
   unique : (Γ.map Prod.fst).Nodup
   accounted : Accounted config.revelations unresolved
   bound : ∀ {x : VarId} {owner : Player} {payload : L.Ty}
@@ -158,8 +158,8 @@ structure Intended (unresolved : Finset VarId) (config : Config Player L Γ) : P
       obligation.clause.predicts (sourceObserve obligation.owner config.state) value = true
 
 /-- Every owner is still active at an intended configuration. -/
-theorem Intended.not_defaulted {unresolved : Finset VarId} {config : Config Player L Γ}
-    (intended : Intended unresolved config) (who : Player) : who ∉ config.defaulted := by
+theorem Intended.not_disqualified {unresolved : Finset VarId} {config : Config Player L Γ}
+    (intended : Intended unresolved config) (who : Player) : who ∉ config.disqualified := by
   rw [intended.clear]
   exact Finset.notMem_empty _
 
@@ -219,20 +219,20 @@ theorem Intended.commit {name : VarId} {owner : Player} {payload : L.Ty}
     (accepted : guard.predicts (sourceObserve owner config.state) value = true) :
     (commitSuccessor name guard config (some (.success value))).Intended
       (insert name unresolved) where
-  clear := (commitSuccessor_defaulted_of_accepted name guard config (.success value)).trans
+  clear := (commitSuccessor_disqualified_of_accepted name guard config (.success value)).trans
     intended.clear
   unique := unique_cons fresh intended.unique
   accounted := Accounted.commit fresh intended.accounted
   bound cell := by
     cases cell with
-    | here => exact ⟨value, by simp [commitSuccessor, intended.not_defaulted owner]⟩
+    | here => exact ⟨value, by simp [commitSuccessor, intended.not_disqualified owner]⟩
     | there cell => exact intended.bound cell
   publishes who := PublishesBindings.weaken _ (intended.publishes who)
   predicted := by
     intro obligation member bound bindsBound
     rcases List.mem_append.mp member with new | member
     · obtain ⟨clause, listed, rfl⟩ := List.mem_map.mp new
-      simp only [commitSuccessor, intended.not_defaulted owner, ite_false,
+      simp only [commitSuccessor, intended.not_disqualified owner, ite_false,
         Option.getD_some, Env.cons_get_here] at bindsBound
       cases bindsBound
       exact (SourceClause.predicts_weaken _ _ _ _).trans (List.all_eq_true.mp accepted _ listed)
@@ -261,7 +261,7 @@ theorem Intended.reveal_state {owner : Player} {payload : L.Ty} {name published 
     (revealSuccessor published source config true).state =
       Env.cons (Val := CellVal (Player := Player) L) (x := published)
         (τ := .publication payload) (bindingOf config source) config.state := by
-  simp only [revealSuccessor, intended.not_defaulted owner, ite_false, ite_true,
+  simp only [revealSuccessor, intended.not_disqualified owner, ite_false, ite_true,
     intended.completed_accept source]
 
 /-- An intended reveal opens a value and keeps the invariant. -/
@@ -281,10 +281,10 @@ theorem Intended.reveal {owner : Player} {payload : L.Ty} {name published : VarI
             predicted := ?_ }, value, ?_⟩
   · have opened : (revealSuccessor published source config true).state.get .here =
           .success value := by rw [state]; exact bound
-    unfold Config.defaulted
-    rw [revealSuccessor_defaults, opened]
+    unfold Config.disqualified
+    rw [revealSuccessor_disqualifications, opened]
     simpa only [PublicationResult.isFailure, Bool.false_eq_true, ite_false, ite_self,
-      DefaultHistory.defaulted_record_none, Config.defaulted] using intended.clear
+      Disqualifications.disqualified_record_none, Config.disqualified] using intended.clear
   · intro x other τ cell
     cases cell with
     | there cell =>
@@ -340,7 +340,7 @@ theorem Intended.indebted_commit {who : Player} {name : VarId} {payload : L.Ty}
     obtain ⟨clause, listed, rejects⟩ := SourceGuard.exists_rejecting rejected
     exact ⟨⟨who, name, payload, .here, clause.weaken⟩,
       List.mem_append_left _ (List.mem_map_of_mem listed), rfl, rfl, value,
-      by simp [commitSuccessor, intended.not_defaulted who],
+      by simp [commitSuccessor, intended.not_disqualified who],
       (SourceClause.predicts_weaken _ _ _ _).trans rejects⟩
 
 omit [DecidableEq Player] in
@@ -375,8 +375,8 @@ theorem Indebted.reveal {who owner : Player} {payload : L.Ty} {name published : 
       completed
     have failed : (revealSuccessor published source config disclose).state.get .here =
         .failure := by
-      by_cases inactive : owner ∈ config.defaulted
-      · exact revealSuccessor_result_of_defaulted published source config inactive disclose
+      by_cases inactive : owner ∈ config.disqualified
+      · exact revealSuccessor_result_of_disqualified published source config inactive disclose
       simp only [revealSuccessor, Env.cons_get_here, inactive, ite_false]
       cases disclose with
       | false => simp
@@ -742,7 +742,7 @@ theorem intended_step : {Γ : SourceCtx Player L} → {O : Finset VarId} →
           revert ownerLegal
           cases chosen : joint owner with
           | none => exact fun inactive => (inactive (by simp [ProtocolView.actor, observe,
-              intended.1.not_defaulted owner])).elim
+              intended.1.not_disqualified owner])).elim
           | some action =>
               rintro ⟨_, _ | value, follows, forced, rfl⟩
               · exact absurd ((forced rfl).resolve_left nofun)
@@ -765,7 +765,7 @@ theorem intended_step : {Γ : SourceCtx Player L} → {O : Finset VarId} →
           revert ownerLegal
           cases chosen : joint owner with
           | none => exact fun inactive => (inactive (by simp [ProtocolView.actor, observe,
-              intended.1.not_defaulted owner])).elim
+              intended.1.not_disqualified owner])).elim
           | some action =>
               rintro ⟨_, _ | _, must, rfl⟩
               · exact nomatch must rfl

@@ -64,7 +64,7 @@ theorem timely_binding_on_fresh_slot {inputs : PMF graph.Inputs} {horizon : Nat}
     (code : cast (congrArg (EventCode graph.layout) layout) (graph.nodes event) =
       .bind owner payload) (serial : Nat)
     (fresh : c.execution.application.candidates.lookup (owner, .prepared serial) = .fresh)
-    (active : owner ∉ c.execution.application.config.defaulted)
+    (active : owner ∉ c.execution.application.config.disqualified)
     (ready : c.execution.application.publicView.EventReady event)
     (bound : graph.EventId → Nat)
     (fits : c.execution.application.publicView.InclusionFitsDeadline timeouts bound event) :

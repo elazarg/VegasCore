@@ -22,8 +22,8 @@ private theorem responseCandidateSlot_of_publication (who : Player)
     (publication : compiled.outputLayout event = .publication BaseTy.bool) :
     responseCandidateSlot timeouts OddsEvensService.leaks
       (ordinaryResponse who past view event choice) = none := by
-  by_cases inactive : who ∈ view.application.publicView.observation.defaulted
-  · rw [ordinaryResponse, canonicalServiceDecision_defaulted _ _ _ _ _ _ _ inactive]
+  by_cases inactive : who ∈ view.application.publicView.observation.disqualified
+  · rw [ordinaryResponse, canonicalServiceDecision_disqualified _ _ _ _ _ _ _ inactive]
     rfl
   unfold ordinaryResponse canonicalServiceDecision canonicalReactiveDecision
   simp only [ite_eq_right inactive]
@@ -49,7 +49,7 @@ private theorem candidate_slot_names_binding (who : Player)
   let retainedPast := past.map (ReactiveApplication.PlayerEntry.ledgerOnly app)
   let retainedView := view.ledgerOnly app
   change action ∈ (respond who retainedPast retainedView).support at supported
-  by_cases inactive : who ∈ retainedView.application.publicView.observation.defaulted
+  by_cases inactive : who ∈ retainedView.application.publicView.observation.disqualified
   · simp only [respond, ite_eq_left inactive, PMF.mem_support_pure_iff] at supported
     subst action
     cases reserved

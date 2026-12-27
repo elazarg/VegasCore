@@ -61,7 +61,7 @@ theorem runFrom_support_finite : {Γ : SourceCtx Player L} → {O : Finset VarId
       exact (L.evalDist_support_finite _ _).biUnion fun _ _ =>
         runFrom_support_finite k _ finite _
   | _, _, .commit _ owner _ _ k, profile, finite, config => by
-      by_cases inactive : owner ∈ config.defaulted
+      by_cases inactive : owner ∈ config.disqualified
       · simp only [runFrom, inactive, dite_true, PMF.pure_bind]
         exact runFrom_support_finite k _ finite.2 _
       · rw [runFrom_commit, dite_eq_right inactive, PMF.support_bind]

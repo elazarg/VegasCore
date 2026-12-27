@@ -191,7 +191,7 @@ theorem honestResponse_eq_slotResponse (assessment : setup.intendedModel.Behavio
       (setup.informationGraph.nodes event) = .bind who payload}
     (node : nodeView setup.informationGraph event = .bind who payload outputEq codeEq) (serial :
       Nat)
-    (active : who ∉ view.application.publicView.observation.defaulted)
+    (active : who ∉ view.application.publicView.observation.disqualified)
     (selected : canonicalFreshSlot who view.application = some serial) :
     honestResponse setup timeouts leaks assessment who past view =
       (asIfHonestProfile setup timeouts leaks assessment who (some (past, view))).map

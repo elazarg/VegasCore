@@ -167,7 +167,7 @@ theorem initial_eq : initial leaks = (uniformLaw Bool).map opened :=
 theorem result_opened (bit : Bool) (event : graph.EventId) :
     result (opened bit).config event = none := rfl
 
-theorem not_defaulted_opened (bit : Bool) : (opened bit).config.defaulted = ∅ := rfl
+theorem not_disqualified_opened (bit : Bool) : (opened bit).config.disqualified = ∅ := rfl
 
 theorem kept_opened (bit : Bool) : Kept (opened bit) where
   started who _ := by
@@ -195,7 +195,7 @@ theorem kept_opened (bit : Bool) : Kept (opened bit) where
         exact Nat.zero_le _
     · cases activated
   settled late := by cases late
-  excluded who impossible := absurd impossible (Finset.notMem_empty _)
+  disqualified who impossible := absurd impossible (Finset.notMem_empty _)
   faithful _ _ impossible := by cases impossible
 
 theorem quiet_opened (bit : Bool) : Quiet (opened bit) := by

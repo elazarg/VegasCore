@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Source.Exclusion
+public import Vegas.Source.FailureChoice
 public import Vegas.Source.IndependentInputs
 public import Vegas.Source.PublicPlay
 public import Vegas.Source.Omission
@@ -190,11 +190,12 @@ the actions without a name. -/
 
 /-- The players that have failed. -/
 def out (state : Option (PublicState setup.program)) : Set Player :=
-  state.elim ∅ fun state => ↑(state.defaulted setup.program)
+  state.elim ∅ fun state => ↑(state.disqualified setup.program)
 
 theorem mem_out {state : SourceProgram.ProtocolState setup.program} {who : Player} :
-    who ∈ out (setup.shown (some state)) ↔ who ∈ ProtocolState.defaulted setup.program state := by
-  rw [← ProtocolState.defaulted_shown]
+    who ∈ out (setup.shown (some state)) ↔ who ∈ ProtocolState.disqualified setup.program state :=
+      by
+  rw [← ProtocolState.disqualified_shown]
   exact Finset.mem_coe
 
 end SourceProgram.Setup

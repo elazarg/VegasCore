@@ -93,12 +93,12 @@ private theorem sameView (bit : Bool) : firstView bit = firstView false := by
 private def meaning (choice : Option (PublicationResult Bool)) : PublicationResult Bool :=
   choice.getD .failure
 
-/-- Alice is excluded by its commitment only if it does not commit. -/
-private theorem excluded_silent {bit : Bool} {choice other : Option (PublicationResult Bool)}
-    (excluded : alice ∈ (commitSuccessor 2 (⟨[]⟩ : SourceGuard simpleExpr _ bob 2 .bool)
+/-- Alice is disqualified by its commitment only if it does not commit. -/
+private theorem disqualified_silent {bit : Bool} {choice other : Option (PublicationResult Bool)}
+    (disqualified : alice ∈ (commitSuccessor 2 (⟨[]⟩ : SourceGuard simpleExpr _ bob 2 .bool)
       (commitSuccessor 1 (⟨[]⟩ : SourceGuard simpleExpr _ alice 1 .bool) (Config.initial (draw bit))
-        choice) other).defaulted) : choice = none := by
-  revert excluded
+        choice) other).disqualified) : choice = none := by
+  revert disqualified
   cases bit <;> rcases choice with _ | (_ | _) | _ <;> rcases other with _ | (_ | _) | _ <;>
     decide +revert
 
@@ -110,7 +110,7 @@ private theorem run_report (profile : BehavioralProfile program)
   have opens (view) (active) :
       revealKernel (afterCommit (afterCommit profile)) view active = PMF.pure true :=
     eq_pure_true_of_false_not_mem ((disclosing alice).1 rfl view active)
-  have active : alice ∉ (Config.initial (draw bit)).defaulted := Finset.notMem_empty _
+  have active : alice ∉ (Config.initial (draw bit)).disqualified := Finset.notMem_empty _
   have kernel : commitKernel profile (firstView bit) active =
       commitKernel profile (firstView false) (by decide) := by
     congr 1
@@ -134,7 +134,7 @@ private theorem run_report (profile : BehavioralProfile program)
     refine Eq.trans (congrArg (PMF.bind _) (funext fun last => ?_)) (PMF.bind_const _ _)
     refine (PMF.pure_map _ _).trans (congrArg PMF.pure ?_)
   · next inactive =>
-      obtain rfl := excluded_silent inactive
+      obtain rfl := disqualified_silent inactive
       rcases other with _ | _ | _ <;> cases last <;> rfl
   · rcases choice with _ | _ | _ <;> rcases other with _ | _ | _ <;> cases last <;> rfl
 

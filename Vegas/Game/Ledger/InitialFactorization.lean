@@ -14,7 +14,7 @@ public import GameTheory.Math.Probability.Support
 
 The actual native initial traffic is determined by the focal player's source
 view, even when initial private inputs are correlated. The joint law retains
-one source configuration with its complete public default record.
+one source configuration with its complete record of disqualifications.
 -/
 
 noncomputable section

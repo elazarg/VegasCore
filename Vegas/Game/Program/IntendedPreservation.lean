@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Source.Exclusion
+public import Vegas.Source.FailureChoice
 public import Vegas.Source.SetupProtocolRecall
 public import Vegas.Game.Program.Information
 public import Vegas.Game.Program.Continuation
@@ -153,17 +153,17 @@ theorem intended_no_failed_reveals (wellFormed : setup.WellFormed)
   exact setup.failedReveals_eq_zero_of_intendedState
     (setup.intendedState_trace wellFormed history.trace) who read
 
-/-- The terminal public result of intended play has no defaulted player. -/
-theorem not_defaulted_of_intendedState {state : setup.ProtocolState}
+/-- The terminal public result of intended play has no disqualified player. -/
+theorem not_disqualified_of_intendedState {state : setup.ProtocolState}
     (intended : setup.IntendedState state) (who : Player)
     {terminal : Config Player L setup.program.terminalCtx}
-    (read : setup.protocolReadout state = some terminal) : who ∉ terminal.defaulted := by
+    (read : setup.protocolReadout state = some terminal) : who ∉ terminal.disqualified := by
   cases state with
   | none => cases read
   | some state =>
-      have active := ProtocolState.not_excluded_of_intended who setup.program state intended
-      change who ∉ ProtocolState.defaulted setup.program state at active
-      rw [ProtocolState.defaulted_eq_of_readout setup.program state read] at active
+      have active := ProtocolState.not_disqualified_of_intended who setup.program state intended
+      change who ∉ ProtocolState.disqualified setup.program state at active
+      rw [ProtocolState.disqualified_eq_of_readout setup.program state read] at active
       exact active
 
 theorem exists_protocolReadout_of_terminal (admission : CommitmentInterface setup.program)

@@ -54,8 +54,8 @@ private theorem SourceResidual.supported_opening_succeeds {rank : Nat}
         EventField.publication.inj (outputEq.symm.trans point.reveal_layout)
       obtain ⟨rfl, bindingEq, rfl⟩ := EventCode.resolve.inj (codeEq.symm.trans point.reveal_code)
       obtain rfl := eq_of_heq bindingEq
-      by_cases inactive : owner ∈ source.defaulted
-      · rw [reads.reveal_distribution_of_defaulted inactive, PMF.mem_support_pure_iff] at chosen
+      by_cases inactive : owner ∈ source.disqualified
+      · rw [reads.reveal_distribution_of_disqualified inactive, PMF.mem_support_pure_iff] at chosen
         rw [chosen, cast_cast, cast_eq] at disclose
         cases disclose
       · rw [reads.reveal_distribution inactive] at chosen

@@ -89,7 +89,7 @@ def OutputEmbedding.revealHeadAction {inputCount totalCount : Nat}
     (embedding.castAction index action)
 
 /-- Encode the active source player's view at its fixed source-ranked event.
-The complete public default history is copied without erasure. -/
+The complete record of disqualifications is copied without erasure. -/
 def encodeDecisionView? {Γ₀ : SourceCtx Player L} {open₀ : Finset VarId}
     (whole : SourceProgram Player L Γ₀ open₀)
     {Γ : SourceCtx Player L} (refs : ContextRefs (graphLayout whole) Γ)
@@ -103,7 +103,7 @@ def encodeDecisionView? {Γ₀ : SourceCtx Player L} {open₀ : Finset VarId}
         (fun prior => prior.val < event.val)
       store := encodeObservationStore who refs view.observation
       ownActions := ownActions
-      defaults := view.defaults }
+      disqualifications := view.disqualifications }
 
 private theorem compiled_history_pairwise
     {Γ : SourceCtx Player L} {O : Finset VarId} (program : SourceProgram Player L Γ O)
@@ -142,7 +142,7 @@ private theorem compiled_history_eq_prefix
   simp only [decide_eq_true_eq]
 
 /-- Decoding and re-encoding an active actual compiled view recovers that same
-view. All chronological and public default information is retained. -/
+view. All chronological and disqualification information is retained. -/
 theorem encodeDecisionView?_decodeActual_eq
     {wholeΓ : SourceCtx Player L} {wholeOpen : Finset VarId}
     (whole : SourceProgram Player L wholeΓ wholeOpen)
@@ -153,12 +153,12 @@ theorem encodeDecisionView?_decodeActual_eq
     (event : Fin (eventCount whole)) (rank : event.val = offset)
     (ready : config.cut.Ready event)
     (who : Player) (actor : (toInformationGraph whole).actor? event = some who)
-    (active : who ∉ config.defaulted)
+    (active : who ∉ config.disqualified)
     (sourceObservation : SourceObservation L who Γ)
     (decodedStore : decodeObservation? who refs
       ((toInformationGraph whole).playerStore who config.store) = some sourceObservation) :
     encodeDecisionView? whole refs who event
-        ⟨sourceObservation, config.defaults,
+        ⟨sourceObservation, config.disqualifications,
           decodeCompletions whole ((toInformationGraph whole).ownCompletions who config.history)⟩ =
       some ((toInformationGraph whole).playerObserve who config) := by
   let graph := toInformationGraph whole
@@ -179,15 +179,15 @@ theorem encodeDecisionView?_decodeActual_eq
     cases decoded : decodeEventAction whole completion.event action with
     | none => simp [decoded] at ownerLaw
     | some sourceAction => exact ⟨action, sourceAction, chosen, decoded⟩
-  have noDefault : ∀ completion ∈ own, completion.defaultEvent = none := by
+  have noneDisqualified : ∀ completion ∈ own, completion.newlyDisqualified = none := by
     intro completion member
     have filtered := List.mem_filter.mp member
-    exact reachable.owned_defaultEvent_eq_none_of_active who active completion filtered.1
+    exact reachable.owned_newlyDisqualified_eq_none_of_active who active completion filtered.1
       (of_decide_eq_true filtered.2).1
   have historyEncoded : encodeCompletions? whole
       (graph.prefixSchema.ownHistory event) (decodeCompletions whole own) = some own := by
     have reconstructed := encodeCompletions?_decodeCompletions_eq_some whole own
-      strategic noDefault
+      strategic noneDisqualified
     rw [ownIds] at reconstructed
     exact reconstructed
   have storeEq : encodeObservationStore who refs sourceObservation =
@@ -248,7 +248,7 @@ def backtranslatePolicyTable
           match encodeDecisionView? whole refs who event view with
           | none => PMF.pure none
           | some observation =>
-              if observedActive : who ∉ observation.defaulted then
+              if observedActive : who ∉ observation.disqualified then
                 (policy event actor observation observedActive).map embedding.commitHeadAction
               else PMF.pure none,
         backtranslatePolicyTable whole who policy next
@@ -272,7 +272,7 @@ def backtranslatePolicyTable
           match encodeDecisionView? whole refs who event view with
           | none => PMF.pure false
           | some observation =>
-              if observedActive : who ∉ observation.defaulted then
+              if observedActive : who ∉ observation.disqualified then
                 (policy event actor observation observedActive).map embedding.revealHeadAction
               else PMF.pure false,
         backtranslatePolicyTable whole who policy next
@@ -314,10 +314,11 @@ theorem backtranslatePolicyTable_commit_kernel
       (toInformationGraph whole).actor? (embedding.event index) =
         eventOwner? (.commit name owner fresh guard next) index)
     (same : owner = who) (view : DecisionView who Γ)
-    (active : who ∉ view.defaulted) (observation : (toInformationGraph whole).PlayerObservation who)
+    (active : who ∉ view.disqualified) (observation : (toInformationGraph whole).PlayerObservation
+      who)
     (encoded : encodeDecisionView? whole refs who
       (embedding.event ⟨0, by simp [eventCount]⟩) view = some observation)
-    (observedActive : who ∉ observation.defaulted) :
+    (observedActive : who ∉ observation.disqualified) :
     (backtranslatePolicyTable whole who policy
         (.commit name owner fresh guard next) refs embedding actorEq).1
         same view active =
@@ -347,10 +348,11 @@ theorem backtranslatePolicyTable_reveal_kernel
       (toInformationGraph whole).actor? (embedding.event index) =
         eventOwner? (.reveal published owner name fresh selected unresolved next) index)
     (same : owner = who) (view : DecisionView who Γ)
-    (active : who ∉ view.defaulted) (observation : (toInformationGraph whole).PlayerObservation who)
+    (active : who ∉ view.disqualified) (observation : (toInformationGraph whole).PlayerObservation
+      who)
     (encoded : encodeDecisionView? whole refs who
       (embedding.event ⟨0, by simp [eventCount]⟩) view = some observation)
-    (observedActive : who ∉ observation.defaulted) :
+    (observedActive : who ∉ observation.disqualified) :
     (backtranslatePolicyTable whole who policy
         (.reveal published owner name fresh selected unresolved next) refs
         embedding actorEq).1 same view active =

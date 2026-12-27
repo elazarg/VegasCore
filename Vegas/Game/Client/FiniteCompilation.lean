@@ -97,11 +97,11 @@ variable {Param : Type} {parameter : State L setup.context → Param}
   {utility : Param × PublicOutcome setup.program → P → ℝ} {exit : P → ℝ}
   (spec : ClientSpec setup timeouts leaks bounds horizon scheduler parameter utility exit)
 
-local notation "base" => exclusionBase setup timeouts parameter utility exit leaks
+local notation "base" => disqualificationBase setup timeouts parameter utility exit leaks
 local notation "audit" => countAudit timeouts leaks spec.game.evidenceService.sample
 
 open Classical in
-/-- Two finite root tests complete the certificate. Every endpoint carrying defaults
+/-- Two finite root tests complete the certificate. Every endpoint carrying disqualifications
 or a positive-probability charge must have zero reach. The clean endpoints then
 have deterministic settlement, so their joint readout is a finite pushforward. -/
 def ClientCompilation.ofFiniteReadout [Fintype (RP).History]
@@ -120,13 +120,13 @@ def ClientCompilation.ofFiniteReadout [Fintype (RP).History]
     (mass : (RP).History → ℝ)
     (represented : ∀ h, mass h = (((raw).run Initial horizon scheduler target.strategy) h).toReal)
     (clean : ∀ h, 0 < mass h →
-      (∀ c, h.state = some c → c.execution.application.config.defaulted = ∅) ∧
+      (∀ c, h.state = some c → c.execution.application.config.disqualified = ∅) ∧
       ∀ i, TerminalAudit.charge (app).stateTraffic (audit) h.state i = 0)
     (outcome : let read := fun h : (RP).History =>
         (sourceReadout setup timeouts leaks h.state, base h.state)
       ∀ h, fiberWeight read mass (read h) =
         (((setup.intendedModel.runBehavioral source.strategy (instructionCount setup.program + 1)
-          ).map (programReadoutExclusion setup parameter utility exit)) (read h)).toReal) :
+          ).map (programReadoutDisqualification setup parameter utility exit)) (read h)).toReal) :
     ClientCompilation spec source := by
   let refn : ClientAssessmentRefinement setup timeouts leaks bounds horizon scheduler
       source target :=

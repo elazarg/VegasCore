@@ -33,11 +33,13 @@ theorem decodeSourcePrefix?_not_terminal {Field : Type} [DecidableEq Field]
     (refs : ContextRefs layout Γ) (registry : Registry Γ) (revelations : Revelations Γ)
     (outputs : ∀ event, EventGraph.FieldRef layout (outputLayout program event))
     (store : EventGraph.Store layout) (history : History Player L)
-    (defaults : DefaultHistory Player) (state : ProtocolState program),
-    decodeSourcePrefix? program refs registry revelations outputs count store history defaults =
+    (disqualifications : Disqualifications Player) (state : ProtocolState program),
+    decodeSourcePrefix? program refs registry revelations outputs count store history
+      disqualifications =
       some state →
     count < eventCount program → ¬ ProtocolState.terminal program state
-  | 0, _, _, program, refs, registry, revelations, outputs, store, history, defaults, state,
+  | 0, _, _, program, refs, registry, revelations, outputs, store, history, disqualifications,
+    state,
       decoded,
       inside => by
       cases program with
@@ -51,21 +53,25 @@ theorem decodeSourcePrefix?_not_terminal {Field : Type} [DecidableEq Field]
       | reveal _ _ _ _ _ _ next =>
           obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp decoded
           exact id
-  | count + 1, _, _, program, refs, registry, revelations, outputs, store, history, defaults, state,
+  | count + 1, _, _, program, refs, registry, revelations, outputs, store, history,
+    disqualifications, state,
       decoded, inside => by
       cases program with
       | ret _ => cases decoded
       | sample _ _ _ next =>
           obtain ⟨rest, restDecoded, rfl⟩ := Option.map_eq_some_iff.mp decoded
-          exact decodeSourcePrefix?_not_terminal count next _ _ _ _ store history defaults rest
+          exact decodeSourcePrefix?_not_terminal count next _ _ _ _ store history disqualifications
+            rest
             restDecoded (by simpa [eventCount] using inside)
       | commit _ _ _ _ next =>
           obtain ⟨rest, restDecoded, rfl⟩ := Option.map_eq_some_iff.mp decoded
-          exact decodeSourcePrefix?_not_terminal count next _ _ _ _ store history defaults rest
+          exact decodeSourcePrefix?_not_terminal count next _ _ _ _ store history disqualifications
+            rest
             restDecoded (by simpa [eventCount] using inside)
       | reveal _ _ _ _ _ _ next =>
           obtain ⟨rest, restDecoded, rfl⟩ := Option.map_eq_some_iff.mp decoded
-          exact decodeSourcePrefix?_not_terminal count next _ _ _ _ store history defaults rest
+          exact decodeSourcePrefix?_not_terminal count next _ _ _ _ store history disqualifications
+            rest
             restDecoded (by simpa [eventCount] using inside)
 
 variable {setup : Setup (Player := Player) (L := L)}
@@ -80,7 +86,7 @@ theorem decodedPoint_decode {config : setup.informationGraph.Config} {event :
     decodeSourcePrefix? setup.program
       (ContextRefs.initial setup.context (outputLayout setup.program)) []
       (Revelations.initial setup.context) (outputRef setup.program) event.val config.store
-      (decodeHistory setup.program config.history) config.defaults = some point := by
+      (decodeHistory setup.program config.history) config.disqualifications = some point := by
   unfold decodedPoint at decoded
   split at decoded
   · rename_i ordered
@@ -174,7 +180,7 @@ theorem exists_history_of_legalCompletion
     (joint : Player → Option (application setup timeouts leaks).Action)
     (realized : some after ∈ ((application setup timeouts leaks).transition
       (initialDistribution setup) horizon scheduler (some before) joint).support)
-    (clear : after.execution.application.config.defaulted = ∅)
+    (clear : after.execution.application.config.disqualified = ∅)
     (history : setup.intendedProtocol.History)
     (current : history.state = decodedPoint setup before.execution.application.config)
     (available : before.actor = none →
@@ -280,11 +286,12 @@ theorem offered_of_decode_not_owes {Field : Type} [DecidableEq Field]
       (registry : Registry Γ) (revelations : Revelations Γ)
       (outputs : ∀ event, EventGraph.FieldRef layout (outputLayout program event))
       (store : EventGraph.Store layout) (history : History Player L)
-      (defaults : DefaultHistory Player) (state : ProtocolState program)
+      (disqualifications : Disqualifications Player) (state : ProtocolState program)
       (bound : count < eventCount program) (actor : Player)
       (action : EventGraph.EventField.Action (outputLayout program ⟨count, bound⟩))
       (target : ProtocolState program),
-      decodeSourcePrefix? program refs registry revelations outputs count store history defaults =
+      decodeSourcePrefix? program refs registry revelations outputs count store history
+        disqualifications =
           some state →
       Intended program state →
       eventOwner? program ⟨count, bound⟩ = some actor →
@@ -293,12 +300,13 @@ theorem offered_of_decode_not_owes {Field : Type} [DecidableEq Field]
       ¬ OwesFailure actor program target →
       ∃ act, decodeEventAction program ⟨count, bound⟩ action = some act ∧
         act ∈ ProtocolView.offered false actor program (observe actor program state) := by
-  intro count refs registry revelations outputs store history defaults state bound actor action
+  intro count refs registry revelations outputs store history disqualifications state bound actor
+    action
     target decoded intended owned reached notOwes
   have before := intendedFor_of_intended actor program state intended
   have after := (intendedFor_step actor program state _ target before reached).resolve_right notOwes
   exact offered_of_decode_intendedFor program count refs registry revelations outputs store history
-    defaults state bound actor action target decoded before owned reached after
+    disqualifications state bound actor action target decoded before owned reached after
 
 end Vegas.SourceProgram.ProtocolState
 
@@ -374,7 +382,7 @@ theorem exists_intendedHistory_of_debtFree (wellFormed : setup.WellFormed) : ∀
             rcases afterHolds _ afterResidual.decode with intended | ⟨player, owed⟩
             · exact intended
             · exact (free _ (decodedPoint_eq afterResidual) player owed).elim
-          have clear := defaulted_eq_empty_of_decodedIntended
+          have clear := disqualified_eq_empty_of_decodedIntended
             (decodedPoint_eq afterResidual) intendedAfter
           obtain ⟨previous, previousState⟩ := recursive current rfl freeCurrent
           apply exists_history_of_legalCompletion prior joint realizedRaw clear previous

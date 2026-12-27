@@ -11,13 +11,13 @@ public import Vegas.Source.SameCells
 public import Vegas.Source.CommitmentInterface
 public import Vegas.Source.DebtObservation
 public import Vegas.Source.Disclosure
-public import Vegas.Source.DefaultControl
+public import Vegas.Source.Disqualification
 public import Vegas.Source.DisclosureAliases
 public import Vegas.Source.DisclosureBehavioral
 public import Vegas.Source.DisclosureOpening
 public import Vegas.Source.DisclosureSupport
 public import Vegas.Source.AuthenticOpening
-public import Vegas.Source.Exclusion
+public import Vegas.Source.FailureChoice
 public import Vegas.Source.FailedBinding
 public import Vegas.Source.FailedBindingDeviation
 public import Vegas.Source.FiniteSupport

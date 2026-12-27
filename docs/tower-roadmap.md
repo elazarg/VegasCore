@@ -238,7 +238,7 @@ because only the theorem about rule-following play needs that nobody prefers to 
 (`Vegas.Examples.OddsEvensRaw.withholding_equilibrium_preserved`).
 
 *Limit:* the payoff after a failure has to be fixed, and the ledger pays a forfeit. The
-theorem is about the disqualification payoff `Vegas.exclusionBase`.
+theorem is about the disqualification payoff `Vegas.disqualificationBase`.
 
 ### 3. Independent private inputs (done)
 

@@ -18,7 +18,7 @@ open SourceProgram GameTheory GameTheory.Math.Probability Interaction EventGraph
 variable {L : IExpr} [IExpr.ResultTypes L]
 
 /-- Whenever one of two players uses its first-turn client, the complete law of typed
-cells and public defaults can be realized with that player's source strategy fixed. -/
+cells and disqualifications can be realized with that player's source strategy fixed. -/
 theorem twoPlayer_client_readout_distribution
     (setup : Setup (Player := Bool) (L := L))
     {duration : setup.informationGraph.EventId → Nat}
@@ -36,8 +36,9 @@ theorem twoPlayer_client_readout_distribution
     ∃ matched : BehavioralProfile setup.program, matched who = source who ∧
       (((application setup ⟨duration⟩ leaks).roundsFrom (initialDistribution setup) scheduler
         players horizon).map fun e => (sourceReadout setup ⟨duration⟩ leaks
-          ((application setup ⟨duration⟩ leaks).finished e)).map fun z => (z.state, z.defaults)) =
-        (setup.run matched).map (fun z => some (z.state, z.defaults)) := by
+          ((application setup ⟨duration⟩ leaks).finished e)).map fun z =>
+            (z.state, z.disqualifications)) =
+        (setup.run matched).map (fun z => some (z.state, z.disqualifications)) := by
   let clients := serviceClientPolicy setup setup.informationDependencies duration leaks bound turns
     firstTurnTiming (normalizeDisclosureProfile setup.program source)
   have unchanged : Function.update clients (!who) (players (!who)) = players := by
@@ -59,14 +60,15 @@ Nash equilibrium gives both players their source values. -/
 theorem AsyncServiceSpec.twoPlayer_nash_value
     (service : AsyncServiceSpec Bool L) (turns : Nat)
     (source : BehavioralProfile service.setup.program)
-    (pay : Option (State L service.setup.program.terminalCtx × DefaultHistory Bool) → Bool → ℝ)
+    (pay : Option (State L service.setup.program.terminalCtx × Disqualifications Bool) → Bool → ℝ)
     (value : Bool → ℝ) (bound : ℝ) (bounded : ∀ z i, |pay z i| ≤ bound)
     (ceiling : ∀ z, pay z false + pay z true ≤ value false + value true)
     (secures : ∀ i (other : BehavioralProfile service.setup.program), other i = source i →
-      value i ≤ expect (service.setup.run other) (fun t => pay (some (t.state, t.defaults)) i))
+      value i ≤ expect (service.setup.run other)
+        (fun t => pay (some (t.state, t.disqualifications)) i))
     (players : Profile service.physicalGame.sig) :
     let read := fun state => (sourceReadout service.setup ⟨service.duration⟩ service.leaks
-      state).map fun z => (z.state, z.defaults)
+      state).map fun z => (z.state, z.disqualifications)
     let utility := fun state => pay (read state)
     IsεNash service.physicalGame utility 0 players →
       ∀ i, expect (service.physicalGame.play players) (utility · i) = value i := by

@@ -108,7 +108,7 @@ abbrev publicationEvent (bonus : Int) : ((setup bonus).informationGraph).EventId
 
 /-- A successful publication in an initialized raw readout rules out both
 possible public failure witnesses of this two-event program. -/
-private theorem not_defaulted_of_readout_success (bonus : Int)
+private theorem not_disqualified_of_readout_success (bonus : Int)
     (control : (serviceApplication (setup bonus) (setup bonus).informationDependencies (service
       bonus).duration
       (leaks bonus)).Control)
@@ -121,7 +121,7 @@ private theorem not_defaulted_of_readout_success (bonus : Int)
     (read : serviceSourceReadout (setup bonus) (setup bonus).informationDependencies (service
       bonus).duration
       (leaks bonus) (some control) = some terminal)
-    (published : terminal.state.get .here = .success true) : .alice ∉ terminal.defaulted := by
+    (published : terminal.state.get .here = .success true) : .alice ∉ terminal.disqualified := by
   let nativeTimeouts := serviceTimeouts (setup bonus) (setup bonus).informationDependencies
     (service bonus).duration
   let inputs : PMF ((setup bonus).informationGraph).Inputs :=
@@ -129,7 +129,8 @@ private theorem not_defaulted_of_readout_success (bonus : Int)
   have initialized : inputs.map EventGraphRuntime.State.initial =
       serviceInitialDistribution (setup bonus) (setup bonus).informationDependencies := rfl
   rw [← initialized] at trace
-  have defaults := serviceSourceReadout_defaults (setup bonus) (setup bonus).informationDependencies
+  have disqualifications := serviceSourceReadout_disqualifications (setup bonus)
+      (setup bonus).informationDependencies
     (service bonus).duration (leaks bonus) control terminal read
   rw [serviceSourceReadout_eq_decode, decodeConfig?] at read
   obtain ⟨state, decoded, same⟩ := Option.map_eq_some_iff.mp read
@@ -150,8 +151,8 @@ private theorem not_defaulted_of_readout_success (bonus : Int)
     refine ⟨?_, ?_⟩
     swap
     rfl
-  change Player.alice ∉ terminal.defaults.defaulted
-  rw [defaults]
+  change Player.alice ∉ terminal.disqualifications.disqualified
+  rw [disqualifications]
   exact active_of_paired_publication (timeouts := nativeTimeouts) (leaks := leaks bonus)
     control trace .alice (bindingEvent bonus) (publicationEvent bonus)
     (by intro event _; fin_cases event <;> first | exact Or.inl rfl | exact Or.inr rfl)
@@ -176,7 +177,7 @@ private theorem transfers_eq_publicTransfers_of_readout (bonus : Int)
   cases who
   unfold Setup.transfers
   split_ifs with inactive
-  · have noTrue := not_defaulted_of_readout_success bonus control trace terminal read
+  · have noTrue := not_disqualified_of_readout_success bonus control trace terminal read
     have published : terminal.state.get .here ≠ .success true := fun success =>
       noTrue success inactive
     have payments : (program bonus).publicPayoffs ((program bonus).publicOutcome terminal) =
@@ -332,7 +333,7 @@ theorem run_sourceProfile (bonus : Int) (choice : Bool) :
     (fun initial => (program bonus).run (profile bonus choice) initial) = _
   rw [PMF.pure_bind, run_profile]
 
-/-- Prescribed native clients preserve typed cells, public default history
+/-- Prescribed native clients preserve typed cells, record of disqualifications
 and actual cash jointly. The law is proved for both choices and every integer bonus. -/
 theorem settlement_distribution (bonus : Int) (choice : Bool) :
     (((model bonus).runBehavioral (clients bonus choice) (fuel bonus)).bind fun history =>
@@ -340,22 +341,24 @@ theorem settlement_distribution (bonus : Int) (choice : Bool) :
         fun receipts =>
           ((serviceSourceReadout (setup bonus) (setup bonus).informationDependencies (service
             bonus).duration
-            (leaks bonus) history.state).map (fun config => (config.state, config.defaults)),
+            (leaks bonus) history.state).map (fun config =>
+              (config.state, config.disqualifications)),
             receipts)) =
-      PMF.pure (some ((final bonus choice).state, (final bonus choice).defaults),
+      PMF.pure (some ((final bonus choice).state, (final bonus choice).disqualifications),
         fun _ : Player => ((if choice then bonus else 0 : Int) : ℝ)) := by
   have law := (service bonus).payment_firstTurnClientProfile_settlement_distribution_eq
     (admission bonus)
     (auditSample bonus) (audit_authentic bonus) deposit 1 (sourceProfile bonus choice)
   change _ = ((setup bonus).run ((setup bonus).decodeBehavioralProfile (admission bonus)
     (sourceProfile bonus choice))).map (fun terminal =>
-      (some (terminal.state, terminal.defaults),
+      (some (terminal.state, terminal.disqualifications),
         (setup bonus).transfers ((program bonus).publicOutcome terminal))) at law
   rw [decode_sourceProfile, run_sourceProfile, PMF.pure_map] at law
   have actual := transfers_eq_publicTransfers_of_run bonus (profile bonus choice)
     (final bonus choice) (by rw [run_profile]; exact (PMF.mem_support_pure_iff _ _).mpr rfl)
   rw [actual] at law
-  change _ = PMF.pure (some ((final bonus choice).state, (final bonus choice).defaults), fun who =>
+  change _ = PMF.pure (some ((final bonus choice).state, (final bonus choice).disqualifications),
+    fun who =>
     (transferAmount ((program bonus).evaluatePayoffs (final bonus choice).state) who : ℝ)) at law
   rw [evaluatePayoffs_final] at law
   have receipts : (fun who : Player =>

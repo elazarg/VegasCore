@@ -14,7 +14,7 @@ public import Vegas.Source.DisclosureBehavioral
 The ledger realizes the deviator at the event graph's canonical checkpoints.
 Compiler backtranslation gives one source policy across the initial law.
 Normalizing the other players' disclosures preserves the typed terminal state
-and public default record used by the original source game.
+and record of disqualifications used by the original source game.
 -/
 
 noncomputable section
@@ -26,7 +26,7 @@ open SourceProgram GameTheory.Math.Probability Interaction EventGraphRuntime
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 /-- Every raw physical unilateral deviation against compiled first-turn clients
-has the typed-state and public-default law of a behavioral source deviation. -/
+has the typed-state and disqualification law of a behavioral source deviation. -/
 theorem asyncDeviation_readout_distribution
     (setup : Setup (Player := Player) (L := L))
     {duration : setup.informationGraph.EventId → Nat}
@@ -47,9 +47,9 @@ theorem asyncDeviation_readout_distribution
           who deviation) horizon).map (fun execution =>
             (sourceReadout setup ⟨duration⟩ leaks
               ((application setup ⟨duration⟩ leaks).finished execution)).map
-                (fun final => (final.state, final.defaults))) =
+                (fun final => (final.state, final.disqualifications))) =
         (setup.run (Function.update original who policy)).map
-          (fun final => some (final.state, final.defaults)) := by
+          (fun final => some (final.state, final.disqualifications)) := by
   obtain ⟨policy, physical⟩ := sourceService_deviation_readout_distribution_eq setup ⟨duration⟩
     leaks
     horizon scheduler delay bound turns contract timely
@@ -59,7 +59,8 @@ theorem asyncDeviation_readout_distribution
       setup.program (original player))
     deviation
   refine ⟨policy, ?_⟩
-  have projected := congrArg (PMF.map (Option.map (fun final => (final.state, final.defaults))))
+  have projected := congrArg (PMF.map (Option.map
+      (fun final => (final.state, final.disqualifications))))
     physical
   have normalized := congrArg (PMF.map some)
     (setup.run_update_normalizeDisclosures_eq original who policy)
@@ -67,7 +68,7 @@ theorem asyncDeviation_readout_distribution
   exact projected.trans normalized
 
 /-- Against the recovered clients of an arbitrary original profile, a physical unilateral
-deviation has the same typed-state and public-default law as a source deviation against
+deviation has the same typed-state and disqualification law as a source deviation against
 the original opponents. -/
 theorem asyncClientDeviation_readout_distribution
     (setup : Setup (Player := Player) (L := L))
@@ -89,27 +90,27 @@ theorem asyncClientDeviation_readout_distribution
           who deviation) horizon).map (fun execution =>
             (sourceReadout setup ⟨duration⟩ leaks
               ((application setup ⟨duration⟩ leaks).finished execution)).map
-                (fun final => (final.state, final.defaults))) =
+                (fun final => (final.state, final.disqualifications))) =
         (setup.run (Function.update original who policy)).map
-          (fun final => some (final.state, final.defaults)) := by
+          (fun final => some (final.state, final.disqualifications)) := by
   rw [sourceServiceClientPolicy_deviation_roundsFrom scheduler bound turns
     firstTurnTiming (normalizeDisclosureProfile setup.program original)
     who deviation horizon]
   exact asyncDeviation_readout_distribution setup leaks contract timely turns original who deviation
 
 omit [DecidableEq Player] [IExpr.ResultTypes L] in
-/-- A law that matches typed cells and defaults transfers their supported
+/-- A law that matches typed cells and disqualifications transfers their supported
 properties to each represented outcome. -/
 theorem sourceReadout_support_of_map {Γ : SourceCtx Player L} {Runtime : Type*}
     (runtime : PMF Runtime) (source : PMF (Config Player L Γ))
     (readout : Runtime → Option (Config Player L Γ))
-    (law : runtime.map (fun e => (readout e).map (fun t => (t.state, t.defaults))) =
-      source.map (fun t => some (t.state, t.defaults)))
-    (property : State L Γ → DefaultHistory Player → Prop)
-    (valid : ∀ t ∈ source.support, property t.state t.defaults)
+    (law : runtime.map (fun e => (readout e).map (fun t => (t.state, t.disqualifications))) =
+      source.map (fun t => some (t.state, t.disqualifications)))
+    (property : State L Γ → Disqualifications Player → Prop)
+    (valid : ∀ t ∈ source.support, property t.state t.disqualifications)
     (execution : Runtime) (reached : execution ∈ runtime.support) :
-    ∃ t, readout execution = some t ∧ property t.state t.defaults := by
-  let pair := fun t : Config Player L Γ => (t.state, t.defaults)
+    ∃ t, readout execution = some t ∧ property t.state t.disqualifications := by
+  let pair := fun t : Config Player L Γ => (t.state, t.disqualifications)
   have projected := (PMF.mem_support_map_iff (fun e => (readout e).map pair) _ _).2
     ⟨execution, reached, rfl⟩
   rw [law] at projected
@@ -118,10 +119,10 @@ theorem sourceReadout_support_of_map {Γ : SourceCtx Player L} {Runtime : Type*}
   | none => simp [decoded] at same
   | some final =>
     rw [decoded, Option.map_some] at same
-    obtain ⟨state, defaults⟩ := Prod.mk.inj (Option.some.inj same)
-    exact ⟨final, rfl, state ▸ defaults ▸ valid original visited⟩
+    obtain ⟨state, disqualifications⟩ := Prod.mk.inj (Option.some.inj same)
+    exact ⟨final, rfl, state ▸ disqualifications ▸ valid original visited⟩
 
-/-- The same source deviation matches the typed cells and public defaults at each prefix and
+/-- The same source deviation matches the typed cells and disqualifications at each prefix and
 at terminal readout against the original opponents. -/
 theorem asyncClientDeviation_prefix_and_readout_distributions_eq [Fintype Player]
     (setup : Setup (Player := Player) (L := L))
@@ -155,9 +156,9 @@ theorem asyncClientDeviation_prefix_and_readout_distributions_eq [Fintype Player
         players horizon).map (fun execution =>
           (sourceReadout setup timeouts leaks
             ((application setup timeouts leaks).finished execution)).map
-              (fun final => (final.state, final.defaults))) =
+              (fun final => (final.state, final.disqualifications))) =
         (setup.run (Function.update original who policy)).map
-          (fun final => some (final.state, final.defaults)) := by
+          (fun final => some (final.state, final.disqualifications)) := by
   intro normalized players boundary
   obtain ⟨policy, prefixLaw, terminalLaw⟩ :=
     sourceService_deviation_prefix_and_readout_distributions_eq setup timeouts leaks horizon
@@ -177,14 +178,15 @@ theorem asyncClientDeviation_prefix_and_readout_distributions_eq [Fintype Player
     have terminal := congrArg (PMF.map (fun final => some (readTerminal final))) normalization
     simp only [PMF.map_comp, Function.comp_def, Option.map_some] at physical before after terminal
     exact physical.trans (before.trans (terminal.trans after.symm))
-  · have projected := congrArg (PMF.map (Option.map (fun final => (final.state, final.defaults))))
+  · have projected := congrArg (PMF.map (Option.map
+      (fun final => (final.state, final.disqualifications))))
       terminalLaw
     have normalized := congrArg (PMF.map some) normalization
     simp only [PMF.map_comp, Function.comp_def, Option.map_some] at projected normalized
     exact projected.trans normalized
 
 /-- Against the original source opponents, one behavioral replacement matches the joint
-typed cells and public defaults observed on one physical path, for every prefix length. -/
+typed cells and disqualifications observed on one physical path, for every prefix length. -/
 theorem asyncClientDeviation_path_and_readout_distributions_eq [Fintype Player]
     (setup : Setup (Player := Player) (L := L))
     (timeouts : EventTimeouts setup.informationGraph)
@@ -214,9 +216,9 @@ theorem asyncClientDeviation_path_and_readout_distributions_eq [Fintype Player]
         players horizon).map (fun execution =>
           (sourceReadout setup timeouts leaks
             ((application setup timeouts leaks).finished execution)).map
-              (fun final => (final.state, final.defaults))) =
+              (fun final => (final.state, final.disqualifications))) =
         (setup.run (Function.update original who policy)).map
-          (fun final => some (final.state, final.defaults)) := by
+          (fun final => some (final.state, final.disqualifications)) := by
   intro normalized players
   let read := ProtocolState.prefixReadout setup.program
   obtain ⟨policy, paths, terminal⟩ := sourceService_deviation_path_and_readout
@@ -236,14 +238,15 @@ theorem asyncClientDeviation_path_and_readout_distributions_eq [Fintype Player]
     have same := congrArg (PMF.map recover) normalization
     simp only [PMF.map_comp, Function.comp_def, recover] at same
     exact translate.trans ((retained _).trans (same.trans (retained _).symm))
-  · have projected := congrArg (PMF.map (Option.map (fun final => (final.state, final.defaults))))
+  · have projected := congrArg (PMF.map (Option.map
+      (fun final => (final.state, final.disqualifications))))
       terminal
     have same := congrArg (PMF.map some) normalization
     simp only [PMF.map_comp, Function.comp_def, Option.map_some] at projected same
     exact projected.trans same
 
 /-- On the information graph, the full source interface and the native ledger
-offer exactly the same laws of terminal typed cells and public defaults to a
+offer exactly the same laws of terminal typed cells and disqualifications to a
 single deviator facing compiled opponents. -/
 theorem asyncClientDeviation_readout_range_eq
     (setup : Setup (Player := Player) (L := L))
@@ -263,10 +266,10 @@ theorem asyncClientDeviation_readout_range_eq
       (app.roundsFrom (initialDistribution setup) scheduler
         (Function.update (clients original) who deviation) horizon).map fun execution =>
           (sourceReadout setup timeouts leaks (app.finished execution)).map
-            (fun final => (final.state, final.defaults))
+            (fun final => (final.state, final.disqualifications))
     let source := fun (replacement : BehavioralPolicy who setup.program) =>
       (setup.run (Function.update original who replacement)).map
-        (fun final => some (final.state, final.defaults))
+        (fun final => some (final.state, final.disqualifications))
     Set.range target = Set.range source := by
   intro clients app target source
   apply Set.Subset.antisymm

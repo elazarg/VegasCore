@@ -43,7 +43,7 @@ public import Vegas.EventGraph.ConcurrentRevealNash
 public import Vegas.EventGraph.SequentialNormalization
 public import Vegas.EventGraph.PublicationDecision
 public import Vegas.EventGraph.DecisionTwin
-public import Vegas.EventGraph.DefaultFailure
+public import Vegas.EventGraph.DisqualificationFailure
 public import Vegas.EventGraph.Dependencies
 public import Vegas.EventGraph.Execution
 public import Vegas.EventGraph.ExecutionOrder

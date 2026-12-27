@@ -48,11 +48,11 @@ theorem publicObserve_eq_of_playerObserve_eq (who : Player) (left right : graph.
     change (graph.layout field).VisibleTo who
     cases kind : graph.layout field <;>
       simp_all [fieldPublic, EventField.IsPublic, EventField.VisibleTo]
-  · exact congrArg EventPlayerObservation.defaults observations
+  · exact congrArg EventPlayerObservation.disqualifications observations
 
-/-- Equal visible values, own choices and new public default entries preserve
+/-- Equal visible values, own choices and new disqualification entries preserve
 equal observations. Foreign private binding values and action choices need
-agree only through their public default effect. -/
+agree only through their disqualification effect. -/
 theorem playerObserve_complete_congr (who : Player) (left right : graph.Config)
     (observations : graph.playerObserve who left = graph.playerObserve who right)
     (event : graph.EventId) (leftReady : left.cut.Ready event) (rightReady : right.cut.Ready event)
@@ -62,17 +62,17 @@ theorem playerObserve_complete_congr (who : Player) (left right : graph.Config)
     (actions : graph.actor? event = some who → leftAction = rightAction)
     (publicEffect :
       (EventGraph.completion graph event
-        (left.actualDecision event leftAction) leftValue).defaultEvent =
+        (left.actualDecision event leftAction) leftValue).newlyDisqualified =
         (EventGraph.completion graph event
-          (right.actualDecision event rightAction) rightValue).defaultEvent) :
+          (right.actualDecision event rightAction) rightValue).newlyDisqualified) :
     graph.playerObserve who (left.complete event leftReady leftAction leftValue) =
       graph.playerObserve who (right.complete event rightReady rightAction rightValue) := by
   have order := congrArg EventPlayerObservation.completionOrder observations
   have logs := congrArg EventPlayerObservation.ownActions observations
-  have defaults : left.defaults = right.defaults :=
-    congrArg EventPlayerObservation.defaults observations
-  have status : left.defaulted = right.defaulted :=
-    congrArg DefaultHistory.defaulted defaults
+  have disqualifications : left.disqualifications = right.disqualifications :=
+    congrArg EventPlayerObservation.disqualifications observations
+  have status : left.disqualified = right.disqualified :=
+    congrArg Disqualifications.disqualified disqualifications
   apply EventPlayerObservation.ext
   · simpa only [playerObserve, Config.complete_history, List.map_append,
       List.map_cons, List.map_nil, EventGraph.completion] using
@@ -102,8 +102,8 @@ theorem playerObserve_complete_congr (who : Player) (left right : graph.Config)
       have completion : EventGraph.completion graph event
           (left.actualDecision event leftAction) leftValue =
             EventGraph.completion graph event (right.actualDecision event rightAction) rightValue :=
-        congrArg₂ (fun choice defaultEvent =>
-          (⟨event, choice, defaultEvent⟩ : graph.Completion)) decision publicEffect
+        congrArg₂ (fun choice newlyDisqualified =>
+          (⟨event, choice, newlyDisqualified⟩ : graph.Completion)) decision publicEffect
       change graph.ownCompletions who (left.history ++
           [EventGraph.completion graph event (left.actualDecision event leftAction) leftValue]) =
         graph.ownCompletions who (right.history ++
@@ -114,9 +114,9 @@ theorem playerObserve_complete_congr (who : Player) (left right : graph.Config)
         leftReady leftAction leftValue owned).trans
         (logs.trans (graph.ownCompletions_complete_of_not_actor who right event
           rightReady rightAction rightValue owned).symm)
-  · change (left.complete event leftReady leftAction leftValue).defaults =
-      (right.complete event rightReady rightAction rightValue).defaults
-    rw [Config.complete_defaults, Config.complete_defaults]
-    exact congrArg₂ DefaultHistory.record defaults publicEffect
+  · change (left.complete event leftReady leftAction leftValue).disqualifications =
+      (right.complete event rightReady rightAction rightValue).disqualifications
+    rw [Config.complete_disqualifications, Config.complete_disqualifications]
+    exact congrArg₂ Disqualifications.record disqualifications publicEffect
 
 end Vegas.EventGraph

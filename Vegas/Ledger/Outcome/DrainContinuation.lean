@@ -10,11 +10,11 @@ public import Vegas.Ledger.Execution.AcceptedOutput
 
 @[expose] public section
 
-/-! # Policy continuation through automatic default completion
+/-! # Policy continuation through automatic completion
 
 On the sequential graph, automatic service executes precisely the next
 mechanical instruction of the ordinary policy runner. It retains every typed
-cell, actual decision and public default event, without querying a callback.
+cell, actual decision and disqualification event, without querying a callback.
 -/
 
 noncomputable section
@@ -55,7 +55,7 @@ theorem completeAutomatic_runPlan_canonical (graph : Vegas.EventGraph Player L)
         (graph.sequentialize.policyPlan profile graph.sequentialize.canonicalScheduler)
           fuel state.config) progress.symm
     _ = _ := by
-      rw [graph.sequentialize.runPlan_canonical_defaulted profile _ state.config event eligible.1
+      rw [graph.sequentialize.runPlan_canonical_disqualified profile _ state.config event eligible.1
         least owner acting inactive action, exactLaw, PMF.pure_bind]
 
 /-- Bounded automatic draining preserves the complete remaining execution law.
@@ -87,7 +87,7 @@ open EventGraph Interaction GameTheory.Math.Probability
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 /-- Acceptance has the continuation of its certified graph completion, for every
-continuation that automatic default completion leaves unchanged. -/
+continuation that automatic completion leaves unchanged. -/
 theorem AcceptanceWitness.reactive_continuation {graph : Vegas.EventGraph Player L}
     (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))

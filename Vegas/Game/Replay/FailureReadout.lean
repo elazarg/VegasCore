@@ -62,8 +62,8 @@ theorem decoded_terminal_readout
   exact ⟨_, atEnd, decoded, valid _ residual.decode, read.trans readout⟩
 
 /-- At an initialized native history, an owed failure in a complete readout
-publicly defaults its owner. The publication provenance is derived from the history. -/
-theorem decoded_owesFailure_defaulted_of_readout
+publicly disqualifies its owner. The publication provenance is derived from the history. -/
+theorem decoded_owesFailure_disqualified_of_readout
     {menu : (application setup timeouts leaks).ResponseMenu} {horizon : Nat}
     {scheduler : (application setup timeouts leaks).Scheduler}
     (who : Player) (history : (menu.protocol (initialDistribution setup) horizon scheduler).History)
@@ -71,23 +71,23 @@ theorem decoded_owesFailure_defaulted_of_readout
       who setup.program) history.state)
     (terminal : Config Player L setup.program.terminalCtx)
     (readout : sourceReadout setup timeouts leaks history.state = some terminal) :
-    who ∈ terminal.defaulted := by
+    who ∈ terminal.disqualified := by
   cases current : history.state with
   | none => rw [current] at owed; exact owed.elim
   | some control =>
       rw [current] at owed readout
       obtain ⟨point, ordered, decoded, hasDebt, pointRead⟩ :=
         decoded_terminal_readout control owed terminal readout
-      exact ProtocolState.defaulted_of_owesFailure_of_publicationsDefaulted who setup.program
-        point (publicationsDefaulted_of_decode history control current ordered decoded)
+      exact ProtocolState.disqualified_of_owesFailure_of_publicationsDisqualified who setup.program
+        point (publicationsDisqualified_of_decode history control current ordered decoded)
         hasDebt pointRead
 
 /-- A completed native continuation with source debt has the declared exit
-utility, using the same public default set as the source readout. -/
-theorem decoded_owesFailure_exclusionBase_of_readout {Parameter : Type}
+utility, using the same set of disqualified players as the source readout. -/
+theorem decoded_owesFailure_disqualificationBase_of_readout {Parameter : Type}
     (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
-    (excludedPayoff : Player → ℝ)
+    (disqualifiedPayoff : Player → ℝ)
     {menu : (application setup timeouts leaks).ResponseMenu} {horizon : Nat}
     {scheduler : (application setup timeouts leaks).Scheduler}
     (who : Player) (history : (menu.protocol (initialDistribution setup) horizon scheduler).History)
@@ -95,33 +95,35 @@ theorem decoded_owesFailure_exclusionBase_of_readout {Parameter : Type}
       who setup.program) history.state)
     (terminal : Config Player L setup.program.terminalCtx)
     (readout : sourceReadout setup timeouts leaks history.state = some terminal) :
-    exclusionBase setup timeouts parameter utility excludedPayoff leaks history.state who =
-      excludedPayoff who := by
-  have defaulted := decoded_owesFailure_defaulted_of_readout who history owed terminal readout
+    disqualificationBase setup timeouts parameter utility disqualifiedPayoff leaks history.state who
+      =
+      disqualifiedPayoff who := by
+  have disqualified := decoded_owesFailure_disqualified_of_readout who history owed terminal readout
   cases current : history.state with
   | none => rw [current] at owed; exact owed.elim
   | some control =>
       rw [current] at readout
-      apply exclusionBase_of_defaulted
-      change who ∈ control.execution.application.config.defaults.defaulted
-      rw [← serviceSourceReadout_defaults setup setup.informationDependencies timeouts.duration
+      apply disqualificationBase_of_disqualified
+      change who ∈ control.execution.application.config.disqualifications.disqualified
+      rw [← serviceSourceReadout_disqualifications setup setup.informationDependencies
+        timeouts.duration
         leaks control
         terminal readout]
-      exact defaulted
+      exact disqualified
 
 /-! ## Fixed exit utility for continuations carrying source debt
 
 Debt follows the ordinary source decoder through every native transition.
 At completed initialized histories, source publication provenance turns that
-debt into the same public default recorded by the ledger.
+debt into the same record of disqualificationsed by the ledger.
 -/
 
 /-- Once a native history completes, latent source debt has the declared exit
 utility. Publication provenance is obtained from the initialized history. -/
-theorem decoded_owesFailure_exclusionBase_of_complete {Parameter : Type}
+theorem decoded_owesFailure_disqualificationBase_of_complete {Parameter : Type}
     (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
-    (excludedPayoff : Player → ℝ)
+    (disqualifiedPayoff : Player → ℝ)
     {menu : (application setup timeouts leaks).ResponseMenu} {horizon : Nat}
     {scheduler : (application setup timeouts leaks).Scheduler}
     (who : Player) (history : (menu.protocol (initialDistribution setup) horizon scheduler).History)
@@ -129,12 +131,14 @@ theorem decoded_owesFailure_exclusionBase_of_complete {Parameter : Type}
       who setup.program) history.state)
     (control : (application setup timeouts leaks).Control) (current : history.state = some control)
     (complete : control.execution.application.config.cut.Terminal) :
-    exclusionBase setup timeouts parameter utility excludedPayoff leaks history.state who =
-      excludedPayoff who := by
+    disqualificationBase setup timeouts parameter utility disqualifiedPayoff leaks history.state who
+      =
+      disqualifiedPayoff who := by
   obtain ⟨terminal, readout⟩ := serviceSourceReadout_exists_of_terminal setup
     setup.informationDependencies
     timeouts.duration leaks control complete
-  exact decoded_owesFailure_exclusionBase_of_readout parameter utility excludedPayoff who history
+  exact decoded_owesFailure_disqualificationBase_of_readout parameter utility disqualifiedPayoff who
+    history
     owed terminal (current ▸ readout)
 
 end Vegas

@@ -227,12 +227,12 @@ theorem physicalPrefix_seen_policyStep {horizon turns : Nat} (scheduler : (app).
           rw [law, moved]
         simpa only [same, Function.comp_apply] using step.symm
       rw [taken]
-      by_cases inactive : owner ∈ (config start).defaulted
+      by_cases inactive : owner ∈ (config start).disqualified
       · rw [dite_eq_left inactive, PMF.pure_bind]
         refine Eq.trans ?_ (PMF.bind_const (kernel (observe (config start))) _)
         apply bind_congr_on_support _
         intro seen _
-        exact (config start).step_eq_of_defaulted event (ready start member) owner owned inactive
+        exact (config start).step_eq_of_disqualified event (ready start member) owner owned inactive
           _ _
       · simp only [dite_eq_right inactive, Function.update_self, policy, dite_eq_left,
           PMF.bind_map, Function.comp_def]

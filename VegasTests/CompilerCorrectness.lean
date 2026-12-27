@@ -12,7 +12,7 @@ public import Vegas.Examples.ProgramPayments.RuntimeService
 
 The clients execute omission, opaque admission, Boolean value bindings and
 disclosure choices in the same checked payment service. The exact readout
-retains typed cells, public default timing and executable payouts jointly.
+retains typed cells, public disqualification timing and executable payouts jointly.
 -/
 
 noncomputable section
@@ -44,7 +44,7 @@ private theorem permitted (bonus : Int) (binding : Option (PublicationResult Boo
   · trivial
 
 def terminal (bonus : Int) (binding : Option (PublicationResult Bool)) (disclose : Bool) :
-    State simpleExpr (program bonus).terminalCtx × DefaultHistory Player :=
+    State simpleExpr (program bonus).terminalCtx × Disqualifications Player :=
   (Env.cons (if disclose then binding.getD .failure else .failure)
       (Env.cons (binding.getD .failure) initial),
     ⟨[if binding.isNone then none else
@@ -64,7 +64,8 @@ example (bonus : Int) (binding : Option (PublicationResult Bool)) (disclose : Bo
       (2 * (service bonus).horizon + 1) |>.map
         (fun history => (serviceSourceReadout (setup bonus) (setup bonus).informationDependencies
           (service bonus).duration (leaks bonus) history.state).map fun output =>
-            ((output.state, output.defaults), (program bonus).evaluatePayoffs output.state)) =
+            ((output.state, output.disqualifications),
+              (program bonus).evaluatePayoffs output.state)) =
       PMF.pure (some (terminal bonus binding disclose,
         (program bonus).evaluatePayoffs (terminal bonus binding disclose).1)) := by
   dsimp only
@@ -76,11 +77,11 @@ example (bonus : Int) (binding : Option (PublicationResult Bool)) (disclose : Bo
   change _ = ((setup bonus).run ((setup bonus).decodeBehavioralProfile (fullAdmission bonus)
     ((setup bonus).encodeBehavioralProfile (fullAdmission bonus)
       (chosenProfile bonus binding disclose) (permitted bonus binding disclose)))).map
-      (fun output => some ((output.state, output.defaults),
+      (fun output => some ((output.state, output.disqualifications),
         (program bonus).evaluatePayoffs output.state)) at law
   rw [Setup.decodeBehavioralProfile_encodeBehavioralProfile] at law
   have run : ((setup bonus).run (chosenProfile bonus binding disclose)).map
-      (fun final => (final.state, final.defaults)) =
+      (fun final => (final.state, final.disqualifications)) =
         PMF.pure (terminal bonus binding disclose) := by
     change ((PMF.pure initial).bind _).map _ = _
     rw [PMF.pure_bind]

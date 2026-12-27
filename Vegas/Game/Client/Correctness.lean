@@ -12,7 +12,7 @@ public import Interaction.ReactiveRestrictedContinuation
 /-! # Ordinary correctness of the bounded message compiler
 
 Actual first-turn clients preserve every observation of the complete typed
-state and public default history for every source profile. Their bounded-menu
+state and the record of disqualifications for every source profile. Their bounded-menu
 realization has the same execution law. Comparing with canonical graph execution
 identifies the second compiler pass on its compiled graph and policy image.
 -/
@@ -61,20 +61,20 @@ theorem firstTurnClientProfile_config_distribution (turns : Nat)
     at bounded physical
   exact bounded.trans physical
 
-/-- Every total observation of the typed terminal state and public defaults has
+/-- Every total observation of the typed terminal state and disqualifications has
 its exact source law under the actual bounded first-turn clients. -/
 theorem firstTurnClientProfile_outcome_distribution {Outcome : Type*}
     (turns : Nat) (source : Profile (service.sourceModel admission).behavioralSignature)
-    (observe : State L service.setup.program.terminalCtx × DefaultHistory Player → Outcome) :
+    (observe : State L service.setup.program.terminalCtx × Disqualifications Player → Outcome) :
     (service.run service.rawMenu
       (service.clientProfile admission service.rawMenu
         (firstTurnTiming (turns := turns)) source)).map
         (fun final => (serviceSourceReadout service.setup service.setup.informationDependencies
           service.duration
           service.leaks final.state).map fun terminal =>
-            observe (terminal.state, terminal.defaults)) =
+            observe (terminal.state, terminal.disqualifications)) =
       (service.setup.run (service.setup.decodeBehavioralProfile admission source)).map
-        (fun terminal => some (observe (terminal.state, terminal.defaults))) := by
+        (fun terminal => some (observe (terminal.state, terminal.disqualifications))) := by
   let app := serviceApplication service.setup service.setup.informationDependencies
     service.duration service.leaks
   let original := service.setup.decodeBehavioralProfile admission source
@@ -89,7 +89,7 @@ theorem firstTurnClientProfile_outcome_distribution {Outcome : Type*}
   have projected := congrArg (PMF.map (fun final : app.ProtocolState =>
     (serviceSourceReadout service.setup service.setup.informationDependencies service.duration
       service.leaks final).map
-      fun terminal => observe (terminal.state, terminal.defaults))) states
+      fun terminal => observe (terminal.state, terminal.disqualifications))) states
   simp only [PMF.map_comp, Function.comp_def] at projected
   exact projected.trans (sourceServiceClientPolicy_source_observation_distribution_eq
     (turns := turns)
@@ -97,26 +97,26 @@ theorem firstTurnClientProfile_outcome_distribution {Outcome : Type*}
     original service.contract service.timely observe)
 
 /-- The bounded ledger clients and the canonical compiled graph have the same
-joint law of typed state and public defaults under its asynchronous scheduler. -/
+joint law of typed state and disqualifications under its asynchronous scheduler. -/
 theorem firstTurnClientProfile_graph_distribution {Outcome : Type*}
     (turns : Nat) (source : Profile (service.sourceModel admission).behavioralSignature)
-    (observe : State L service.setup.program.terminalCtx × DefaultHistory Player → Outcome) :
+    (observe : State L service.setup.program.terminalCtx × Disqualifications Player → Outcome) :
     (service.run service.rawMenu
       (service.clientProfile admission service.rawMenu
         (firstTurnTiming (turns := turns)) source)).map
         (fun final => (serviceSourceReadout service.setup service.setup.informationDependencies
           service.duration
           service.leaks final.state).map fun terminal =>
-            observe (terminal.state, terminal.defaults)) =
+            observe (terminal.state, terminal.disqualifications)) =
       ((service.setup.informationGraph.canonicalGame
           (service.setup.initialDistribution.map service.setup.eventInputs)).play
         (compileEventProfile service.setup.program
           (service.setup.decodeBehavioralProfile admission source))).map (fun terminal =>
           let final := terminalConfig service.setup.program terminal
-          some (observe (final.state, final.defaults))) := by
+          some (observe (final.state, final.disqualifications))) := by
   rw [service.firstTurnClientProfile_outcome_distribution admission turns source observe]
   have law := congrArg (PMF.map (fun final : Config Player L service.setup.program.terminalCtx =>
-    some (observe (final.state, final.defaults))))
+    some (observe (final.state, final.disqualifications))))
       (canonical_setup_distribution service.setup (service.setup.decodeBehavioralProfile admission
         source))
   simpa only [PMF.map_comp, Function.comp_def] using law.symm

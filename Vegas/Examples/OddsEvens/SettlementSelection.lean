@@ -7,7 +7,7 @@ public import GameTheoryExtensions.Analysis.Protocol.SecureOutcomeSelection
 
 @[expose] public section
 
-/-! # Default-free sequential equilibrium without deposits -/
+/-! # Disqualification-free sequential equilibrium without deposits -/
 
 noncomputable section
 namespace Vegas.Examples.OddsEvensRaw
@@ -19,16 +19,16 @@ local notation "wire" => OddsEvensService.scheduler
 local notation "raw" => OddsEvens.bounds.rawMenu rt leaks
 local notation "ledgerModel" =>
   ReactiveApplication.ResponseMenu.information (raw) initial horizon wire
-local notation "pay" => exclusionBase setup rt (fun _ => ()) sourceUtility (fun _ => 0) leaks
+local notation "pay" => disqualificationBase setup rt (fun _ => ()) sourceUtility (fun _ => 0) leaks
 
 private theorem paid_publications (s : app.ProtocolState) (floor : ∀ who, 74 ≤ pay s who) :
-    ∃ t e o, sourceReadout setup rt leaks s = some t ∧ t.defaulted = ∅ ∧
+    ∃ t e o, sourceReadout setup rt leaks s = some t ∧ t.disqualified = ∅ ∧
       (publicOutcome program t).values.get (.there .here) = .success e ∧
       (publicOutcome program t).values.get .here = .success o ∧
       pay s = fun who => (cash (.success e) (.success o) who : ℝ) := by
   have readout (who : Bool) := physicalService.zeroExit_eq_readout (fun _ => ()) sourceUtility s who
   change ∀ who, pay s who = (sourceReadout setup rt leaks s).elim 0 (fun t =>
-    exclusionTerminalUtility setup (fun _ => ()) sourceUtility (fun _ => 0) t who) at readout
+    disqualificationTerminalUtility setup (fun _ => ()) sourceUtility (fun _ => 0) t who) at readout
   cases read : sourceReadout setup rt leaks s with
   | none =>
     have := floor even
@@ -36,16 +36,16 @@ private theorem paid_publications (s : app.ProtocolState) (floor : ∀ who, 74 �
     norm_num at this
   | some t =>
     simp only [read, Option.elim_some] at readout
-    have active (who : Bool) : who ∉ t.defaulted := by
+    have active (who : Bool) : who ∉ t.disqualified := by
       intro stopped
       have lo := floor who
-      rw [readout, exclusionTerminalUtility_of_defaulted setup (fun _ => ()) sourceUtility
+      rw [readout, disqualificationTerminalUtility_of_disqualified setup (fun _ => ()) sourceUtility
         (fun _ => 0) stopped] at lo
       norm_num at lo
     have cashEq (who : Bool) : pay s who =
         (cash ((publicOutcome program t).values.get (.there .here))
           ((publicOutcome program t).values.get .here) who : ℝ) :=
-      (readout who).trans (exclusionTerminalUtility_of_not_defaulted setup (fun _ => ())
+      (readout who).trans (disqualificationTerminalUtility_of_not_disqualified setup (fun _ => ())
         sourceUtility (fun _ => 0) (active who))
     generalize he : (publicOutcome program t).values.get (.there .here) = re at cashEq ⊢
     generalize ho : (publicOutcome program t).values.get .here = ro at cashEq ⊢
@@ -106,16 +106,16 @@ private theorem reference_payments :
   change (pairs.map read).map Prod.snd = _
   rw [PMF.map_comp, eq, ← PMF.map_comp, fair]
 
-/-- At zero deposit some raw sequential equilibrium completes both openings, defaults
+/-- At zero deposit some raw sequential equilibrium completes both openings, disqualifications
 neither player, and has the exact joint monetary settlement law of the fair clients. -/
-theorem exists_default_free_fair_settlement :
+theorem exists_fair_settlement_without_disqualification :
     ∃ assessment : (ledgerModel).BehavioralAssessment,
       assessment.IsSequentialEquilibrium ((raw).decisionInformationAntichain initial horizon wire)
         ((raw).bounded initial horizon wire).wellFoundedHistories (fun who h => pay h.state who) ∧
       ((raw).run initial horizon wire assessment.strategy).map (fun h => pay h.state) =
         uniformJointDistribution.map Prod.snd ∧
       ∀ h ∈ ((raw).run initial horizon wire assessment.strategy).support,
-        ∃ t e o, sourceReadout setup rt leaks h.state = some t ∧ t.defaulted = ∅ ∧
+        ∃ t e o, sourceReadout setup rt leaks h.state = some t ∧ t.disqualified = ∅ ∧
           (publicOutcome program t).values.get (.there .here) = .success e ∧
           (publicOutcome program t).values.get .here = .success o := by
   classical

@@ -139,14 +139,14 @@ theorem SettlesFreshCalls.environment
     have afterActive (native : EventGraphRuntime.State graph)
         (unfinished : event ∉ native.config.cut.completed)
         (footprint : CompletionStep execution.application native) :
-        owner ∉ native.config.defaulted := by
-      intro excluded
+        owner ∉ native.config.disqualified := by
+      intro disqualified
       rcases footprint with ⟨same, _accepted, _activated⟩ |
           ⟨named, ready, action, moved, _activated, _accepted⟩
-      · exact readyActive (same ▸ excluded)
-      · have acting := EventGraph.Config.step_new_default_actor
+      · exact readyActive (same ▸ disqualified)
+      · have acting := EventGraph.Config.step_newlyDisqualified_actor
           execution.application.config native.config named ready action moved owner readyActive
-          excluded
+          disqualified
         have same := ownerSolitary.ready_actor_unique
           execution.application.config.cut readyNow ready owned acting
         subst named

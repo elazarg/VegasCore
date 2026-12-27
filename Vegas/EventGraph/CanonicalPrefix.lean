@@ -12,7 +12,7 @@ public import Vegas.EventGraph.SequentialDistribution
 /-! # Source-prefix policies agree with canonical submitting execution
 
 At an actual source prefix, padding adds no source slots and ignoring private
-binding default markers loses no information in a submitting run. Therefore
+binding disqualification markers loses no information in a submitting run. Therefore
 prefix compilation preserves its complete canonical configuration law.
 -/
 
@@ -31,11 +31,11 @@ theorem submitProfile_prefixProfile (profile : graph.BehavioralProfile) :
     graph.submitProfile (graph.prefixProfile profile) =
       graph.prefixProfile (graph.submitProfile profile) := rfl
 
-/-- At a complete source prefix without binding-default markers, the prefix
+/-- At a complete source prefix without binding-disqualification markers, the prefix
 observation is exactly the ordinary rank-normalized observation. -/
 theorem prefixObservation_playerObserve_of_prefix
     (who : Player) (event : graph.EventId) (config : graph.Config)
-    (ordered : config.cut.IsPrefix event.val) (clean : config.NoBindingDefaults) :
+    (ordered : config.cut.IsPrefix event.val) (clean : config.NoBindingDisqualifications) :
     graph.prefixObservation who event (graph.playerObserve who config) =
       graph.normalizeObservation who (graph.playerObserve who config) := by
   have prefixRanks : graph.decisionPrefix event =
@@ -59,20 +59,21 @@ theorem prefixObservation_playerObserve_of_prefix
       (config.history_exact completion.event).mp
         (List.mem_map.mpr ⟨completion, actual.1, rfl⟩)
     simpa only [decide_eq_true_eq] using (ordered.2 completion.event).mp completed
-  · change DefaultHistory.mk
+  · change Disqualifications.mk
         (((graph.decisionPrefix event).map fun prior =>
           if (graph.outputLayout prior).IsPublic then
-            graph.observedDefaultOf (graph.playerObserve who config) prior else none).reverse) =
-      DefaultHistory.mk (((graph.rankSort (config.history.map EventCompletion.event)).map
-        (graph.observedDefaultOf (graph.playerObserve who config))).reverse)
+            graph.observedDisqualification (graph.playerObserve who config) prior else
+              none).reverse) =
+      Disqualifications.mk (((graph.rankSort (config.history.map EventCompletion.event)).map
+        (graph.observedDisqualification (graph.playerObserve who config))).reverse)
     rw [prefixRanks]
     congr 2
     apply List.map_congr_left
     intro prior _
     by_cases isPublic : (graph.outputLayout prior).IsPublic
     · simp only [ite_eq_left isPublic]
-    · rw [ite_eq_right isPublic, observedDefaultOf_playerObserve,
-        clean.defaultOf_private prior isPublic]
+    · rw [ite_eq_right isPublic, observedDisqualification_playerObserve,
+        clean.disqualificationOf_private prior isPublic]
 
 omit [DecidableEq Player] in
 private theorem ready_prefix_of_total
@@ -101,7 +102,7 @@ private theorem reachable_of_planReachable
 private theorem policy_congr {who : Player} (policy : graph.BehavioralPolicy who)
     (event : graph.EventId) (actor : graph.actor? event = some who)
     {left right : graph.PlayerObservation who} (same : left = right)
-    (leftActive : who ∉ left.defaulted) (rightActive : who ∉ right.defaulted) :
+    (leftActive : who ∉ left.disqualified) (rightActive : who ∉ right.disqualified) :
     policy event actor left leftActive = policy event actor right rightActive := by
   subst same
   rfl
@@ -118,7 +119,7 @@ private theorem runPolicies_canonical_prefixProfile_of_total
   apply runPlan_congr_profile profile (graph.prefixProfile profile) graph.canonicalScheduler
   intro config reach event ready
   have reachable := reachable_of_planReachable reach
-  have clean := noBindingDefaults_of_planReachable profile submits graph.canonicalScheduler
+  have clean := noBindingDisqualifications_of_planReachable profile submits graph.canonicalScheduler
     inputs config reach
   have observed (who : Player) :
       graph.prefixObservation who event (graph.playerObserve who config) =
@@ -132,7 +133,7 @@ private theorem runPolicies_canonical_prefixProfile_of_total
     actor]
   | some who =>
     rw [actionDistribution_of_actor _ _ actor, actionDistribution_of_actor _ _ actor]
-    by_cases inactive : who ∈ config.defaulted
+    by_cases inactive : who ∈ config.disqualified
     · rw [dite_eq_left inactive, dite_eq_left inactive]
     · rw [dite_eq_right inactive, dite_eq_right inactive]
       change profile who event actor _ _ = profile who event actor _ _

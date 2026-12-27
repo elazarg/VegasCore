@@ -14,7 +14,7 @@ public import Vegas.Ledger.Contract.PublicState
 One native call or environment command may complete an event and drain further
 automatic events. Each elementary footprint preserves prior public failures
 and accepted-handle provenance, and the same facts hold along the finite trace.
-Public default membership is derived from the authoritative graph history.
+Disqualification membership is derived from the authoritative graph history.
 -/
 
 noncomputable section
@@ -357,21 +357,21 @@ theorem CompletionStep.completed_mono_path {before after : State graph}
   | refl => exact Finset.Subset.refl _
   | @head before middle moved _ ih => exact moved.completed_mono.trans ih
 
-/-- An elementary native footprint cannot restore a defaulted player. -/
-theorem CompletionStep.defaulted_mono {before after : State graph}
+/-- An elementary native footprint cannot restore a disqualified player. -/
+theorem CompletionStep.disqualified_mono {before after : State graph}
     (moved : CompletionStep before after) :
-    before.config.defaulted ⊆ after.config.defaulted := by
+    before.config.disqualified ⊆ after.config.disqualified := by
   rcases moved with ⟨same, _⟩ | ⟨event, ready, action, supported, _⟩
   · rw [same]
-  · exact before.config.defaulted_step event ready action after.config supported
+  · exact before.config.disqualified_step event ready action after.config supported
 
-/-- A finite native completion trace cannot restore a defaulted player. -/
-theorem CompletionStep.defaulted_mono_path {before after : State graph}
+/-- A finite native completion trace cannot restore a disqualified player. -/
+theorem CompletionStep.disqualified_mono_path {before after : State graph}
     (path : Relation.ReflTransGen CompletionStep before after) :
-    before.config.defaulted ⊆ after.config.defaulted := by
+    before.config.disqualified ⊆ after.config.disqualified := by
   induction path using Relation.ReflTransGen.head_induction_on with
   | refl => exact Finset.Subset.refl _
-  | @head before middle moved _ ih => exact moved.defaulted_mono.trans ih
+  | @head before middle moved _ ih => exact moved.disqualified_mono.trans ih
 
 /-- A completion trace retains the exact failure verdict of every prior completed event. -/
 theorem CompletionStep.publicFailure_iff_of_completed_path {before after : State graph}

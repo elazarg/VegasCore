@@ -36,7 +36,7 @@ theorem fresh_binding_secures_value (c : (app).Control)
     (layout : graph.outputLayout event = .binding owner payload)
     (code : cast (congrArg (EventCode graph.layout) layout) (graph.nodes event) =
       .bind owner payload)
-    (active : owner ∉ c.execution.application.config.defaulted)
+    (active : owner ∉ c.execution.application.config.disqualified)
     (ready : c.execution.application.publicView.EventReady event)
     (fits : c.execution.application.publicView.InclusionFitsDeadline rt (fun _ => 1) event) :
     ∃ serial ≤ c.execution.application.clock / 2,

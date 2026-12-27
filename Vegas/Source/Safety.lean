@@ -208,7 +208,7 @@ theorem runFrom_consistent {Γ : SourceCtx Player L} {O : Finset VarId}
             simpa [Obligation.completedBy, revealedBefore] using revealedAfter⟩, rfl⟩
         have failureAccepts := obligation.accepts_reveal_failure config.revelations source unique
           (by simpa using revealedBefore) revealedAfter config.state
-        cases effective : (if owner ∈ config.defaulted then false else disclose) with
+        cases effective : (if owner ∈ config.disqualified then false else disclose) with
         | false =>
             simp only [Bool.false_eq_true, ↓reduceIte, ite_self]
             exact failureAccepts

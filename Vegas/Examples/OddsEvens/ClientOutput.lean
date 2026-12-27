@@ -46,7 +46,7 @@ private theorem commitPacket_eq (who : Bool) (past : List app.PlayerEntry)
     (view : app.PlayerView)
     (slot : boundedCanonicalSlot (countCompletedBindings view who) past.length
       (preparedSlotFresh view.application) = canonicalFreshSlot who view.application)
-    (active : who ∉ view.application.publicView.observation.defaulted) (bit : Bool) :
+    (active : who ∉ view.application.publicView.observation.disqualified) (bit : Bool) :
     prepareBindingPacket who past view 0 bit =
         ordinaryResponse who past view (eventId 0) (some (PublicationResult.success bit)) ∧
       prepareBindingPacket who past view 1 bit =
@@ -87,7 +87,7 @@ private theorem commitPacket_eq (who : Bool) (past : List app.PlayerEntry)
 /-- Compute the ordinary binding packet using concrete player and candidate types. -/
 def writeBinding (who : Player) (past : List app.PlayerEntry) (view : app.PlayerView)
     (second : Bool) (bit : Bool) : app.Action :=
-  if isDefaulted view who then ⟨none⟩
+  if isDisqualified view who then ⟨none⟩
   else prepareBindingPacket who past view (if second then 1 else 0) bit
 
 private theorem writeBinding_eq (who : Player) (past : List app.PlayerEntry)
@@ -98,16 +98,17 @@ private theorem writeBinding_eq (who : Player) (past : List app.PlayerEntry)
       (if second then ordinaryResponse who past view (eventId 1)
         (some (PublicationResult.success bit))
       else ordinaryResponse who past view (eventId 0) (some (PublicationResult.success bit))) := by
-  by_cases defaulted : who ∈ view.application.publicView.observation.defaulted
-  · have stopped : isDefaulted view who = true := by
-      simpa only [isDefaulted, decide_eq_true_iff, EventPublicObservation.defaulted] using defaulted
+  by_cases disqualified : who ∈ view.application.publicView.observation.disqualified
+  · have stopped : isDisqualified view who = true := by
+      simpa only [isDisqualified, decide_eq_true_iff, EventPublicObservation.disqualified] using
+        disqualified
     cases second <;> simp only [writeBinding, stopped, ↓reduceIte, Bool.false_eq_true,
-      ordinaryResponse, canonicalServiceDecision, canonicalReactiveDecision, defaulted,
+      ordinaryResponse, canonicalServiceDecision, canonicalReactiveDecision, disqualified,
       ReactiveApplication.SubmissionNormalization.action]
-  · have running : isDefaulted view who = false := by
-      simpa only [isDefaulted, decide_eq_false_iff_not, EventPublicObservation.defaulted]
-        using defaulted
-    have checked := commitPacket_eq who past view slot defaulted bit
+  · have running : isDisqualified view who = false := by
+      simpa only [isDisqualified, decide_eq_false_iff_not, EventPublicObservation.disqualified]
+        using disqualified
+    have checked := commitPacket_eq who past view slot disqualified bit
     cases second
     · simpa only [writeBinding, running, Bool.false_eq_true, ↓reduceIte] using checked.1
     · simpa only [writeBinding, running, Bool.false_eq_true, ↓reduceIte] using checked.2

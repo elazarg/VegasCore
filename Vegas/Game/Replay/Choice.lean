@@ -35,11 +35,12 @@ theorem offered_of_decode_intendedFor {Field : Type} [DecidableEq Field]
       (registry : Registry Γ) (revelations : Revelations Γ)
       (outputs : ∀ event, EventGraph.FieldRef layout (outputLayout program event))
       (store : EventGraph.Store layout) (history : History Player L)
-      (defaults : DefaultHistory Player)
+      (disqualifications : Disqualifications Player)
       (state : ProtocolState program) (bound : count < eventCount program) (actor : Player)
       (action : EventGraph.EventField.Action (outputLayout program ⟨count, bound⟩))
       (target : ProtocolState program),
-      decodeSourcePrefix? program refs registry revelations outputs count store history defaults =
+      decodeSourcePrefix? program refs registry revelations outputs count store history
+        disqualifications =
           some state →
       IntendedFor actor program state →
       eventOwner? program ⟨count, bound⟩ = some actor →
@@ -53,7 +54,8 @@ theorem offered_of_decode_intendedFor {Field : Type} [DecidableEq Field]
       intro count _ _ _ _ _ _ _ _ bound
       simp [eventCount] at bound
   | sample _ fresh _ next ih =>
-      intro count refs registry revelations outputs store history defaults state bound actor action
+      intro count refs registry revelations outputs store history disqualifications state bound
+        actor action
         target decoded intended owned reached after
       cases count with
       | zero => cases owned
@@ -62,10 +64,11 @@ theorem offered_of_decode_intendedFor {Field : Type} [DecidableEq Field]
           obtain ⟨rest, read, rfl⟩ := Option.map_eq_some_iff.mp decoded
           simp only [ProtocolState.step, Sum.elim_inr, PMF.support_map, Set.mem_image] at reached
           obtain ⟨later, supported, rfl⟩ := reached
-          exact ih count _ _ _ _ store history defaults rest (Nat.lt_of_succ_lt_succ bound)
+          exact ih count _ _ _ _ store history disqualifications rest (Nat.lt_of_succ_lt_succ bound)
             actor action later read intended owned supported after
   | @commit commitCtx commitNames name owner payload fresh guard next ih =>
-      intro count refs registry revelations outputs store history defaults state bound actor action
+      intro count refs registry revelations outputs store history disqualifications state bound
+        actor action
         target decoded intended owned reached after
       cases count with
       | zero =>
@@ -76,13 +79,13 @@ theorem offered_of_decode_intendedFor {Field : Type} [DecidableEq Field]
           subst same
           change Option (PublicationResult (L.Val payload)) at action
           change ∃ act, some (OwnAction.commit owner name payload action) = some act ∧ _
-          have before : (⟨cells, registry, revelations, history, defaults⟩ :
+          have before : (⟨cells, registry, revelations, history, disqualifications⟩ :
               Config Player L commitCtx).IntendedFor owner commitNames := intended
           have afterConfig : (commitSuccessor name guard
-              ⟨cells, registry, revelations, history, defaults⟩ action).IntendedFor owner
+              ⟨cells, registry, revelations, history, disqualifications⟩ action).IntendedFor owner
                 (insert name commitNames) := by
             change IntendedFor owner next (entry next (commitSuccessor name guard
-              ⟨cells, registry, revelations, history, defaults⟩
+              ⟨cells, registry, revelations, history, disqualifications⟩
               (OwnAction.binding owner name payload
                 (some (.commit owner name payload action))))) at after
             rw [OwnAction.binding_commit] at after
@@ -113,10 +116,11 @@ theorem offered_of_decode_intendedFor {Field : Type} [DecidableEq Field]
           obtain ⟨rest, read, rfl⟩ := Option.map_eq_some_iff.mp decoded
           simp only [ProtocolState.step, Sum.elim_inr, PMF.support_map, Set.mem_image] at reached
           obtain ⟨later, supported, rfl⟩ := reached
-          exact ih count _ _ _ _ store history defaults rest (Nat.lt_of_succ_lt_succ bound)
+          exact ih count _ _ _ _ store history disqualifications rest (Nat.lt_of_succ_lt_succ bound)
             actor action later read intended owned supported after
   | @reveal revealCtx revealNames published owner name payload fresh source unresolved next ih =>
-      intro count refs registry revelations outputs store history defaults state bound actor action
+      intro count refs registry revelations outputs store history disqualifications state bound
+        actor action
         target decoded intended owned reached after
       cases count with
       | zero =>
@@ -127,26 +131,26 @@ theorem offered_of_decode_intendedFor {Field : Type} [DecidableEq Field]
           subst same
           change Bool at action
           change ∃ act, some (OwnAction.reveal owner name action) = some act ∧ _
-          have before : (⟨cells, registry, revelations, history, defaults⟩ :
+          have before : (⟨cells, registry, revelations, history, disqualifications⟩ :
               Config Player L revealCtx).IntendedFor owner revealNames := intended
           have afterConfig : (revealSuccessor published source
-              ⟨cells, registry, revelations, history, defaults⟩ action).IntendedFor owner
+              ⟨cells, registry, revelations, history, disqualifications⟩ action).IntendedFor owner
                 (revealNames.erase name) := by
             change IntendedFor owner next (entry next (revealSuccessor published source
-              ⟨cells, registry, revelations, history, defaults⟩ action)) at after
+              ⟨cells, registry, revelations, history, disqualifications⟩ action)) at after
             exact intendedFor_of_entry next _ owner after
           cases action with
           | true => exact ⟨_, rfl, true, nofun, rfl⟩
           | false =>
               have active := afterConfig.active
-              simp [revealSuccessor, Config.defaulted, DefaultHistory.defaulted,
-                DefaultHistory.record, PublicationResult.isFailure] at active
+              simp [revealSuccessor, Config.disqualified, Disqualifications.disqualified,
+                Disqualifications.record, PublicationResult.isFailure] at active
       | succ count =>
           simp only [decodeSourcePrefix?] at decoded
           obtain ⟨rest, read, rfl⟩ := Option.map_eq_some_iff.mp decoded
           simp only [ProtocolState.step, Sum.elim_inr, PMF.support_map, Set.mem_image] at reached
           obtain ⟨later, supported, rfl⟩ := reached
-          exact ih count _ _ _ _ store history defaults rest (Nat.lt_of_succ_lt_succ bound)
+          exact ih count _ _ _ _ store history disqualifications rest (Nat.lt_of_succ_lt_succ bound)
             actor action later read intended owned supported after
 
 end ProtocolState
