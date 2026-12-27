@@ -157,8 +157,11 @@ The present definition (`Vegas.Ledger.clientPolicy`) has two more clauses.
    `?unplanned` only after the deviator has failed, and then its payoff is fixed
    (`GameTheory.Protocol.InformationModel.Delivery.Laws.deviation_value`). The theorem holds for ε-equilibria too.
 4. **Nash equilibrium on the bounded raw ledger.** Under a funded count audit, the same for every filling of
-   `?violation`. By hand: within the bounds, the others reach it only after a forbidden packet, and from then on the
-   expected charge is at least what the deviator can gain.
+   `?violation`. Checked (`Vegas.LedgerSetup.isεNash_rawClient`). Within the bounds, a player leaves the one-packet
+   game only with a forbidden packet. The packet stays in the traffic, so its sender is charged whatever the others
+   do then, and the expected charge is at least what it can gain
+   (`Vegas.Ledger.MessageBounds.onePacket_raw_isεNash`). In Lean, `?violation` reads everything the player sees,
+   except which of several submissions with the same effect it has made.
 
 **Without the bounds, the fourth claim is false.** By hand, in Odds–Evens with the fair equilibrium: let `?violation` be
 silence. Even commits with a handle number that the one-packet game does not have. The ledger accepts the packet,
@@ -168,10 +171,10 @@ of the paper is not affected (`Vegas.Paper.audited_ledger_nash_iff`): its client
 audit is another one, which forbids this handle. So against arbitrary deviations the clients keep going on with the
 program.
 
-So the two notions of equilibrium differ only in the holes. For Nash equilibrium every filling
-works in the one-packet game, and by hand on the bounded raw ledger. For sequential equilibrium one has to exist, and here the hypotheses about private inputs and
-late messages are used. Going on with the program is then not always right. After a violation this can
-depend on the audit, as the [Odds–Evens client](ledger-client-correctness.md) shows by hand.
+So the two notions of equilibrium differ only in the holes. For Nash equilibrium every filling works within the
+bounds. For sequential equilibrium one has to exist, and here the hypotheses about private inputs and late messages
+are used. Going on with the program is then not always right. After a violation this can depend on the audit, as the
+[Odds–Evens client](ledger-client-correctness.md) shows by hand.
 
 ## What can be executed
 
@@ -218,6 +221,7 @@ share has to be the behaviour at a turn, and not the table.
 2. *Done.* Show that the prompt Nash client is an instance as well. Equal play is not enough: it has to agree for
    every deviation of one player. It does, wherever the rules apply. The present definition also falls silent
    after the player's own mistake, but this never changes what happens when another player deviates.
-3. *Theorem 3 is done.* Prove theorem 4. Restate the two theorems about sequential equilibrium with the client.
-4. Delete the old definitions. Until then they stay as they are.
-5. Change the paper.
+3. *Done.* Prove theorems 3 and 4. Beyond the message bounds the clients go on with the program, as now.
+4. Restate the two theorems about sequential equilibrium with the client.
+5. Delete the old definitions. Until then they stay as they are.
+6. Change the paper.

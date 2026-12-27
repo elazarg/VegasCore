@@ -6,6 +6,7 @@ public import Interaction.Menu.Basic
 public import Interaction.Menu.Invariant
 public import Interaction.Menu.Restriction
 public import Interaction.Menu.Embedding
+public import Interaction.Menu.ExtraResponse
 public import Interaction.Menu.Policy
 public import Interaction.Menu.Evaluation
 public import Interaction.Menu.DecisionPredecessor

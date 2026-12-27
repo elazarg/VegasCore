@@ -10,9 +10,10 @@ public import Vegas.Game.OnePacket.Raw.Distribution
 public import Vegas.Game.OnePacket.Raw.Extension
 public import Vegas.Game.OnePacket.Raw.Fidelity
 public import Vegas.Game.OnePacket.Raw.InputValues
+public import Vegas.Game.OnePacket.Raw.NashExtension
 
 /-! # From one packet to every packet
 
-Sequential equilibria of the one-packet game remain equilibria when players may send any packet
-and the audit charges for them.
+Nash and sequential equilibria of the one-packet game remain equilibria when players may send any
+packet and the audit charges for them.
 -/

@@ -14,6 +14,7 @@ public import Interaction.Alias.Selector
 public import Interaction.Alias.Bayes
 public import Interaction.Alias.Incentives
 public import Interaction.Alias.Equilibrium
+public import Interaction.Alias.Nash
 
 /-! # Responses with the same effect
 

@@ -353,7 +353,8 @@ one-packet game is defined (`GameTheory.Protocol.InformationModel.Delivery.clien
 delivery theorem constructs are such clients
 (`GameTheory.Protocol.InformationModel.Delivery.Follows.eq_client`), and so is the policy of the Nash
 theorems in program order (`Vegas.compiledTurnPolicy_eq_client`). With a fixed payoff for failures, every filling
-of the holes gives a Nash equilibrium of the one-packet game (`Vegas.LedgerSetup.isεNash_client`). The other
+of the holes gives a Nash equilibrium of the one-packet game (`Vegas.LedgerSetup.isεNash_client`), and under a
+funded count audit also of the bounded raw ledger (`Vegas.LedgerSetup.isεNash_rawClient`). The other
 theorems are not yet stated with this client, and the old definitions are still in use.
 
 ## Beside the route
