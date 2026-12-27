@@ -22,7 +22,7 @@ public import Vegas.Game.Ledger.FirstTurnCompletion
 public import Vegas.Game.Nash.DeviationDistribution
 public import Vegas.Game.Nash.Unrestricted
 public import Vegas.Game.Nash.OnPath
-public import Vegas.Game.Nash.Raw
+public import Vegas.Game.Nash.Menu
 public import Vegas.Game.Nash.Observables
 public import Vegas.Game.Nash.Payments
 public import Vegas.Game.Nash.InitialDrawExit
@@ -1185,8 +1185,9 @@ theorem Vegas.Paper.isεNash_rawClientProfile_approximate
     (ledgerNash ledger parameter utility sample deposit ε clients →
       sourceNash ledger admission parameter utility
         (ε + 2 * timing.deferralError * range) source) := by
-  exact ledger.isεNash_rawClientProfile_approximate admission parameter utility
-    sample authentic deposit nonnegative timing low range within ε source
+  exact ledger.isεNash_clientProfile_approximate ledger.rawMenu admission timing
+    (ledger.rawMenu_admits admission timing) parameter utility sample authentic deposit
+    nonnegative low range within ε source
 
 /-- info: 'Vegas.Paper.isεNash_rawClientProfile_approximate' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
@@ -1201,8 +1202,8 @@ theorem Vegas.Paper.isεNash_firstTurnClientProfile_iff
       (ledger.clientProfile admission ledger.rawMenu
         (firstTurnTiming (turns := turns)) source) ↔
       sourceNash ledger admission parameter utility ε source := by
-  exact ledger.isεNash_firstTurnClientProfile_iff admission parameter utility
-    sample authentic deposit nonnegative turns ε source
+  exact ledger.isεNash_firstTurnClientProfile_iff ledger.rawMenu admission parameter utility
+    sample authentic deposit nonnegative turns (ledger.rawMenu_admits admission _) ε source
 
 /-- info: 'Vegas.Paper.isεNash_firstTurnClientProfile_iff' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/

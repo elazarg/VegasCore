@@ -2,6 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
+public import Interaction.Equilibrium.RestrictedContinuation
 public import Interaction.Menu.Evaluation
 public import Vegas.Game.Program.Continuation
 public import Vegas.Game.Ledger.TurnPolicy
@@ -80,31 +81,57 @@ namespace LedgerSetup
 
 variable (ledger : LedgerSetup Player L)
 
+/-- The ledger with the deadlines and the leaks of the setup. -/
+abbrev app := application ledger.setup ⟨ledger.duration⟩ ledger.leaks
+
 /-- All of the ledger's nature branches finitely: the prior, the leak rule and
 the builder. -/
 instance finiteNature :
-    (application ledger.setup ⟨ledger.duration⟩ ledger.leaks).FiniteNature
-      (initialDistribution ledger.setup) ledger.builder where
+    ledger.app.FiniteNature (initialDistribution ledger.setup) ledger.builder where
   initial_finite := ledgerInitialDistribution_support_finite ledger.setup
     ledger.setup.informationDependencies
   builder_finite := ledger.schedulerFinite
 
 /-- The bounded raw response menu: every ledger response within the ledger's
 message bounds. -/
-abbrev rawMenu [Fintype Player] :
-    (application ledger.setup ⟨ledger.duration⟩ ledger.leaks).ResponseMenu :=
+abbrev rawMenu [Fintype Player] : ledger.app.ResponseMenu :=
   ledger.bounds.rawMenu ⟨ledger.duration⟩ ledger.leaks
 
+/-- The complete control and traffic at settlement, with arbitrary ledger policies. -/
+def unrestrictedGame : GameForm Player where
+  sig := { Strategy := fun _ => ledger.app.Policy, Outcome := ledger.app.ProtocolState }
+  play profile := (ledger.app.roundsFrom (initialDistribution ledger.setup) ledger.builder profile
+    ledger.horizon).map ledger.app.finished
+
 /-- The complete behavioral game in a supplied response menu. -/
-abbrev gameForm [Finite Player]
-    (menu : (application ledger.setup ⟨ledger.duration⟩ ledger.leaks).ResponseMenu) :=
+abbrev gameForm [Finite Player] (menu : ledger.app.ResponseMenu) :=
   menu.gameForm (initialDistribution ledger.setup) ledger.horizon ledger.builder
 
 /-- Complete ledger history law under the ledger's builder and round horizon. -/
-def run [Finite Player]
-    (menu : (application ledger.setup ⟨ledger.duration⟩ ledger.leaks).ResponseMenu)
+def run [Finite Player] (menu : ledger.app.ResponseMenu)
     (profile : Profile (ledger.gameForm menu).sig) :=
   menu.run (initialDistribution ledger.setup) ledger.horizon ledger.builder profile
+
+/-- Ledger policies as strategies of a response menu. Where the menu does not admit what a
+policy sends, the player sends something else. -/
+abbrev restrict (menu : ledger.app.ResponseMenu) (players : Profile ledger.unrestrictedGame.sig) :
+    Profile (menu.information (initialDistribution ledger.setup) ledger.horizon
+      ledger.builder).behavioralSignature := fun who =>
+  menu.restrictPolicy (initialDistribution ledger.setup) ledger.horizon ledger.builder who
+    (players who)
+
+/-- The menu admits everything that these policies send. -/
+abbrev Admits (menu : ledger.app.ResponseMenu) (players : Profile ledger.unrestrictedGame.sig) :
+    Prop :=
+  ∀ who, menu.Admissible (initialDistribution ledger.setup) ledger.horizon ledger.builder who
+    (players who)
+
+/-- In a menu that admits them, policies reach the same final states as without a menu. -/
+theorem run_restrict [Finite Player] (menu : ledger.app.ResponseMenu)
+    (players : Profile ledger.unrestrictedGame.sig) (covered : ledger.Admits menu players) :
+    (ledger.run menu (ledger.restrict menu players)).map ExecutionProtocol.History.state =
+      ledger.unrestrictedGame.play players :=
+  menu.run_restrict_eq_roundsFrom _ _ _ _ covered
 
 variable (admission : CommitmentInterface ledger.setup.program)
 
@@ -112,62 +139,62 @@ variable (admission : CommitmentInterface ledger.setup.program)
 admission interface. -/
 abbrev sourceModel := ledger.setup.informationModel admission
 
-/-- **The turn-counted clients** of a source profile in a response menu: each
-player follows the turn-counted policy of its disclosure-normalized source
-policy, completed by silence after its own off-policy responses
-(`Vegas.compiledClient`). -/
-def clientProfile
-    (menu : (application ledger.setup ⟨ledger.duration⟩ ledger.leaks).ResponseMenu)
+/-- **The turn-counted clients** of a source profile: each player follows the turn-counted
+policy of its disclosure-normalized source policy, completed by silence after its own
+off-policy responses (`Vegas.compiledClient`). -/
+abbrev clients {turns : Nat} (timing : TurnTiming ledger.setup.informationGraph turns)
+    (source : Profile (ledger.sourceModel admission).behavioralSignature) :
+    Profile ledger.unrestrictedGame.sig :=
+  compiledClient ledger.setup ledger.setup.informationDependencies ledger.duration
+    ledger.leaks ledger.bound turns timing
+    (normalizeDisclosureProfile ledger.setup.program
+      (ledger.setup.decodeBehavioralProfile admission source))
+
+/-- The clients that act at their first turn. -/
+def unrestrictedClients (turns : Nat)
+    (source : Profile (ledger.sourceModel admission).behavioralSignature) :
+    Profile ledger.unrestrictedGame.sig :=
+  ledger.clients admission (firstTurnTiming (turns := turns)) source
+
+/-- The clients as strategies of a response menu. -/
+def clientProfile (menu : ledger.app.ResponseMenu)
     {turns : Nat} (timing : TurnTiming ledger.setup.informationGraph turns)
     (source : Profile (ledger.sourceModel admission).behavioralSignature) :
     Profile (menu.information (initialDistribution ledger.setup) ledger.horizon
-      ledger.builder).behavioralSignature := fun who =>
-  menu.restrictPolicy (initialDistribution ledger.setup) ledger.horizon
-    ledger.builder who
-    (compiledClient ledger.setup ledger.setup.informationDependencies ledger.duration
-      ledger.leaks ledger.bound turns timing
-      (normalizeDisclosureProfile ledger.setup.program
-        (ledger.setup.decodeBehavioralProfile admission
-          source)) who)
+      ledger.builder).behavioralSignature :=
+  ledger.restrict menu (ledger.clients admission timing source)
 
-/-- A ledger client depends only on its owner’s source strategy. -/
-theorem clientPolicy_congr {turns : Nat} (timing : TurnTiming ledger.setup.informationGraph turns)
-    (profile other : BehavioralProfile ledger.setup.program) (who : Player)
-    (same : profile who = other who) :
-    compiledClient ledger.setup ledger.setup.informationDependencies ledger.duration
-      ledger.leaks ledger.bound turns timing profile who =
-      compiledClient ledger.setup ledger.setup.informationDependencies ledger.duration
-        ledger.leaks ledger.bound turns timing other
-        who := by
-  unfold compiledClient Ledger.clientPolicy Ledger.turnPolicy
-    Ledger.turnFamily Ledger.referenceOpportunity
-    Ledger.referencePolicy
-      compileEventProfile
-  rw [same]
+/-- The menu admits what the clients send, for every source profile. -/
+abbrev AdmitsClients (menu : ledger.app.ResponseMenu) {turns : Nat}
+    (timing : TurnTiming ledger.setup.informationGraph turns) : Prop :=
+  ∀ source, ledger.Admits menu (ledger.clients admission timing source)
 
 /-- Each player's client depends only on its own source policy. -/
-theorem clientProfile_congr
-    (menu : (application ledger.setup ⟨ledger.duration⟩ ledger.leaks).ResponseMenu)
-    {turns : Nat} (timing : TurnTiming ledger.setup.informationGraph turns)
-    (source other : Profile (ledger.sourceModel admission).behavioralSignature) (who : Player)
+theorem clients_congr {turns : Nat} (timing : TurnTiming ledger.setup.informationGraph turns)
+    {source other : Profile (ledger.sourceModel admission).behavioralSignature} {who : Player}
     (same : source who = other who) :
-    ledger.clientProfile admission menu timing source who = ledger.clientProfile admission menu
-      timing other who := by
-  have decoded : normalizeDisclosureProfile ledger.setup.program
-      (ledger.setup.decodeBehavioralProfile admission
-        source) who =
-    normalizeDisclosureProfile ledger.setup.program
-      (ledger.setup.decodeBehavioralProfile admission
-        other) who := by
-    simp only [normalizeDisclosureProfile, normalizeDisclosureProfileFrom,
-      Setup.decodeBehavioralProfile, same]
-  exact congrArg (menu.restrictPolicy (initialDistribution ledger.setup) ledger.horizon
-    ledger.builder who) (clientPolicy_congr ledger timing _ _ who decoded)
+    ledger.clients admission timing source who = ledger.clients admission timing other who := by
+  unfold clients compiledClient Ledger.clientPolicy Ledger.turnPolicy Ledger.turnFamily
+    Ledger.referenceOpportunity Ledger.referencePolicy compileEventProfile
+  simp only [normalizeDisclosureProfile, normalizeDisclosureProfileFrom,
+    Setup.decodeBehavioralProfile, same]
 
-/-- The clients of a unilateral source deviation are a unilateral deviation of
-the clients. -/
-theorem clientProfile_update
-    (menu : (application ledger.setup ⟨ledger.duration⟩ ledger.leaks).ResponseMenu)
+/-- The clients of a unilateral source deviation are a unilateral deviation of the clients. -/
+theorem clients_update {turns : Nat} (timing : TurnTiming ledger.setup.informationGraph turns)
+    (source : Profile (ledger.sourceModel admission).behavioralSignature) (who : Player)
+    (alternative : (ledger.sourceModel admission).BehavioralPolicy who) :
+    Profile.update (ledger.clients admission timing source) who
+        (ledger.clients admission timing (Profile.update source who alternative) who) =
+      ledger.clients admission timing (Profile.update source who alternative) := by
+  funext other
+  by_cases same : other = who
+  · subst other
+    exact Profile.update_same ..
+  · rw [Profile.update_of_ne _ _ same]
+    exact ledger.clients_congr admission timing (Profile.update_of_ne _ _ same).symm
+
+/-- The same for the clients as strategies of a menu. -/
+theorem clientProfile_update (menu : ledger.app.ResponseMenu)
     {turns : Nat} (timing : TurnTiming ledger.setup.informationGraph turns)
     (source : Profile (ledger.sourceModel admission).behavioralSignature) (who : Player)
     (alternative : (ledger.sourceModel admission).BehavioralPolicy who) :
@@ -177,10 +204,10 @@ theorem clientProfile_update
   funext other
   by_cases same : other = who
   · subst other
-    simp only [Profile.update, Function.update_self]
-  · simp only [Profile.update, Function.update_of_ne same]
-    exact ledger.clientProfile_congr admission menu timing _ _ other (by
-      simp only [Function.update_of_ne same])
+    exact Profile.update_same ..
+  · rw [Profile.update_of_ne _ _ same]
+    exact congrArg (menu.restrictPolicy _ _ _ other)
+      (ledger.clients_congr admission timing (Profile.update_of_ne _ _ same).symm)
 
 end LedgerSetup
 

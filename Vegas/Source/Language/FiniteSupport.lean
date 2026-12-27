@@ -71,15 +71,4 @@ theorem runFrom_support_finite : {Γ : SourceCtx Player L} → {O : Finset VarId
       rw [runFrom_reveal, PMF.support_bind]
       exact (Set.toFinite _).biUnion fun _ _ => runFrom_support_finite k _ finite _
 
-/-- A finitely supported initial law and a finitely branching profile give a
-finitely supported setup run. -/
-theorem Setup.run_support_finite (setup : Setup (Player := Player) (L := L))
-    [setup.FiniteInitialSupport] (profile : BehavioralProfile setup.program)
-    (finite : BehavioralProfile.FiniteSupport setup.program profile) :
-    (setup.run profile).support.Finite := by
-  rw [Setup.run, PMF.support_bind]
-  exact setup.initialDistribution_support_finite.biUnion fun initial _ => runFrom_support_finite _
-    _ finite
-    (Config.initial initial)
-
 end Vegas.SourceProgram

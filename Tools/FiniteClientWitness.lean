@@ -7,7 +7,7 @@ public import Tools.FiniteClientRows
 
 @[expose] public section
 
-/-! # Loading and checking rational assessment witnesses against a ledger finite protocol -/
+/-! # Loading and checking rational assessment witnesses against a finite ledger protocol -/
 
 namespace Tools.FiniteClientWitness
 

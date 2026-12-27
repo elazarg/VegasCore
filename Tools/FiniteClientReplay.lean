@@ -44,25 +44,26 @@ def imageMatches (name : String) (source target : Array ℚ) (map : Json) : Coll
 def fidelityComparisons (constants : Array ℚ) (games : Array Game) (f : Json) :
     Collection Unit := do
   let game (key : String) := do atIndex games (← (← f.getObjVal? key).getNat?)
-  let onLedger ← game "onePacket"
+  let onePacket ← game "onePacket"
   let effective ← game "effective"
   let raw ← game "raw"
-  unless onLedger.equilibrium && raw.equilibrium do throw "missing onLedger or raw equilibrium test"
+  unless onePacket.equilibrium && raw.equilibrium do
+    throw "missing one-packet or raw equilibrium test"
   let rows (key : String) := do (← f.getObjVal? key).getArr?
   let masses (j : Json) : Check (Array ℚ) := do (← j.getArr?).mapM (scalar constants)
   for query in ← rows "prescribed" do
     let q ← items query 2
-    let site ← atIndex onLedger.sites (← q[0]!.getNat?)
+    let site ← atIndex onePacket.sites (← q[0]!.getNat?)
     emit "prescribed source action" (.equal site.input.action (← masses q[1]!))
   for query in ← rows "replay" do
     let q ← items query 3
-    let site ← atIndex onLedger.sites (← q[0]!.getNat?)
+    let site ← atIndex onePacket.sites (← q[0]!.getNat?)
     imageMatches "replay" site.input.belief (← masses q[2]!) q[1]!
   for query in ← rows "boundaries" do
     let q ← items query 3
-    imageMatches "boundary" (← onLedger.runRow (← q[0]!.getNat?)) (← masses q[2]!) q[1]!
-  for (site, query) in onLedger.sites.zip (← items (← f.getObjVal? "inclusion") onLedger.sites.size)
-    do
+    imageMatches "boundary" (← onePacket.runRow (← q[0]!.getNat?)) (← masses q[2]!) q[1]!
+  let inclusions ← items (← f.getObjVal? "inclusion") onePacket.sites.size
+  for (site, query) in onePacket.sites.zip inclusions do
     let q ← items query 3
     let other ← atIndex effective.sites (← q[0]!.getNat?)
     unless site.player == other.player do throw "inclusion changes the row owner"

@@ -200,7 +200,7 @@ theorem isεNash_of_ledger_compileIntendedExtension (turns : Nat) (ε : ℝ)
     Finite.of_injective _ (setup.intendedRestriction admission).history.injective
   have : Finite (setup.intendedModel.toBehavioralGameForm
       (instructionCount setup.program + 1)).sig.Outcome := this
-  rw [isεNash_iff_expect_le_of_integrable _ fun _ who =>
+  rw [isεNash_iff_expect_le_of_integrable _ fun who _ =>
     ledger_payoff_integrable setup deps parameter utility bounded who _] at equilibrium
   rw [isεNash_iff_expect_le_of_finite]
   have value (first : Profile setup.intendedModel.behavioralSignature)

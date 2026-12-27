@@ -216,7 +216,7 @@ theorem isεNash_of_compileIntendedExtension (ε : ℝ)
       (EventGraph.gameForm_play_support_finite _ (setup.graphInputs deps)
         (setup.graphInputs_support_finite deps) scheduler profile
         ((toInformationGraph_finiteActions setup.program finite).profileFiniteSupport _))
-  rw [isεNash_iff_expect_le_of_integrable _ integrable] at equilibrium
+  rw [isεNash_iff_expect_le_of_integrable _ fun who _ => integrable _ who] at equilibrium
   rw [isεNash_iff_expect_le_of_finite]
   have value (first : Profile setup.intendedModel.behavioralSignature)
       (last : Profile (setup.informationModel admission).behavioralSignature)

@@ -30,12 +30,6 @@ open Interaction Ledger GameTheory GameTheory.Math.Probability
 variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L]
 
-/-- Utility of the terminal configuration a reader recovers from a ledger state,
-and zero when the reader recovers none. -/
-def readoutBaseUtility {State Terminal : Type} (reader : State → Option Terminal)
-    (utility : Terminal → Player → ℝ) (state : State) (who : Player) : ℝ :=
-  (reader state).elim 0 (fun source => utility source who)
-
 section Configured
 
 variable (setup : Setup (Player := Player) (L := L)) (deps : setup.dataflowGraph.Dependencies)

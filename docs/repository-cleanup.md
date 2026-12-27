@@ -67,6 +67,25 @@ This step comes last because it touches almost every file.
 **Done when** each of these ideas has one name, and a reader who knows the paper
 finds the owner of a statement by its folder.
 
+## 4. One proof for each theorem, with a short statement
+
+Steps 1 to 3 leave repeated passages inside proofs, and statements that spell out
+what a definition could name.
+
+* An approximate version of a theorem follows from the exact one and a bound on the
+  change. It does not repeat the exact proof. Clients that defer are an example: they
+  are close to clients that act at their first turn, so
+  [the exact correspondence](../Vegas/Game/Nash/Unrestricted.lean) gives theirs.
+* A theorem for a response menu follows from the one for every ledger policy
+  ([Menu](../Vegas/Game/Nash/Menu.lean)).
+* The game, its clients, its payoffs and its settlement have names on
+  [`Vegas.LedgerSetup`](../Vegas/Game/Ledger/Setup.lean), and statements use them.
+* [Paper.lean](../Paper.lean) keeps its statements spelled out, because a reader checks
+  them there.
+
+**Done when** no passage of twenty lines or more occurs twice, except in examples that
+are meant to be read alone.
+
 ## At every checkpoint
 
 * The strict build, the boundary and documentation checks and the paper audit pass.

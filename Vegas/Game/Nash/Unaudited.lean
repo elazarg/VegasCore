@@ -5,6 +5,7 @@ module
 public import Vegas.Game.Nash.FixedExit
 public import Vegas.Game.Ledger.DisqualificationPayoff
 public import Vegas.Game.Nash.Unrestricted
+public import Vegas.Game.Program.IntendedNash
 
 @[expose] public section
 
@@ -22,19 +23,6 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 local notation "time" => EventTimeouts.mk ledger.duration
 local notation "admission" => CommitmentInterface.values ledger.setup.program
-
-/-- On an admissible profile, the menu's complete history projects to exactly the
-same ledger terminal state as unrestricted execution. -/
-theorem admissible_ledger_run [Finite Player]
-    (menu : (application ledger.setup time ledger.leaks).ResponseMenu)
-    (players : Profile ledger.unrestrictedGame.sig)
-    (covered : ∀ who, menu.Admissible (initialDistribution ledger.setup)
-      ledger.horizon ledger.builder who (players who)) :
-    (menu.run (initialDistribution ledger.setup) ledger.horizon ledger.builder
-      (fun who => menu.restrictPolicy (initialDistribution ledger.setup) ledger.horizon
-        ledger.builder who (players who))).map (fun h => h.state) =
-      ledger.unrestrictedGame.play players :=
-  menu.run_restrict_eq_roundsFrom _ _ _ players covered
 
 /-- When the fixed exit pays zero it agrees everywhere with disqualification applied to the readout:
 on an unfinished run both utilities are zero, even for an already disqualified player. -/

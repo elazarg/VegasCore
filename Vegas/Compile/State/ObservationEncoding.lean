@@ -39,15 +39,16 @@ def observationTail {name : VarId} {cell : CellTy Player L}
     SourceObservation L who Γ :=
   ⟨fun _ _ source => observation.cells.get (.there source)⟩
 
-omit R in
-private theorem observationTail_sourceObserve {name : VarId}
-    {cell : CellTy Player L} {Γ : SourceCtx Player L} (who : Player)
-    (state : State L ((name, cell) :: Γ)) :
-    observationTail (sourceObserve who state) =
-      sourceObserve who (fun _ _ source => state.get (.there source)) := by
-  apply congrArg SourceObservation.mk
-  funext readName readCell source
-  cases readCell <;> rfl
+/-- Write what `who` observed of one cell. A hidden cell writes nothing. -/
+def writeObservationCell {Field : Type} [DecidableEq Field]
+    {layout : Field → Vegas.EventGraph.EventField Player L} (who : Player)
+    (store : Vegas.EventGraph.Store layout) :
+    {cell : CellTy Player L} → Vegas.EventGraph.FieldRef layout (cellField cell) →
+      SourceObservationVal L cell → Vegas.EventGraph.Store layout
+  | .publicData _, ref, value => writeField ref value store
+  | .publication _, ref, value => writeField ref value store
+  | .commitment owner _, ref, value | .privateInput owner _, ref, value =>
+      if owner = who then value.elim store (writeField ref · store) else store
 
 /-- Construct the graph store represented by a source observation. Public
 cells are written unconditionally; own inputs and bindings are written when
@@ -57,34 +58,10 @@ def encodeObservationStore {Field : Type} [DecidableEq Field]
     {Γ : SourceCtx Player L} → ContextRefs layout Γ → SourceObservation L who Γ →
       Vegas.EventGraph.Store layout
   | [], _, _ => fun _ => none
-  | (name, .publicData payload) :: Γ, refs, observation =>
-      writeField (refs.get (HasVar.here :
-        HasVar ((name, .publicData payload) :: Γ) name (.publicData payload)))
-        (observation.cells.get HasVar.here)
+  | _ :: _, refs, observation =>
+      writeObservationCell who
         (encodeObservationStore who refs.tail (observationTail observation))
-  | (name, .publication payload) :: Γ, refs, observation =>
-      writeField (refs.get (HasVar.here :
-        HasVar ((name, .publication payload) :: Γ) name (.publication payload)))
-        (observation.cells.get HasVar.here)
-        (encodeObservationStore who refs.tail (observationTail observation))
-  | (name, .commitment owner payload) :: Γ, refs, observation =>
-      let tail := encodeObservationStore who refs.tail (observationTail observation)
-      if _same : owner = who then
-        match observation.cells.get (HasVar.here :
-          HasVar ((name, .commitment owner payload) :: Γ) name
-            (.commitment owner payload)) with
-        | none => tail
-        | some value => writeField (refs.get HasVar.here) value tail
-      else tail
-  | (name, .privateInput owner payload) :: Γ, refs, observation =>
-      let tail := encodeObservationStore who refs.tail (observationTail observation)
-      if _same : owner = who then
-        match observation.cells.get (HasVar.here :
-          HasVar ((name, .privateInput owner payload) :: Γ) name
-            (.privateInput owner payload)) with
-        | none => tail
-        | some value => writeField (refs.get HasVar.here) value tail
-      else tail
+        (refs.get HasVar.here) (observation.cells.get HasVar.here)
 
 /-- A reference environment covers a visible graph field when some visible
 source cell names that exact field. -/
@@ -118,368 +95,36 @@ private theorem writeField_eq_of_get? {Field : Type} [DecidableEq Field]
       cases layoutEq
       simpa [Vegas.EventGraph.FieldRef.get?, writeField, Function.update] using stored.symm
 
-/-- Pointwise form of observation-store correctness. Only the queried field
-needs a coverage premise, which makes the structural induction exact. -/
-private theorem encodeObservationStore_apply_eq_playerStore
-    {graph : Vegas.EventGraph Player L} (who : Player) :
-    {Γ : SourceCtx Player L} →
-    (refs : ContextRefs graph.layout Γ) → (state : State L Γ) →
-    (store : Vegas.EventGraph.Store graph.layout) →
-    (field : graph.Field) → refs.Agrees state store →
-    (¬ refs.CoversVisible who field → graph.playerStore who store field = none) →
-    encodeObservationStore who refs (sourceObserve who state) field =
-      graph.playerStore who store field
-  | [], refs, state, store, field, _, coverage => by
-      apply (coverage ?_).symm
-      rintro ⟨name, cell, source, _, _⟩
-      nomatch source
-  | (name, .publicData payload) :: Γ, refs, state, store, field, agree,
-      coverage => by
-      let source : HasVar ((name, .publicData payload) :: Γ) name
-          (.publicData payload) := .here
-      let headRef := refs.get source
-      let tailState : State L Γ := fun _ _ read => state.get (.there read)
-      rw [encodeObservationStore, observationTail_sourceObserve]
-      change writeField headRef (state.get source)
-          (encodeObservationStore who refs.tail (sourceObserve who tailState)) field = _
-      by_cases same : field = headRef.field
-      · subst field
-        have visible : graph.fieldVisibleTo who headRef.field := by
-          change (graph.layout headRef.field).VisibleTo who
-          rw [headRef.layout_eq]
-          trivial
-        rw [graph.playerStore_of_visible who store headRef.field visible]
-        exact writeField_eq_of_get? headRef (state.get source) _ store (agree source)
-      · rw [writeField_of_ne headRef (state.get source) _ field same]
-        apply encodeObservationStore_apply_eq_playerStore who refs.tail tailState store
-          field (fun read => agree (.there read))
-        intro absent
-        apply coverage
-        rintro ⟨readName, cell, read, visible, found⟩
-        cases read with
-        | here => exact same found.symm
-        | there read => exact absent ⟨readName, cell, read, visible, found⟩
-  | (name, .publication payload) :: Γ, refs, state, store, field, agree,
-      coverage => by
-      let source : HasVar ((name, .publication payload) :: Γ) name
-          (.publication payload) := .here
-      let headRef := refs.get source
-      let tailState : State L Γ := fun _ _ read => state.get (.there read)
-      rw [encodeObservationStore, observationTail_sourceObserve]
-      change writeField headRef (state.get source)
-          (encodeObservationStore who refs.tail (sourceObserve who tailState)) field = _
-      by_cases same : field = headRef.field
-      · subst field
-        have visible : graph.fieldVisibleTo who headRef.field := by
-          change (graph.layout headRef.field).VisibleTo who
-          rw [headRef.layout_eq]
-          trivial
-        rw [graph.playerStore_of_visible who store headRef.field visible]
-        exact writeField_eq_of_get? headRef (state.get source) _ store (agree source)
-      · rw [writeField_of_ne headRef (state.get source) _ field same]
-        apply encodeObservationStore_apply_eq_playerStore who refs.tail tailState store
-          field (fun read => agree (.there read))
-        intro absent
-        apply coverage
-        rintro ⟨readName, cell, read, visible, found⟩
-        cases read with
-        | here => exact same found.symm
-        | there read => exact absent ⟨readName, cell, read, visible, found⟩
-  | (name, .commitment owner payload) :: Γ, refs, state, store, field, agree,
-      coverage => by
-      let source : HasVar ((name, .commitment owner payload) :: Γ) name
-          (.commitment owner payload) := .here
-      let headRef := refs.get source
-      let tailState : State L Γ := fun _ _ read => state.get (.there read)
-      rw [encodeObservationStore]
-      by_cases ownerEq : owner = who
-      · simp only [ownerEq, ↓reduceDIte]
-        have headObserved : (sourceObserve who state).cells.get source =
-            some (state.get source) := by
-          change (if owner = who then some (state.get source) else none) = _
-          simp [ownerEq]
-        rw [headObserved, observationTail_sourceObserve]
-        change writeField headRef (state.get source)
-            (encodeObservationStore who refs.tail (sourceObserve who tailState)) field = _
-        by_cases same : field = headRef.field
-        · subst field
-          have visible : graph.fieldVisibleTo who headRef.field := by
-            change (graph.layout headRef.field).VisibleTo who
-            rw [headRef.layout_eq]
-            exact ownerEq
-          rw [graph.playerStore_of_visible who store headRef.field visible]
-          exact writeField_eq_of_get? headRef (state.get source) _ store (agree source)
-        · rw [writeField_of_ne headRef (state.get source) _ field same]
-          apply encodeObservationStore_apply_eq_playerStore who refs.tail tailState store
-            field (fun read => agree (.there read))
-          intro absent
-          apply coverage
-          rintro ⟨readName, cell, read, visible, found⟩
-          cases read with
-          | here => exact same found.symm
-          | there read => exact absent ⟨readName, cell, read, visible, found⟩
-      · simp only [ownerEq, ↓reduceDIte, observationTail_sourceObserve]
-        apply encodeObservationStore_apply_eq_playerStore who refs.tail tailState store
-          field (fun read => agree (.there read))
-        intro absent
-        apply coverage
-        rintro ⟨readName, cell, read, visible, found⟩
-        cases read with
-        | here => exact ownerEq visible
-        | there read => exact absent ⟨readName, cell, read, visible, found⟩
-  | (name, .privateInput owner payload) :: Γ, refs, state, store, field, agree,
-      coverage => by
-      let source : HasVar ((name, .privateInput owner payload) :: Γ) name
-          (.privateInput owner payload) := .here
-      let headRef := refs.get source
-      let tailState : State L Γ := fun _ _ read => state.get (.there read)
-      rw [encodeObservationStore]
-      by_cases ownerEq : owner = who
-      · simp only [ownerEq, ↓reduceDIte]
-        have headObserved : (sourceObserve who state).cells.get source =
-            some (state.get source) := by
-          change (if owner = who then some (state.get source) else none) = _
-          simp [ownerEq]
-        rw [headObserved, observationTail_sourceObserve]
-        change writeField headRef (state.get source)
-            (encodeObservationStore who refs.tail (sourceObserve who tailState)) field = _
-        by_cases same : field = headRef.field
-        · subst field
-          have visible : graph.fieldVisibleTo who headRef.field := by
-            change (graph.layout headRef.field).VisibleTo who
-            rw [headRef.layout_eq]
-            exact ownerEq
-          rw [graph.playerStore_of_visible who store headRef.field visible]
-          exact writeField_eq_of_get? headRef (state.get source) _ store (agree source)
-        · rw [writeField_of_ne headRef (state.get source) _ field same]
-          apply encodeObservationStore_apply_eq_playerStore who refs.tail tailState store
-            field (fun read => agree (.there read))
-          intro absent
-          apply coverage
-          rintro ⟨readName, cell, read, visible, found⟩
-          cases read with
-          | here => exact same found.symm
-          | there read => exact absent ⟨readName, cell, read, visible, found⟩
-      · simp only [ownerEq, ↓reduceDIte, observationTail_sourceObserve]
-        apply encodeObservationStore_apply_eq_playerStore who refs.tail tailState store
-          field (fun read => agree (.there read))
-        intro absent
-        apply coverage
-        rintro ⟨readName, cell, read, visible, found⟩
-        cases read with
-        | here => exact ownerEq visible
-        | there read => exact absent ⟨readName, cell, read, visible, found⟩
-
-/-- Under semantic agreement, the constructive encoding equals the actual
-masked store whenever the reference environment covers every available
-visible field. -/
-theorem encodeObservationStore_eq_playerStore
-    {graph : Vegas.EventGraph Player L} (who : Player)
-    {Γ : SourceCtx Player L} (refs : ContextRefs graph.layout Γ)
-    (state : State L Γ) (store : Vegas.EventGraph.Store graph.layout)
-    (agree : refs.Agrees state store)
-    (coverage : ∀ field, ¬ refs.CoversVisible who field →
-      graph.playerStore who store field = none) :
-    encodeObservationStore who refs (sourceObserve who state) =
-      graph.playerStore who store := by
-  funext field
-  exact encodeObservationStore_apply_eq_playerStore who refs state store field agree
-    (coverage field)
-
 omit R in
-/-- Pure decoder/encoder inversion at one covered partial store. Unlike the
-semantic agreement theorem above, this result needs no source state: every
-written value comes directly from the successful decoder read. -/
-private theorem encodeObservationStore_decode_apply
-    {Field : Type} [DecidableEq Field]
-    {layout : Field → Vegas.EventGraph.EventField Player L} (who : Player) :
-    {Γ : SourceCtx Player L} →
-    (refs : ContextRefs layout Γ) → (store : Vegas.EventGraph.Store layout) →
-    (observation : SourceObservation L who Γ) →
-    decodeObservation? who refs store = some observation →
-    (field : Field) →
-    (¬ refs.CoversVisible who field → store field = none) →
-    encodeObservationStore who refs observation field = store field
-  | [], refs, store, observation, decoded, field, coverage => by
-      have observationEq : observation = ⟨Env.empty _⟩ := Option.some.inj decoded.symm
-      subst observation
-      exact (coverage (by
-        rintro ⟨name, cell, source, _, _⟩
-        nomatch source)).symm
-  | (name, .publicData payload) :: Γ, refs, store, observation,
-      decoded, field, coverage => by
-      let source : HasVar ((name, .publicData payload) :: Γ) name
-          (.publicData payload) := .here
-      let headRef := refs.get source
-      rw [decodeObservation?] at decoded
-      cases headEq : headRef.get? store with
-      | none =>
-        change (refs.get HasVar.here).get? store = none at headEq
-        rw [headEq] at decoded
-        contradiction
-      | some head =>
-        change (refs.get HasVar.here).get? store = some head at headEq
-        cases tailEq : decodeObservation? who refs.tail store with
-        | none =>
-          rw [headEq, tailEq] at decoded
-          contradiction
-        | some tail =>
-          rw [headEq, tailEq] at decoded
-          cases decoded
-          change writeField headRef head (encodeObservationStore who refs.tail tail) field =
-            store field
-          by_cases same : field = headRef.field
-          · subst field
-            exact writeField_eq_of_get? headRef head _ store headEq
-          · rw [writeField_of_ne headRef head _ field same]
-            apply encodeObservationStore_decode_apply who refs.tail store tail tailEq field
-            intro absent
-            apply coverage
-            rintro ⟨readName, cell, read, visible, found⟩
-            cases read with
-            | here => exact same found.symm
-            | there read => exact absent ⟨readName, cell, read, visible, found⟩
-  | (name, .publication payload) :: Γ, refs, store, observation,
-      decoded, field, coverage => by
-      let source : HasVar ((name, .publication payload) :: Γ) name
-          (.publication payload) := .here
-      let headRef := refs.get source
-      rw [decodeObservation?] at decoded
-      cases headEq : headRef.get? store with
-      | none =>
-        change (refs.get HasVar.here).get? store = none at headEq
-        rw [headEq] at decoded
-        contradiction
-      | some head =>
-        change (refs.get HasVar.here).get? store = some head at headEq
-        cases tailEq : decodeObservation? who refs.tail store with
-        | none =>
-          rw [headEq, tailEq] at decoded
-          contradiction
-        | some tail =>
-          rw [headEq, tailEq] at decoded
-          cases decoded
-          change writeField headRef head (encodeObservationStore who refs.tail tail) field =
-            store field
-          by_cases same : field = headRef.field
-          · subst field
-            exact writeField_eq_of_get? headRef head _ store headEq
-          · rw [writeField_of_ne headRef head _ field same]
-            apply encodeObservationStore_decode_apply who refs.tail store tail tailEq field
-            intro absent
-            apply coverage
-            rintro ⟨readName, cell, read, visible, found⟩
-            cases read with
-            | here => exact same found.symm
-            | there read => exact absent ⟨readName, cell, read, visible, found⟩
-  | (name, .commitment owner payload) :: Γ, refs, store, observation,
-      decoded, field, coverage => by
-      let source : HasVar ((name, .commitment owner payload) :: Γ) name
-          (.commitment owner payload) := .here
-      let headRef := refs.get source
-      rw [decodeObservation?] at decoded
-      by_cases ownerEq : owner = who
-      · simp only [ownerEq, ↓reduceDIte] at decoded
-        cases bindingEq : headRef.get? store with
-        | none =>
-          change (refs.get HasVar.here).get? store = none at bindingEq
-          rw [bindingEq] at decoded
-          contradiction
-        | some binding =>
-          change (refs.get HasVar.here).get? store = some binding at bindingEq
-          cases tailEq : decodeObservation? who refs.tail store with
-          | none =>
-            rw [bindingEq, tailEq] at decoded
-            contradiction
-          | some tail =>
-            rw [bindingEq, tailEq] at decoded
-            cases decoded
-            rw [encodeObservationStore]
-            simp only [ownerEq, ↓reduceDIte]
-            change writeField headRef binding
-                (encodeObservationStore who refs.tail tail) field = store field
-            by_cases same : field = headRef.field
-            · subst field
-              exact writeField_eq_of_get? headRef binding _ store bindingEq
-            · rw [writeField_of_ne headRef binding _ field same]
-              apply encodeObservationStore_decode_apply who refs.tail store tail tailEq field
-              intro absent
-              apply coverage
-              rintro ⟨readName, cell, read, visible, found⟩
-              cases read with
-              | here => exact same found.symm
-              | there read => exact absent ⟨readName, cell, read, visible, found⟩
-      · simp only [ownerEq, ↓reduceDIte] at decoded
-        cases tailEq : decodeObservation? who refs.tail store with
-        | none =>
-          rw [tailEq] at decoded
-          contradiction
-        | some tail =>
-          rw [tailEq] at decoded
-          cases decoded
-          rw [encodeObservationStore]
-          simp only [ownerEq, ↓reduceDIte]
-          apply encodeObservationStore_decode_apply who refs.tail store tail tailEq field
-          intro absent
-          apply coverage
-          rintro ⟨readName, cell, read, visible, found⟩
-          cases read with
-          | here => exact ownerEq visible
-          | there read => exact absent ⟨readName, cell, read, visible, found⟩
-  | (name, .privateInput owner payload) :: Γ, refs, store, observation,
-      decoded, field, coverage => by
-      let source : HasVar ((name, .privateInput owner payload) :: Γ) name
-          (.privateInput owner payload) := .here
-      let headRef := refs.get source
-      rw [decodeObservation?] at decoded
-      by_cases ownerEq : owner = who
-      · simp only [ownerEq, ↓reduceDIte] at decoded
-        cases bindingEq : headRef.get? store with
-        | none =>
-          change (refs.get HasVar.here).get? store = none at bindingEq
-          rw [bindingEq] at decoded
-          contradiction
-        | some binding =>
-          change (refs.get HasVar.here).get? store = some binding at bindingEq
-          cases tailEq : decodeObservation? who refs.tail store with
-          | none =>
-            rw [bindingEq, tailEq] at decoded
-            contradiction
-          | some tail =>
-            rw [bindingEq, tailEq] at decoded
-            cases decoded
-            rw [encodeObservationStore]
-            simp only [ownerEq, ↓reduceDIte]
-            change writeField headRef binding
-                (encodeObservationStore who refs.tail tail) field = store field
-            by_cases same : field = headRef.field
-            · subst field
-              exact writeField_eq_of_get? headRef binding _ store bindingEq
-            · rw [writeField_of_ne headRef binding _ field same]
-              apply encodeObservationStore_decode_apply who refs.tail store tail tailEq field
-              intro absent
-              apply coverage
-              rintro ⟨readName, cell, read, visible, found⟩
-              cases read with
-              | here => exact same found.symm
-              | there read => exact absent ⟨readName, cell, read, visible, found⟩
-      · simp only [ownerEq, ↓reduceDIte] at decoded
-        cases tailEq : decodeObservation? who refs.tail store with
-        | none =>
-          rw [tailEq] at decoded
-          contradiction
-        | some tail =>
-          rw [tailEq] at decoded
-          cases decoded
-          rw [encodeObservationStore]
-          simp only [ownerEq, ↓reduceDIte]
-          apply encodeObservationStore_decode_apply who refs.tail store tail tailEq field
-          intro absent
-          apply coverage
-          rintro ⟨readName, cell, read, visible, found⟩
-          cases read with
-          | here => exact ownerEq visible
-          | there read => exact absent ⟨readName, cell, read, visible, found⟩
+/-- Writing what a cell reads restores its field and leaves the others alone. -/
+private theorem writeObservationCell_apply {Field : Type} [DecidableEq Field]
+    {layout : Field → Vegas.EventGraph.EventField Player L} (who : Player)
+    (tail store : Vegas.EventGraph.Store layout) {cell : CellTy Player L}
+    (ref : Vegas.EventGraph.FieldRef layout (cellField cell))
+    (value : SourceObservationVal L cell) (field : Field)
+    (read : readObservationCell? who store ref = some value)
+    (rest : ¬ (cellVisibleTo who cell ∧ ref.field = field) → tail field = store field) :
+    writeObservationCell who tail ref value field = store field := by
+  have written {kind : Vegas.EventGraph.EventField Player L}
+      (target : Vegas.EventGraph.FieldRef layout kind) (stored : kind.Value)
+      (found : target.get? store = some stored)
+      (others : field ≠ target.field → tail field = store field) :
+      writeField target stored tail field = store field := by
+    by_cases same : field = target.field
+    · subst field
+      exact writeField_eq_of_get? target stored tail store found
+    · rw [writeField_of_ne target stored tail field same, others same]
+  cases cell with
+  | publicData payload | publication payload =>
+      exact written ref value read fun other => rest fun hit => other hit.2.symm
+  | commitment owner payload | privateInput owner payload =>
+      by_cases same : owner = who
+      · simp only [readObservationCell?, same, ↓reduceIte, Option.map_eq_some_iff] at read
+        obtain ⟨stored, found, rfl⟩ := read
+        simp only [writeObservationCell, same, ↓reduceIte, Option.elim_some]
+        exact written ref stored found fun other => rest fun hit => other hit.2.symm
+      · simp only [writeObservationCell, same, ↓reduceIte]
+        exact rest fun hit => same hit.1
 
 omit R in
 /-- A successful observation decode is a right inverse of the constructive
@@ -494,74 +139,34 @@ theorem encodeObservationStore_decodeObservation?_eq
     (coverage : ∀ field, ¬ refs.CoversVisible who field → store field = none) :
     encodeObservationStore who refs observation = store := by
   funext field
-  exact encodeObservationStore_decode_apply who refs store observation decoded
-    field (coverage field)
+  have reads := @readObservationCell?_of_decoded _ _ _ _ _ _ who refs store observation decoded
+  replace coverage := coverage field
+  clear decoded
+  induction Γ with
+  | nil => exact (coverage fun ⟨_, _, source, _⟩ => nomatch source).symm
+  | cons entry Γ ih =>
+      refine writeObservationCell_apply who _ store _ _ field (reads HasVar.here) fun missed => ?_
+      refine ih refs.tail (observationTail observation) (fun source => reads (.there source))
+        fun absent => coverage ?_
+      rintro ⟨name, cell, source, visible, found⟩
+      cases source with
+      | here => exact missed ⟨visible, found⟩
+      | there source => exact absent ⟨name, cell, source, visible, found⟩
 
-omit R in
-/-- The observation decoder succeeds whenever every visible source reference
-is available. -/
-theorem exists_decodeObservation_of_available
-    {Field : Type} {layout : Field → Vegas.EventGraph.EventField Player L} (who : Player) :
-    {Γ : SourceCtx Player L} → (refs : ContextRefs layout Γ) →
-    (store : Vegas.EventGraph.Store layout) →
-    (∀ {name cell} (source : HasVar Γ name cell), cellVisibleTo who cell →
-      ((refs.get source).get? store).isSome = true) →
-    ∃ observation, decodeObservation? who refs store = some observation
-  | [], refs, store, available => ⟨⟨Env.empty _⟩, rfl⟩
-  | (name, .publicData payload) :: Γ, refs, store, available => by
-      have headAvailable := available (HasVar.here :
-        HasVar ((name, .publicData payload) :: Γ) name (.publicData payload)) trivial
-      cases headEq : (refs.get (HasVar.here :
-          HasVar ((name, .publicData payload) :: Γ) name
-            (.publicData payload))).get? store with
-      | none => simp [headEq] at headAvailable
-      | some head =>
-        obtain ⟨tail, tailEq⟩ := exists_decodeObservation_of_available who refs.tail store
-          (fun source visible => available (.there source) visible)
-        exact ⟨⟨Env.cons head tail.cells⟩, by simp [decodeObservation?, headEq, tailEq]⟩
-  | (name, .publication payload) :: Γ, refs, store, available => by
-      have headAvailable := available (HasVar.here :
-        HasVar ((name, .publication payload) :: Γ) name (.publication payload)) trivial
-      cases headEq : (refs.get (HasVar.here :
-          HasVar ((name, .publication payload) :: Γ) name
-            (.publication payload))).get? store with
-      | none => simp [headEq] at headAvailable
-      | some head =>
-        obtain ⟨tail, tailEq⟩ := exists_decodeObservation_of_available who refs.tail store
-          (fun source visible => available (.there source) visible)
-        exact ⟨⟨Env.cons head tail.cells⟩, by simp [decodeObservation?, headEq, tailEq]⟩
-  | (name, .commitment owner payload) :: Γ, refs, store, available => by
-      obtain ⟨tail, tailEq⟩ := exists_decodeObservation_of_available who refs.tail store
-        (fun source visible => available (.there source) visible)
-      by_cases same : owner = who
-      · have bindingAvailable := available (HasVar.here :
-          HasVar ((name, .commitment owner payload) :: Γ) name
-            (.commitment owner payload)) same
-        cases bindingEq : (refs.get (HasVar.here :
-            HasVar ((name, .commitment owner payload) :: Γ) name
-              (.commitment owner payload))).get? store with
-        | none => simp [bindingEq] at bindingAvailable
-        | some binding =>
-          exact ⟨⟨Env.cons (some binding) tail.cells⟩, by
-            simp [decodeObservation?, same, bindingEq, tailEq]⟩
-      · exact ⟨⟨Env.cons none tail.cells⟩, by
-          simp [decodeObservation?, same, tailEq]⟩
-  | (name, .privateInput owner payload) :: Γ, refs, store, available => by
-      obtain ⟨tail, tailEq⟩ := exists_decodeObservation_of_available who refs.tail store
-        (fun source visible => available (.there source) visible)
-      by_cases same : owner = who
-      · have bindingAvailable := available (HasVar.here :
-          HasVar ((name, .privateInput owner payload) :: Γ) name
-            (.privateInput owner payload)) same
-        cases bindingEq : (refs.get (HasVar.here :
-            HasVar ((name, .privateInput owner payload) :: Γ) name
-              (.privateInput owner payload))).get? store with
-        | none => simp [bindingEq] at bindingAvailable
-        | some binding =>
-          exact ⟨⟨Env.cons (some binding) tail.cells⟩, by
-            simp [decodeObservation?, same, bindingEq, tailEq]⟩
-      · exact ⟨⟨Env.cons none tail.cells⟩, by
-          simp [decodeObservation?, same, tailEq]⟩
+/-- Under semantic agreement, the constructive encoding equals the actual
+masked store whenever the reference environment covers every available
+visible field. -/
+theorem encodeObservationStore_eq_playerStore
+    {graph : Vegas.EventGraph Player L} (who : Player)
+    {Γ : SourceCtx Player L} (refs : ContextRefs graph.layout Γ)
+    (state : State L Γ) (store : Vegas.EventGraph.Store graph.layout)
+    (agree : refs.Agrees state store)
+    (coverage : ∀ field, ¬ refs.CoversVisible who field →
+      graph.playerStore who store field = none) :
+    encodeObservationStore who refs (sourceObserve who state) =
+      graph.playerStore who store :=
+  encodeObservationStore_decodeObservation?_eq refs who _ _
+    (decodeObservation?_playerStore_eq_some refs who state store agree) coverage
 
 /-- A field structurally preceding the next source-ranked event is present at
 the corresponding completed graph prefix. -/

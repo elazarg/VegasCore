@@ -72,7 +72,7 @@ theorem fair_unaudited_nash :
       timely.completes specification.meets specification.exitBelow uniformAssessment
       uniformAssessment_equilibrium outputValues candidateCapacity
   have histories := fidelity.firstTurn_run specification horizon (2 * horizon + 1)
-  have onLedger := unauditedLedger.admissible_ledger_run (one) players
+  have onLedger := unauditedLedger.run_restrict (one) players
     (onePacketMenu_admits_client coversBindings (candidateValues_initial (setup := setup)
       inputValues) candidateCapacity _ _)
   have mapped := congrArg (PMF.map (readoutDisqualification setup rt leaks OddsEvens.bounds

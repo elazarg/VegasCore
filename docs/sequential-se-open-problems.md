@@ -391,15 +391,16 @@ utility. To certify a backend translation, establish the incentive and
 semantic obligations across the scope of source programs and assessments
 that the translation accepts.
 
-The [exact first-turn Nash proof](../Vegas/Game/Nash/Raw.lean)
-uses gain coverage in both directions. The joint settlement law gives prescribed
-expected-payoff equality. Compiling a unilateral source replacement yields
+The [exact first-turn Nash proof](../Vegas/Game/Nash/Unrestricted.lean)
+uses gain coverage in both directions. Prescribed clients have the expected
+payoffs of the source profile. Compiling a unilateral source replacement yields
 the corresponding target replacement with equal payoff. In the reverse
-direction, a target replacement becomes a ledger policy whose gain is
-bounded by a legal source replacement. The
+direction, the gain of any ledger policy is bounded by that of a legal source
+replacement. The
 [finite-menu execution lemma](../Interaction/Equilibrium/RestrictedContinuation.lean)
-connects this last step to actual play and also serves the deferred-client
-proof. The deferred case uses a settlement range to bound its error.
+carries the result to every response menu that admits the clients. Deferred
+clients reach nearly the same states, whoever deviates, and a settlement range
+turns that distance into a bound on payoffs.
 
 ### Delivered games
 

@@ -28,17 +28,20 @@ variable {ι : Type uι} [DecidableEq ι] {form : GameForm.{uι, us, uo} ι}
 variable {upper lower : form.sig.Outcome → ι → ℝ} {ε : ℝ} {profile : Profile form.sig}
 
 /-- Integrable payoffs allow approximate Nash to be expressed using real
-expected utilities, including on infinite history carriers. -/
+expected utilities, including on infinite history carriers. Only unilateral
+replacements have to be integrable. -/
 theorem isεNash_iff_expect_le_of_integrable (utility : form.sig.Outcome → ι → ℝ)
-    (integrable : ∀ strategies who, UtilityIntegrable utility who (form.play strategies)) :
+    (integrable : ∀ who replacement,
+      UtilityIntegrable utility who (form.play (Profile.update profile who replacement))) :
     IsεNash form utility ε profile ↔
       ∀ who replacement,
         expect (form.play (Profile.update profile who replacement)) (utility · who) ≤
           expect (form.play profile) (utility · who) + ε := by
   rw [isεNash_iff]
   refine forall_congr' fun who => forall_congr' fun replacement => ?_
-  have honest := integrable profile who
-  have deviating := integrable (Profile.update profile who replacement) who
+  have honest := integrable who (profile who)
+  rw [Profile.update_eq_self] at honest
+  have deviating := integrable who replacement
   rw [extendedExpectedUtility_eq deviating, extendedExpectedUtility_eq honest,
     ← EReal.coe_add, EReal.coe_le_coe_iff]
   exact ⟨fun compared => compared.2.2, fun compared =>
@@ -61,8 +64,8 @@ theorem isεNash_iff_of_expect_sub {net utility : form.sig.Outcome → ι → �
     (shift : ∀ strategies who, expect (form.play strategies) (net · who) =
       expect (form.play strategies) (utility · who) - value who) :
     IsεNash form net ε profile ↔ IsεNash form utility ε profile := by
-  rw [isεNash_iff_expect_le_of_integrable net netIntegrable,
-    isεNash_iff_expect_le_of_integrable utility integrable]
+  rw [isεNash_iff_expect_le_of_integrable net fun who _ => netIntegrable _ who,
+    isεNash_iff_expect_le_of_integrable utility fun who _ => integrable _ who]
   refine forall_congr' fun who => forall_congr' fun replacement => ?_
   rw [shift, shift]
   constructor <;> intro bound <;> linarith
@@ -72,8 +75,11 @@ replacement. The games may have different strategies, outcomes, utilities
 and prescribed values. A uniform comparison error adds to the Nash error. -/
 theorem GameForm.isεNash_of_expected_gain_coverage
     {target : GameForm.{uι, us', uo'} ι}
-    [Finite form.sig.Outcome] [Finite target.sig.Outcome]
     {targetUtility : target.sig.Outcome → ι → ℝ} {candidate : Profile target.sig} {error : ℝ}
+    (integrable : ∀ who replacement,
+      UtilityIntegrable upper who (form.play (Profile.update profile who replacement)))
+    (targetIntegrable : ∀ who replacement, UtilityIntegrable targetUtility who
+      (target.play (Profile.update candidate who replacement)))
     (equilibrium : IsεNash form upper ε profile)
     (cover : ∀ who (replacement : target.sig.Strategy who),
       ∃ alternative : form.sig.Strategy who,
@@ -82,11 +88,41 @@ theorem GameForm.isεNash_of_expected_gain_coverage
           expect (form.play (Profile.update profile who alternative)) (upper · who) -
             expect (form.play profile) (upper · who) + error) :
     IsεNash target targetUtility (ε + error) candidate := by
-  rw [isεNash_iff_expect_le_of_finite] at equilibrium ⊢
+  rw [isεNash_iff_expect_le_of_integrable _ integrable] at equilibrium
+  rw [isεNash_iff_expect_le_of_integrable _ targetIntegrable]
   intro who replacement
   obtain ⟨alternative, gain⟩ := cover who replacement
   have reference := equilibrium who alternative
   linarith only [gain, reference]
+
+/-- An equilibrium among compiled strategies comes from one of the original game. Replacing
+one strategy before or after compilation has to give the same profile, and every compiled
+profile keeps each player's value up to an error, which counts twice. -/
+theorem GameForm.isεNash_of_compiled
+    {target : GameForm.{uι, us', uo'} ι} {targetUtility : target.sig.Outcome → ι → ℝ}
+    (compile : Profile form.sig → Profile target.sig) {error : ℝ}
+    (update : ∀ who alternative,
+      Profile.update (compile profile) who (compile (Profile.update profile who alternative) who) =
+        compile (Profile.update profile who alternative))
+    (integrable : ∀ who alternative,
+      UtilityIntegrable upper who (form.play (Profile.update profile who alternative)))
+    (targetIntegrable : ∀ strategies who,
+      UtilityIntegrable targetUtility who (target.play (compile strategies)))
+    (value : ∀ strategies who, |expect (target.play (compile strategies)) (targetUtility · who) -
+      expect (form.play strategies) (upper · who)| ≤ error)
+    (equilibrium : IsεNash target targetUtility ε (compile profile)) :
+    IsεNash form upper (ε + 2 * error) profile := by
+  rw [isεNash_iff_expect_le_of_integrable _ integrable]
+  intro who alternative
+  obtain ⟨_, _, compared⟩ := (isεNash_iff _ _).mp equilibrium who
+    (compile (Profile.update profile who alternative) who)
+  rw [update, extendedExpectedUtility_eq (targetIntegrable _ who),
+    extendedExpectedUtility_eq (targetIntegrable _ who), ← EReal.coe_add,
+    EReal.coe_le_coe_iff] at compared
+  change expect _ (targetUtility · who) ≤ expect _ (targetUtility · who) + ε at compared
+  have honest := abs_le.mp (value profile who)
+  have deviating := abs_le.mp (value (Profile.update profile who alternative) who)
+  linarith only [compared, honest.2, deviating.1]
 
 /-- A common payoff readout allows approximate Nash transport between
 different games. Honest execution and every unilateral deviation need
@@ -121,8 +157,8 @@ theorem GameForm.isεNash_of_readout_withinTV
   have targetIntegrable (players : Profile target.sig) (who : ι) :
       UtilityIntegrable (fun result => payoff (targetReadout result)) who (target.play players) :=
     payoffIntegrable_of_bounded _ _ (fun result => magnitude who (targetReadout result))
-  rw [isεNash_iff_expect_le_of_integrable _ referenceIntegrable] at equilibrium
-  rw [isεNash_iff_expect_le_of_integrable _ targetIntegrable]
+  rw [isεNash_iff_expect_le_of_integrable _ fun who _ => referenceIntegrable _ who] at equilibrium
+  rw [isεNash_iff_expect_le_of_integrable _ fun who _ => targetIntegrable _ who]
   intro who replacement
   obtain ⟨alternative, compared⟩ := deviations who replacement
   have base := honest.symm.expect_sub_le (payoff · who) (low who) width

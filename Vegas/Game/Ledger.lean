@@ -20,9 +20,8 @@ public import Vegas.Game.Ledger.Payoffs
 public import Vegas.Game.Ledger.PrefixDistribution
 public import Vegas.Game.Ledger.RosterSetup
 public import Vegas.Game.Ledger.TerminalObservation
-public import Vegas.Game.Ledger.TimingCoupling
 public import Vegas.Game.Ledger.TurnPolicy
-public import Vegas.Game.Ledger.TurnSettlement
+public import Vegas.Game.Ledger.Settlement
 
 /-! # A compiled program on the ledger
 

@@ -276,7 +276,7 @@ theorem program_nash (profile : Profile setup.intendedModel.behavioralSignature)
     cases setup.protocolReadout final.state with
     | none => exact abs_zero.trans_le zero_le_one
     | some terminal => exact worth_bounded _ _ _
-  refine (isεNash_iff_expect_le_of_integrable _ fun _ who =>
+  refine (isεNash_iff_expect_le_of_integrable _ fun who _ =>
     payoffIntegrable_of_bounded _ _ (bounded · who)).mpr fun who replacement => ?_
   rw [add_zero]
   exact ((program_value _ who).trans (program_value profile who).symm).le

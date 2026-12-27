@@ -204,7 +204,7 @@ theorem realized_payoff_bounds (bonus : Int) :
       ((setup bonus).parameterPaymentUtility (paidValuation bonus)) (auditSample bonus)
       deposit (fun _ => -|(bonus : ℝ) - 1| - 1) (fun _ => 2 * |(bonus : ℝ) - 1| + 1) := by
   intro control trace payoffs supported who
-  rw [Enforcement.TerminalAudit.settlement, PMF.support_map] at supported
+  rw [LedgerSetup.settlement, Enforcement.TerminalAudit.settlement, PMF.support_map] at supported
   obtain ⟨verdict, _, rfl⟩ := supported
   let output := ledgerReadout (setup bonus) (setup bonus).informationDependencies (ledger
     bonus).duration
@@ -249,11 +249,11 @@ theorem paidGame_source_isNash_iff (bonus : Int) (choice : Bool) :
       IsNash (sourceGame bonus).form (euPreference (sourceGame bonus).utility)
         (sourceProfile bonus choice) := by
   have correspondence := (ledger bonus).payment_firstTurnClientProfile_isεNash_iff
-    (admission bonus)
-    (parameter bonus) (paidValuation bonus) (auditSample bonus) (audit_authentic bonus)
-    deposit (fun _ => by norm_num [deposit]) 1 0 (sourceProfile bonus choice)
-  rw [← isNash_iff_isεNash_zero, ← isNash_iff_isεNash_zero] at correspondence
-  exact correspondence
+    (admission bonus) (parameter bonus) (paidValuation bonus) (auditSample bonus)
+    (audit_authentic bonus) deposit (fun _ => by norm_num [deposit]) 1 0
+    (sourceProfile bonus choice)
+  exact (isNash_iff_isεNash_zero _ _).trans
+    (correspondence.trans (isNash_iff_isεNash_zero _ _).symm)
 
 theorem source_isNash_iff (bonus : Int) (choice : Bool) :
     IsNash (sourceGame bonus).form (euPreference (sourceGame bonus).utility)

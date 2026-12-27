@@ -129,10 +129,11 @@ goes event by event. An event of [another player](../Vegas/Ledger/ProgramOrder/F
 shows the client what it shows in the program. An event that the client
 [sees completely](../Vegas/Ledger/ProgramOrder/SeenEvent.lean) tells which action to copy.
 [Game/Nash](../Vegas/Game/Nash/DeviationReadout.lean) reads both laws in the program. The
-result is a correspondence for the
-[bounded raw ledger](../Vegas/Game/Nash/Raw.lean) and for
-[all policies](../Vegas/Game/Nash/Unrestricted.lean), and for the
-[intended game](../Vegas/Game/Nash/Intended.lean).
+result is a correspondence for
+[all ledger policies](../Vegas/Game/Nash/Unrestricted.lean). It gives the one for the
+[bounded raw ledger](../Vegas/Game/Nash/Menu.lean) and the one for the
+[intended game](../Vegas/Game/Nash/Intended.lean). Clients that defer are close to first-turn
+clients, which gives the approximate versions.
 
 *With concurrent events.* The [graph result](../Vegas/Game/Graph/PrefixCorrespondence.lean)
 lets independent commitments and reveals run together. On the ledger, honest clients give the

@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.Program.IntendedNash
-public import Vegas.Game.Nash.Unrestricted
+public import Vegas.Game.Nash.Menu
 
 @[expose] public section
 
@@ -30,8 +30,7 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player]
   (parameter : State L ledger.setup.context → Parameter)
   (utility : Parameter × PublicOutcome ledger.setup.program → Player → ℝ)
   (unprofitable : ledger.setup.DisqualificationUnprofitable admission parameter utility)
-  (sample : List (SettledEvidence ledger.setup ledger.setup.informationDependencies) →
-    PMF (List (SettledEvidence ledger.setup ledger.setup.informationDependencies)))
+  (sample : List (SettledEvidence ledger.setup) → PMF (List (SettledEvidence ledger.setup)))
   (authentic : ∀ actual observed, observed ∈ (sample actual).support → observed ⊆ actual)
   (deposit : Player → ℝ) (nonnegative : ∀ who, 0 ≤ deposit who)
   (intended : Profile ledger.setup.intendedModel.behavioralSignature)
@@ -39,26 +38,17 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player]
   (agrees : (ledger.setup.intendedRestriction admission).ExtendsProfile intended source)
 
 local notation "fuel" => instructionCount ledger.setup.program + 1
-local notation "base" => ledgerBaseUtility ledger.setup ledger.setup.informationDependencies
-  ledger.duration ledger.leaks
-  (fun state => utility (ledger.setup.parameterOutcome parameter state))
-local notation "auditView" => auditObservation (ledgerTimeouts ledger.setup
-  ledger.setup.informationDependencies ledger.duration) ledger.leaks
-local notation "audit" => compiledAudit ledger.setup ledger.setup.informationDependencies
-  ledger.duration ledger.leaks sample
-local notation "payoff" => TerminalAudit.utility base auditView audit deposit
+local notation "base" => ledger.basePayoff parameter utility
+local notation "payoff" => ledger.settledPayoff base sample deposit
 
 /-- The Nash error of an intended profile for the declared terminal utility. -/
 abbrev IntendedNash (ε : ℝ) : Prop :=
   IsεNash (ledger.setup.intendedModel.toBehavioralGameForm fuel)
-    (fun final who => (ledger.setup.protocolReadout final.state).elim 0
-      (fun state => utility (ledger.setup.parameterOutcome parameter state) who)) ε intended
+    (fun final => ledger.programPayoff parameter utility final.state) ε intended
 
 include wellFormed unprofitable agrees in
 private theorem intended_iff_source (ε : ℝ) : ledger.IntendedNash parameter utility intended ε ↔
-    IsεNash ((ledger.sourceModel admission).toBehavioralGameForm fuel)
-      (fun final who => (ledger.setup.protocolReadout final.state).elim 0
-        (fun state => utility (ledger.setup.parameterOutcome parameter state) who)) ε source :=
+    ledger.SourceNash admission parameter utility ε source :=
   have : ledger.setup.FiniteInitialSupport := ledger.initialFinite
   ledger.setup.intended_isεNash_iff_of_disqualificationUnprofitable admission
     (finiteBindingTypes_of_initialValues ledger.setup ledger.bounds ledger.values) wellFormed
@@ -67,12 +57,12 @@ private theorem intended_iff_source (ε : ℝ) : ledger.IntendedNash parameter u
 include wellFormed unprofitable authentic nonnegative agrees in
 /-- First-turn clients on the bounded raw ledger have exactly the intended Nash error. -/
 theorem intended_firstTurnClientProfile_isεNash_iff (turns : Nat) (ε : ℝ) :
-    IsεNash (ledger.gameForm ledger.rawMenu) (fun history who => payoff history.state who) ε
+    IsεNash (ledger.gameForm ledger.rawMenu) (fun history => payoff history.state) ε
         (ledger.clientProfile admission ledger.rawMenu
           (firstTurnTiming (turns := turns)) source) ↔
       ledger.IntendedNash parameter utility intended ε :=
-  (ledger.isεNash_firstTurnClientProfile_iff admission parameter utility sample authentic
-    deposit nonnegative turns ε source).trans
+  (ledger.isεNash_firstTurnClientProfile_iff ledger.rawMenu admission parameter utility sample
+    authentic deposit nonnegative turns (ledger.rawMenu_admits admission _) ε source).trans
       (ledger.intended_iff_source admission wellFormed parameter utility unprofitable intended
         source agrees ε).symm
 
@@ -121,14 +111,15 @@ theorem intended_rawClientProfile_isεNash_approximate {turns : Nat}
     (ε : ℝ) :
     let clients := ledger.clientProfile admission ledger.rawMenu timing source
     (ledger.IntendedNash parameter utility intended ε →
-      IsεNash (ledger.gameForm ledger.rawMenu) (fun history who => payoff history.state who)
+      IsεNash (ledger.gameForm ledger.rawMenu) (fun history => payoff history.state)
         (ε + 2 * timing.deferralError * width) clients) ∧
-    (IsεNash (ledger.gameForm ledger.rawMenu) (fun history who => payoff history.state who) ε
+    (IsεNash (ledger.gameForm ledger.rawMenu) (fun history => payoff history.state) ε
         clients →
       ledger.IntendedNash parameter utility intended (ε + 2 * timing.deferralError * width)) := by
   intro clients
-  have onLedger := ledger.isεNash_rawClientProfile_approximate admission parameter utility sample
-    authentic deposit nonnegative timing low width within ε source
+  have onLedger := ledger.isεNash_clientProfile_approximate ledger.rawMenu admission timing
+    (ledger.rawMenu_admits admission timing) parameter utility sample authentic deposit nonnegative
+    low width within ε source
   have same := ledger.intended_iff_source admission wellFormed parameter utility unprofitable
     intended source agrees
   exact ⟨fun equilibrium => onLedger.1 ((same ε).mp equilibrium),
@@ -143,8 +134,7 @@ private theorem source_law_eq_intended [Finite Player] :
       (ledger.setup.intendedModel.runBehavioral intended fuel).map
         (fun final => ((ledger.setup.protocolReadout final.state).map
             (fun config => (config.state, config.disqualifications)),
-          fun who => (ledger.setup.protocolReadout final.state).elim 0
-            (fun state => utility (ledger.setup.parameterOutcome parameter state) who))) := by
+          ledger.programPayoff parameter utility final.state)) := by
   let observe := fun output : Option (Config Player L ledger.setup.program.terminalCtx) =>
     (output.map (fun config => (config.state, config.disqualifications)), fun who => output.elim 0
       (fun config => utility (ledger.setup.parameterOutcome parameter config) who))
@@ -162,52 +152,36 @@ private theorem source_law_eq_intended [Finite Player] :
       simpa only [observe, PMF.map_comp, Function.comp_def] using projected)
 
 include authentic agrees in
-omit [Fintype Player] in
 /-- Deferring clients keep the intended joint law of typed cells, disqualifications and settled
 payoffs within the deferral error. No equilibrium or payoff condition is needed. -/
-theorem intended_rawClientProfile_withinTV [Fintype Player] {turns : Nat}
+theorem intended_rawClientProfile_withinTV {turns : Nat}
     (timing : TurnTiming ledger.setup.informationGraph turns) :
     PMF.WithinTV timing.deferralError
       ((ledger.run ledger.rawMenu (ledger.clientProfile admission ledger.rawMenu timing
-        source)).bind
-        (fun final => (TerminalAudit.settlement base auditView audit deposit final.state).map
-          fun payoffs =>
-            ((ledgerReadout ledger.setup ledger.setup.informationDependencies
-              ledger.duration ledger.leaks final.state).map
-                (fun config => (config.state, config.disqualifications)), payoffs)))
+        source)).bind fun final => (ledger.settlement base sample deposit final.state).map
+          fun payoffs => (ledger.result final.state, payoffs))
       ((ledger.setup.intendedModel.runBehavioral intended fuel).map
         (fun final => ((ledger.setup.protocolReadout final.state).map
             (fun config => (config.state, config.disqualifications)),
-          fun who => (ledger.setup.protocolReadout final.state).elim 0
-            (fun state => utility (ledger.setup.parameterOutcome parameter state) who)))) := by
+          ledger.programPayoff parameter utility final.state))) := by
   rw [← ledger.source_law_eq_intended admission parameter utility intended source agrees]
-  exact compiledClients_clientPolicy_settlement_distributionError
-    (fun event => (ledger.setup.dataflowGraph.sequentialize_solitary event).ownerSolitary)
-    ledger.timely timing (ledger.setup.decodeBehavioralProfile admission source)
-    (firstTurn_readout_distribution ledger.setup ledger.leaks ledger.timely ledger.meets
-      turns _ (fun _ => BehavioralPolicy.normalizeDisclosures_authentic _ _))
-    ledger.rawMenu (ledger.rawMenu_admits admission timing source)
-    sample authentic (fun result => utility
-      (parameter (initialState ledger.setup.program result.1),
-        ⟨sourcePublicEnv result.1, result.2⟩)) deposit
+  exact ledger.clientProfile_settlement_withinTV admission sample authentic deposit timing
+    ledger.rawMenu (ledger.rawMenu_admits admission timing) source fun result =>
+      utility (parameter (initialState ledger.setup.program result.1),
+        ⟨sourcePublicEnv result.1, result.2⟩)
 
 include authentic agrees in
-omit [Fintype Player] in
 /-- First-turn clients keep the intended joint law of typed cells, disqualifications and
 settled payoffs. No equilibrium or payoff condition is needed. -/
-theorem intended_firstTurnClientProfile_distribution [Fintype Player] (turns : Nat) :
+theorem intended_firstTurnClientProfile_distribution (turns : Nat) :
     (ledger.run ledger.rawMenu (ledger.clientProfile admission ledger.rawMenu
         (firstTurnTiming (turns := turns)) source)).bind
-        (fun final => (TerminalAudit.settlement base auditView audit deposit final.state).map
-          fun payoffs =>
-            ((ledgerReadout ledger.setup ledger.setup.informationDependencies
-              ledger.duration ledger.leaks final.state).map
-                (fun config => (config.state, config.disqualifications)), payoffs)) =
+        (fun final => (ledger.settlement base sample deposit final.state).map
+          fun payoffs => (ledger.result final.state, payoffs)) =
       (ledger.setup.intendedModel.runBehavioral intended fuel).map
         (fun final => ((ledger.setup.protocolReadout final.state).map
             (fun config => (config.state, config.disqualifications)),
-          fun who => (ledger.setup.protocolReadout final.state).elim 0
-            (fun state => utility (ledger.setup.parameterOutcome parameter state) who))) := by
+          ledger.programPayoff parameter utility final.state)) := by
   have close := ledger.intended_rawClientProfile_withinTV admission parameter utility sample
     authentic deposit intended source agrees (firstTurnTiming (turns := turns))
   rw [firstTurnTiming_deferralError] at close

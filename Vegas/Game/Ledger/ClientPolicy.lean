@@ -266,16 +266,8 @@ variable [Fintype Player] (ledger : LedgerSetup Player L)
 timing and every source profile, each player's client policy is admissible in
 the bounded raw response menu. -/
 theorem rawMenu_admits {turns : Nat}
-    (timing : TurnTiming ledger.setup.informationGraph turns)
-    (source : Profile (ledger.sourceModel admission).behavioralSignature) (who : Player) :
-    ledger.rawMenu.Admissible
-      (ledgerInitialDistribution ledger.setup ledger.setup.informationDependencies)
-        ledger.horizon
-      ledger.builder who
-      (compiledClient ledger.setup ledger.setup.informationDependencies ledger.duration
-        ledger.leaks ledger.bound turns timing
-        (normalizeDisclosureProfile ledger.setup.program (ledger.setup.decodeBehavioralProfile
-          admission source)) who) :=
+    (timing : TurnTiming ledger.setup.informationGraph turns) :
+    ledger.AdmitsClients admission ledger.rawMenu timing := fun _ who =>
   compiledClient_raw_admissible ledger.bounds
     (toInformationGraph_barrierOrdered ledger.setup.program).revealRelaxedOrdered.actorSerial
     ledger.values ledger.initialValues ledger.capacity ledger.bound turns timing _

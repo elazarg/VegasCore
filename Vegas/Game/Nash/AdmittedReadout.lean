@@ -4,7 +4,12 @@ module
 
 public import GameTheoryExtensions.Analysis.Protocol.Decisions.UnilateralMixture
 public import Vegas.Game.Program.ProtocolNash
-public import Vegas.Game.Nash.Unrestricted
+public import Vegas.Source.Choice.BindingNormalization
+public import Vegas.Source.Choice.ValueBindingAdmission
+public import Vegas.Game.Nash.DeviationReadout
+public import Vegas.Game.Ledger.ChoiceSupport
+public import Vegas.Game.Ledger.Setup
+public import Vegas.Game.Ledger.FirstTurnCompletion
 
 @[expose] public section
 
@@ -17,6 +22,31 @@ namespace Vegas.LedgerSetup
 open SourceProgram GameTheory GameTheory.Math.Probability Interaction Ledger
 
 variable {Player : Type} [Finite Player] [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
+
+/-- First-turn clients keep the law of the initial parameter and the public outcome. -/
+theorem clients_parameterOutcome_distribution
+    (ledger : LedgerSetup Player L) (admission : CommitmentInterface ledger.setup.program)
+    {Parameter : Type} (parameter : State L ledger.setup.context → Parameter) (turns : Nat)
+    (source : Profile (ledger.sourceModel admission).behavioralSignature) :
+    ((ledger.unrestrictedGame.play (ledger.unrestrictedClients admission turns source)).map
+      fun state => (sourceReadout ledger.setup ⟨ledger.duration⟩ ledger.leaks state).map
+        (ledger.setup.parameterOutcome parameter)) =
+      ((ledger.sourceModel admission).runBehavioral source
+        (instructionCount ledger.setup.program + 1)).map
+          fun h => (ledger.setup.protocolReadout h.state).map
+            (ledger.setup.parameterOutcome parameter) := by
+  let project := fun pair : State L ledger.setup.program.terminalCtx × Disqualifications Player =>
+    ((parameter (initialState ledger.setup.program pair.1),
+      ⟨sourcePublicEnv pair.1, pair.2⟩) : Parameter × PublicOutcome ledger.setup.program)
+  have honest := compiledClient_source_observation_distribution_eq (turns := turns)
+    ⟨ledger.duration⟩ ledger.leaks ledger.builder ledger.delay ledger.bound
+    (ledger.setup.decodeBehavioralProfile admission source) ledger.timely ledger.meets
+    project
+  have projected := congrArg (PMF.map (Option.map (ledger.setup.parameterOutcome parameter)))
+    ((ledger.setup.protocol_readout_distribution_eq admission).1 source)
+  simp only [PMF.map_comp, Function.comp_def, Option.map_some] at projected
+  simp only [unrestrictedGame, PMF.map_comp, Function.comp_def]
+  exact honest.trans projected.symm
 
 /-- After projection to the initial parameter and the public outcome, every unilateral
 ledger deviation against first-turn clients has the exact distribution of one behavioral
@@ -119,31 +149,10 @@ theorem deviation_parameterOutcome_range_eq
       admission parameter turns source who deviation
     exact ⟨replacement, matched.symm⟩
   · rintro _ ⟨replacement, rfl⟩
-    let changed := Profile.update source who replacement
-    refine ⟨clients changed who, ?_⟩
-    have update : Profile.update (clients source) who (clients changed who) = clients changed := by
-      funext other
-      by_cases same : other = who
-      · subst other
-        exact Profile.update_same ..
-      · rw [Profile.update_of_ne _ _ same]
-        apply ledger.clientPolicy_congr
-        simp only [normalizeDisclosureProfile, normalizeDisclosureProfileFrom,
-          Setup.decodeBehavioralProfile, changed, Profile.update_of_ne _ _ same]
+    refine ⟨clients (Profile.update source who replacement) who, ?_⟩
     dsimp only
-    rw [update]
-    let project := fun pair : State L ledger.setup.program.terminalCtx × Disqualifications Player
-        =>
-      ((parameter (initialState ledger.setup.program pair.1),
-        ⟨sourcePublicEnv pair.1, pair.2⟩) : Parameter × PublicOutcome ledger.setup.program)
-    have honest := compiledClient_source_observation_distribution_eq (turns := turns)
-      ⟨ledger.duration⟩ ledger.leaks ledger.builder ledger.delay ledger.bound
-      (ledger.setup.decodeBehavioralProfile admission changed) ledger.timely ledger.meets
-      project
-    have projected := congrArg (PMF.map (Option.map observe))
-      ((ledger.setup.protocol_readout_distribution_eq admission).1 changed)
-    simp only [PMF.map_comp, Function.comp_def, Option.map_some] at projected
-    simp only [unrestrictedGame, PMF.map_comp, Function.comp_def]
-    exact honest.trans projected.symm
+    rw [show Profile.update (clients source) who (clients (Profile.update source who
+        replacement) who) = _ from ledger.clients_update admission _ source who replacement]
+    exact ledger.clients_parameterOutcome_distribution admission parameter turns _
 
 end Vegas.LedgerSetup

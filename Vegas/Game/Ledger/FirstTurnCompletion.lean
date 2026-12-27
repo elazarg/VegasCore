@@ -33,54 +33,6 @@ open SourceProgram Ledger GameTheory.Math.Probability Interaction
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)} {deps : setup.dataflowGraph.Dependencies}
 
-/-- First-turn clients of a profile with authentic disclosures have exactly the terminal
-configuration distribution of the canonical compiled graph under the timeliness contract
-and its reaction and inclusion bounds. -/
-theorem firstTurnGraphDistribution_of_async
-    (timeouts : EventTimeouts setup.informationGraph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
-    {horizon turns : Nat} (builder : (application setup timeouts leaks).Builder)
-    (delay bound : setup.informationGraph.EventId → Nat)
-    (source : BehavioralProfile setup.program)
-    (timely : TimelyBuilder timeouts leaks (initialDistribution setup) horizon builder delay
-      bound)
-    (meets : MeetsDeadlines timeouts delay bound)
-    (authentic : ∀ who, (source who).AuthenticDisclosures setup.program) :
-    ((application setup timeouts leaks).roundsFrom (initialDistribution setup) builder
-      (compiledTurnPolicy setup setup.informationDependencies timeouts.duration leaks bound turns
-        firstTurnTiming source) horizon).map
-        (fun execution => execution.application.config) =
-    ((setup.informationGraph.canonicalGame (setup.initialDistribution.map setup.eventInputs)).play
-      (compileEventProfile setup.program source)).map Subtype.val := by
-  unfold initialDistribution at timely ⊢
-  exact Ledger.firstTurn_config_distribution timeouts leaks builder delay bound
-    (setup.initialDistribution.map setup.eventInputs) (compileEventProfile setup.program source)
-      timely
-    meets (compileEventProfile_realizable authentic)
-
-/-- First-turn source clients preserve the full source configuration under the
-timeliness contract and its reaction/inclusion timing budget. -/
-theorem FirstTurnSourceMatches_of_async
-    (timeouts : EventTimeouts setup.informationGraph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
-    {horizon turns : Nat} (builder : (application setup timeouts leaks).Builder)
-    (delay bound : setup.informationGraph.EventId → Nat)
-    (source : BehavioralProfile setup.program)
-    (timely : TimelyBuilder timeouts leaks (initialDistribution setup) horizon builder delay
-      bound)
-    (meets : MeetsDeadlines timeouts delay bound)
-    (authentic : ∀ who, (source who).AuthenticDisclosures setup.program) :
-    FirstTurnSourceAgreement setup setup.informationDependencies timeouts.duration leaks horizon
-      builder bound turns
-      source := by
-  have raw := firstTurnGraphDistribution_of_async (turns := turns) timeouts leaks builder delay
-    bound
-    source timely meets authentic
-  have graph := sourceReadout_distribution_of_config_distribution setup timeouts leaks _ raw
-  have compiled := congrArg (PMF.map some) (canonical_setup_distribution setup source)
-  rw [PMF.map_comp] at compiled
-  exact graph.trans compiled
-
 /-- Actual first-turn clients have the full terminal graph configuration law of canonical execution
 under their disclosure-normalized profile. -/
 theorem compiledClient_canonicalGraph_config_distribution_eq

@@ -91,7 +91,7 @@ theorem LedgerSetup.twoPlayer_nash_value
       rw [expect_map]
       exact (secures i other same).trans_eq expected.symm
     have best := (isεNash_iff_expect_le_of_integrable (form := ledger.unrestrictedGame)
-      utility integrable).mp equilibrium i (clients i)
+      utility fun who _ => integrable _ who).mp equilibrium i (clients i)
     exact security.trans (by simpa only [add_zero] using best)
   have total := expect_le_const (ledger.unrestrictedGame.play players)
     (fun state => utility state false + utility state true)

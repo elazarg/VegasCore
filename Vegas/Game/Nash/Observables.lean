@@ -2,8 +2,8 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.Nash.Raw
-public import Vegas.Game.Ledger.TurnSettlement
+public import Vegas.Game.Ledger.ClientPolicy
+public import Vegas.Game.Ledger.Settlement
 public import Vegas.Game.Ledger.TerminalObservation
 public import GameTheoryExtensions.Math.Probability.TotalVariation
 
@@ -33,27 +33,13 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player]
 def clientSettlementDistribution {turns : Nat}
     (timing : TurnTiming ledger.setup.informationGraph turns)
     (source : Profile (ledger.sourceModel admission).behavioralSignature)
-    (sample : List (SettledEvidence ledger.setup ledger.setup.informationDependencies) →
-      PMF (List (SettledEvidence ledger.setup ledger.setup.informationDependencies)))
+    (sample : List (SettledEvidence ledger.setup) → PMF (List (SettledEvidence ledger.setup)))
     (utility : State L ledger.setup.program.terminalCtx × Disqualifications Player → Player → ℝ)
-    (deposit : Player → ℝ) :
-    PMF (TerminalObservation ledger.setup) :=
-  let settle := TerminalAudit.settlement
-    (ledgerBaseUtility ledger.setup ledger.setup.informationDependencies ledger.duration
-      ledger.leaks
-      (fun config => utility (config.state, config.disqualifications)))
-    ((auditObservation (ledgerTimeouts ledger.setup ledger.setup.informationDependencies
-      ledger.duration))
-      ledger.leaks)
-    (compiledAudit ledger.setup ledger.setup.informationDependencies ledger.duration
-      ledger.leaks sample) deposit
+    (deposit : Player → ℝ) : PMF (TerminalObservation ledger.setup) :=
   (ledger.run ledger.rawMenu
-      (ledger.clientProfile admission ledger.rawMenu timing source)).bind fun final =>
-        (settle final.state).map fun payoffs =>
-          TerminalObservation.read ledger.setup
-            ((ledgerReadout ledger.setup ledger.setup.informationDependencies
-              ledger.duration ledger.leaks
-              final.state).map (fun config => (config.state, config.disqualifications))) payoffs
+    (ledger.clientProfile admission ledger.rawMenu timing source)).bind fun final =>
+      (ledger.settlement (ledger.resultPayoff utility) sample deposit final.state).map
+        (TerminalObservation.read ledger.setup (ledger.result final.state))
 
 /-- The source law uses the same fixed terminal-input and public-result reader. -/
 def sourceSettlementDistribution
@@ -70,26 +56,17 @@ product deferral error. Neither rationality nor a payoff-range premise is needed
 theorem clientSettlementDistribution_withinTV
     {turns : Nat} (timing : TurnTiming ledger.setup.informationGraph turns)
     (source : Profile (ledger.sourceModel admission).behavioralSignature)
-    (sample : List (SettledEvidence ledger.setup ledger.setup.informationDependencies) →
-      PMF (List (SettledEvidence ledger.setup ledger.setup.informationDependencies)))
+    (sample : List (SettledEvidence ledger.setup) → PMF (List (SettledEvidence ledger.setup)))
     (authentic : ∀ actual observed, observed ∈ (sample actual).support → observed ⊆ actual)
     (utility : State L ledger.setup.program.terminalCtx × Disqualifications Player → Player → ℝ)
     (deposit : Player → ℝ) :
     PMF.WithinTV timing.deferralError
       (ledger.clientSettlementDistribution admission timing source sample utility deposit)
       (ledger.sourceSettlementDistribution admission source utility) := by
-  have close := compiledClients_clientPolicy_settlement_distributionError
-    (fun event => (ledger.setup.dataflowGraph.sequentialize_solitary event).ownerSolitary)
-    ledger.timely
-    timing
-    (ledger.setup.decodeBehavioralProfile admission source)
-    (firstTurn_readout_distribution ledger.setup ledger.leaks ledger.timely ledger.meets
-      turns _ (fun _ => BehavioralPolicy.normalizeDisclosures_authentic _ _)) ledger.rawMenu
-    (ledger.rawMenu_admits admission timing source) sample authentic utility deposit
-  convert close.map (Function.uncurry (TerminalObservation.read ledger.setup)) using 1 <;>
-    simp only [clientSettlementDistribution, sourceSettlementDistribution, PMF.map_bind,
-      PMF.map_comp,
-      Function.comp_def, Function.uncurry]
-  rfl
+  have close := (ledger.clientProfile_settlement_withinTV admission sample authentic deposit
+    timing ledger.rawMenu (ledger.rawMenu_admits admission timing) source utility).map
+      (Function.uncurry (TerminalObservation.read ledger.setup))
+  simpa only [clientSettlementDistribution, sourceSettlementDistribution, PMF.map_bind,
+    PMF.map_comp, Function.comp_def, Function.uncurry_apply_pair] using close
 
 end Vegas.LedgerSetup

@@ -106,7 +106,8 @@ theorem preserves_of_gain_coverage (source target : GameForm Player)
   obtain ⟨b, valid, law, gains⟩ := compile a eq
   refine ⟨b, valid, law, source.isεNash_of_expected_gain_coverage
     (target := target) (candidate := b) (targetUtility := utility ∘ report)
-    (upper := utility ∘ read) (profile := a) (ε := error) (error := loss) eq ?_⟩
+    (upper := utility ∘ read) (profile := a) (ε := error) (error := loss)
+    (fun _ _ => payoffIntegrable_of_finite _ _) (fun _ _ => payoffIntegrable_of_finite _ _) eq ?_⟩
   simpa only [expect_map, Function.comp_def] using gains
 
 end GameForm
