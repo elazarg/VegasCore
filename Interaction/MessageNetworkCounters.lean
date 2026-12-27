@@ -67,14 +67,4 @@ theorem SerialsBeforeNext.includePending (valid : network.SerialsBeforeNext)
   cases found : network.lookup id <;>
     simpa only [SerialsBeforeNext, MessageNetwork.includePending, found] using retained
 
-omit [DecidableEq Principal] in
-theorem SerialsBeforeNext.next_unpublished (valid : network.SerialsBeforeNext)
-    (who : Principal) : (who, network.nextSerial who) ∉ network.ledger.map Message.id := by
-  intro member
-  obtain ⟨packet, member, same⟩ := List.mem_map.mp member
-  have bound := valid.ledger packet member
-  change packet.id.2 < network.nextSerial packet.id.1 at bound
-  rw [same] at bound
-  exact Nat.lt_irrefl _ bound
-
 end Interaction.MessageNetwork

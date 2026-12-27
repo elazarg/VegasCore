@@ -7,18 +7,12 @@ public import Vegas.Pending.EventPublicState
 
 @[expose] public section
 
-/-! # Public conformance for binding and guarded disclosure phases
+/-! # Public conformance of a fresh packet
 
-The checker reads the public view, its prior ledger and a signed envelope. It
-admits, for a ready event within its deadline, the first canonical opaque
-binding regardless of hidden opening material, and one authentic certified
-opening. It uses public readiness and ledger metadata, with no
-service cursor, so conformance does not depend on how an order serves ready events.
-Already published envelopes and the current pending envelope remain
-permitted. Serial evidence detects another fresh envelope without requiring
-the auditor to have sampled the earlier one; it counts distinct identifiers,
-so a chain that includes a published envelope again does not shift
-any author's expected serial. Public default is a source-game outcome.
+The check reads the public view and a signed envelope. It admits, for a ready event within its
+deadline, the first commitment at the expected slot, whatever it hides, and an authentic opening
+with its certificate. It uses public readiness and ledger metadata only, so it does not depend on
+how the service orders ready events. Every conforming packet names a ready event of its sender.
 -/
 
 noncomputable section
@@ -60,21 +54,6 @@ theorem freshServiceEnvelope_binding_iff (view : PublicView graph)
       view.BindingIncludable timeouts ⟨id, .commitment event candidate⟩ ∧
       candidate = (id.1, .prepared (view.bindingCount id.1)) ∧ evidence = none ∧
         token = some ⟨event⟩ := Iff.rfl
-
-/-- Every conforming fresh commitment has one fixed public packet. Private
-material is intentionally unrestricted and remains the repair proof's concern. -/
-theorem freshServiceEnvelope_binding_packet
-    (view : PublicView graph) (id : MessageId Player) (event : graph.EventId)
-    (candidate : Handle graph) (evidence : Option (OpeningFact graph))
-    (token : Option (ReadinessToken graph))
-    (permitted : (freshServiceEnvelope timeouts) view
-      ⟨id, ⟨.commitment event candidate, evidence, token⟩⟩) :
-    (⟨.commitment event candidate, evidence, token⟩ : WitnessedPacket graph) =
-      ⟨.commitment event (id.1, .prepared (view.bindingCount id.1)), none, some ⟨event⟩⟩ := by
-  obtain ⟨_, allocated, empty, tokened⟩ :=
-    ((freshServiceEnvelope_binding_iff timeouts) view id event candidate evidence token).mp
-      permitted
-  rw [allocated, empty, tokened]
 
 /-- Every conforming fresh call names a publicly ready event. -/
 theorem freshServiceEnvelope_ready (view : PublicView graph)
@@ -128,104 +107,5 @@ theorem freshServiceEnvelope_owned (view : PublicView graph)
           exact ⟨event, rfl, permitted.1, authored ▸ actor⟩
   | malformed =>
       simp only [freshServiceEnvelope, call] at permitted
-
-/-- For a call addressed to a binding node, the public checker determines the
-entire emitted packet and its author, without an assumed packet-shape premise. -/
-theorem freshServiceEnvelope_binding_shape
-    (view : PublicView graph) (owner : Player) (event : graph.EventId) (payload : L.Ty)
-    (outputEq : graph.outputLayout event = .binding owner payload)
-    (codeEq : cast (congrArg (EventCode graph.layout) outputEq)
-      (graph.nodes event) = .bind owner payload)
-    (node : nodeView graph event = .bind owner payload outputEq codeEq)
-    (message : Message Player (WitnessedPacket graph))
-    (named : message.payload.call.event? graph = some event)
-    (permitted : (freshServiceEnvelope timeouts) view message) :
-    message.sender = owner ∧ message.payload =
-      ⟨.commitment event (owner, .prepared (view.bindingCount owner)), none, some ⟨event⟩⟩ := by
-  rcases message with ⟨id, ⟨packet, evidence, token⟩⟩
-  cases packet with
-  | commitment actual candidate =>
-      change some actual = some event at named
-      cases Option.some.inj named
-      have allowed := ((freshServiceEnvelope_binding_iff timeouts) view id event candidate
-        evidence token).mp permitted
-      have includable := allowed.1
-      simp only [PublicView.BindingIncludable, node] at includable
-      have authored : id.1 = owner := includable.2.2.2.1
-      refine ⟨authored, ?_⟩
-      have canonical := (freshServiceEnvelope_binding_packet timeouts) view id event candidate
-        evidence token permitted
-      simpa only [authored] using canonical
-  | opening actual candidate raw =>
-      change some actual = some event at named
-      cases Option.some.inj named
-      simp only [freshServiceEnvelope, node, and_false] at permitted
-  | malformed =>
-      simp only [freshServiceEnvelope] at permitted
-
-/-- The opening branch exposes the phase, association and certificate facts
-of an authentic opening. -/
-theorem freshServiceEnvelope_opening_iff
-    (view : PublicView graph) (id : MessageId Player) (event : graph.EventId)
-    (owner : Player) (payload : L.Ty)
-    (binding : FieldRef graph.layout (.binding owner payload))
-    (checks : List (GuardCheck graph.layout payload))
-    (outputEq : graph.outputLayout event = .publication payload)
-    (codeEq : cast (congrArg (EventCode graph.layout) outputEq)
-      (graph.nodes event) = .resolve owner payload binding checks)
-    (node : nodeView graph event = .resolve owner payload binding checks outputEq codeEq)
-    (candidate : Handle graph) (raw : Raw L) (evidence : Option (OpeningFact graph))
-    (token : Option (ReadinessToken graph)) :
-    (freshServiceEnvelope timeouts) view ⟨id, ⟨.opening event candidate raw, evidence, token⟩⟩ ↔
-      view.EventReady event ∧
-      (match view.activatedAt event with
-        | none => False
-        | some entered => view.clock - entered < timeouts.duration event) ∧
-      certifiedOpening (⟨.opening event candidate raw, evidence, token⟩ :
-        WitnessedPacket graph) = true ∧
-      id.1 = owner ∧ candidate.1 = owner ∧
-      view.accepted binding.field = some candidate ∧ raw.ty = payload ∧
-        token = some ⟨event⟩ := by
-  simp only [freshServiceEnvelope, node, Message.sender]
-
-/-- A conforming packet at a resolve phase is necessarily the currently
-associated, certified opening, regardless of its publication result. -/
-theorem freshServiceEnvelope_resolution_shape
-    (view : PublicView graph) (owner : Player) (event : graph.EventId) (payload : L.Ty)
-    (binding : FieldRef graph.layout (.binding owner payload))
-    (checks : List (GuardCheck graph.layout payload))
-    (outputEq : graph.outputLayout event = .publication payload)
-    (codeEq : cast (congrArg (EventCode graph.layout) outputEq)
-      (graph.nodes event) = .resolve owner payload binding checks)
-    (node : nodeView graph event = .resolve owner payload binding checks outputEq codeEq)
-    (message : Message Player (WitnessedPacket graph))
-    (named : message.payload.call.event? graph = some event)
-    (permitted : (freshServiceEnvelope timeouts) view message) :
-    ∃ candidate raw, message.sender = owner ∧ candidate.1 = owner ∧
-      view.accepted binding.field = some candidate ∧ raw.ty = payload ∧
-      message.payload = ⟨.opening event candidate raw, some ⟨candidate, raw⟩, some ⟨event⟩⟩ := by
-  rcases message with ⟨id, ⟨packet, evidence, token⟩⟩
-  cases packet with
-  | commitment actual candidate =>
-      change some actual = some event at named
-      cases Option.some.inj named
-      simp only [freshServiceEnvelope, PublicView.BindingIncludable, node, and_false,
-        false_and] at permitted
-  | opening actual candidate raw =>
-      change some actual = some event at named
-      cases Option.some.inj named
-      obtain ⟨_, _, certified, authored, owned, associated, typed, tokened⟩ :=
-        ((freshServiceEnvelope_opening_iff timeouts) view id event owner payload binding checks
-          outputEq codeEq node candidate raw evidence token).mp permitted
-      have evidenceEq : evidence = some ⟨candidate, raw⟩ := by
-        cases evidence with
-        | none => simp only [certifiedOpening, Bool.false_eq_true] at certified
-        | some fact =>
-            simp only [certifiedOpening, decide_eq_true_eq] at certified
-            exact congrArg some certified
-      refine ⟨candidate, raw, authored, owned, associated, typed, ?_⟩
-      rw [evidenceEq, tokened]
-  | malformed =>
-      simp only [freshServiceEnvelope] at permitted
 
 end Vegas.EventGraphRuntime

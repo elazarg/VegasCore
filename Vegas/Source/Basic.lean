@@ -232,12 +232,6 @@ variable {author : Player} {subject : VarId} {payload : L.Ty}
 def single (clause : SourceClause L Γ author subject payload) :
     SourceGuard L Γ author subject payload := ⟨[clause]⟩
 
-/-- Extend a guard across a newly introduced source cell. -/
-def weaken {name : VarId} {cell : CellTy Player L}
-    (guard : SourceGuard L Γ author subject payload) :
-    SourceGuard L ((name, cell) :: Γ) author subject payload :=
-  ⟨guard.clauses.map SourceClause.weaken⟩
-
 end SourceGuard
 
 def SourcePublicCtx {Player : Type} (L : IExpr) [R : IExpr.ResultTypes L] :

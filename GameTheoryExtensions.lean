@@ -29,7 +29,6 @@ public import GameTheoryExtensions.Analysis.Protocol.PassageRestrictionExtension
 public import GameTheoryExtensions.Analysis.Protocol.PooledDecision
 public import GameTheoryExtensions.Analysis.Protocol.Perturbation
 public import GameTheoryExtensions.Analysis.Protocol.PublicPrefixBelief
-public import GameTheoryExtensions.Analysis.Protocol.ProportionalBeliefTransport
 public import GameTheoryExtensions.Analysis.Protocol.ObservedFirstAction
 public import GameTheoryExtensions.Analysis.Protocol.CrossSiteBeliefs
 public import GameTheoryExtensions.Analysis.Protocol.ReachBounds
@@ -45,19 +44,14 @@ public import GameTheoryExtensions.Analysis.Protocol.UnilateralPayoffBound
 public import GameTheoryExtensions.Analysis.Protocol.SequentialIncentiveTransfer
 public import GameTheoryExtensions.Analysis.Protocol.SequentialSubgamePerfection
 public import GameTheoryExtensions.Analysis.Protocol.SharedLotteries
-public import GameTheoryExtensions.Analysis.Protocol.StoppedCharge
 public import GameTheoryExtensions.Analysis.Protocol.SequentialSupportInvariant
-public import GameTheoryExtensions.Analysis.Protocol.StoppedTerminalBound
-public import GameTheoryExtensions.Analysis.Protocol.SupportedChoiceContinuation
 public import GameTheoryExtensions.Analysis.Protocol.TerminalAudit
 public import GameTheoryExtensions.Analysis.Protocol.UtilityLinearity
-public import GameTheoryExtensions.Analysis.QuasilinearBounds
 public import GameTheoryExtensions.Analysis.QuasilinearSettlement
 public import GameTheoryExtensions.Analysis.SignalRefinement
 public import GameTheoryExtensions.Analysis.SimultaneousComparison
 public import GameTheoryExtensions.Analysis.UtilityComparison
 public import GameTheoryExtensions.Math.Probability.ActionSplitting
-public import GameTheoryExtensions.Math.Probability.CounterpartBounds
 public import GameTheoryExtensions.Math.Probability.Domination
 public import GameTheoryExtensions.Math.Probability.Expectation
 public import GameTheoryExtensions.Math.Probability.FiniteObservation

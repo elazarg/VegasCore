@@ -144,13 +144,6 @@ theorem SeenOnly.untouched {allowed : (serviceGraph setup deps).EventId → Prop
     (disallowed : ¬ allowed event) : Untouched setup leaks event execution :=
   fun who entry member readyView => disallowed (seen who entry member event readyView)
 
-/-- A larger allowed set keeps the bound. -/
-theorem SeenOnly.mono {allowed wider : (serviceGraph setup deps).EventId → Prop}
-    {execution : (serviceApplication setup deps duration leaks).Execution}
-    (seen : SeenOnly allowed execution) (widen : ∀ event, allowed event → wider event) :
-    SeenOnly wider execution :=
-  fun who entry member event readyView => widen event (seen who entry member event readyView)
-
 /-- A round keeps the bound when every event ready before it is allowed. -/
 theorem round_seenOnly {allowed : (serviceGraph setup deps).EventId → Prop}
     {scheduler : (serviceApplication setup deps duration leaks).Scheduler}
@@ -258,21 +251,6 @@ abbrev CompletionBoundary (scheduler : (serviceApplication setup deps duration l
     (execution : (serviceApplication setup deps duration leaks).Execution) : Prop :=
   EventGraphRuntime.PrefixBoundary (serviceInitialDistribution setup deps) scheduler players rank
     execution
-
-/-- From every completion boundary within the horizon, the players' run to the
-horizon has the source continuation law of the configuration's typed prefix. -/
-def BoundaryContinuationMatches (scheduler : (serviceApplication setup deps duration
-    leaks).Scheduler)
-    (horizon : Nat) (players : Player → (serviceApplication setup deps duration leaks).Policy)
-    (profile : BehavioralProfile setup.program) : Prop := ∀ rank
-    (execution : (serviceApplication setup deps duration leaks).Execution), CompletionBoundary setup
-    leaks scheduler players rank execution → execution.environmentRecall.length ≤ horizon →
-    ((serviceApplication setup deps duration leaks).runToHorizon scheduler players horizon
-        execution).map
-    (fun final => serviceSourceReadout setup deps duration leaks
-        ((serviceApplication setup deps duration leaks).finished final)) =
-    (setup.continuationDistribution profile
-        (serviceSourcePrefix? setup deps rank execution.application.config)).map some
 
 end Ranked
 

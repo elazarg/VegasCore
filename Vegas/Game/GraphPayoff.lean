@@ -116,19 +116,6 @@ theorem graphInputs_support_finite (setup : Setup (Player := Player) (L := L))
   rw [PMF.support_map]
   exact setup.initialDistribution_support_finite.image _
 
-theorem graphRun_support_finite (setup : Setup (Player := Player) (L := L))
-    (deps : setup.dataflowGraph.Dependencies)
-    (finite : setup.program.FiniteBindingTypes) [setup.FiniteInitialSupport]
-    (profile : (setup.dataflowGraph.withDependencies deps).BehavioralProfile)
-    (scheduler : (setup.dataflowGraph.withDependencies deps).PublicScheduler) :
-    ((setup.graphInputs deps).bind
-      ((setup.dataflowGraph.withDependencies deps).runPolicies scheduler profile)).support.Finite
-        := by
-  rw [PMF.support_bind]
-  exact (setup.graphInputs_support_finite deps).biUnion fun initial _ =>
-    (setup.dataflowGraph.withDependencies deps).runPolicies_support_finite scheduler profile
-      ((toInformationGraph_finiteActions setup.program finite).profileFiniteSupport profile) initial
-
 /-- The terminal source configuration of a graph play, read in instruction order. -/
 def graphReadout (setup : Setup (Player := Player) (L := L))
     (deps : setup.dataflowGraph.Dependencies)

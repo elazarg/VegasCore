@@ -50,45 +50,6 @@ def normalizeObservation (who : Player) (observation : graph.PlayerObservation w
   defaults := ⟨((graph.rankSort observation.completionOrder).map
     (graph.observedDefaultOf observation)).reverse⟩
 
-/-- Normalization reports no default the observation does not already report. -/
-theorem normalizeObservation_defaulted_subset (who : Player)
-    (observation : graph.PlayerObservation who) :
-    (graph.normalizeObservation who observation).defaulted ⊆ observation.defaulted := by
-  intro owner member
-  simp only [EventPlayerObservation.defaulted, DefaultHistory.defaulted, normalizeObservation,
-    List.mem_toFinset, List.mem_filterMap, List.mem_reverse, List.mem_map, id_eq] at member ⊢
-  obtain ⟨_, ⟨event, _, found⟩, rfl⟩ := member
-  simp only [observedDefaultOf, Option.bind_eq_some_iff] at found
-  obtain ⟨entry, entryFound, entryDefault⟩ := found
-  have entryMember := List.mem_of_find?_eq_some entryFound
-  have := (List.of_mem_zip entryMember).2
-  exact ⟨entry.2, by rwa [List.mem_reverse] at this, entryDefault⟩
-
-/-- Compile a policy to read only its rank-normalized observation. -/
-def normalizePolicy (who : Player) (policy : graph.BehavioralPolicy who) :
-    graph.BehavioralPolicy who :=
-  fun event actor observation active =>
-    policy event actor (graph.normalizeObservation who observation)
-      (fun normalized => active (graph.normalizeObservation_defaulted_subset who observation
-        normalized))
-
-/-- Normalize every player policy independently. -/
-def normalizeProfile (profile : graph.BehavioralProfile) : graph.BehavioralProfile :=
-  fun who => graph.normalizePolicy who (profile who)
-
-/-- Normalization acts independently on each player's policy. -/
-theorem normalizeProfile_update (profile : graph.BehavioralProfile)
-    (who : Player) (replacement : graph.BehavioralPolicy who) :
-    graph.normalizeProfile
-        (GameTheory.Profile.update (sig := graph.gameSignature) profile who replacement) =
-      GameTheory.Profile.update (sig := graph.gameSignature)
-        (graph.normalizeProfile profile) who (graph.normalizePolicy who replacement) := by
-  funext owner
-  by_cases same : owner = who
-  · subst owner
-    simp only [normalizeProfile, GameTheory.Profile.update_same]
-  · simp only [normalizeProfile, GameTheory.Profile.update_of_ne _ _ same]
-
 section Actual
 
 variable {graph}

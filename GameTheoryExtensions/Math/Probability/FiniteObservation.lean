@@ -56,28 +56,4 @@ def checkPushforward [Fintype A] [Fintype O] [DecidableEq O]
     (f : A → O) (x : A → ℚ) (y : O → ℚ) : Bool :=
   decide (∀ o, fiberWeight f x o = y o)
 
-theorem checkPushforward_iff_map_eq [Fintype A] [Fintype O] [DecidableEq O]
-    (μ : PMF A) (ν : PMF O) (f : A → O) (x : A → ℚ) (y : O → ℚ)
-    (hx : ∀ a, (x a : ℝ) = (μ a).toReal) (hy : ∀ o, (y o : ℝ) = (ν o).toReal) :
-    checkPushforward f x y = true ↔ μ.map f = ν := by
-  have castMass (o : O) : ((fiberWeight f x o : ℚ) : ℝ) = ((μ.map f) o).toReal := by
-    rw [← fiberWeight_eq]
-    simp [fiberWeight, Rat.cast_sum, apply_ite Rat.cast, hx]
-  simp only [checkPushforward, decide_eq_true_eq]
-  constructor
-  · intro eq
-    apply (map_eq_iff_fiberWeight ..).mpr
-    intro a
-    rw [fiberWeight_eq, ← castMass, eq, hy]
-  · intro same o
-    exact_mod_cast (castMass o).trans ((same ▸ hy o).symm)
-
-theorem map_eq_iff_fiberWeights [Fintype A] [Fintype B] [DecidableEq O]
-    (μ : PMF A) (ν : PMF B) (f : A → O) (g : B → O) :
-    μ.map f = ν.map g ↔ ∀ a,
-      fiberWeight f (fun j => (μ j).toReal) (f a) =
-        fiberWeight g (fun j => (ν j).toReal) (f a) := by
-  rw [map_eq_iff_fiberWeight]
-  simp only [fiberWeight_eq]
-
 end GameTheory.Math.Probability

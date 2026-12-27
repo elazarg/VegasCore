@@ -89,15 +89,4 @@ theorem idsDistinct_history (scheduler : app.Scheduler) (initial : PMF app.State
   | none => trivial
   | some control => exact both.2
 
-/-- Ledger identifiers are `Nodup` at every reachable history. Rejected calls
-count as publications. No scheduler restriction is assumed. -/
-theorem publishedOnce_history (scheduler : app.Scheduler) (initial : PMF app.State)
-    (horizon : Nat) {state : app.ProtocolState}
-    (trace : (app.protocol initial horizon scheduler).Trace state) :
-    serviceInvariant (fun execution => execution.network.PublishedOnce) state := by
-  have distinct := app.idsDistinct_history scheduler initial horizon trace
-  cases state with
-  | none => trivial
-  | some control => exact MessageNetwork.IdsDistinct.publishedOnce distinct
-
 end Interaction.ReactiveApplication

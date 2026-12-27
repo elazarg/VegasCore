@@ -173,19 +173,4 @@ theorem decodeHistory_step_of_none {Γ : SourceCtx Player L} {openNames : Finset
     decodeHistory program next.history = decodeHistory program config.history := by
   rw [decodeHistory_step program config next event ready action supported, silent]
 
-/-- A step with an actual decision records precisely its original source action. -/
-theorem decodeHistory_step_of_some {Γ : SourceCtx Player L} {openNames : Finset VarId}
-    (program : SourceProgram Player L Γ openNames)
-    (config next : (toInformationGraph program).Config)
-    (event : Fin (eventCount program)) (ready : config.cut.Ready event)
-    (action : (toInformationGraph program).Action event) (sourceAction : OwnAction Player L)
-    (decoded : (config.actualDecision event action).bind (decodeEventAction program event) =
-      some sourceAction)
-    (supported : next ∈ (config.step event ready action).support) :
-    decodeHistory program next.history =
-      Function.update (decodeHistory program config.history) (sourceActionOwner sourceAction)
-        (decodeHistory program config.history (sourceActionOwner sourceAction) ++
-          [sourceAction]) := by
-  rw [decodeHistory_step program config next event ready action supported, decoded]
-
 end Vegas

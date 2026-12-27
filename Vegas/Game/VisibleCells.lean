@@ -12,9 +12,8 @@ public import Vegas.Source.ProtocolTermination
 
 /-! # What a player knows about the cells of a program point
 
-If a player observes two program points alike, then they leave the same number of instructions
-(`Vegas.SourceProgram.ProtocolState.remaining_eq_of_observe`), and every cell that the player can
-see has the same value at both (`Vegas.visibleCellsAgree_of_observe`).
+If a player observes two program points alike, then every cell that the player can see has the same
+value at both (`Vegas.visibleCellsAgree_of_observe`).
 
 As long as a player follows the rules, its commitments hold values
 (`Vegas.SourceProgram.ProtocolState.cell?_commitment_success`). A commitment that it has revealed
@@ -27,30 +26,6 @@ noncomputable section
 namespace Vegas.SourceProgram
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-
-/-- Equal observations of one player are at the same program point, so the
-same number of instructions remains. -/
-theorem ProtocolState.remaining_eq_of_observe (who : Player) : {Γ : SourceCtx Player L} →
-    {O : Finset VarId} → (program : SourceProgram Player L Γ O) →
-    {first second : ProtocolState program} →
-    observe who program first = observe who program second →
-    remaining program first = remaining program second
-  | _, _, .ret _, _, _, _ => rfl
-  | _, _, .sample _ _ _ next, first, second, same => by
-      cases first <;> cases second <;> simp only [observe, Sum.elim_inl, Sum.elim_inr,
-        reduceCtorEq, Sum.inr.injEq] at same
-      · rfl
-      · exact remaining_eq_of_observe who next same
-  | _, _, .commit _ _ _ _ next, first, second, same => by
-      cases first <;> cases second <;> simp only [observe, Sum.elim_inl, Sum.elim_inr,
-        reduceCtorEq, Sum.inr.injEq] at same
-      · rfl
-      · exact remaining_eq_of_observe who next same
-  | _, _, .reveal _ _ _ _ _ _ next, first, second, same => by
-      cases first <;> cases second <;> simp only [observe, Sum.elim_inl, Sum.elim_inr,
-        reduceCtorEq, Sum.inr.injEq] at same
-      · rfl
-      · exact remaining_eq_of_observe who next same
 
 /-- The current configuration of a program point, with its context. -/
 def ProtocolState.currentConfig : {Γ : SourceCtx Player L} → {O : Finset VarId} →

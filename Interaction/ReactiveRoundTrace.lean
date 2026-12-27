@@ -118,18 +118,6 @@ theorem trace_runRounds_of_admissible (players : Principal → app.Policy)
         admissible (remaining + count) execution middle trace moved
       exact ih middle middleTrace finished
 
-theorem trace_runRounds (players : Principal → app.Policy)
-    (covered : ∀ who past view action, action ∈ (players who past view).support →
-      action ∈ menu.actions who past view)
-    (remaining count : Nat) (execution next : app.Execution)
-    (trace : (menu.protocol initial horizon scheduler).Trace
-      (some ⟨remaining + count, none, execution⟩))
-    (supported : next ∈ (app.runRounds scheduler players count execution).support) :
-    Nonempty ((menu.protocol initial horizon scheduler).Trace (some ⟨remaining, none, next⟩)) :=
-  menu.trace_runRounds_of_admissible initial horizon scheduler players
-    (menu.admissible_of_covered initial horizon scheduler players covered) remaining count
-    execution next trace supported
-
 /-- Initialization from a supported state is a legal history of every menu. -/
 theorem trace_initial (state : app.State) (supported : state ∈ initial.support) :
     Nonempty ((menu.protocol initial horizon scheduler).Trace

@@ -37,13 +37,6 @@ constant-function combinator, which `simp` does not match against a literal
 theorem pmf_map_fun_const (μ : PMF α) (b : β) : μ.map (fun _ => b) = PMF.pure b :=
   PMF.map_const μ b
 
-/-- Binding into point laws is a pushforward. Mathlib states this for the
-composite `PMF.pure ∘ f`, which `simp` does not match against
-`fun a => PMF.pure (f a)`. -/
-theorem pmf_bind_pure_eq_map (μ : PMF α) (f : α → β) :
-    (μ.bind fun a => PMF.pure (f a)) = μ.map f :=
-  PMF.bind_pure_comp f μ
-
 /-- Laws that agree on what is read agree on everything that can be told from it. -/
 theorem map_congr_of_factors {law law' : PMF α} (read : α → β) (tell : α → γ)
     (same : law.map read = law'.map read) (factors : ∀ {a b}, read a = read b → tell a = tell b) :
@@ -70,12 +63,6 @@ theorem bind_apply_of_unique_branch (law : PMF α) (branch : α → PMF β)
       different (unique value supported present)
     rw [(PMF.apply_eq_zero_iff _ _).mpr absent, mul_zero]
   · rw [(PMF.apply_eq_zero_iff _ _).mpr supported, zero_mul]
-
-/-- A finitely supported law can give every point positive probability only on
-a finite carrier. A finite time horizon alone does not provide this premise. -/
-theorem FullSupport.finite {law : PMF α} (finiteSupport : law.support.Finite)
-    (full : FullSupport law) : Finite α :=
-  Set.finite_univ_iff.mp (finiteSupport.subset fun value _ => full value)
 
 /-- Support-dependent binds transport across equality of their source laws
 when corresponding branches agree. -/
@@ -113,20 +100,6 @@ theorem bind_support_finite {p : PMF α} {f : α → PMF β} (finite : p.support
     (branches : ∀ a ∈ p.support, (f a).support.Finite) : (p.bind f).support.Finite := by
   rw [PMF.support_bind]
   exact finite.biUnion branches
-
-/-- Tagging each branch's draw with its branch makes a tagged atom's mass the
-product of the branch mass and the draw's mass within that branch. -/
-theorem bind_map_tag_apply (prior : PMF α) (branch : α → PMF β) (value : β) (index : α) :
-    (prior.bind fun selected => (branch selected).map fun result => (result, selected))
-      (value, index) = prior index * branch index value := by
-  rw [PMF.bind_apply, tsum_eq_single index,
-    pmf_map_apply_of_injective _ (fun _ _ same => (Prod.mk.inj same).1)]
-  intro selected different
-  rw [(PMF.apply_eq_zero_iff ((branch selected).map fun result => (result, selected)) _).mpr,
-    mul_zero]
-  intro member
-  obtain ⟨result, _, same⟩ := PMF.support_map .. ▸ member
-  exact different (congrArg Prod.snd same)
 
 /-- Retype a law whose entire support satisfies a predicate. This does not
 condition or renormalize the law. -/

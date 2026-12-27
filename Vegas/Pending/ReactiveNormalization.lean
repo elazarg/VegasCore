@@ -50,12 +50,6 @@ theorem Submission.normalizeReactive_idempotent (who : Player) (view : PlayerVie
   simp only [normalizeReactive]
   split <;> rfl
 
-/-- No metadata is removed when it can fix a commitment meaning. -/
-theorem Submission.normalizeReactive_effective (who : Player) (view : PlayerView graph)
-    (submission : Submission graph) (effective : openingEffective who view submission.packet) :
-    submission.normalizeReactive who view = submission := by
-  simp only [normalizeReactive, effective, ↓reduceIte]
-
 theorem Submission.normalizeReactive_none (who : Player) (view : PlayerView graph)
     (packet : Payload graph) :
     (⟨packet, none⟩ : Submission graph).normalizeReactive who view = ⟨packet, none⟩ := by

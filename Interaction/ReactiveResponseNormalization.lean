@@ -103,45 +103,6 @@ theorem menu_mem_iff_of_closed (raw : app.ResponseMenu) (who : Principal)
 
 variable [DecidableEq Principal]
 
-/-- Only the focal player's recorded raw response may differ. Packets, all
-application state, receipts, scheduler recall and other players' recall agree. -/
-theorem effects (execution : app.Execution) (who : Principal) (response : app.Action)
-    (valid : execution.InputRecall app) :
-    let normalized := execution.respond app who
-      (normal.action who (execution.logs who) (execution.observe app who) response)
-    let original := execution.respond app who response
-    normalized.application = original.application ∧ normalized.network = original.network ∧
-      normalized.receipts = original.receipts ∧
-      normalized.environmentRecall = original.environmentRecall ∧
-      ∀ observer, observer ≠ who → normalized.logs observer = original.logs observer := by
-  have others (first second : app.Action) : ∀ observer, observer ≠ who →
-      (execution.respond app who first).logs observer =
-        (execution.respond app who second).logs observer := by
-    intro observer different
-    rw [app.respond_recall_other execution who observer different,
-      app.respond_recall_other execution who observer different]
-  have known : ResponseMenu.knownPackets (execution.logs who) (execution.observe app who) =
-      execution.network.known who := (app.known_from_recall execution who valid).symm
-  rcases response with ⟨transmission⟩
-  cases transmission with
-  | none => exact ⟨rfl, rfl, rfl, rfl, others _ _⟩
-  | some submission =>
-      refine ⟨?_, ?_, rfl, rfl, others _ _⟩
-      · exact normal.submit execution.application who _ submission
-      · change (execution.network.submit who
-            (app.packet (app.submit execution.application who
-              (normal.normalize who _ _ submission)) who (execution.network.known who)
-                (normal.normalize who _ _ submission))).2 = _
-        rw [known]
-        change (execution.network.submit who
-            (app.packet (app.submit execution.application who
-              (normal.normalize who (app.observePlayer execution.application who)
-                (execution.network.known who) submission)) who (execution.network.known who)
-                (normal.normalize who (app.observePlayer execution.application who)
-                  (execution.network.known who) submission))).2 = _
-        rw [normal.submit, normal.packet]
-        rfl
-
 end SubmissionNormalization
 
 namespace ResponseMenu

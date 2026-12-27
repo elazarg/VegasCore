@@ -114,13 +114,4 @@ theorem equal_correct {cut : Cut} {p : ℝ} (rep : cut.Represents p) (q : ℚ) :
       rw [← cast_eval] at zero
       exact_mod_cast zero
 
-/-- Any certified algebraic cut in the unit interval compiles directly to an exact
-almost-surely terminating binary callback. -/
-theorem read_probability {cut : Cut} {p : ℝ} (rep : cut.Represents p) (unit : p ∈ Set.Icc 0 1) :
-    Filter.Tendsto (fun n => ((BinarySampling.prefixLaw cut.below 0 1 n) (some true)).toReal)
-      Filter.atTop (nhds p) ∧
-    Filter.Tendsto (fun n => ((BinarySampling.prefixLaw cut.below 0 1 n) none).toReal)
-      Filter.atTop (nhds 0) :=
-  BinarySampling.read_probability _ unit fun q _ => below_correct rep q
-
 end Vegas.AlgebraicCut

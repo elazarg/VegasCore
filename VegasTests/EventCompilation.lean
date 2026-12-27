@@ -49,7 +49,7 @@ abbrev second : pairGraph.EventId := ⟨1, by decide⟩
 theorem first_ready : pairConfig.cut.Ready first := by decide
 
 example : pairGraph.InformationDiscipline pairGraph.prefixSchema :=
-  toInformationGraph_informationDiscipline pairSource
+  (toInformationGraph_barrierOrdered pairSource).informationDiscipline
 
 /-- Full source ranking makes only the first binding initially ready. -/
 example : pairConfig.cut.enabled = {first} := by decide
@@ -148,7 +148,7 @@ example : outputLayout SourceSemantics.mixedProgram ⟨3, by decide⟩ = .public
 deferred guard; no sample-free or homogeneous-payload restriction is needed. -/
 example : SourceSemantics.mixedSetup.informationGraph.InformationDiscipline
     SourceSemantics.mixedSetup.informationGraph.prefixSchema :=
-  toInformationGraph_informationDiscipline SourceSemantics.mixedSetup.program
+  (toInformationGraph_barrierOrdered SourceSemantics.mixedSetup.program).informationDiscipline
 
 
 example : SourceSemantics.mixedSetup.informationGraph.order.eventCount = 4 := rfl

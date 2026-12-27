@@ -13,10 +13,10 @@ public import Vegas.Pending.ReactiveCompiledResolution
 On the support of the turn-counted policy, deferral trembles included and under
 every scheduler, every fresh submission of a player following the policy
 satisfies the audit's public conformance rule
-(`Vegas.EventGraphRuntime.freshServiceEnvelope`) on the view it was made from
-(`Vegas.sourceServiceTurnPolicy_freshServiceEnvelope`). A commitment names the
-counted slot, which is fresh there (`Vegas.canonicalSlot_fresh_of_used`), and
-the inclusion gate keeps every fresh call within its event's deadline.
+(`Vegas.EventGraphRuntime.freshServiceEnvelope`) on the view it was made from.
+A commitment names the counted slot, which is fresh there
+(`Vegas.canonicalSlot_fresh_of_used`), and the inclusion gate keeps every fresh
+call within its event's deadline.
 The slot argument uses the graph's actor serialization.
 -/
 
@@ -213,33 +213,6 @@ theorem freshCallsConform_round_reference
       rw [app.respond_recall_other middle responder who different response]
       exact conformMiddle
 
-/-- One round keeps the fresh calls of a player following the turn-counted
-policy conforming. -/
-theorem freshCallsConform_round
-    (serial : (serviceGraph setup deps).ActorSerial) {horizon remaining : Nat}
-    {scheduler : (serviceApplication setup deps duration leaks).Scheduler}
-    {players : Player → (serviceApplication setup deps duration leaks).Policy} {who : Player}
-    {bound : (serviceGraph setup deps).EventId → Nat} {turns : Nat}
-    {timing : TurnTiming setup turns deps}
-    {profile : BehavioralProfile setup.program}
-    (follows : players who = serviceTurnPolicy setup deps duration leaks bound turns timing
-        profile who)
-    {execution next : (serviceApplication setup deps duration leaks).Execution}
-    (trace :
-        ((serviceApplication setup deps duration leaks).protocol
-          (serviceInitialDistribution setup deps)
-        horizon scheduler).Trace (some ⟨remaining + 1, none, execution⟩))
-    (atTurn : OwnSubmissionsAtTurn (serviceTimeouts setup deps duration) leaks execution who)
-    (valid : CanonicalSlotsUsed (serviceTimeouts setup deps duration) leaks execution who)
-    (conform : FreshCallsConform setup leaks execution who)
-    (reached : next ∈
-        ((serviceApplication setup deps duration leaks).round scheduler players
-        execution).support) :
-    FreshCallsConform setup leaks next who := by
-  exact freshCallsConform_round_reference (deps := deps) serial
-    (reference := compileEventProfile setup.program profile) follows trace atTurn valid conform
-    reached
-
 /-- **Prescribed fresh calls conform to the audit.** Under every scheduler, in
 every reference in which `who` follows the turn-counted policy, deferral
 trembles included, every fresh submission of `who` satisfies the audit's
@@ -287,36 +260,6 @@ theorem sourceServiceTurnPolicy_freshServiceEnvelope_reference
       rw [show count + 1 - count = 0 + 1 by omega] at trace
       exact freshCallsConform_round_reference serial follows trace atTurn valid
         (ih prior priorMem) moved
-
-/-- **Prescribed fresh calls conform to the audit.** Under every scheduler, in
-every profile in which `who` follows the turn-counted policy, deferral
-trembles included, every fresh submission of `who` satisfies the audit's
-public conformance rule on the view it was made from. -/
-theorem sourceServiceTurnPolicy_freshServiceEnvelope
-    (serial : (serviceGraph setup deps).ActorSerial)
-    (scheduler : (serviceApplication setup deps duration leaks).Scheduler)
-    (players : Player → (serviceApplication setup deps duration leaks).Policy) (who : Player)
-    {bound : (serviceGraph setup deps).EventId → Nat} {turns : Nat}
-    (timing : TurnTiming setup turns deps)
-    (profile : BehavioralProfile setup.program)
-    (follows : players who = serviceTurnPolicy setup deps duration leaks bound turns timing
-        profile who)
-    (count : Nat) (execution : (serviceApplication setup deps duration leaks).Execution)
-    (reached : execution ∈
-        ((serviceApplication setup deps duration leaks).roundsFrom
-          (serviceInitialDistribution setup deps)
-        scheduler players count).support)
-    (entry : (serviceApplication setup deps duration leaks).PlayerEntry)
-    (member : entry ∈ execution.logs who)
-    (material : (serviceApplication setup deps duration leaks).Submission)
-    (fresh : entry.action.transmission = some material)
-    (message : Message Player (WitnessedPacket (serviceGraph setup deps)))
-    (emitted : entry.emitted = some message) :
-    (freshServiceEnvelope (serviceTimeouts setup deps duration))
-    entry.beforeView.application.publicView message := by
-  exact sourceServiceTurnPolicy_freshServiceEnvelope_reference (deps := deps) serial scheduler
-    players who timing (compileEventProfile setup.program profile) follows count execution reached
-    entry member material fresh message emitted
 
 end Support
 

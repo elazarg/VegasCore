@@ -112,16 +112,6 @@ theorem lookup_of_some (schema : Ctx Ty)
             | here => exact False.elim (used read)
             | there ref => exact ih _ _ tailCollected ref
 
-theorem eq_some_iff (schema : Ctx Ty)
-    (lookup : ∀ {name ty}, HasVar schema name ty → selected name ty → Option (Val ty))
-    (values : ∀ {name ty}, HasVar schema name ty → selected name ty → Val ty) :
-    collect? selected schema lookup =
-      (some values : Option (∀ {name ty}, HasVar schema name ty → selected name ty → Val ty)) ↔
-      ∀ {name ty} (ref : HasVar schema name ty) (read : selected name ty),
-        lookup ref read = some (values ref read) :=
-  ⟨fun collected _ _ ref read => lookup_of_some selected schema lookup values collected ref read,
-    of_some selected schema lookup values⟩
-
 theorem isSome_iff (schema : Ctx Ty)
     (lookup : ∀ {name ty}, HasVar schema name ty → selected name ty → Option (Val ty)) :
     (collect? selected schema lookup).isSome = true ↔

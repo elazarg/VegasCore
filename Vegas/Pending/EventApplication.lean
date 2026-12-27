@@ -1195,20 +1195,6 @@ theorem handle_config_mem_step (timeouts : EventTimeouts graph)
         handle_opening_config_step timeouts state next id event candidate raw accepted
       exact ⟨event, rfl, ready, action, member⟩
 
-/-- Packets addressed to completed events are rejected. -/
-theorem handle_eq_none_of_completed (timeouts : EventTimeouts graph)
-    (state : State graph) (message : Message Player (Payload graph))
-    (event : graph.EventId) (addressed : message.payload.event? graph = some event)
-    (completed : event ∈ state.config.cut.completed) : handle timeouts state message = none := by
-  cases result : handle timeouts state message with
-  | none => rfl
-  | some next =>
-      obtain ⟨named, namedEq, ready, _, _⟩ :=
-        handle_config_mem_step timeouts state next message result
-      have same := Option.some.inj (namedEq.symm.trans addressed)
-      subst same
-      exact (ready.1 completed).elim
-
 /-- Every accepted packet preserves the clock and refreshes activation metadata
 around its unique graph completion.  This structural fact complements
 `handle_config_mem_step`; it exposes no private candidate or action data. -/

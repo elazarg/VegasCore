@@ -24,17 +24,6 @@ def read (below : ℚ → Bool) (lo hi : ℚ) : List Bool → Option Bool
     else
       if bit then some false else read below lo mid rest
 
-/-- Extending the random tape preserves every answer already emitted. -/
-theorem read_append_of_some (below : ℚ → Bool) (lo hi : ℚ) (bits extra : List Bool)
-    {answer : Bool} (done : read below lo hi bits = some answer) :
-    read below lo hi (bits ++ extra) = some answer := by
-  induction bits generalizing lo hi with
-  | nil => cases done
-  | cons bit bits ih =>
-    cases side : below ((lo + hi) / 2) <;> cases bit <;>
-      simp only [List.cons_append, read, side, Bool.false_eq_true, ↓reduceIte] at done ⊢ <;>
-      first | exact done | exact ih _ _ done
-
 /-- Independent fair bits in the order consumed by the callback. -/
 noncomputable def fairPrefix : Nat → PMF (List Bool)
   | 0 => PMF.pure []

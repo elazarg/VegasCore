@@ -6,13 +6,11 @@ public import Vegas.Pending.EventApplication
 
 @[expose] public section
 
-/-! # Service plans for event-addressed runtimes
+/-! # Service instructions
 
-A service plan is a list of instructions that reserve opportunities: a player
-activation, a network opportunity, a reserved inclusion of an owner's latest
-packet, a chance sample, a clock tick, or an expiry check. Only clock ticks
-advance time. A sweep order visits every graph event once; it need not be
-topological, since readiness is checked by the contract.
+A service instruction reserves an opportunity: a player activation, a network opportunity, the
+inclusion of an owner's latest packet, a chance sample, a clock tick, or an expiry check. Only
+clock ticks advance time.
 -/
 
 noncomputable section
@@ -23,15 +21,6 @@ variable {Player : Type}
 variable {L : IExpr} [IExpr.ResultTypes L]
 variable {graph : Vegas.EventGraph Player L}
 
-/-- One complete event sweep; its order need not be topological. Readiness is
-checked by the contract, so visiting an unavailable event simply waits. -/
-def ServiceOrder (graph : Vegas.EventGraph Player L) :=
-  { events : List graph.EventId // events.Perm (List.finRange graph.order.eventCount) }
-
-theorem ServiceOrder.mem (order : ServiceOrder graph) (event : graph.EventId) :
-    event ∈ order.val :=
-  order.property.mem_iff.mpr (List.mem_finRange event)
-
 /-- A service instruction reserves an opportunity, never a player command. -/
 inductive ServiceInstruction (graph : Vegas.EventGraph Player L) where
   | player (who : Player)
@@ -40,28 +29,5 @@ inductive ServiceInstruction (graph : Vegas.EventGraph Player L) where
   | sample (event : graph.EventId)
   | tick
   | expire (event : graph.EventId)
-
-/-- Only a clock instruction advances the clock. -/
-def ServiceInstruction.ticks : ServiceInstruction graph → Nat
-  | .tick => 1
-  | _ => 0
-
-def serviceTicks (plan : List (ServiceInstruction graph)) : Nat :=
-  (plan.map ServiceInstruction.ticks).sum
-
-@[simp] theorem serviceTicks_nil : serviceTicks ([] : List (ServiceInstruction graph)) = 0 :=
-  rfl
-
-@[simp] theorem serviceTicks_cons (instruction : ServiceInstruction graph)
-    (rest : List (ServiceInstruction graph)) :
-    serviceTicks (instruction :: rest) = instruction.ticks + serviceTicks rest := rfl
-
-/-- Uniform upper bound on all local deadline lengths. -/
-def maxDuration (timeouts : EventTimeouts graph) : Nat :=
-  Finset.univ.sup timeouts.duration
-
-/-- At most one full deadline window per graph event is needed for completion. -/
-def serviceEpochs (timeouts : EventTimeouts graph) : Nat :=
-  graph.order.eventCount * ((maxDuration timeouts) + 1)
 
 end Vegas.EventGraphRuntime

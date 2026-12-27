@@ -272,18 +272,6 @@ theorem canonical_fromSequential_config_distribution
   exact graph.runPlan_canonical_fromSequential profile graph.order.eventCount
     (Config.initial inputs)
 
-/-- Canonical sequential specialization retains the exact typed terminal-store law. -/
-theorem canonical_fromSequential_store_distribution
-    (graph : Vegas.EventGraph Player L) (profile : graph.sequentialize.BehavioralProfile)
-    (inputs : graph.Inputs) :
-    (graph.sequentialize.runPolicies graph.sequentialize.canonicalScheduler profile inputs).map
-        Config.store =
-      (graph.runPolicies graph.canonicalScheduler
-        profile inputs).map Config.store := by
-  have full := congrArg (PMF.map Config.store)
-    (graph.canonical_fromSequential_config_distribution profile inputs)
-  simpa only [PMF.map_comp, Function.comp_def, fromSequentialConfig_store] using full
-
 /-- Forgetting additional sequential prerequisites preserves genuine graph reachability. -/
 theorem Config.Reachable.fromSequentialConfig (graph : Vegas.EventGraph Player L)
     {inputs : graph.Inputs} {config : graph.sequentialize.Config}

@@ -94,40 +94,4 @@ theorem recorded_response_prefix
 
 variable {Value : Type*} [Preorder Value]
 
-def Execution.RecallBound (observed : app.LocalObservation → Value) (value : app.State → Value)
-    (execution : app.Execution) : Prop :=
-  ∀ who entry, entry ∈ execution.logs who →
-    observed entry.beforeView.application ≤ value execution.application
-
-theorem recallBoundInvariant (observed : app.LocalObservation → Value) (value : app.State → Value)
-    (agrees : ∀ state who, observed (app.observePlayer state who) = value state)
-    (monotone : ∀ lower, app.Invariant (fun state => lower ≤ value state))
-    (scheduler : app.Scheduler) :
-    app.ServiceInvariant scheduler (Execution.RecallBound app observed value) where
-  respond execution who action valid := by
-    have grows := (monotone (value execution.application)).respond execution who action le_rfl
-    intro observer entry member
-    rcases app.respond_entry_origin execution who observer action entry member with prior | fresh
-    · exact (valid observer entry prior).trans grows
-    · rw [fresh.2]
-      change observed (app.observePlayer execution.application who) ≤ _
-      rw [agrees]
-      exact grows
-  environment execution next command valid _ reached := by
-    have grows := (monotone (value execution.application)).environmentStep
-      execution next command le_rfl reached
-    intro who entry member
-    rw [app.environmentStep_recall execution next command reached] at member
-    exact (valid who entry member).trans grows
-
-theorem recallBound_history (observed : app.LocalObservation → Value) (value : app.State → Value)
-    (agrees : ∀ state who, observed (app.observePlayer state who) = value state)
-    (monotone : ∀ lower, app.Invariant (fun state => lower ≤ value state))
-    (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
-    (control : app.Control)
-    (trace : (app.protocol initial horizon scheduler).Trace (some control)) :
-    control.execution.RecallBound app observed value :=
-  (app.recallBoundInvariant observed value agrees monotone scheduler).history initial horizon
-    (fun _ _ _ _ member => False.elim (List.not_mem_nil member)) trace
-
 end Interaction.ReactiveApplication

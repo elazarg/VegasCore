@@ -189,16 +189,6 @@ theorem interaction_monitor_support_subset {Report : Type*} (secret : Bool)
   obtain ⟨transcript, transcript_supported, reported⟩ := supported
   exact ⟨transcript, signaling_interaction_support_subset secret transcript_supported, reported⟩
 
-/-- Even after observing Bob's public guess, a randomized alarm that never
-fires on honest transcripts cannot fire on these signaling transcripts. -/
-theorem interaction_alarm_zero (secret : Bool)
-    (monitor : Bool × Bool × Bool → PMF Bool)
-    (no_false_positives : (((honestInteraction secret).bind monitor) true).toReal = 0) :
-    (((signalingInteraction secret).bind monitor) true).toReal = 0 :=
-  GameTheory.Enforcement.alarm_zero_of_support_subset
-    (honestInteraction secret) (signalingInteraction secret)
-    (signaling_interaction_support_subset secret) monitor no_false_positives
-
 /-- Honest guesses split equally between the correct and opposite answers;
 the correct-answer branch has exactly the signaling public transcript law. -/
 theorem honest_interaction_mixture (secret : Bool) :

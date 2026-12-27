@@ -46,11 +46,6 @@ theorem Implements.weaken (h : P.Implements μ F) (weaker : ∀ a, F a → G a) 
   obtain ⟨a, f, law, eq⟩ := h
   exact ⟨a, weaker a f, law, eq⟩
 
-/-- An obstruction must exclude every faithful candidate with the prescribed law. -/
-theorem not_implements_iff :
-    ¬ P.Implements μ F ↔ ∀ a, F a → P.law a = μ → ¬ P.equilibrium a := by
-  simp [Implements]
-
 /-- Every source equilibrium has a target implementation related to it. -/
 def Preserves (P : ImplementationProblem A O) (Q : ImplementationProblem B O)
     (R : A → B → Prop) : Prop :=

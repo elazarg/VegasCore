@@ -297,93 +297,12 @@ theorem fromSequentialConfig_prefixObservation (who : Player) (event : graph.Eve
   · rfl
   · rfl
 
-
 end Vegas.EventGraph
 
 namespace Vegas.EventGraph
 
 variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L] {graph : Vegas.EventGraph Player L}
-
-theorem ownCompletions_eq_of_records
-    (relaxed : graph.RevealRelaxedOrdered)
-    {leftInputs rightInputs : graph.Inputs} (left right : graph.Config)
-    (leftReach : left.Reachable leftInputs) (rightReach : right.Reachable rightInputs)
-    (records : completionOf left = completionOf right) (who : Player) :
-    graph.ownCompletions who left.history = graph.ownCompletions who right.history := by
-  classical
-  let earlier : graph.Completion → graph.Completion → Prop :=
-    fun first second => first.event.val < second.event.val
-  let _ : Std.Antisymm earlier := ⟨fun _ _ before after => (Nat.lt_asymm before after).elim⟩
-  let _ : Std.Irrefl earlier := ⟨fun record less => Nat.lt_irrefl record.event.val less⟩
-  have leftOrder : (graph.ownCompletions who left.history).Pairwise earlier := by
-    simpa only [ownEventIds, List.pairwise_map] using
-      leftReach.ownEventIds_pairwise
-        (fun {_ _ _} earlier priorOwned eventOwned =>
-          relaxed.same_owner_predecessor _ _ _ earlier priorOwned eventOwned) who
-  have rightOrder : (graph.ownCompletions who right.history).Pairwise earlier := by
-    simpa only [ownEventIds, List.pairwise_map] using
-      rightReach.ownEventIds_pairwise
-        (fun {_ _ _} earlier priorOwned eventOwned =>
-          relaxed.same_owner_predecessor _ _ _ earlier priorOwned eventOwned) who
-  apply leftOrder.eq_of_mem_iff rightOrder
-  intro record
-  have present : record ∈ left.history ↔ record ∈ right.history := by
-    constructor
-    · intro member
-      have found := (completionOf_eq_some_iff left record.event record).mpr ⟨member, rfl⟩
-      rw [records] at found
-      exact ((completionOf_eq_some_iff right record.event record).mp found).1
-    · intro member
-      have found := (completionOf_eq_some_iff right record.event record).mpr ⟨member, rfl⟩
-      rw [← records] at found
-      exact ((completionOf_eq_some_iff left record.event record).mp found).1
-  simp only [ownCompletions, List.mem_filter, present]
-
-theorem defaults_of_binding_path
-    (origin final : graph.Config) (start finish : Nat)
-    (path : Relation.ReflTransGen Config.Step origin final)
-    (before : origin.cut.IsPrefix start) (after : final.cut.IsPrefix finish)
-    (bindings : ∀ event : graph.EventId, start ≤ event.val → event.val < finish →
-      ∃ owner payload, graph.outputLayout event = .binding owner payload)
-    (clean : final.NoBindingDefaults) :
-    final.defaults.events = List.replicate (finish - start) none ++ origin.defaults.events := by
-  classical
-  obtain ⟨extra, extended⟩ := Config.Step.path_history_prefix path
-  have disjoint : List.Disjoint (origin.history.map EventCompletion.event)
-      (extra.map EventCompletion.event) := by
-    apply List.disjoint_of_nodup_append
-    simpa only [← extended, List.map_append] using final.history_nodup
-  have length : extra.length = finish - start := by
-    have sum := congrArg List.length extended
-    simp only [List.length_append] at sum
-    rw [Config.history_length_of_isPrefix origin before,
-      Config.history_length_of_isPrefix final after] at sum
-    omega
-  have noDefault : extra.map EventCompletion.defaultEvent =
-      List.replicate extra.length none := by
-    apply List.eq_replicate_iff.mpr
-    refine ⟨by simp, ?_⟩
-    intro value member
-    obtain ⟨record, present, rfl⟩ := List.mem_map.mp member
-    have finalMember : record ∈ final.history := by
-      rw [← extended]
-      exact List.mem_append_right _ present
-    have completed : record.event ∈ final.cut.completed :=
-      (final.history_exact record.event).mp (List.mem_map.mpr ⟨record, finalMember, rfl⟩)
-    have lower : start ≤ record.event.val := by
-      by_contra notLower
-      have old : record.event ∈ origin.history.map EventCompletion.event :=
-        (origin.history_exact record.event).mpr ((before.2 record.event).mpr (by omega))
-      exact List.disjoint_left.mp disjoint old (List.mem_map.mpr ⟨record, present, rfl⟩)
-    obtain ⟨owner, payload, binding⟩ :=
-      bindings record.event lower ((after.2 record.event).mp completed)
-    exact clean record finalMember owner payload binding
-  change (final.history.map EventCompletion.defaultEvent).reverse =
-    List.replicate (finish - start) none ++
-      (origin.history.map EventCompletion.defaultEvent).reverse
-  rw [← extended, List.map_append, noDefault, length, List.reverse_append,
-    List.reverse_replicate]
 
 theorem store_eq_of_binding_paths
     {inputs : graph.Inputs} (origin left right : graph.Config) (start finish : Nat)
@@ -419,85 +338,6 @@ theorem store_eq_of_binding_paths
           exact Option.not_isSome_iff_eq_none.mp fun present =>
             earlier ((ordered.2 event).mp ((config.output_available event).mp present))
         rw [absent left leftOrdered, absent right rightOrdered]
-
-/-- A reachable binding record fixes its stored result from the requested action. -/
-theorem binding_frame_of_typed_action
-    {inputs : graph.Inputs} (filled : graph.Config) (reachable : filled.Reachable inputs)
-    (table : (event : graph.EventId) → graph.Action event)
-    (event : graph.EventId) (owner : Player) (payload : L.Ty)
-    (binding : graph.outputLayout event = .binding owner payload)
-    (result : PublicationResult (L.Val payload))
-    (actionEq : table event = cast (congrArg EventField.Action binding.symm) (some result))
-    (frame : ∃ value : (graph.outputLayout event).Value,
-      completionOf filled event =
-          some (EventGraph.completion graph event (some (table event)) value) ∧
-        filled.outputs event = some value) :
-    completionOf filled event = some (EventGraph.completion graph event
-        (some (cast (congrArg EventField.Action binding.symm) (some result)))
-        (cast (congrArg EventField.Value binding.symm) result)) ∧
-      filled.outputs event = some (cast (congrArg EventField.Value binding.symm) result) := by
-  obtain ⟨value, record, stored⟩ := frame
-  have member := ((completionOf_eq_some_iff filled event _).mp record).1
-  have codeEq : cast (congrArg (EventCode graph.layout) binding) (graph.nodes event) =
-      .bind owner payload := by
-    generalize cast (congrArg (EventCode graph.layout) binding) (graph.nodes event) = code
-    cases code
-    rfl
-  have physical := reachable.binding_output _ member owner payload binding codeEq
-  change filled.outputs event = some (cast (congrArg EventField.Value binding.symm)
-    (((some (table event)).bind fun chosen =>
-      cast (congrArg EventField.Action binding) chosen).getD .failure)) at physical
-  simp only [actionEq, Option.bind_some, cast_cast, cast_eq, Option.getD_some] at physical
-  have valueEq := Option.some.inj (stored.symm.trans physical)
-  rw [valueEq, actionEq] at record
-  exact ⟨record, physical⟩
-
-/-- Replacing only focal binding records preserves every honest prefix kernel. -/
-theorem prefixProfile_actionDistribution_of_cropped_binding_fill
-    (relaxed : graph.RevealRelaxedOrdered) (profile : graph.BehavioralProfile)
-    (focal : Player) {inputs : graph.Inputs}
-    (origin donor filled : graph.Config) (start rank : Nat)
-    (originReach : origin.Reachable inputs) (before : origin.cut.IsPrefix start)
-    (donorPath : Relation.ReflTransGen Config.Step origin donor)
-    (filledPath : Relation.ReflTransGen Config.Step origin filled)
-    (donorOrdered : donor.cut.IsPrefix rank) (filledOrdered : filled.cut.IsPrefix rank)
-    (donorClear : donor.defaulted = ∅) (filledClear : filled.defaulted = ∅)
-    (bindings : ∀ event : graph.EventId, start ≤ event.val → event.val < rank →
-      ∃ owner payload, graph.outputLayout event = .binding owner payload)
-    (focalRecords : graph.EventId → Option graph.Completion)
-    (records : ∀ event : graph.EventId, start ≤ event.val → event.val < rank →
-      completionOf filled event = if graph.actor? event = some focal then focalRecords event
-        else completionOf donor event)
-    (owner : Player) (honest : owner ≠ focal) (event : graph.EventId)
-    (eventRank : event.val = rank) (owned : graph.actor? event = some owner)
-    (notPublication : ¬ (graph.outputLayout event).IsPublication) :
-    actionDistribution (graph.prefixProfile profile) filled event =
-      actionDistribution (graph.prefixProfile profile) donor event := by
-  have inside : rank < graph.order.eventCount := by rw [← eventRank]; exact event.isLt
-  have readyDonor : donor.cut.Ready event := by
-    have ready := donorOrdered.ready inside
-    have same : (⟨rank, inside⟩ : graph.EventId) = event := Fin.ext eventRank.symm
-    exact same ▸ ready
-  have readyFilled : filled.cut.Ready event := by
-    have ready := filledOrdered.ready inside
-    have same : (⟨rank, inside⟩ : graph.EventId) = event := Fin.ext eventRank.symm
-    exact same ▸ ready
-  apply prefixProfile_actionDistribution_of_binding_paths relaxed profile origin filled donor start
-    originReach before filledPath donorPath owner event owned notPublication readyFilled readyDonor
-      (by rw [filledClear]; simp) (by rw [donorClear]; simp)
-  · intro prior lower upper
-    exact bindings prior lower (by omega)
-  · intro prior earlier actor
-    by_cases old : prior.val < start
-    · have completed : prior ∈ origin.cut.completed := (before.2 prior).mpr old
-      obtain ⟨record, found⟩ := Option.isSome_iff_exists.mp
-        ((completionOf_isSome_iff origin prior).mpr completed)
-      rw [Config.Step.path_completionOf_of_some filledPath prior record found,
-        Config.Step.path_completionOf_of_some donorPath prior record found]
-    · have different : graph.actor? prior ≠ some focal := by
-        intro focalActor
-        exact honest (Option.some.inj (actor.symm.trans focalActor))
-      rw [records prior (by omega) (by omega), ite_eq_right different]
 
 /-- A private source prefix and the corresponding crop of any later actual path
 have the same visible store once the player's own binding records agree. -/

@@ -306,33 +306,6 @@ theorem physicalPrefix_foreign_safe_publication_policyStep
   exact safe initial initialSupported checkpoint (aligned ▸ invariant.reachable) ready active
     action chosen disclosed
 
-/-- The effective-opening reference realizes the foreign publication policy
-step on actual physical prefixes, also across already-drained ranks. -/
-theorem physicalPrefix_foreign_publication_policyStep
-    {horizon turns : Nat} (scheduler : (app).Scheduler)
-    (delay bound : (G).EventId → Nat) (inputs : PMF (G).Inputs)
-    (base : (G).BehavioralProfile)
-    (contract : AsyncContract timeouts leaks (inputs.map State.initial) horizon scheduler
-      delay bound)
-    (timely : AsyncTimely timeouts delay bound)
-    (focal owner : Player) (deviation : (app).Policy) (foreign : owner ≠ focal)
-    (event : (G).EventId) {payload : L.Ty}
-    (binding : FieldRef (G).layout (.binding owner payload))
-    (checks : List (GuardCheck (G).layout payload))
-    (outputEq : (G).outputLayout event = .publication payload)
-    (codeEq : cast (congrArg (EventCode (G).layout) outputEq) ((G).nodes event) =
-      .resolve owner payload binding checks)
-    (node : nodeView (G) event = .resolve owner payload binding checks outputEq codeEq) :
-    let reference := effectiveOpening base
-    let players := Function.update (turnPolicy timeouts leaks bound turns
-      (EventGraphRuntime.firstTurnTiming G turns) reference) focal deviation
-    PhysicalPrefixPolicyStep scheduler players inputs horizon reference focal event := by
-  intro reference players
-  exact physicalPrefix_foreign_safe_publication_policyStep scheduler delay bound inputs reference
-    contract timely focal owner deviation foreign event binding checks outputEq codeEq node
-    (fun _ _ config _ _ _ action chosen disclose =>
-      (effectiveOpening_publication_disclosure_safe node base config action chosen disclose).2)
-
 end PhysicalPrefix
 
 end Vegas.EventGraphRuntime

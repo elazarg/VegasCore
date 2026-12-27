@@ -85,26 +85,4 @@ theorem sampledTrafficAudit_sound {Evidence : Type}
       _ = _ := by simp only [← PMF.bind_pure_comp, Function.comp_def, PMF.bind_const]
   rw [silent, PMF.pure_apply_of_ne _ _ Bool.noConfusion, ENNReal.toReal_zero]
 
-namespace ResponseMenu
-
-variable {app} (menu : app.ResponseMenu)
-  (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
-
-/-- The original raw-history readout, restricted to this response menu. -/
-def trafficAudit (history : (menu.protocol initial horizon scheduler).History) :
-    List app.TrafficRecord :=
-  app.trafficAudit initial horizon scheduler
-    (menu.toRawTrace initial horizon scheduler history.trace)
-
-theorem trafficAudit_reaches
-    {first last : (menu.protocol initial horizon scheduler).History} {fuel : Nat}
-    (path : (menu.protocol initial horizon scheduler).ReachesWithin fuel first last) :
-    menu.trafficAudit initial horizon scheduler first <+:
-      menu.trafficAudit initial horizon scheduler last :=
-  app.trafficAudit_reaches initial horizon scheduler
-    (menu.reaches_raw initial horizon scheduler path)
-
-variable [Fintype Principal]
-
-end ResponseMenu
 end Interaction.ReactiveApplication

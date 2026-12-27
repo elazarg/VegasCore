@@ -133,14 +133,6 @@ theorem initial_associationInvariant (inputs : graph.Inputs) :
       rfl
     rw [castSome (congrArg EventField.Value layout), result]
 
-theorem AssociationInvariant.complete {state : State graph}
-    (valid : state.AssociationInvariant) (event : graph.EventId)
-    (ready : state.config.cut.Ready event) (action : graph.Action event)
-    (output : (graph.outputLayout event).Value) :
-    (state.complete event ready action output).AssociationInvariant :=
-  valid.transport rfl (fun _ _ => rfl)
-    (state.config.complete_store_of_some event ready action output)
-
 theorem AssociationInvariant.acceptBinding {state : State graph}
     (valid : state.AssociationInvariant) (event : graph.EventId)
     (ready : state.config.cut.Ready event) (owner : Player) (payload : L.Ty)

@@ -116,21 +116,6 @@ theorem scheduled_terminalState_distribution
     scheduler (toInformationGraph program).canonicalScheduler (encodeInputs state)]
   exact canonical_terminalState_distribution program profile state
 
-/-- Arbitrary public scheduling preserves the raw expression-payout projection. -/
-theorem scheduled_payout_distribution
-    {Γ : SourceCtx Player L} {openNames : Finset VarId}
-    (program : SourceProgram Player L Γ openNames)
-    (scheduler : (toInformationGraph program).PublicScheduler)
-    (profile : BehavioralProfile program) (state : State L Γ) :
-    ((toInformationGraph program).terminalOutcomes scheduler
-        (compileEventProfile program profile) (encodeInputs state)).map
-      (terminalPayouts program) =
-      (SourceProgram.run program profile state).map
-        (fun config => program.evaluatePayoffs config.state) := by
-  rw [toInformationGraph_terminalOutcomes_eq program (compileEventProfile program profile)
-    scheduler (toInformationGraph program).canonicalScheduler (encodeInputs state)]
-  exact canonical_payout_distribution program profile state
-
 /-- One compiled graph and profile preserve the complete private-setup law
 under every public scheduler, without a finiteness or independence premise. -/
 theorem scheduled_setup_distribution (setup : Setup (Player := Player) (L := L))

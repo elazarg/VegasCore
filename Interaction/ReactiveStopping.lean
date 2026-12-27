@@ -161,16 +161,6 @@ theorem runToHorizon_eq_runUntilHorizon_bind (stop : app.Execution → Prop) [De
         rw [runToHorizon, remaining] at step
         exact step
 
-/-- The remaining protocol play from an idle control state is the run to the
-horizon. -/
-theorem finish_eq_runToHorizon (initial : PMF app.State) (horizon remaining : Nat)
-    (execution : app.Execution)
-    (accounted : execution.environmentRecall.length + remaining = horizon) :
-    app.finish initial horizon scheduler players (some ⟨remaining, none, execution⟩) =
-      (app.runToHorizon scheduler players horizon execution).map app.finished := by
-  have count : horizon - execution.environmentRecall.length = remaining := by omega
-  simp only [finish, resume, PMF.pure_bind, runToHorizon, count]
-
 /-- Complete rounds from a supported initialized execution stay supported. -/
 theorem roundsFrom_runRounds (initial : PMF app.State) (count used : Nat)
     (execution next : app.Execution)
@@ -282,7 +272,6 @@ theorem runUntil_map_congr_of_rounds (scheduler : app.Scheduler)
         intro next nextReached other otherReached equal
         exact ih next other (leftStep count left leftValid halted next nextReached)
           (rightStep count right rightValid rightRunning other otherReached) equal
-
 
 end RoundCongruence
 

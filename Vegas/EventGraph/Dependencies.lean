@@ -49,12 +49,6 @@ def readPredecessors (graph : Vegas.EventGraph Player L) (event : graph.EventId)
       (.inr prior : graph.Field) ∈ (graph.nodes event).readFields := by
   simp only [readPredecessors, Finset.mem_filter, Finset.mem_univ, true_and]
 
-/-- The graph's rank puts each declared output read before its consumer. -/
-theorem readPredecessor_lt (graph : Vegas.EventGraph Player L) {event prior : graph.EventId}
-    (read : prior ∈ graph.readPredecessors event) : prior.val < event.val :=
-  graph.order.predecessor_lt
-    (graph.reads_available event (.inr prior) ((graph.mem_readPredecessors prior event).mp read))
-
 /-- Dependency choices for the immutable event identities and declared reads of a graph. -/
 abbrev Dependencies (graph : Vegas.EventGraph Player L) :=
   EventDependencies graph.order.eventCount graph.readPredecessors
@@ -147,13 +141,6 @@ theorem DependsOn.completed {graph : Vegas.EventGraph Player L} {prior later : g
   induction depends using Relation.ReflTransGen.head_induction_on with
   | refl => exact done
   | head member _ ih => exact cut.predecessor_closed ih member
-
-/-- A dependency is no later than the event depending on it. -/
-theorem DependsOn.le {graph : Vegas.EventGraph Player L} {prior later : graph.EventId}
-    (depends : graph.DependsOn prior later) : prior.val ≤ later.val := by
-  induction depends with
-  | refl => exact le_rfl
-  | tail _ member ih => exact ih.trans (graph.order.predecessor_lt member).le
 
 /-- Every distinct dependency of a ready event has completed. -/
 theorem DependsOn.completed_of_ready {graph : Vegas.EventGraph Player L}

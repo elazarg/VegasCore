@@ -63,34 +63,10 @@ section InformationModels
 
 variable [Fintype Player]
 
-abbrev menu :
-    (application service.setup (timeouts service.setup) service.leaks).ResponseMenu where
-  actions := service.bounds.compiledActions (timeouts service.setup) service.leaks
-  nonempty := service.bounds.compiledActions_nonempty (timeouts service.setup) service.leaks
-
 abbrev planLength : Nat := (rosterPlan service.setup.dataflowGraph service.rosters).length
 
 abbrev scheduler :=
   rosterScheduler service.setup.dataflowGraph service.leaks service.rosters service.network
-
-/-- The source information model of the service's program, with every binding
-value admitted. -/
-abbrev sourceModel := service.setup.informationModel
-  (CommitmentInterface.values service.setup.program)
-
-/-- The native information model of the retained service. -/
-abbrev model := service.menu.information (initialDistribution service.setup) service.planLength
-  service.scheduler
-
-/-- The horizon of the standard native continuation comparisons. -/
-abbrev fuel : Nat := 2 * service.planLength + 1
-
-/-- The complete source terminal configuration read from a native history. -/
-abbrev readout (final : (service.menu.protocol (initialDistribution service.setup)
-    service.planLength
-    service.scheduler).History) :
-    Option (Config Player L service.setup.program.terminalCtx) :=
-  sourceReadout service.setup (timeouts service.setup) service.leaks final.state
 
 end InformationModels
 

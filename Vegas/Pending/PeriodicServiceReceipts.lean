@@ -105,33 +105,6 @@ theorem processing_segment_distribution (players : Player → (app).Policy)
         omega
       exact ih (slot + 1) ((app).processPendingHead execution) (by omega) nextCursor
 
-/-- A bounded processing segment receipts every envelope present at its start,
-including rejected calls, without altering any player's recall. -/
-theorem processing_segment (players : Player → (app).Policy)
-    (cycle slot : Nat) (execution : (app).Execution)
-    (inside : slot + execution.network.pending.length ≤ packetBudget)
-    (cursor : execution.environmentRecall.length = cycle * width + slot)
-    (next : (app).Execution)
-    (reached : next ∈ ((app).runRounds schedule players execution.network.pending.length
-      execution).support) :
-    next.network.pending = [] ∧
-      next.network.ledger = execution.network.ledger ++ execution.network.pending ∧
-      next.logs = execution.logs ∧
-      next.environmentRecall.length = execution.environmentRecall.length +
-        execution.network.pending.length ∧
-      ∀ message ∈ execution.network.pending,
-        ∃ accepted, (message.id, accepted) ∈ next.receipts := by
-  rw [processing_segment_distribution players cycle slot _ execution inside cursor,
-    PMF.mem_support_pure_iff] at reached
-  subst next
-  refine ⟨?_, ?_, (app).processPendingBatch_recall _ _,
-    (app).processPendingBatch_environmentLength _ _, ?_⟩
-  · rw [(app).processPendingBatch_pending, List.drop_length]
-  · rw [(app).processPendingBatch_ledger, List.take_length]
-  · intro message present
-    apply (app).processPendingBatch_receipt
-    rwa [List.take_length]
-
 /-- A complete processing block receipts all earlier submissions, including
 packets whose application call is rejected. -/
 theorem processing_covers_inputs (remaining cycle : Nat) (before after : (app).Execution)

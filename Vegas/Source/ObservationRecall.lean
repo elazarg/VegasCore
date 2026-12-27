@@ -96,18 +96,6 @@ omit [IExpr.ResultTypes L] in
     · simp [Config.view, revealSuccessor, DecisionView.back, Config.defaulted, inactive, own,
         Function.update_of_ne (Ne.symm own)]
 
-omit [IExpr.ResultTypes L] in
-/-- Later public default status does not erase an earlier decision view. -/
-theorem reveal_view_reflects {Γ : SourceCtx Player L} {name : VarId}
-    {owner : Player} {payload : L.Ty} (who : Player) (published : VarId)
-    (selected : HasVar Γ name (.commitment owner payload))
-    (left right : Config Player L Γ) (leftChoice rightChoice : Bool)
-    (same : (revealSuccessor published selected left leftChoice).view who =
-      (revealSuccessor published selected right rightChoice).view who) :
-    left.view who = right.view who := by
-  have prior := congrArg (DecisionView.back (decide (owner = who))) same
-  simpa only [back_reveal_view] using prior
-
 namespace ProtocolView
 
 /-- The entry view of a source suffix, read from any later observation in that

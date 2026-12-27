@@ -54,17 +54,4 @@ theorem PublicView.missedBinding_of_accepted (view : PublicView graph)
   unfold missedBinding
   cases graph.outputLayout event <;> simp only [accepted, Option.isNone_some, Bool.and_false]
 
-/-- Only bindings can be omitted. -/
-theorem PublicView.missedBinding_of_not_binding (view : PublicView graph)
-    (event : graph.EventId)
-    (notBinding : ∀ owner payload, graph.outputLayout event ≠ .binding owner payload) :
-    view.missedBinding event = false := by
-  unfold missedBinding
-  split
-  · rename_i owner payload layout
-    exact (notBinding owner payload layout).elim
-  · rfl
-  · rfl
-  · rfl
-
 end Vegas.EventGraphRuntime

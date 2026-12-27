@@ -301,18 +301,6 @@ theorem compilePrescribedProfile_publication {Γ : SourceCtx Player L} {openName
   exact EventField.submitAction_eq_self _ _
     (EventField.submitted_of_publication _ publication _)
 
-/-- Prescribed publication kernels cannot condition on observations. -/
-theorem compilePrescribedProfile_oblivious {Γ : SourceCtx Player L} {openNames : Finset VarId}
-    (program : SourceProgram Player L Γ openNames) (deps : (toEventGraph program).Dependencies)
-    (profile : BehavioralProfile program) (disclosing : ∀ who, Disclosing program (profile who)) :
-    ((toEventGraph program).withDependencies deps).ObliviousAtPublications
-      (compilePrescribedProfile program deps profile) := by
-  intro who event actor publication left right leftActive rightActive
-  rw [compilePrescribedProfile_publication program deps profile disclosing who event actor
-    publication,
-    compilePrescribedProfile_publication program deps profile disclosing who event actor
-      publication]
-
 /-- A prescribed opening is the decisive alternative to refusing publication. -/
 theorem compilePrescribedProfile_opensDecisively {Γ : SourceCtx Player L}
     {openNames : Finset VarId} (program : SourceProgram Player L Γ openNames)
@@ -324,27 +312,6 @@ theorem compilePrescribedProfile_opensDecisively {Γ : SourceCtx Player L}
   intro config event actor publication active
   exact compilePrescribedProfile_publication program deps profile disclosing who event actor
     publication (((toEventGraph program).withDependencies deps).playerObserve who config) active
-
-/-- Every dependency choice has the same full canonical prescribed law as source order,
-with the additional source-order dependencies forgotten in the result. -/
-theorem runPolicies_canonical_compilePrescribedProfile {Γ : SourceCtx Player L}
-    {openNames : Finset VarId} (program : SourceProgram Player L Γ openNames)
-    (deps : (toEventGraph program).Dependencies) (profile : BehavioralProfile program)
-    (submits : ∀ who, SourceProgram.SubmitsBindings program (profile who))
-    (inputs : ((toEventGraph program).withDependencies deps).Inputs) :
-    ((toEventGraph program).withDependencies deps).runPolicies
-        ((toEventGraph program).withDependencies deps).canonicalScheduler
-        (compilePrescribedProfile program deps profile) inputs =
-      ((toInformationGraph program).runPolicies (toInformationGraph program).canonicalScheduler
-        (compileEventProfile program profile) inputs).map
-          ((toEventGraph program).withDependencies deps).fromSequentialConfig := by
-  let graph := (toEventGraph program).withDependencies deps
-  change graph.runPolicies graph.canonicalScheduler
-    (graph.submitProfile (graph.prefixProfile (compileEventProfile program profile))) inputs = _
-  rw [submitProfile_prefixProfile,
-    runPolicies_canonical_prefixProfile _ (submitsBindings_submitProfile _ _)]
-  rw [runPolicies_canonical_submit_compile program deps profile submits inputs]
-  exact (canonical_fromSequential_config_distribution graph _ inputs).symm
 
 theorem compilePolicyTable_submitBindings {Field : Type}
     {layout : Field → EventField Player L} :

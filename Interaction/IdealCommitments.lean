@@ -96,15 +96,6 @@ def verify (state : IdealCommitments Principal Slot Value)
 @[simp] theorem lookup_empty (handle : CommitmentHandle Principal Slot) :
     (empty : IdealCommitments Principal Slot Value).lookup handle = none := rfl
 
-/-- A claim is accepted exactly when that claimed value is stored at its
-owner-scoped handle. -/
-theorem verify_eq_true_iff (state : IdealCommitments Principal Slot Value)
-    [DecidableEq Value]
-    (opening : Opening (Principal := Principal) (Slot := Slot) (Value := Value)) :
-    state.verify opening = true ↔
-      state.lookup opening.handle = some opening.claimed := by
-  simp [verify]
-
 end IdealCommitments
 
 end Interaction

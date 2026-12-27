@@ -153,14 +153,6 @@ def Possible (x : T.History) (d : D.Record) (p : Passage T D.Record) : Prop :=
     ((D.turn d = none ∧ p ∈ (D.passage d).support) ∨
       (∃ i, D.turn d = some i) ∧ (p = .stays (D.kept d) ∨ ∃ way, p = .moves (D.sent d way)))
 
-/-- A delivery fails for good only in an automatic step. -/
-theorem Possible.idle {D : Delivery M N} {x : T.History} {d : D.Record}
-    (possible : D.Possible x d .fails) : D.turn d = none := by
-  obtain ⟨_, ⟨idle, _⟩ | ⟨_, same | ⟨_, same⟩⟩⟩ := possible
-  · exact idle
-  · cases same
-  · cases same
-
 /-- The passage can take the program from `x` to `y`, with record `d` there. -/
 def Leads : Passage T D.Record → T.History → T.History → D.Record → Prop
   | .fails, _, _, _ => False
@@ -480,15 +472,6 @@ theorem Laws.possible_act (laws : D.Laws) {i : ι} {h : E.History} {x : T.Histor
   cases o with
   | none => exact .inl rfl
   | some way => exact .inr ⟨way, rfl⟩
-
-/-- The program is still running where a passage can move it. -/
-theorem Laws.going (laws : D.Laws) {x : T.History} {d : D.Record} {next : T.History → D.Record}
-    (possible : D.Possible x d (.moves next)) : ¬ T.terminal x.state := by
-  cases turn : D.turn d with
-  | none => exact (laws.chance turn possible).1
-  | some i =>
-      obtain ⟨⟨h, placed, _⟩, _⟩ := possible
-      exact (laws.acting ⟨placed, turn⟩).2.2.1
 
 /-- A choice of the program moves the program on. -/
 theorem Laws.onward (laws : D.Laws) {i : ι} {x y : T.History} (going : ¬ T.terminal x.state)

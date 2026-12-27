@@ -80,24 +80,4 @@ theorem mixture_gain_le_observed_charge (lottery : PMF Index)
   rw [expect_map, expect_map]
   linarith only [averaged]
 
-/-- Even when individual deviations change the observations, a profitable lottery
-that preserves their aggregate law rules out every common integrable charge. -/
-theorem no_observed_charge_of_matched_mixture (lottery : PMF Index)
-    (prescribed deviating : Index → PMF Outcome) (base : Outcome → ℝ)
-    (observe : Outcome → Observation)
-    (same : (lottery.bind deviating).map observe = (lottery.bind prescribed).map observe)
-    (profitable : expect (lottery.bind prescribed) base < expect (lottery.bind deviating) base)
-    (integrable : ∀ law ∈ [lottery.bind prescribed, lottery.bind deviating],
-      PayoffIntegrable law base) :
-    ¬ ∃ charge : Observation → ℝ,
-      (∀ law ∈ [lottery.bind prescribed, lottery.bind deviating],
-        PayoffIntegrable law (charge ∘ observe)) ∧
-      ∀ i ∈ lottery.support, (IncentiveComparison.mk (prescribed i) (deviating i)).Holds
-        (fun x => base x - charge (observe x)) := by
-  rintro ⟨charge, finite, deters⟩
-  have bound := mixture_gain_le_observed_charge lottery prescribed deviating base observe charge
-    (fun law used => ⟨integrable law used, finite law used⟩) deters
-  rw [same, sub_self, sub_nonpos] at bound
-  exact profitable.not_ge bound
-
 end GameTheory.Enforcement

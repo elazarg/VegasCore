@@ -79,10 +79,4 @@ instance informationHistoryFintype [Finite Principal] [app.FiniteNature initial 
 
 variable [Fintype Principal]
 
-/-- Canonical Bayes beliefs for a fully mixed profile of this finite instance. -/
-def bayesAssessment : (menu.information initial horizon scheduler).BehavioralAssessment :=
-  InformationModel.bayesAssessment _ (menu.uniformAssessment initial horizon scheduler).strategy
-    (menu.uniform_fullyMixed initial horizon scheduler)
-    (menu.decisionInformationAntichain initial horizon scheduler)
-
 end Interaction.ReactiveApplication.ResponseMenu

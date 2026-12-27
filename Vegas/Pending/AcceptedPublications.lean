@@ -115,16 +115,6 @@ structure PublicationRule (reference : graph.BehavioralProfile) where
         reference owner event actor (graph.playerObserve owner config) active =
           PMF.pure (EventField.openAction _ publication))
 
-/-- Always opening permits silence only when the binding itself failed. -/
-def OpensPublications.publicationRule {reference : graph.BehavioralProfile}
-    (opens : OpensPublications reference) : PublicationRule reference where
-  exempt := BindingFails
-  keep kept failed := BindingFails.keep kept failed
-  opens config event owner actor publication active ready := by
-    rcases bindingHolds_or_fails config event ready publication with holds | failed
-    · exact Or.inr ⟨holds, opens config event owner actor publication active⟩
-    · exact Or.inl failed
-
 /-- An effective opening is required precisely when the ready publication
 would be accepted. -/
 def OpensAcceptedPublications.publicationRule {reference : graph.BehavioralProfile}

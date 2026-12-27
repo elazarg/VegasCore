@@ -146,12 +146,6 @@ theorem preserves : (intendedProblem).Preserves spec.game.implementationProblem
   exact (spec.implements_iff_nonempty_compilation intended).mpr
     (intended_raw_sequentialEquilibrium_preserved spec intended equilibrium)
 
-/-- Every intended equilibrium law also has an outcome-only implementation. -/
-theorem preserves_outcomes : (intendedProblem).Preserves spec.game.implementationProblem
-    (fun _ _ => True) := by
-  intro intended equilibrium
-  exact (spec.preserves intended equilibrium).weaken (fun _ _ => trivial)
-
 end ClientSpec
 
 end Vegas

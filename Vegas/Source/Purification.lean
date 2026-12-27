@@ -363,26 +363,4 @@ theorem exists_pureMixture_run {who : Player} (setup : Setup (Player := Player) 
 The game a source program presents when a policy may not randomize. Only the
 strategies change, so the two games are compared by the identity on outcomes. -/
 
-/-- The behavioral policies underlying a pure profile. -/
-def pureProfile {Γ : SourceCtx Player L} {O : Finset VarId}
-    {p : SourceProgram Player L Γ O} (profile : ∀ who, PurePolicy who p) :
-    BehavioralProfile p := fun who => PurePolicy.toBehavioral p (profile who)
-
-namespace Setup
-
-/-- The pure-strategy game of a setup. Reducible for the same reason as
-`Setup.valueBindingGame`: `sig.Strategy` has to reduce to `PurePolicy`. -/
-@[reducible] def pureGame (setup : Setup (Player := Player) (L := L)) :
-    GameForm Player where
-  sig :=
-    { Strategy := fun who => PurePolicy who setup.program
-      Outcome := SourceProgram.PublicOutcome setup.program }
-  play profile := setup.publicRun (pureProfile profile)
-
-@[simp] theorem pureGame_play (setup : Setup (Player := Player) (L := L))
-    (profile : Profile setup.pureGame.sig) :
-    setup.pureGame.play profile = setup.publicRun (pureProfile profile) := rfl
-
-end Setup
-
 end Vegas.SourceProgram

@@ -74,36 +74,6 @@ theorem serviceReference_callback_of_binding_paths
   rw [actionDistribution_of_actor _ _ owned, dite_eq_right currentActive] at law
   exact congrArg (PMF.map _) law
 
-theorem SourceResidual.decode_prefixView
-    {profile : BehavioralProfile setup.program} {rank : Nat}
-    {ghost : setup.informationGraph.Config}
-    (residual : SourceResidual setup profile rank ghost)
-    {inputs : setup.informationGraph.Inputs} (reachable : ghost.Reachable inputs)
-    (clean : ghost.NoBindingDefaults) (who : Player) (event : setup.informationGraph.EventId)
-    (eventRank : event.val = rank) :
-    let observation := setup.informationGraph.prefixObservation who event
-      (setup.informationGraph.playerObserve who ghost)
-    decodeViewPrefix? who setup.program
-        (ContextRefs.initial setup.context (outputLayout setup.program)) (outputRef setup.program)
-        rank observation.store (decodeCompletions setup.program observation.ownActions)
-        observation.defaults =
-      some (ProtocolState.observe who setup.program
-        (residual.lift (ProtocolState.entry residual.program residual.source))) := by
-  intro observation
-  have ordered : ghost.cut.IsPrefix event.val := by
-    simpa only [eventRank] using residual.checkpoint.ordered
-  have sameObservation : observation = setup.informationGraph.playerObserve who ghost :=
-    (prefixObservation_playerObserve_of_prefix who event ghost ordered clean).trans
-      (normalizeObservation_playerObserve_of_rankOrdered who ghost
-        (rankSort_history_of_reachable setup.informationGraph_total reachable))
-  rw [sameObservation]
-  change decodeViewPrefix? who setup.program
-      (ContextRefs.initial setup.context (outputLayout setup.program)) (outputRef setup.program)
-      rank (setup.informationGraph.playerStore who ghost.store)
-      (decodeHistory setup.program ghost.history who) ghost.defaults = _
-  rw [decodeViewPrefix?_playerStore (graph := setup.informationGraph) who rank setup.program]
-  exact decodeViewPrefix?_eq_observe who rank setup.program _ [] _ _ _ _ _ _ residual.decode
-
 /-- Visible source cells remain readable after the callback, even after later visible events. -/
 private theorem checkpoint_observation_at_path_end
     {Γ : SourceCtx Player L} (source : Config Player L Γ)

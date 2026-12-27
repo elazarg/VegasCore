@@ -51,11 +51,6 @@ theorem submitAction_eq_self (field : EventField Player L) (action : field.Actio
   | publicData | privateInput | publication => rfl
 
 omit [DecidableEq Player] [IExpr.ResultTypes L] in
-theorem submitAction_idem (field : EventField Player L) (action : field.Action) :
-    field.submitAction (field.submitAction action) = field.submitAction action :=
-  submitAction_eq_self field _ (submitted_submitAction field action)
-
-omit [DecidableEq Player] [IExpr.ResultTypes L] in
 theorem submitted_of_publication (field : EventField Player L) (publication : field.IsPublication)
     (action : field.Action) : field.Submitted action := by
   cases field <;> simp_all [IsPublication, Submitted]
@@ -127,34 +122,6 @@ theorem SubmitsBindings.update {profile : graph.BehavioralProfile}
   · subst owner
     simpa only [Profile.update_same] using policySubmits
   · simpa only [Profile.update_of_ne _ _ same] using submits owner
-
-theorem submitProfile_update (profile : graph.BehavioralProfile) (who : Player)
-    (policy : graph.BehavioralPolicy who) :
-    graph.submitProfile (Profile.update (sig := graph.gameSignature) profile who policy) =
-      Profile.update (sig := graph.gameSignature) (graph.submitProfile profile) who
-        (graph.submitPolicy who policy) := by
-  funext owner
-  by_cases same : owner = who
-  · subst owner
-    simp only [submitProfile, Profile.update_same]
-  · simp only [submitProfile, Profile.update_of_ne _ _ same]
-
-theorem submitPolicy_eq_self (who : Player) (policy : graph.BehavioralPolicy who)
-    (submits : graph.PolicySubmitsBindings who policy) :
-    graph.submitPolicy who policy = policy := by
-  funext event actor observation active
-  change (policy event actor observation active).map _ = _
-  calc
-    _ = (policy event actor observation active).map id := by
-      apply map_congr_on_support
-      intro action supported
-      exact EventField.submitAction_eq_self _ _
-        (submits event actor observation active action supported)
-    _ = _ := PMF.map_id _
-
-theorem submitPolicy_idem (who : Player) (policy : graph.BehavioralPolicy who) :
-    graph.submitPolicy who (graph.submitPolicy who policy) = graph.submitPolicy who policy :=
-  graph.submitPolicy_eq_self who _ (graph.policySubmitsBindings_submitPolicy who policy)
 
 theorem PolicySubmitsBindings.honestAtPublications {who : Player}
     {policy : graph.BehavioralPolicy who} (submits : graph.PolicySubmitsBindings who policy)

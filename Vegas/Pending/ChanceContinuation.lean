@@ -30,38 +30,6 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   (timeouts : EventTimeouts graph)
   (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
 
-private theorem ownerless_step_bind_runPlan
-    (profile : graph.sequentialize.BehavioralProfile) (config : graph.sequentialize.Config)
-    (event : graph.sequentialize.EventId) (ready : config.cut.Ready event)
-    (ownerless : graph.sequentialize.actor? event = none) (action :
-      graph.sequentialize.Action event) :
-    (config.step event ready action).bind (fun next => graph.sequentialize.runPlan
-      (graph.sequentialize.policyPlan profile graph.sequentialize.canonicalScheduler)
-      next.remaining next) =
-      graph.sequentialize.runPlan
-        (graph.sequentialize.policyPlan profile graph.sequentialize.canonicalScheduler)
-        config.remaining config := by
-  have nonzero : config.remaining ≠ 0 := by
-    intro zero
-    have terminal := config.terminal_iff_remaining_zero.mpr zero
-    apply ready.1
-    rw [EventOrder.Cut.Terminal] at terminal
-    rw [terminal]
-    exact Finset.mem_univ _
-  obtain ⟨fuel, fuelEq⟩ := Nat.exists_eq_succ_of_ne_zero nonzero
-  symm
-  rw [fuelEq, graph.sequentialize.runPlan_canonical_ownerless profile fuel config event ready
-    (fun _ pending => graph.sequentialize_ready_le_unfinished config.cut ready
-      pending)
-    ownerless]
-  rw [(graph.sequentialize.nodes event).action_eq_of_actor_none ownerless
-    (EventCode.actionOfActorNone (graph.sequentialize.nodes event) ownerless) action]
-  apply bind_congr_on_support _
-  intro next member
-  have progress := config.remaining_step event ready action next member
-  have remaining : next.remaining = fuel := by omega
-  rw [remaining]
-
 private theorem resume_config
     (players : Player → ((reactiveApplication timeouts) leaks).Policy)
     (actor : Option Player) (execution next : ((reactiveApplication timeouts) leaks).Execution)
@@ -288,34 +256,6 @@ theorem chance_runUntil_bind_continuation
                 chance_dispatch_bind_runPlan timeouts leaks continuation drained players
                   execution command event solitary headStep ready ownerless)
             _ = _ := PMF.bind_const _ _
-
-/-- Bounded waiting for a ready chance event preserves its complete canonical
-continuation, including runs whose budget ends before sampling. -/
-theorem chance_runUntil_bind_runPlan (timeouts : EventTimeouts graph.sequentialize)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize))
-    (profile : graph.sequentialize.BehavioralProfile)
-    (scheduler : ((reactiveApplication timeouts) leaks).Scheduler)
-    (players : Player → ((reactiveApplication timeouts) leaks).Policy)
-    (event : graph.sequentialize.EventId) (ownerless : graph.sequentialize.actor? event =
-      none) :
-    ∀ (count : Nat) (execution : ((reactiveApplication timeouts) leaks).Execution),
-      execution.application.config.cut.Ready event →
-      ((((reactiveApplication timeouts) leaks).runUntil scheduler players
-        (fun final => event ∈ final.application.config.cut.completed) count execution).bind
-        fun final => graph.sequentialize.runPlan
-          (graph.sequentialize.policyPlan profile graph.sequentialize.canonicalScheduler)
-          final.application.config.remaining final.application.config) =
-        graph.sequentialize.runPlan
-          (graph.sequentialize.policyPlan profile graph.sequentialize.canonicalScheduler)
-          execution.application.config.remaining execution.application.config :=
-  chance_runUntil_bind_continuation timeouts leaks
-    (fun config => graph.sequentialize.runPlan
-      (graph.sequentialize.policyPlan profile graph.sequentialize.canonicalScheduler)
-        config.remaining config)
-    (fun state => (EventGraphRuntime.State.drain_runPlan_canonical graph profile
-      state).symm) scheduler players event (graph.sequentialize_solitary event)
-    (fun config ready action => ownerless_step_bind_runPlan profile config event ready ownerless
-      action) ownerless
 
 private theorem runPlan_output_distribution {compiled : Vegas.EventGraph Player L}
     (plan : compiled.EventPlan) (fuel : Nat) (config : compiled.Config)

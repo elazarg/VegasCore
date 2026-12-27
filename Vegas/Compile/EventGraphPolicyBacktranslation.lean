@@ -105,23 +105,6 @@ def encodeDecisionView? {Γ₀ : SourceCtx Player L} {open₀ : Finset VarId}
       ownActions := ownActions
       defaults := view.defaults }
 
-/-- Successful encoding retains the source default record exactly. -/
-theorem encodeDecisionView?_defaults {Γ₀ : SourceCtx Player L} {open₀ : Finset VarId}
-    (whole : SourceProgram Player L Γ₀ open₀) {Γ : SourceCtx Player L}
-    (refs : ContextRefs (graphLayout whole) Γ) (who : Player)
-    (event : Fin (eventCount whole)) (view : DecisionView who Γ)
-    (observation : (toInformationGraph whole).PlayerObservation who)
-    (encoded : encodeDecisionView? whole refs who event view = some observation) :
-    observation.defaults = view.defaults := by
-  unfold encodeDecisionView? at encoded
-  cases histories : encodeCompletions? whole
-      ((toInformationGraph whole).prefixSchema.ownHistory event) view.history with
-  | none => simp [histories] at encoded
-  | some actions =>
-      simp only [histories, pure] at encoded
-      cases encoded
-      rfl
-
 private theorem compiled_history_pairwise
     {Γ : SourceCtx Player L} {O : Finset VarId} (program : SourceProgram Player L Γ O)
     {inputs : (toInformationGraph program).Inputs} {config : (toInformationGraph program).Config}

@@ -78,36 +78,6 @@ theorem publication_withinDeadline {horizon : Nat}
   simp only [SilentAction, node, openAction_eq_cast_true outputEq, cast_cast, cast_eq,
     Bool.true_eq_false, not_false_eq_true]
 
-/-- **Honest publications never expire.** Under the asynchronous contract and
-its timing budget, a ready publication of a first-turn owner of an opening
-reference whose binding holds a value is within its deadline at every scheduler
-boundary, whatever the other players and the scheduler do. -/
-theorem honestPublication_withinDeadline {horizon : Nat}
-    {scheduler : (serviceApplication setup deps duration leaks).Scheduler}
-    {delay bound : (serviceGraph setup deps).EventId → Nat}
-    (contract : AsyncContract (serviceTimeouts setup deps duration) leaks
-        (serviceInitialDistribution setup deps) horizon scheduler delay bound)
-    (timely : AsyncTimely (serviceTimeouts setup deps duration) delay bound)
-    (players : Player → (serviceApplication setup deps duration leaks).Policy) (owner : Player)
-    {turns : Nat} (reference : (serviceGraph setup deps).BehavioralProfile)
-    (opens : OpensPublications reference)
-    (follows : players owner = turnPolicy (serviceTimeouts setup deps duration) leaks bound turns
-      (firstTurnTiming setup turns deps) reference owner)
-    (count : Nat) (within : count ≤ horizon)
-    (execution : (serviceApplication setup deps duration leaks).Execution)
-    (supported : execution ∈ ((serviceApplication setup deps duration leaks).roundsFrom
-      (serviceInitialDistribution setup deps) scheduler players count).support)
-    (event : (serviceGraph setup deps).EventId)
-    (unique : (serviceGraph setup deps).OwnerSolitary event)
-    (owned : (serviceGraph setup deps).actor? event = some owner)
-    (ready : execution.application.config.cut.Ready event)
-    (publication : ((serviceGraph setup deps).outputLayout event).IsPublication)
-    (holds : BindingHolds execution.application.config event) :
-    execution.application.WithinDeadline (serviceTimeouts setup deps duration) event := by
-  exact publication_withinDeadline contract timely players owner reference
-    opens.publicationRule follows count within execution supported event unique owned ready
-    publication holds.not_fails
-
 /-- A ready, accepted publication of a first-turn effective-opening client
 stays within its deadline at scheduler boundaries. -/
 theorem effectivePublication_withinDeadline {horizon : Nat}

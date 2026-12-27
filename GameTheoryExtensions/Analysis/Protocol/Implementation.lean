@@ -26,18 +26,6 @@ def GameForm.nashProblem (game : GameForm Player) (utility : game.sig.Outcome �
   law a := (game.play a).bind observe
   equilibrium := IsεNash game utility error
 
-/-- Positive mass on a forbidden readout for each policy prevents any exact
-implementation, independently of incentives. -/
-theorem no_exact_readout_of_unavoidable_failure {Policy Final Outcome : Type*}
-    (run : Policy → PMF Final) (readout : Final → Outcome) (intended : PMF Outcome)
-    (failure : ∀ policy, ∃ final ∈ (run policy).support, readout final ∉ intended.support) :
-    ¬ ∃ policy, (run policy).map readout = intended := by
-  rintro ⟨policy, equal⟩
-  obtain ⟨final, reached, forbidden⟩ := failure policy
-  apply forbidden
-  rw [← equal, PMF.support_map]
-  exact ⟨final, reached, rfl⟩
-
 /-- To rule out every exact Nash implementation, it suffices to exhibit a
 profitable deviation for every profile that realizes the desired law. -/
 theorem GameForm.no_nash_implementation_of_deviation {Player : Type*} [DecidableEq Player]

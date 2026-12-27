@@ -65,12 +65,6 @@ theorem IdsDistinct.empty :
     (MessageNetwork.empty : MessageNetwork Principal Payload).IdsDistinct := by
   simp [IdsDistinct, MessageNetwork.empty]
 
-omit [DecidableEq Principal] in
-theorem IdsDistinct.publishedOnce (valid : network.IdsDistinct) : network.PublishedOnce := by
-  unfold IdsDistinct at valid
-  rw [List.map_append] at valid
-  exact (List.nodup_append.mp valid).2.1
-
 theorem IdsDistinct.submit (valid : network.IdsDistinct) (serials : network.SerialsBeforeNext)
     (who : Principal) (payload : Payload) : (network.submit who payload).2.IdsDistinct := by
   have fresh : (who, network.nextSerial who) ∉

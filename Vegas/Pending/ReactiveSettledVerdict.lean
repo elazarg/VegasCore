@@ -107,37 +107,6 @@ theorem permits_eq_true_iff (record : SettledRecord graph)
   classical
   simp only [permits, decide_eq_true_eq]
 
-theorem permits_eq_false_iff (record : SettledRecord graph)
-    (message : Message Player (WitnessedPacket graph)) :
-    record.permits message = false ↔ ¬ record.Permits message := by
-  classical
-  simp only [permits, decide_eq_false_iff_not]
-
-/-- At a record that settled the packet's event, the verdict is acceptance with
-settled content. -/
-theorem permits_eq_false_of_settled (record : SettledRecord graph)
-    (message : Message Player (WitnessedPacket graph)) (event : graph.EventId)
-    (named : message.payload.call.event? graph = some event)
-    (settled : event ∈ record.view.observation.completionOrder)
-    (rejected : ¬ (record.Accepts message.id ∧ record.SettledContent message)) :
-    record.permits message = false := by
-  rw [permits_eq_false_iff]
-  unfold Permits
-  rw [named]
-  rintro (unsettled | accepted)
-  · exact unsettled settled
-  · exact rejected accepted
-
-/-- A packet for no event is forbidden. -/
-theorem permits_eq_false_of_none (record : SettledRecord graph)
-    (message : Message Player (WitnessedPacket graph))
-    (unnamed : message.payload.call.event? graph = none) :
-    record.permits message = false := by
-  rw [permits_eq_false_iff]
-  unfold Permits
-  rw [unnamed]
-  exact id
-
 /-- A packet for an unsettled event is permitted. -/
 theorem permits_of_unsettled (record : SettledRecord graph)
     (message : Message Player (WitnessedPacket graph)) (event : graph.EventId)

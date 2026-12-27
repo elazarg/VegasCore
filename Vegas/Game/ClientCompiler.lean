@@ -249,28 +249,6 @@ theorem ledgerClients_outcomeDistribution
   rw [compiled.ledgerClients_finish_eq_clients unobserved]
   exact compiled.clients_outcomeDistribution
 
-/-- Every supported physical ledger-client execution leaves the public default set empty. -/
-theorem ledgerClients_noDefaults
-    (unobserved : leaks.DeliversNothing)
-    (state : (app).ProtocolState)
-    (supported : state ∈ ((app).finish Initial horizon scheduler
-      compiled.ledgerClients none).support)
-    (control : (app).Control) (current : state = some control) :
-    control.execution.application.config.defaulted = ∅ := by
-  rw [compiled.ledgerClients_finish_eq_clients unobserved] at supported
-  exact compiled.clients_noDefaults state supported control current
-
-/-- Supported ledger-client executions incur no count-audit charge. -/
-theorem ledgerClients_noCharges
-    (unobserved : leaks.DeliversNothing)
-    (state : (app).ProtocolState)
-    (supported : state ∈ ((app).finish Initial horizon scheduler
-      compiled.ledgerClients none).support) (who : Player) :
-    TerminalAudit.charge (app).stateTraffic
-      ((countAudit timeouts) leaks spec.game.evidenceService.sample) state who = 0 := by
-  rw [compiled.ledgerClients_finish_eq_clients unobserved] at supported
-  exact compiled.clients_noCharges state supported who
-
 end ClientCompilation
 
 namespace ClientSpec

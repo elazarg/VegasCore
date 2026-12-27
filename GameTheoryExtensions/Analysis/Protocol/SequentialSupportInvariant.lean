@@ -3,7 +3,6 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import GameTheory.Analysis.Protocol.SupportedChoices
-public import GameTheoryExtensions.Analysis.Protocol.StoppedTerminalBound
 public import GameTheoryExtensions.Protocol.ContinuationHorizon
 
 @[expose] public section
@@ -128,65 +127,5 @@ theorem BehavioralAssessment.choice_attains [Finite Player] [Finite E.History]
     assessment.strategy who choice history.1 history.2 (running history) chosen closed step enters
   exact ⟨final, M.runBehavioralTerminalFrom_support_terminal ends _ _ final reached, inside,
     sure final ((PMF.mem_support_bind_iff _ _ _).mpr ⟨history, possible, reached⟩)⟩
-
-omit [DecidableEq Player] in
-/-- Induct over supported behavioral prefixes. The step may use the fact
-that the current history was reached from the original start. -/
-private theorem runBehavioralFrom_support_history_induction
-    (profile : ∀ who, M.BehavioralPolicy who) (start : E.History)
-    (property : E.History → Prop) (initial : property start)
-    (advance : ∀ elapsed history,
-      history ∈ (M.runBehavioralFrom profile elapsed start).support →
-      property history → ¬ E.terminal history.state →
-      ∀ next ∈ (M.runBehavioralFrom profile 1 history).support, property next) :
-    ∀ elapsed history, history ∈ (M.runBehavioralFrom profile elapsed start).support →
-      property history := by
-  intro elapsed
-  induction elapsed with
-  | zero =>
-    intro history visited
-    have same : history = start := (PMF.mem_support_pure_iff _ _).mp visited
-    exact same ▸ initial
-  | succ elapsed ih =>
-    intro next visited
-    rw [M.runBehavioralFrom_add, PMF.mem_support_bind_iff] at visited
-    obtain ⟨history, reached, stepped⟩ := visited
-    by_cases ended : E.terminal history.state
-    · rw [M.runBehavioralFrom_of_terminal profile 1 ended, PMF.mem_support_pure_iff]
-        at stepped
-      exact stepped ▸ ih history reached
-    · exact advance elapsed history reached (ih history reached) ended next stepped
-
-/-- On a supported continuation, an invariant can fail only if a step without
-a uniform continuation gap can leave it. This applies to play with other
-policies so long as the action witnessing a potential violation is supported
-by the assessed strategy at its site. -/
-theorem runBehavioralTerminalFrom_support_of_uniform_gaps [Finite E.History]
-    [∀ who, DecidableEq (M.InfoState who)]
-    (assessment : M.BehavioralAssessment) {fuel : Nat} (bounded : E.BoundedHorizon fuel)
-    (payoff : Player → E.History → ℝ)
-    (rational : assessment.IsSequentiallyRationalWith
-      (M.runBehavioralTerminalFrom bounded.wellFoundedHistories) payoff)
-    (once : M.ActsOnceWhereItMatters) (profile : Profile M.behavioralSignature)
-    (start : E.History) (invariant : E.History → Prop) (initial : invariant start)
-    (boundary : ∀ elapsed history,
-      history ∈ (M.runBehavioralFrom profile elapsed start).support →
-      invariant history → ¬ E.terminal history.state →
-      ∀ next ∈ (M.runBehavioralFrom profile 1 history).support, ¬ invariant next →
-        ∃ (who : Player) (site : M.InformationSite who) (choice : M.Choice who site.1),
-          InformationSite.AllNonterminal M site ∧
-          choice ∈ (assessment.strategy who site.1).support ∧
-          Nonempty (UniformContinuationGap assessment bounded.wellFoundedHistories
-            (payoff who) site choice)) :
-    ∀ final ∈ (M.runBehavioralTerminalFrom bounded.wellFoundedHistories profile start).support,
-      invariant final := by
-  rw [M.runBehavioralTerminalFrom_eq_runBehavioralFrom_of_bounded _ bounded]
-  apply runBehavioralFrom_support_history_induction (M := M) profile start invariant initial
-  intro elapsed history reached holds running next moved
-  by_contra loss
-  obtain ⟨who, site, choice, live, supported, ⟨gap⟩⟩ :=
-    boundary elapsed history reached holds running next moved loss
-  exact gap.excludes assessment bounded.wellFoundedHistories (payoff who) site choice
-    once live (rational who site) supported
 
 end GameTheory.Protocol.InformationModel

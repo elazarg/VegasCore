@@ -20,14 +20,7 @@ histories have positive probability in an equilibrium assessment.
 
 noncomputable section
 
-namespace Interaction.ReactiveApplication.ResponseMenu
-
-open GameTheory.Protocol GameTheory.Math.Probability
-
-variable {Principal : Type} [DecidableEq Principal] {app : ReactiveApplication Principal}
-  (menu : app.ResponseMenu)
-
-end ResponseMenu
+namespace Interaction.ReactiveApplication
 
 variable {Principal : Type} [DecidableEq Principal] (app : ReactiveApplication Principal)
 

@@ -121,16 +121,6 @@ theorem Row.ticketFrequency {row : Row A} {l u : A → ℝ} (rep : row.Represent
 def Row.readBits (row : Row A) (bits : List Bool) : Option A :=
   row.readTicket (2 ^ bits.length) (BitVec.ofBoolListBE bits).toNat
 
-/-- Either possible next bit preserves an answer already returned. -/
-theorem Row.readTicket_refine {row : Row A} {l u : A → ℝ} (rep : row.Represents l u)
-    {n k : ℕ} (pos : 0 < n) {a : A} (resolved : row.readTicket n k = some a) (bit : Fin 2) :
-    row.readTicket (2 * n) (2 * k + bit.val) = some a := by
-  have := (row.readTicket_iff rep pos k a).mp resolved
-  apply (row.readTicket_iff rep (by omega) _ a).mpr
-  have b : (bit.val : ℝ) ≤ 1 := by exact_mod_cast (show bit.val ≤ 1 by omega)
-  push_cast
-  constructor <;> nlinarith [bit.val.cast_nonneg (α := ℝ)]
-
 open GameTheory.Math.Probability
 
 /-- Run the reader on a uniformly random word of the given bit length. -/

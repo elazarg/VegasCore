@@ -65,32 +65,4 @@ theorem Disclosing.submitBindings {who : Player} :
   | _, _, .reveal _ _ _ _ _ _ next, policy, opens =>
       ⟨opens.1, submitBindings next policy.2 opens.2⟩
 
-theorem BehavioralPolicy.submitBindings_eq_self {who : Player} :
-    {Γ : SourceCtx Player L} → {O : Finset VarId} → (program : SourceProgram Player L Γ O) →
-    (policy : BehavioralPolicy who program) → SubmitsBindings program policy →
-      policy.submitBindings program = policy
-  | _, _, .ret _, policy, _ => Subsingleton.elim _ _
-  | _, _, .sample _ _ _ next, policy, submits => submitBindings_eq_self next policy submits
-  | _, _, .commit _ _ _ _ next, policy, submits => by
-      apply Prod.ext
-      · funext own view active
-        change (policy.1 own view active).map _ = policy.1 own view active
-        calc
-          _ = (policy.1 own view active).map id := by
-            apply map_congr_on_support
-            intro choice supported
-            cases choice with
-            | none => exact (submits.1 own view active supported).elim
-            | some value => rfl
-          _ = _ := PMF.map_id _
-      · exact submitBindings_eq_self next policy.2 submits.2
-  | _, _, .reveal _ _ _ _ _ _ next, policy, submits =>
-      Prod.ext rfl (submitBindings_eq_self next policy.2 submits)
-
-theorem BehavioralPolicy.submitBindings_idem {who : Player} {Γ : SourceCtx Player L}
-    {O : Finset VarId} (program : SourceProgram Player L Γ O) (policy : BehavioralPolicy who
-      program) :
-    (policy.submitBindings program).submitBindings program = policy.submitBindings program :=
-  submitBindings_eq_self program _ (submitsBindings_submitBindings program policy)
-
 end Vegas.SourceProgram

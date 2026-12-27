@@ -138,38 +138,4 @@ theorem ExtendsOnePacketAssessment.runFrom_history_map
   rw [same] at projected
   exact projected.trans retained.symm
 
-/-- At corresponding information sites, posterior-averaged complete continuations agree as
-normalized full-history laws, including at sites outside the equilibrium path. -/
-theorem ExtendsOnePacketAssessment.belief_runFrom_history_map
-    {source : ((bounds.onePacketMenu timeouts leaks).information initial horizon
-      scheduler).BehavioralAssessment}
-    {target : ((bounds.rawMenu timeouts leaks).information initial horizon
-      scheduler).BehavioralAssessment}
-    (extension : bounds.ExtendsOnePacketAssessment timeouts leaks initial horizon scheduler
-      source target)
-    (who : Player)
-    (sourceSite : ((bounds.onePacketMenu timeouts leaks).information initial horizon
-      scheduler).InformationSite who)
-    (rawSite : ((bounds.rawMenu timeouts leaks).information initial horizon
-      scheduler).InformationSite who)
-    (same : ((reactiveNormalization timeouts) leaks).site (bounds.rawMenu timeouts leaks)
-      (bounds.rawMenu_recall timeouts leaks) initial horizon scheduler who rawSite =
-      (bounds.onePacketRestriction timeouts leaks initial horizon scheduler).site who sourceSite) :
-    ((target.belief who rawSite).bind (fun history =>
-      (bounds.rawMenu timeouts leaks).runFrom initial horizon scheduler target.strategy
-        history.1)).map
-          (((reactiveNormalization timeouts) leaks).history (bounds.rawMenu timeouts leaks)
-            (bounds.rawMenu_recall timeouts leaks) initial horizon scheduler) =
-    ((source.belief who sourceSite).bind (fun history =>
-      (bounds.onePacketMenu timeouts leaks).runFrom initial horizon scheduler source.strategy
-        history.1)).map
-          (bounds.onePacketRestriction timeouts leaks initial horizon scheduler).history := by
-  rw [PMF.map_bind, PMF.map_bind]
-  exact bind_eq_of_map_eq _ _ _ _
-    (extension.belief_history_map bounds timeouts leaks initial horizon scheduler who sourceSite
-      rawSite same) _ _
-    (fun rawHistory _ sourceHistory _ histories =>
-      extension.runFrom_history_map bounds timeouts leaks initial horizon scheduler sourceHistory.1
-        rawHistory.1 histories)
-
 end Vegas.EventGraphRuntime.MessageBounds

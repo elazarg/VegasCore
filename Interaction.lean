@@ -7,7 +7,6 @@ public import Interaction.DelayedEvidence
 public import Interaction.CommitmentCandidates
 public import Interaction.IdealCommitments
 public import Interaction.MessageInvariant
-public import Interaction.MessageMonitoring
 public import Interaction.MessageNetwork
 public import Interaction.MessageNetworkCounters
 public import Interaction.MessageNetworkIdentity

@@ -131,28 +131,6 @@ theorem Policy.recover_invariant (prescribed recovery : app.Policy) (who : Princ
     rw [app.environmentStep_recall execution next command reached]
     exact valid
 
-/-- An existing policy invariant remains available after completing the focal
-policy. The additional premise records where that completion agrees with it. -/
-theorem PolicyInvariant.recover {players : Principal → app.Policy}
-    {predicate : app.Execution → Prop} (invariant : app.PolicyInvariant players predicate)
-    (who : Principal) (recovery : app.Policy) :
-    app.PolicyInvariant (Function.update players who ((players who).recover recovery))
-      (fun execution => predicate execution ∧ (players who).Consistent (execution.logs who)) := by
-  let repaired := Function.update players who ((players who).recover recovery)
-  have consistent := (players who).recover_invariant recovery who repaired
-    (Function.update_self ..)
-  refine ⟨?_, ?_⟩
-  · intro execution actor action valid supported
-    refine ⟨invariant.respond execution actor action valid.1 ?_,
-      consistent.respond execution actor action valid.2 supported⟩
-    by_cases same : actor = who
-    · subst actor
-      simpa only [Function.update_self, Policy.recover_eq _ _ _ _ valid.2] using supported
-    · simpa only [Function.update_of_ne same] using supported
-  · intro execution next command valid reached
-    exact ⟨invariant.environment execution next command valid.1 reached,
-      consistent.environment execution next command valid.2 reached⟩
-
 /-- Policies that agree on an invariant set produce exactly the same round
 law there, including player recall, leaked messages, and scheduler recall. -/
 theorem PolicyInvariant.runRounds_congr {players : Principal → app.Policy}

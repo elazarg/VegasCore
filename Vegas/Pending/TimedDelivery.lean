@@ -21,35 +21,6 @@ variable {Player Recipient : Type} [DecidableEq Player]
 
 local notation "app" => reactiveApplication timeouts leaks
 
-/-- A watcher can detect a sender's count violation from its delivered
-archive once the sender's stream has arrived. Other senders may still have
-undelivered packets. -/
-theorem deliveredArchive_reports_sender (initial : PMF (State graph)) (horizon : Nat)
-    (scheduler : (app).Scheduler) (control : (app).Control)
-    (trace : ((app).protocol initial horizon scheduler).Trace (some control))
-    (delay : Recipient → Message Player (WitnessedPacket graph) → Nat) (watcher : Recipient)
-    (sender : Player)
-    (timely : ∀ record ∈ (app).executionTraffic control.execution,
-      record.envelope.sender = sender →
-      record.observation.clock + delay watcher record.envelope ≤
-        control.execution.application.clock) :
-    let seen := control.execution.deliveredArchive (app) PublicView.clock delay watcher
-    ((observedCountReports seen).find? (fun message => message.sender == sender)).isSome ↔
-      ∃ message ∈ control.execution.network.inputs, message.sender = sender ∧
-        countPermits control.execution.network.inputs message = false := by
-  intro seen
-  apply observedCountReports_sender_history timeouts leaks initial horizon scheduler control trace
-  · exact (app).deliveredArchive_subset_inputs PublicView.clock delay watcher initial horizon
-      scheduler control trace
-  · intro message member authored
-    have inputs := (app).stateTraffic_inputs initial horizon scheduler trace
-    change ((app).executionTraffic control.execution).map TrafficRecord.envelope =
-      control.execution.network.inputs at inputs
-    rw [← inputs] at member
-    obtain ⟨record, recorded, rfl⟩ := List.mem_map.mp member
-    exact ((app).mem_deliveredPackets PublicView.clock delay watcher _ _ _).mpr
-      ⟨record, recorded, rfl, timely record recorded authored⟩
-
 private theorem trafficStep_token (initial : PMF (State graph)) (horizon : Nat)
     (scheduler : (app).Scheduler) (before after : (app).ProtocolState)
     (joint : Player → Option (app).Action)

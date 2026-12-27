@@ -151,16 +151,6 @@ abbrev toInformationGraph {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames) : Vegas.EventGraph Player L :=
   (toEventGraph program).sequentialize
 
-/-- Every declared data dependency is retained by the source information order. -/
-theorem toEventGraph_predecessors_subset_information {Γ : SourceCtx Player L}
-    {openNames : Finset VarId} (program : SourceProgram Player L Γ openNames)
-    (event : (toEventGraph program).EventId) :
-    (toEventGraph program).order.predecessors event ⊆
-      (toInformationGraph program).order.predecessors event := by
-  intro prior member
-  exact (EventOrder.sequential.mem_predecessors prior event).mpr
-    ((toEventGraph program).order.predecessor_lt member)
-
 /-- Every compiled action is a binding choice, a disclosure, or trivial, so
 finite fresh-binding alphabets give finitely many actions at every event. -/
 theorem outputLayout_action_finite : {Γ : SourceCtx Player L} → {openNames : Finset VarId} →
@@ -189,13 +179,6 @@ theorem toInformationGraph_barrierOrdered {Γ : SourceCtx Player L}
     {openNames : Finset VarId} (program : SourceProgram Player L Γ openNames) :
     (toInformationGraph program).BarrierOrdered :=
   (toEventGraph program).sequentialize_barrierOrdered
-
-/-- The source information order supplies the local strategic information certificate. -/
-theorem toInformationGraph_informationDiscipline {Γ : SourceCtx Player L}
-    {openNames : Finset VarId} (program : SourceProgram Player L Γ openNames) :
-    (toInformationGraph program).InformationDiscipline
-      (toInformationGraph program).prefixSchema :=
-  (toInformationGraph_barrierOrdered program).informationDiscipline
 
 /-- The setup-wide graph of exactly declared data dependencies. -/
 abbrev _root_.Vegas.SourceProgram.Setup.dataflowGraph

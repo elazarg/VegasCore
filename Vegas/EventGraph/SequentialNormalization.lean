@@ -110,25 +110,4 @@ theorem rankSort_history_of_reachable
     rw [List.map_map]
     exact history_map_val_of_reachable total reach)
 
-private theorem policy_congr {who : Player} (policy : graph.BehavioralPolicy who)
-    (event : graph.EventId) (actor : graph.actor? event = some who)
-    {left right : graph.PlayerObservation who} (same : left = right)
-    (leftActive : who ∉ left.defaulted) (rightActive : who ∉ right.defaulted) :
-    policy event actor left leftActive = policy event actor right rightActive := by
-  subst same
-  rfl
-
-/-- On a totally ordered graph normalization leaves every canonical run unchanged. -/
-theorem runPolicies_canonical_normalizeProfile
-    (total : ∀ prior event : graph.EventId, prior.val < event.val →
-      prior ∈ graph.order.predecessors event)
-    (profile : graph.BehavioralProfile) (inputs : graph.Inputs) :
-    graph.runPolicies graph.canonicalScheduler (graph.normalizeProfile profile) inputs =
-      graph.runPolicies graph.canonicalScheduler profile inputs := by
-  apply runPolicies_canonical_eq_of_reachable
-  intro config reach _ _ event _ _ who actor active
-  exact policy_congr (profile who) event actor
-    (graph.normalizeObservation_playerObserve_of_rankOrdered who config
-      (rankSort_history_of_reachable total reach)) _ _
-
 end Vegas.EventGraph

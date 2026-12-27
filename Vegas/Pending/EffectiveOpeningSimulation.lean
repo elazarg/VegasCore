@@ -91,35 +91,4 @@ theorem safePublication_deviation_config_distribution {horizon turns : Nat}
         contract timely focal owner deviation equal event binding checks outputEq codeEq node
         (safe event owner equal binding checks outputEq codeEq node)
 
-/-- One graph behavioral deviation realizes a raw ledger deviation at every
-canonical prefix, and hence on the terminal configuration, when the other
-players use first-turn clients for the effective-opening reference profile. -/
-theorem effectiveOpening_deviation_config_distribution {horizon turns : Nat}
-    (scheduler : (app).Scheduler) (delay bound : (G).EventId → Nat)
-    (inputs : PMF (G).Inputs) (base : (G).BehavioralProfile)
-    (contract : AsyncContract timeouts leaks (inputs.map State.initial) horizon scheduler
-      delay bound)
-    (timely : AsyncTimely timeouts delay bound)
-    (focal : Player) (deviation : (app).Policy) :
-    let reference := effectiveOpening base
-    let players := Function.update (turnPolicy timeouts leaks bound turns
-      (EventGraphRuntime.firstTurnTiming G turns) reference) focal deviation
-    let boundary := physicalPrefix timeouts leaks scheduler players inputs horizon
-    ∃ policy : (G).BehavioralPolicy focal,
-      (∀ rank, rank ≤ (G).order.eventCount →
-        (boundary rank).map (fun execution => Config.rankPrefix rank execution.application.config) =
-          inputs.bind fun seed => (G).runPlan
-            ((G).policyPlan (Function.update reference focal policy) (G).canonicalScheduler)
-            rank (Config.initial seed)) ∧
-      ((app).roundsFrom (inputs.map State.initial) scheduler players horizon).map
-        (fun final => final.application.config) =
-        inputs.bind ((G).runPolicies (G).canonicalScheduler
-          (Function.update reference focal policy))
-    := by
-  apply safePublication_deviation_config_distribution timeouts leaks scheduler delay bound inputs
-    (effectiveOpening base) contract timely focal deviation
-  intro event owner foreign payload binding checks outputEq codeEq node initial supported
-    config reachable ready active action chosen disclose
-  exact (effectiveOpening_publication_disclosure_safe node base config action chosen disclose).2
-
 end Vegas.EventGraphRuntime

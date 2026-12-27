@@ -12,9 +12,8 @@ A guard reads only public data, publications and its author's own commitments
 (`Vegas.SourceGuardRead`), and the author observes all of them when it commits.
 `Vegas.SourceClause.predicts` computes from that observation alone the verdict a
 clause gives a candidate subject value, reading each own commitment as its
-binding, and `Vegas.SourceGuard.predicts` asks this of every clause. The
-prediction is unchanged as the context grows
-(`Vegas.SourceGuard.predicts_weaken`). When the author's published commitments
+binding, and `Vegas.SourceGuard.predicts` asks this of every clause. When the
+author's published commitments
 carry their bindings, a completed obligation accepts exactly when its clause is
 predicted to accept the bound subject value
 (`Vegas.SourceProgram.Obligation.accepts_eq_predicts`).
@@ -91,14 +90,6 @@ variable {author : Player} {subject : VarId} {payload : L.Ty}
 def predicts (guard : SourceGuard L Γ author subject payload)
     (observation : SourceObservation L author Γ) (value : L.Val payload) : Bool :=
   guard.clauses.all (·.predicts observation value)
-
-@[simp] theorem predicts_weaken {name : VarId} {cell : CellTy Player L}
-    (guard : SourceGuard L Γ author subject payload) (head : CellVal L cell)
-    (state : State L Γ) (value : L.Val payload) :
-    (guard.weaken (name := name) (cell := cell)).predicts
-        (sourceObserve author (Env.cons head state)) value =
-      guard.predicts (sourceObserve author state) value := by
-  simp [predicts, weaken, List.all_map, Function.comp_def]
 
 omit [DecidableEq Player] in
 @[simp] theorem predicts_single

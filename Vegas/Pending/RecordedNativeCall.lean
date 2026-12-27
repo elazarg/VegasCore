@@ -38,13 +38,6 @@ structure TimelyCall (owner : Player) (event : graph.EventId) (bound : graph.Eve
       fact.handle.1 = owner ∧ entry.beforeView.application.candidates fact.handle.2 =
         .openable fact.raw)
 
-theorem FreshCall.timelyCall {owner : Player} {event : graph.EventId} {bound : graph.EventId → Nat}
-    {entry : (app).PlayerEntry} {message : Message Player (app).Payload}
-    (call : FreshCall timeouts leaks owner event bound entry message) :
-    TimelyCall owner event bound entry message :=
-  ⟨call.emitted, call.authored, call.addressed, call.ready, call.fits,
-    _, call.conforming, Or.inl rfl⟩
-
 /-- The owner's catalogue authenticates a typed opening independently of the
 evidence actually transmitted on the wire. -/
 theorem TimelyCall.of_opening {owner : Player} {event : graph.EventId} {bound : graph.EventId → Nat}

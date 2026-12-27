@@ -71,18 +71,6 @@ theorem splitKernel_project (weight : ℝ) (nonnegative : 0 ≤ weight)
       pure action := by
   rw [splitKernel, mix_map, fiberUniform_project, PMF.pure_map, retract, mix_self]
 
-theorem splitKernel_supported (weight : ℝ) (nonnegative : 0 ≤ weight)
-    (atMostOne : weight ≤ 1) (action : Normal) (raw : Raw)
-    (member : raw ∈ (splitKernel project canonical retract weight
-      nonnegative atMostOne action).support) : project raw = action := by
-  have projected : project raw ∈
-      ((splitKernel project canonical retract weight nonnegative atMostOne action).map
-        project).support := by
-    rw [support_map]
-    exact ⟨raw, member, rfl⟩
-  rw [splitKernel_project] at projected
-  exact (PMF.mem_support_pure_iff _ _).mp projected
-
 theorem splitKernel_fullFiber (weight : ℝ) (nonnegative : 0 ≤ weight)
     (atMostOne : weight ≤ 1) (positive : 0 < weight) (action : Normal) (raw : Raw)
     (member : project raw = action) :
@@ -106,17 +94,6 @@ theorem split_fullSupport (law : PMF Normal) (mixed : FullSupport law)
   exact Set.mem_iUnion₂.mpr ⟨project raw, mixed _,
     splitKernel_fullFiber project canonical retract weight nonnegative atMostOne positive
       (project raw) raw rfl⟩
-
-/-- The exact action factor used in factoring raw history reach probabilities. -/
-theorem split_prob (law : PMF Normal) (weight : ℝ) (nonnegative : 0 ≤ weight)
-    (atMostOne : weight ≤ 1) (raw : Raw) :
-    ((law.bind (splitKernel project canonical retract weight nonnegative atMostOne)) raw).toReal =
-      (law (project raw)).toReal *
-        ((splitKernel project canonical retract weight nonnegative atMostOne (project raw))
-            raw).toReal := by
-  rw [bind_apply_of_unique_branch law _ raw (project raw) fun action _ member =>
-    (splitKernel_supported project canonical retract weight nonnegative atMostOne
-      action raw member).symm, ENNReal.toReal_mul]
 
 /-- All action fibers use the same noise sequence. No subsequence is needed
 for the strategy limit; beliefs are a separate obligation. -/

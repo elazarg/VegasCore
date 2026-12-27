@@ -41,12 +41,6 @@ def IndependentBindings (graph : Vegas.EventGraph Player L) (prior event : graph
     graph.outputLayout prior = .binding left leftPayload ∧
     graph.outputLayout event = .binding right rightPayload ∧ left ≠ right
 
-theorem IndependentBindings.symm {graph : Vegas.EventGraph Player L} {prior event : graph.EventId}
-    (independent : graph.IndependentBindings prior event) :
-    graph.IndependentBindings event prior := by
-  obtain ⟨left, right, leftPayload, rightPayload, leftEq, rightEq, different⟩ := independent
-  exact ⟨right, left, rightPayload, leftPayload, rightEq, leftEq, different.symm⟩
-
 theorem IndependentBindings.not_readFields {graph : Vegas.EventGraph Player L}
     {prior event : graph.EventId} (independent : graph.IndependentBindings prior event) :
     (.inr prior : graph.Field) ∉ (graph.nodes event).readFields := by
@@ -236,33 +230,11 @@ theorem relaxReveals_relaxBindings (graph : Vegas.EventGraph Player L) :
     graph.relaxBindings.sequentialize = graph.sequentialize :=
   graph.withDependencies_sequentialize _
 
-theorem relaxReveals_predecessors_subset (graph : Vegas.EventGraph Player L)
-    (event : graph.EventId) :
-    graph.relaxReveals.order.predecessors event ⊆ graph.order.predecessors event := by
-  intro prior member
-  exact ((graph.relaxReveals_predecessors prior event).mp member).1
-
 theorem relaxBindings_predecessors_subset (graph : Vegas.EventGraph Player L)
     (event : graph.EventId) :
     graph.relaxBindings.order.predecessors event ⊆ graph.order.predecessors event := by
   intro prior member
   exact ((graph.relaxBindings_predecessors prior event).mp member).1
-
-theorem dataflow_predecessors_subset_relaxReveals (graph : Vegas.EventGraph Player L)
-    (event : graph.EventId) :
-    graph.dataflow.order.predecessors event ⊆ graph.relaxReveals.order.predecessors event :=
-  graph.readDependencies_predecessors_subset graph.relaxReveals.dependencies event
-
-theorem dataflow_predecessors_subset_relaxBindings (graph : Vegas.EventGraph Player L)
-    (event : graph.EventId) :
-    graph.dataflow.order.predecessors event ⊆ graph.relaxBindings.order.predecessors event :=
-  graph.readDependencies_predecessors_subset graph.relaxBindings.dependencies event
-
-theorem combinedRelaxation_predecessors_subset (graph : Vegas.EventGraph Player L)
-    (event : graph.EventId) :
-    graph.relaxReveals.relaxBindings.order.predecessors event ⊆ graph.order.predecessors event :=
-  (graph.relaxReveals.relaxBindings_predecessors_subset event).trans
-    (graph.relaxReveals_predecessors_subset event)
 
 theorem dataflow_predecessors_subset_combinedRelaxation (graph : Vegas.EventGraph Player L)
     (event : graph.EventId) :
@@ -278,15 +250,6 @@ theorem relaxReveals_revealRelaxedOrdered (graph : Vegas.EventGraph Player L)
   intro event prior member dependent
   exact (graph.relaxReveals_predecessors prior event).mpr
     ⟨ordered event prior member dependent, dependent⟩
-
-/-- Binding relaxation preserves every public-barrier dependency. -/
-theorem relaxBindings_barrierOrdered (graph : Vegas.EventGraph Player L)
-    (ordered : graph.BarrierOrdered) : graph.relaxBindings.BarrierOrdered := by
-  intro event prior member
-  exact (graph.relaxBindings_predecessors prior event).mpr
-    ⟨ordered event member, fun independent =>
-      independent.not_barrierRelated ((mem_barrierOrder graph.outputLayout prior event).mp
-        member).2⟩
 
 /-- Binding relaxation also preserves the reveal-relaxed public-barrier discipline. -/
 theorem relaxBindings_revealRelaxedOrdered (graph : Vegas.EventGraph Player L)

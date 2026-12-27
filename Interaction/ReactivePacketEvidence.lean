@@ -42,10 +42,6 @@ def Sound (execution : app.Execution) : Prop :=
   execution.network.Satisfies (fun message =>
     ∀ fact ∈ evidence.decode message.payload, evidence.valid execution.application fact)
 
-def observe (view : app.PlayerView) : List evidence.Fact :=
-  (view.messages.leaked ++ view.messages.ledger).flatMap fun message =>
-    evidence.decode message.payload
-
 theorem sound_initial (state : app.State) : evidence.Sound (Execution.initial app state) :=
   MessageNetwork.Satisfies.empty
 

@@ -113,13 +113,6 @@ theorem turnScheduledPolicy_unselected
   | none => rfl
   | some slot => simp only [turnScheduledPolicy, other slot rfl, ↓reduceIte]
 
-/-- Select a single owner opportunity using its actual response count. Every
-other response uses the supplied policy, including after the selected visit. -/
-def scheduledPolicy (offset : Nat) {slots : Nat} (selected : Option (Fin slots))
-    (opening waiting : app.Policy) : app.Policy := fun past view =>
-  if selected.map (fun slot => offset + slot.val) = some past.length then
-    opening past view else waiting past view
-
 /-- Two mixtures with one initial law have the same posterior on a recall
 where, at every entry, either their members respond alike index by index, or
 each family responds without using the latent choice. -/

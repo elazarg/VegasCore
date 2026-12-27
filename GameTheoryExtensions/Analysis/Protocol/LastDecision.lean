@@ -27,15 +27,6 @@ open GameTheory.Math.Probability ExecutionProtocol Filter
 variable {ι : Type} [DecidableEq ι]
   {E : ExecutionProtocol ι} [E.FiniteMovers] {M : InformationModel E}
 
-/-- A structural property of legal continuations, independent of strategies. -/
-def LastDecision (who : ι) : Prop :=
-  ∀ (history : E.History), E.active history.state who →
-    ∀ (joint : ∀ player, Option (E.Action player)) (legal : E.Legal history.state joint)
-      (target : E.State) (realized : target ∈ (E.step history.state ⟨joint, legal⟩).support)
-      (fuel : Nat) (later : E.History),
-      E.ReachesWithin fuel (history.extend legal realized) later →
-        ¬ E.active later.state who
-
 section Consistency
 
 /-- When one player's policy cannot affect any decision-history reach

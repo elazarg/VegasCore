@@ -190,26 +190,4 @@ theorem BehavioralAssessment.isSequentialEquilibrium_iff_truncated_of_bounded
       (payoff who)
   rw [BehavioralAssessment.IsSequentialEquilibrium, contexts]
 
-namespace ActionRestriction
-
-variable {E T : ExecutionProtocol Player} [E.FiniteMovers]
-  {M : InformationModel E} {N : InformationModel T}
-  (restriction : M.ActionRestriction N)
-
-omit [DecidableEq Player] in
-/-- At a retained site of common depth, terminal play of the smaller protocol is
-play for the steps remaining before the larger protocol's horizon. -/
-theorem runBehavioralTerminalFrom_eq_remaining (certificate : E.WellFoundedHistories)
-    {horizon : Nat} (bounded : T.BoundedHorizon horizon)
-    (profile : ∀ who, M.BehavioralPolicy who) {who : Player} {site : M.InformationSite who}
-    {depth : Nat} (clock : InformationSite.CommonDepth N (restriction.site who site) depth)
-    (history : M.InformationHistory who site.1) :
-    M.runBehavioralTerminalFrom certificate profile history.1 =
-      M.runBehavioralFrom profile (horizon - depth) history.1 := by
-  rw [M.runBehavioralTerminalFrom_eq_remaining certificate profile
-      (restriction.boundedHorizon bounded),
-    restriction.source_commonDepth who site depth clock history]
-
-end ActionRestriction
-
 end GameTheory.Protocol.InformationModel

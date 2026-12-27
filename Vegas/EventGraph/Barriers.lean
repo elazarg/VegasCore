@@ -64,49 +64,4 @@ theorem barrierOrder_public_prior {count : Nat}
     prior ∈ (barrierOrder outputs).predecessors event :=
   (mem_barrierOrder outputs prior event).mpr ⟨earlier, Or.inl isPublic⟩
 
-/-- One player's private action history retains its numeric source order. -/
-theorem barrierOrder_same_owner {count : Nat}
-    (outputs : Fin count → EventField Player L) {prior event : Fin count}
-    (earlier : prior.val < event.val)
-    (sameOwner : (outputs prior).SameBindingOwner (outputs event)) :
-    prior ∈ (barrierOrder outputs).predecessors event :=
-  (mem_barrierOrder outputs prior event).mpr ⟨earlier, Or.inr (Or.inr sameOwner)⟩
-
-/-- A ready public event has exactly its source prefix completed. -/
-theorem barrierOrder_ready_public_completed_iff {count : Nat}
-    (outputs : Fin count → EventField Player L)
-    (cut : (barrierOrder outputs).Cut) {event : Fin count}
-    (ready : cut.Ready event) (isPublic : (outputs event).IsPublic)
-    (other : Fin count) : other ∈ cut.completed ↔ other.val < event.val := by
-  constructor
-  · intro completed
-    by_contra notEarlier
-    have weak : event.val ≤ other.val := Nat.le_of_not_gt notEarlier
-    rcases Nat.eq_or_lt_of_le weak with same | later
-    · have eventEq : event = other := Fin.ext same
-      exact ready.1 (eventEq ▸ completed)
-    · exact ready.1 (cut.predecessor_closed completed
-        (barrierOrder_public_prior outputs later isPublic))
-  · intro earlier
-    exact ready.2 (barrierOrder_public_event outputs earlier isPublic)
-
-/-- At any ready event, the available public event fields are exactly the
-earlier public fields. Later public results cannot overtake a strategic choice. -/
-theorem barrierOrder_ready_public_field_iff {count : Nat}
-    (outputs : Fin count → EventField Player L)
-    (cut : (barrierOrder outputs).Cut) {event other : Fin count}
-    (ready : cut.Ready event) (isPublic : (outputs other).IsPublic) :
-    other ∈ cut.completed ↔ other.val < event.val := by
-  constructor
-  · intro completed
-    by_contra notEarlier
-    have weak : event.val ≤ other.val := Nat.le_of_not_gt notEarlier
-    rcases Nat.eq_or_lt_of_le weak with same | later
-    · have eventEq : event = other := Fin.ext same
-      exact ready.1 (eventEq ▸ completed)
-    · exact ready.1 (cut.predecessor_closed completed
-        (barrierOrder_public_event outputs later isPublic))
-  · intro earlier
-    exact ready.2 (barrierOrder_public_prior outputs earlier isPublic)
-
 end Vegas.EventGraph

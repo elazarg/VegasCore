@@ -156,17 +156,6 @@ theorem SettledFacts.receipt_published
         exact List.mem_cons.mpr (Or.inl head.1)
       · exact List.mem_cons_of_mem _ (ih inside)
 
-/-- Two emitted envelopes with one identifier are equal. -/
-theorem SettledFacts.emitted_unique
-    {execution : (serviceApplication setup deps duration leaks).Execution}
-    (facts : SettledFacts setup leaks execution)
-    {first second : Message Player (WitnessedPacket (serviceGraph setup deps))}
-    (firstEmitted : Emitted setup leaks execution first)
-    (secondEmitted : Emitted setup leaks execution second) (same : first.id = second.id) :
-    first = second := by
-  exact ((facts.unique.inputs first firstEmitted).inputs second secondEmitted
-    same.symm).symm
-
 /-- An emitted envelope's serial is below its author's next serial. -/
 theorem SettledFacts.emitted_serial
     {execution : (serviceApplication setup deps duration leaks).Execution}

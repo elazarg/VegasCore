@@ -219,28 +219,6 @@ theorem belief_eq_of_common_ancestor (transitions : E.FiniteTransitions)
   simpa only [ENNReal.tsum_mul_right, ENNReal.tsum_mul_left, PMF.tsum_coe,
     one_mul, mul_one] using total.symm
 
-/-- If all histories in an information set descend from one prefix, every
-history reached with positive conditional probability from that prefix has
-positive assessed belief. The prefix itself may have zero equilibrium reach. -/
-theorem belief_support_from_common_ancestor (transitions : E.FiniteTransitions)
-    (a : M.BehavioralAssessment) (antichain : M.DecisionInformationAntichain)
-    (consistent : a.IsSequentiallyConsistent antichain) (who : ι)
-    (site : M.InformationSite who) (root : E.History)
-    (ancestry : ∀ h : M.InformationHistory who site.1, E.HistoryReaches root h.1)
-    (h : M.InformationHistory who site.1)
-    (possible : h.1 ∈ (M.runBehavioralFrom a.strategy
-      (h.1.trace.length - root.trace.length) root).support) :
-    h ∈ (a.belief who site).support := by
-  classical
-  obtain ⟨k, positive⟩ := (a.belief who site).support_nonempty
-  have equal := congrArg ENNReal.toReal (M.belief_mul_reach_from_common_ancestor
-    transitions a antichain consistent who site root ancestry h k)
-  simp only [ENNReal.toReal_mul] at equal
-  by_contra excluded
-  rw [(PMF.apply_eq_zero_iff ..).mpr excluded, ENNReal.toReal_zero, zero_mul] at equal
-  exact (mul_pos (ENNReal.toReal_pos ((PMF.mem_support_iff ..).mp positive) (PMF.apply_ne_top _ _))
-    (ENNReal.toReal_pos ((PMF.mem_support_iff ..).mp possible) (PMF.apply_ne_top _ _))).ne' equal
-
 /-- Consistent beliefs at two sites cannot both give positive mass to the crossed
 histories if each matching history is conditionally reachable and a crossed one
 is impossible. The two ancestral histories may themselves have zero equilibrium

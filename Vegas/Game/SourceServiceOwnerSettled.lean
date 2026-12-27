@@ -347,29 +347,6 @@ theorem sourceServiceTurnPolicy_settledGood_reference
           timing reference
           follows (count + 1) _ fullReached entry entryMember material submitted message rfl
 
-/-- Every actual packet of the selected owner is either pending with stable
-content or accepted with the content checked by the actual record. -/
-theorem sourceServiceTurnPolicy_settledGood
-    (serial : (serviceGraph setup deps).ActorSerial) {horizon : Nat}
-    {scheduler : (serviceApplication setup deps duration leaks).Scheduler}
-    {delay bound : (serviceGraph setup deps).EventId → Nat}
-    (contract : AsyncContract (serviceTimeouts setup deps duration) leaks
-        (serviceInitialDistribution setup deps) horizon scheduler delay bound)
-    (players : Player → (serviceApplication setup deps duration leaks).Policy) (who : Player)
-    {turns : Nat} (timing : TurnTiming setup turns deps) (profile : BehavioralProfile setup.program)
-    (follows : players who = serviceTurnPolicy setup deps duration leaks bound turns timing
-        profile who)
-    (count : Nat) (within : count ≤ horizon)
-    (execution : (serviceApplication setup deps duration leaks).Execution)
-    (reached : execution ∈
-        ((serviceApplication setup deps duration leaks).roundsFrom
-          (serviceInitialDistribution setup deps)
-        scheduler players count).support) :
-    ∀ message, message.sender = who → Emitted setup leaks execution message →
-      SettledGood setup leaks execution message := by
-  exact sourceServiceTurnPolicy_settledGood_reference serial contract players who timing
-    (compileEventProfile setup.program profile) follows count within execution reached
-
 /-- Owner-local verdict soundness at every supported completed scheduler round.
 No assumption constrains another player's response policy. -/
 theorem sourceServiceTurnPolicy_owner_settled_reference

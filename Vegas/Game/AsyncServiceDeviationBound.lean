@@ -32,8 +32,7 @@ contract builder, a source `ε`-Nash equilibrium has turn-counted clients that
 are an `(ε + 2 * δ * R)`-Nash equilibrium of every admitting response menu on
 the audited raw ledger (`Vegas.AsyncServiceSpec.isεNash_clientProfile`), and
 with the reflection this is an approximate correspondence
-(`Vegas.AsyncServiceSpec.isεNash_clientProfile_approximate`); likewise for the
-intended game (`Vegas.AsyncServiceSpec.intended_clientProfile_isεNash`). The
+(`Vegas.AsyncServiceSpec.isεNash_clientProfile_approximate`). The
 forward direction needs no audit coverage: it holds for every authentic audit
 and every nonnegative deposit.
 -/
@@ -49,8 +48,6 @@ open GameTheory.Math.Probability GameTheory.Enforcement Interaction EventGraphRu
 
 variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L]
-
-
 
 namespace AsyncServiceSpec
 
@@ -214,7 +211,6 @@ theorem firstTurn_deviation_bound {Parameter : Type}
       rw [sourceValue]
       rfl
 
-
 /-- **Approximate Nash transfer under an arbitrary contract builder.** Under the
 asynchronous contract, for every authentic audit and every nonnegative deposit,
 if a source profile is an `ε`-Nash equilibrium of the source protocol model,
@@ -334,96 +330,6 @@ theorem isεNash_clientProfile_approximate {Parameter : Type}
     fun native => (isεNash_iff_εBestResponse _ _).mpr
       (service.isεBestResponse_of_clientProfile admission parameter utility sample authentic
         deposit menu timing covered low (fun _ => range) within ε source native)⟩
-
-/-- **Intended approximate Nash equilibria under an arbitrary contract
-builder.** For a well-formed setup, a forfeit no smaller than the payoff range,
-every authentic audit and every nonnegative deposit, the turn-counted clients
-of a source profile extending an `ε`-Nash equilibrium of the intended game are
-an `(ε + 2 * δ * R)`-Nash equilibrium of every admitting response menu under the
-forfeit pass, and their joint law of typed outcome and realized settlement is
-within `δ` in total variation of the intended joint law of terminal store and
-payoff. -/
-theorem intended_clientProfile_isεNash {Parameter : Type}
-    (wellFormed : service.setup.WellFormed)
-    (parameter : State L service.setup.context → Parameter)
-    (utility : Parameter × PublicOutcome service.setup.program → Player → ℝ)
-    (forfeit : ℝ)
-    (range : service.setup.TerminalPayoffSpread (CommitmentInterface.values
-      service.setup.program) parameter utility forfeit)
-    (sample : List (SettledEvidence service.setup service.setup.informationDependencies) →
-      PMF (List (SettledEvidence service.setup service.setup.informationDependencies)))
-    (authentic : ∀ actual observed, observed ∈ (sample actual).support → observed ⊆ actual)
-    (deposit : Player → ℝ) (nonnegative : ∀ who, 0 ≤ deposit who)
-    (menu : (serviceApplication service.setup service.setup.informationDependencies service.duration
-      service.leaks).ResponseMenu)
-    {turns : Nat} (timing : TurnTiming service.setup turns service.setup.informationDependencies)
-    (covered : ∀ (source : Profile (service.sourceModel (CommitmentInterface.values
-      service.setup.program)).behavioralSignature) who,
-      menu.Admissible (serviceInitialDistribution service.setup
-        service.setup.informationDependencies)
-        service.horizon
-        service.scheduler who
-        (serviceClientPolicy service.setup service.setup.informationDependencies service.duration
-          service.leaks
-          service.bound turns timing
-          (normalizeDisclosureProfile service.setup.program (service.setup.decodeBehavioralProfile
-            (CommitmentInterface.values service.setup.program) source)) who))
-    (low : Player → ℝ) (spread : ℝ)
-    (within : service.SettlementRange parameter
-      (forfeitUtility service.setup.program forfeit utility) sample deposit low (fun _ => spread))
-    (intended : Profile service.setup.intendedModel.behavioralSignature)
-    (source : Profile (service.sourceModel (CommitmentInterface.values
-      service.setup.program)).behavioralSignature)
-    (agrees : (service.setup.intendedRestriction (CommitmentInterface.values
-      service.setup.program)).ExtendsProfile intended source) (ε : ℝ)
-    (equilibrium : IsεNash (service.setup.intendedModel.toBehavioralGameForm
-        (instructionCount service.setup.program + 1))
-      (fun final who => (service.setup.protocolReadout final.state).elim 0
-        (fun state => utility (service.setup.parameterOutcome parameter state) who)) ε
-      intended) :
-    let forfeited := forfeitUtility service.setup.program forfeit utility
-    let base := serviceBaseUtility service.setup service.setup.informationDependencies
-      service.duration service.leaks
-      (fun state => forfeited (service.setup.parameterOutcome parameter state))
-    let payoff := TerminalAudit.utility base
-      ((serviceAuditObservation (serviceTimeouts service.setup
-        service.setup.informationDependencies service.duration))
-        service.leaks)
-      (serviceSourceAudit service.setup service.setup.informationDependencies service.duration
-        service.leaks sample) deposit
-    let settle := TerminalAudit.settlement base
-      ((serviceAuditObservation (serviceTimeouts service.setup
-        service.setup.informationDependencies service.duration))
-        service.leaks)
-      (serviceSourceAudit service.setup service.setup.informationDependencies service.duration
-        service.leaks sample) deposit
-    IsεNash (service.gameForm menu)
-        (fun history who => payoff history.state who)
-        (ε + 2 * timing.deferralError * spread)
-        (service.clientProfile (CommitmentInterface.values service.setup.program) menu timing
-          source) ∧
-      PMF.WithinTV timing.deferralError
-        ((service.run menu (service.clientProfile (CommitmentInterface.values
-            service.setup.program) menu timing source)).bind (fun final =>
-              (settle final.state).map fun payoffs =>
-                ((serviceSourceReadout service.setup service.setup.informationDependencies
-                  service.duration service.leaks
-                  final.state).map (fun config => (config.state, config.defaults)), payoffs)))
-        ((service.setup.intendedModel.runBehavioral intended
-            (instructionCount service.setup.program + 1)).map
-          (fun final => ((service.setup.protocolReadout final.state).map
-              (fun config => (config.state, config.defaults)),
-            fun who => (service.setup.protocolReadout final.state).elim 0
-              (fun state => utility (service.setup.parameterOutcome parameter state) who)))) :=
-  service.intended_clientProfile_isεNash_of_firstTurn_bounds wellFormed parameter
-    utility forfeit
-    range sample authentic deposit menu timing covered low spread within intended source agrees
-    (firstTurn_readout_distribution service.setup service.leaks service.contract service.timely
-      turns _ (fun _ => BehavioralPolicy.normalizeDisclosures_authentic _ _)) ε
-    equilibrium (fun who alternative => (service.firstTurn_deviation_bound
-      (CommitmentInterface.values service.setup.program)
-      parameter (forfeitUtility service.setup.program forfeit utility)
-      sample deposit nonnegative source who alternative).2)
 
 end AsyncServiceSpec
 

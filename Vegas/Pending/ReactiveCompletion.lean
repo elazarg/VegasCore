@@ -58,19 +58,6 @@ inductive ExpiredAction (event : graph.EventId) : graph.Action event → Prop
   | publication (payload : L.Ty) (outputEq : graph.outputLayout event = .publication payload) :
       ExpiredAction event (cast (congrArg EventGraph.EventField.Action outputEq.symm) false)
 
-omit [DecidableEq Player] in
-/-- An expired publication uses the withholding action. -/
-theorem ExpiredAction.publication_eq {event : graph.EventId} {action : graph.Action event}
-    (expired : ExpiredAction event action) (payload : L.Ty)
-    (outputEq : graph.outputLayout event = .publication payload) :
-    action = cast (congrArg EventGraph.EventField.Action outputEq.symm) false := by
-  cases expired with
-  | binding owner other binding => rw [binding] at outputEq; cases outputEq
-  | publication other publication =>
-      have same := EventGraph.EventField.publication.inj (publication.symm.trans outputEq)
-      cases same
-      rfl
-
 /-- Automatic service appends chronology without an actual decision or a new default. -/
 theorem State.completeAutomatic_history (state : State graph) (event : graph.EventId)
     (eligible : state.AutomaticReady event) :

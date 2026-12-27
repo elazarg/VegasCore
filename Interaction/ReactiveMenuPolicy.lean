@@ -175,53 +175,6 @@ theorem embed_restrictPolicy_history (who : Principal) (policy : app.Policy)
               (covered control trace active)
           · cases observed
 
-/-- Full support is checked at all legal decisions. The representing policy's
-irrelevant default at nonexistent inputs imposes no extra obligation. -/
-theorem restrictProfile_fullSupport (profile : Principal → app.Policy)
-    (covered : ∀ who, menu.Admissible initial horizon scheduler who (profile who))
-    (positive : ∀ who control,
-      (menu.protocol initial horizon scheduler).Trace (some control) →
-      control.actor = some who → ∀ action ∈
-        menu.actions who (control.execution.logs who) (control.execution.observe app who),
-        action ∈ (profile who (control.execution.logs who)
-          (control.execution.observe app who)).support) :
-    ∀ who (site : (menu.information initial horizon scheduler).InformationSite who)
-      (choice : (menu.information initial horizon scheduler).Choice who site.1),
-      choice ∈
-        (menu.restrictPolicy initial horizon scheduler who (profile who) site.1).support := by
-  intro who site
-  obtain ⟨history, _, _⟩ := site.2
-  have active := InformationModel.InformationSite.active _ site history
-  have observed := (menu.info initial horizon scheduler who history.1.trace).symm.trans history.2
-  cases stateEq : history.1.state with
-  | none =>
-      rw [stateEq] at active
-      cases active
-  | some control =>
-      rw [stateEq] at active
-      have acting : control.actor = some who := active
-      have traced : (menu.protocol initial horizon scheduler).Trace (some control) :=
-        stateEq ▸ history.1.trace
-      rw [stateEq] at observed
-      change (if control.actor = some who then
-        some (control.execution.logs who, control.execution.observe app who) else none) = site.1
-        at observed
-      rw [ite_eq_left acting] at observed
-      rcases site with ⟨info, occurs⟩
-      dsimp only at observed ⊢
-      cases observed
-      intro choice
-      suffices choice.1 ∈ ((menu.restrictPolicy initial horizon scheduler who (profile who)
-          (some (control.execution.logs who,
-            control.execution.observe app who))).map Subtype.val).support by
-        obtain ⟨other, supported, same⟩ := PMF.support_map .. ▸ this
-        exact (Subtype.ext same) ▸ supported
-      have member := choice.2
-      obtain ⟨action, allowed, chosen⟩ := member
-      rw [menu.restrictPolicy_map_val initial horizon scheduler who (profile who)
-        _ _ (covered who control traced acting), chosen, PMF.support_map]
-      exact ⟨action, positive who control traced acting action allowed, rfl⟩
-
 variable [Finite Principal]
 
 theorem behavioralJoint_restrict (profile : Principal → app.Policy)

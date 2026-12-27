@@ -70,14 +70,6 @@ def dataflow (graph : Vegas.EventGraph Player L) : Vegas.EventGraph Player L :=
   classical
   exact graph.mem_readPredecessors producer event
 
-/-- Every structurally valid graph already contains all of its dataflow edges. -/
-theorem dataflow_predecessors_subset (graph : Vegas.EventGraph Player L)
-    (event : graph.EventId) :
-    graph.dataflow.order.predecessors event ⊆ graph.order.predecessors event := by
-  intro producer member
-  exact graph.reads_available event (.inr producer)
-    ((graph.mem_dataflow_predecessors producer event).mp member)
-
 /-- Removing information-order edges twice has the same effect as removing
 them once. -/
 @[simp] theorem dataflow_idem (graph : Vegas.EventGraph Player L) :
