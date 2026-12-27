@@ -9,7 +9,8 @@ public import VegasExamples.GuessingGame.Plans
 
 /-! # What the players do in a sequential equilibrium
 
-In a sequential equilibrium Alice opens every commitment that it still can open
+In a sequential equilibrium Alice does not fail at its first turn
+(`Vegas.Examples.GuessingGame.equilibrium_starts`), it opens every commitment that it still can open
 (`Vegas.Examples.GuessingGame.equilibrium_opens`), and it commits to a guess at its second turn if
 it sees that Bob is done (`Vegas.Examples.GuessingGame.equilibrium_commits`). So Bob decides by its
 first packet whether Alice runs a risk. Bob commits at once exactly if its bit is `true`
@@ -71,10 +72,21 @@ structure Alike (who : Player) (e f : (app leaks).Execution) : Prop where
   logs : f.logs who = e.logs who
   view : f.observe (app leaks) who = e.observe (app leaks) who
 
+variable (risk leaks loss) in
+/-- A player does its best at every information set: the assessment is a sequential equilibrium if
+the other players have suitable payoffs. -/
+def Optimal (who : Player) (assessment : (model risk leaks).BehavioralAssessment) : Prop :=
+  ∃ value : Player → (app leaks).ProtocolState → ℝ,
+    (∀ state, value who state = payoff leaks loss state who) ∧
+      IsEquilibriumFor risk leaks value assessment
+
+theorem IsEquilibrium.optimal (equilibrium : IsEquilibrium risk leaks loss assessment)
+    (who : Player) : Optimal risk leaks loss who assessment := ⟨_, fun _ => rfl, equilibrium⟩
+
 /-- **A used response is worth at least as much as any client**, if each is compared in every
 execution that the player cannot tell from the current one. -/
-theorem used_response (equilibrium : IsEquilibrium risk leaks loss assessment) {count : ℕ}
-    {who : Player} {e : (app leaks).Execution} (legal : Legal risk ⟨count, some who, e⟩)
+theorem used_response {who : Player} (optimal : Optimal risk leaks loss who assessment) {count : ℕ}
+    {e : (app leaks).Execution} (legal : Legal risk ⟨count, some who, e⟩)
     {action : (app leaks).Action} (used : action ∈
       (decoded risk assessment.strategy who (e.logs who) (e.observe (app leaks) who)).support)
     {policy : (app leaks).Policy} (new : Admitted risk who policy) {lower upper : ℝ}
@@ -86,10 +98,12 @@ theorem used_response (equilibrium : IsEquilibrium risk leaks loss assessment) {
         lower ≤ expect (run risk (Function.update (decoded risk assessment.strategy) who policy)
           count (f.respond (app leaks) who other)) (reward loss who)) : lower ≤ upper := by
   obtain ⟨trace⟩ := legal
+  obtain ⟨value, same, equilibrium⟩ := optimal
+  have same : value who = (payoff leaks loss · who) := funext same
   refine (menu leaks).lower_le_upper_of_supported (initial leaks) horizon (builder risk leaks)
-    (utility := fun who state => payoff leaks loss state who) equilibrium.1 trace used policy new
-    (fun state => payoff_bounded state who) (fun m f there logs view => ?_)
-    fun m f there logs view => ?_
+    (utility := value) equilibrium.1 trace used policy new
+    (fun state => (congrArg abs (congrFun same state)).trans_le (payoff_bounded state who))
+    (fun m f there logs view => ?_) fun m f there logs view => ?_ <;> rw [same]
   · obtain rfl : m = count :=
       same_position (Legal.onSchedule (risk := risk) ⟨trace⟩) (Legal.onSchedule ⟨there⟩) logs
     exact (finish_none _ _ _ _).le.trans (above f ⟨there⟩ ⟨logs, view⟩)
@@ -208,14 +222,59 @@ theorem reward_bob {f : (app leaks).Execution} (done : OnSchedule ⟨0, none, f�
 
 /-! ## Alice -/
 
+/-- **In a sequential equilibrium Alice does not fail at its first turn.** -/
+theorem equilibrium_starts (loses : 0 < loss)
+    (optimal : Optimal risk leaks loss alice assessment) :
+    Starts risk (decoded risk assessment.strategy alice) := by
+  intro e action legal used failed
+  have less : 0 ≤ -loss := by
+    refine used_response optimal legal used (plan_admitted alice 0 fun _ => true)
+      (fun f there alike => ?_) fun f there alike other member => ?_
+    · refine expect_le_const _ _ (reward_integrable _ _) _ fun g reached => ?_
+      have after := there.onSchedule.respond action
+      have done := after.run (remaining := 0) (count := 21) reached
+      obtain ⟨middle, block, settled_, rest⟩ := settles (count := 20) there.onSchedule
+        (.inl (by rw [there.onSchedule.place]; rfl)) action reached
+      have over : bound g alice = some .failure :=
+        stays (remaining := 0) (count := 20) (after.run (remaining := 20) (count := 1) block) rest
+          (by rw [settled_, (alike.settled_eq legal.onSchedule there.onSchedule action).1]
+              exact failed)
+      obtain ⟨guess, known⟩ := done.guess
+      cases guess with
+      | failure => exact (reward_failed done known).le
+      | success value => cases over.symm.trans (done.kept.faithful alice value known)
+    · have after := there.onSchedule.respond other
+      have length : (f.logs alice).length + 1 = 1 := turn_length there.onSchedule
+      refine (expect_constant _ _).symm.le.trans (expect_mono (fun g reached => ?_)
+        (payoffIntegrable_constant _ (0 : ℝ)) (reward_integrable _ _))
+      have new := plan_admitted (risk := risk) (leaks := leaks) alice 0 fun _ => true
+      obtain ⟨middle, block, settled_, rest⟩ := settles (count := 20) there.onSchedule
+        (.inl (by rw [there.onSchedule.place]; rfl)) other reached
+      have committed : bound middle alice = some (.success true) := by
+        rw [bound, settled_, (PMF.mem_support_pure_iff _ _).mp member, ite_eq_right (by omega),
+          ite_eq_left (by omega)]
+        exact settled_commit there.onSchedule.kept there.onSchedule.quiet there.onSchedule.books
+          (there.onSchedule.unborn alice (by
+            change f.environmentRecall.length < 2
+            rw [there.onSchedule.place]
+            decide)) (by rw [clock_eq there.onSchedule]; decide) _
+      have admitted := update_admitted (decoded_admitted assessment.strategy) new
+      have success := publishes admitted (who := alice)
+        (by rw [Function.update_self]; exact plan_opens alice 0 (Nat.zero_le 1) _) (count := 11)
+        ((there.respond (there.elim fun trace => new _ trace rfl other member)).run admitted
+          (remaining := 20) (count := 1) block) committed rest
+      rw [reward_published (after.run (remaining := 0) (count := 21) reached) success]
+      split <;> norm_num
+  linarith
+
 /-- **In a sequential equilibrium Alice opens every commitment that it still can open.** -/
 theorem equilibrium_opens (loses : 0 < loss)
-    (equilibrium : IsEquilibrium risk leaks loss assessment) :
+    (optimal : Optimal risk leaks loss alice assessment) :
     Opens risk alice (decoded risk assessment.strategy alice) := by
   intro e value action legal known open_ used
   by_contra never
   have less : 0 ≤ -loss := by
-    refine used_response equilibrium legal used (plan_admitted alice 1 fun _ => true)
+    refine used_response optimal legal used (plan_admitted alice 1 fun _ => true)
       (fun f there alike => ?_) fun f there alike other member => ?_
     · refine expect_le_const _ _ (reward_integrable _ _) _ fun g reached => ?_
       have after := there.onSchedule.respond action
@@ -245,20 +304,22 @@ theorem equilibrium_opens (loses : 0 < loss)
       split <;> norm_num
   linarith
 
-/-- **In a sequential equilibrium Alice commits to a guess when it sees that Bob is done.** -/
+/-- **In a sequential equilibrium Alice commits to a guess when the lottery surely takes its
+packet**, for instance when it sees that Bob is done. -/
 theorem equilibrium_commits (loses : 0 < loss)
-    (equilibrium : IsEquilibrium risk leaks loss assessment) :
+    (optimal : Optimal risk leaks loss alice assessment) :
     Commits risk (decoded risk assessment.strategy alice) := by
-  intro e action legal open_ done used
+  intro e action legal open_ secured used
   by_contra never
+  have still {f : (app leaks).Execution} (alike : Alike alice e f) : Secured risk f :=
+    secured.imp_right (alike.facts.2.2.1 bob).not.mpr
   have less : 0 ≤ -loss := by
-    refine used_response equilibrium legal used (plan_admitted alice 1 fun _ => true)
+    refine used_response optimal legal used (plan_admitted alice 1 fun _ => true)
       (fun f there alike => ?_) fun f there alike other member => ?_
     · refine expect_le_const _ _ (reward_integrable _ _) _ fun g reached => ?_
       have after := there.onSchedule.respond action
       obtain ⟨middle, block, settled_, rest⟩ := settles (count := 15) there.onSchedule
-        (.inr ⟨by rw [there.onSchedule.place]; rfl, rfl,
-          (alike.facts.2.2.1 bob).not.mpr done⟩) action reached
+        (.inr ⟨by rw [there.onSchedule.place]; rfl, rfl, still alike⟩) action reached
       refine (reward_failed (after.run (remaining := 0) (count := 16) reached)
         (lost (after.run (remaining := 15) (count := 1) block) le_rfl
           (fun value success => never ⟨value, ?_⟩) rest)).le
@@ -269,7 +330,7 @@ theorem equilibrium_commits (loses : 0 < loss)
       have new := plan_admitted (risk := risk) (leaks := leaks) alice 1 fun _ => true
       have success := publishes_second (update_admitted (decoded_admitted assessment.strategy) new)
         (by rw [Function.update_self]; exact plan_opens alice 1 le_rfl _) there
-        ((alike.facts.2.2.1 bob).not.mpr done)
+        (still alike)
         (there.elim fun trace => new _ trace rfl other member)
         (plan_second there.onSchedule _ ((alike.facts.2.2.1 alice).mpr open_) member) reached
       rw [(reward_published ((there.onSchedule.respond other).run (remaining := 0) (count := 16)
@@ -344,7 +405,7 @@ theorem prompt_answer (admitted : ∀ who, Admitted risk who (players who))
   obtain ⟨_, mine, theirs⟩ := first_block legal.onSchedule open_ action block
   exact answers admitted opens commits
     ((legal.respond member).run admitted (remaining := 18) (count := 1) block)
-    (by rw [theirs]; exact done) mine rest
+    (.inr (by rw [theirs]; exact done)) mine rest
 
 end
 
@@ -362,8 +423,8 @@ theorem equilibrium_signals (positive : 0 < risk.1) (small : risk.1 < 1) (loses 
     (equilibrium : IsEquilibrium risk leaks loss assessment) :
     Signals risk (decoded risk assessment.strategy bob) := by
   intro e action legal open_ used
-  have opens := equilibrium_opens loses equilibrium
-  have commits := equilibrium_commits loses equilibrium
+  have opens := equilibrium_opens loses (equilibrium.optimal alice)
+  have commits := equilibrium_commits loses (equilibrium.optimal alice)
   have admitted := decoded_admitted (risk := risk) assessment.strategy
   have member {f : (app leaks).Execution} (there : Legal risk ⟨19, some bob, f⟩)
       (alike : Alike bob e f) :
@@ -396,7 +457,8 @@ theorem equilibrium_signals (positive : 0 < risk.1) (small : risk.1 < 1) (loses 
     by_contra other
     have bit : bitOf e.application.config = false := by simpa using other
     have new := plan_admitted (risk := risk) (leaks := leaks) bob 1 fun _ => true
-    refine absurd (used_response equilibrium legal used new (lower := risk.1) (upper := 0)
+    refine absurd (used_response (equilibrium.optimal bob) legal used new
+      (lower := risk.1) (upper := 0)
       (fun f there alike => ?_) fun f there alike silent played => ?_) (not_le.mpr positive)
     · refine expect_le_const _ _ (reward_integrable _ _) _ fun g reached => ?_
       refine (reward_bob_le (over there action reached).1).1 (prompt_answer admitted opens commits
@@ -422,7 +484,8 @@ theorem equilibrium_signals (positive : 0 < risk.1) (small : risk.1 < 1) (loses 
       exact neg_le_neg_iff.mp less
   · intro bit late
     have new := plan_admitted (risk := risk) (leaks := leaks) bob 0 fun _ => true
-    refine absurd (used_response equilibrium legal used new (lower := 0) (upper := -risk.1)
+    refine absurd (used_response (equilibrium.optimal bob) legal used new
+      (lower := 0) (upper := -risk.1)
       (fun f there alike => ?_) fun f there alike prompt played => ?_) (by linarith)
     · refine late_le (players := decoded risk assessment.strategy) (action := action) positive small
         there.onSchedule (still alike) ?_ (fun g => payoff_bounded ((app leaks).finished g) bob)

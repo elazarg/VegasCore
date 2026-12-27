@@ -177,28 +177,34 @@ theorem programReport_success {final : setup.intendedProtocol.History} {bit : Bo
 def blind (guess : PMF Bool) : PMF (Option Report) :=
   (uniformLaw Bool).bind fun bit => guess.map fun value => some (bit, .success value)
 
+/-- What Alice commits to in a play of the program. -/
+private def committed (profile : Profile setup.intendedModel.behavioralSignature) :
+    PMF (PublicationResult Bool) :=
+  (commitKernel (setup.decodeBehavioralProfile (CommitmentInterface.values setup.program)
+    (setup.intendedSourceProfile (CommitmentInterface.values setup.program) profile))
+      (firstView false) (by decide)).map meaning
+
+private theorem program_law (profile : Profile setup.intendedModel.behavioralSignature) :
+    (programRun profile).map programReport = (uniformLaw Bool).bind fun bit =>
+      (committed profile).map fun result_ => some (bit, result_) := by
+  have disclosing := setup.intendedSourceProfile_disclosing
+    (CommitmentInterface.values setup.program) profile
+  have read := congrArg (PMF.map (Option.map report)) (programRun_readout profile)
+  rw [PMF.map_comp, PMF.map_comp] at read
+  refine read.trans ?_
+  change PMF.map (some ∘ report) (((uniformLaw Bool).map draw).bind _) = _
+  rw [PMF.bind_map, PMF.map_bind]
+  refine congrArg (PMF.bind _) (funext fun bit => ?_)
+  rw [← PMF.map_comp]
+  refine (congrArg (PMF.map some) (run_report _ disclosing bit)).trans ?_
+  rw [committed, PMF.map_comp, PMF.map_comp]
+  rfl
+
 /-- **In the program the guess is independent of the bit**, whatever the players do. -/
 theorem program_report (profile : Profile setup.intendedModel.behavioralSignature) :
     ∃ guess, (programRun profile).map programReport = blind guess := by
-  have disclosing := setup.intendedSourceProfile_disclosing
-    (CommitmentInterface.values setup.program) profile
-  obtain ⟨choices, law⟩ : ∃ choices : PMF (PublicationResult Bool),
-      (programRun profile).map programReport =
-        (uniformLaw Bool).bind fun bit => choices.map fun result_ => some (bit, result_) := by
-    refine ⟨(commitKernel (setup.decodeBehavioralProfile (CommitmentInterface.values
-      setup.program) (setup.intendedSourceProfile (CommitmentInterface.values setup.program)
-        profile)) (firstView false) (by decide)).map meaning, ?_⟩
-    have read := congrArg (PMF.map (Option.map report)) (programRun_readout profile)
-    rw [PMF.map_comp, PMF.map_comp] at read
-    refine read.trans ?_
-    change PMF.map (some ∘ report) (((uniformLaw Bool).map draw).bind _) = _
-    rw [PMF.bind_map, PMF.map_bind]
-    refine congrArg (PMF.bind _) (funext fun bit => ?_)
-    rw [← PMF.map_comp]
-    refine (congrArg (PMF.map some) (run_report _ disclosing bit)).trans ?_
-    rw [PMF.map_comp, PMF.map_comp]
-    rfl
-  refine ⟨choices.map fun result_ => match result_ with
+  have law := program_law profile
+  refine ⟨(committed profile).map fun result_ => match result_ with
     | .success value => value
     | .failure => false, law.trans ?_⟩
   refine congrArg (PMF.bind _) (funext fun bit => ?_)
@@ -210,6 +216,41 @@ theorem program_report (profile : Profile setup.intendedModel.behavioralSignatur
       (PMF.mem_support_map_iff ..).mpr ⟨result_, chosen, rfl⟩⟩
   obtain ⟨final, _, known⟩ := (PMF.mem_support_map_iff ..).mp reached
   obtain ⟨value, rfl⟩ := programReport_success known
+  rfl
+
+/-- What Alice knows when it commits. -/
+private def firstInfo : setup.ProtocolView alice := some (.inl (firstView false))
+
+private def commitTo (value : Bool) : setup.intendedModel.Choice alice firstInfo :=
+  ⟨some (.commit alice 1 .bool (some (.success value))),
+    ⟨rfl, some value, fun _ _ _ => rfl, nofun, rfl⟩⟩
+
+/-- **Every blind guess is the guess of some play of the program.** -/
+theorem program_guess (guess : PMF Bool) : ∃ profile, (programRun profile).map programReport =
+    blind guess := by
+  classical
+  let fallback (who : Player) : setup.intendedModel.Policy who
+    | none => ⟨none, rfl⟩
+    | some view => ⟨_, (ProtocolView.offeredMenu_nonempty false who setup.program view).choose_spec⟩
+  let profile : Profile setup.intendedModel.behavioralSignature :=
+    Function.update (fun who view => PMF.pure (fallback who view)) alice fun view =>
+      if first : view = firstInfo then first ▸ guess.map commitTo
+      else PMF.pure (fallback alice view)
+  have here : profile alice firstInfo = guess.map commitTo :=
+    (congrFun (Function.update_self ..) firstInfo).trans (dite_eq_left rfl)
+  have kernel : committed profile = guess.map .success := by
+    unfold committed
+    change PMF.map meaning (((profile alice firstInfo).map _).map _) = _
+    rw [here, PMF.map_comp, PMF.map_comp, PMF.map_comp]
+    refine congrArg (PMF.map · guess) (funext fun value => ?_)
+    change meaning (OwnAction.binding (L := simpleExpr) alice 1 .bool
+      (some (.commit alice 1 .bool (some (.success value))))) = _
+    rw [OwnAction.binding_commit]
+    rfl
+  refine ⟨profile, (program_law profile).trans ?_⟩
+  rw [kernel]
+  refine congrArg (PMF.bind _) (funext fun bit => ?_)
+  rw [PMF.map_comp]
   rfl
 
 /-- What a blind guess is worth on average, if every fixed guess is worth the same. -/

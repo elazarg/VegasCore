@@ -72,16 +72,18 @@ def Assured (who : Player) (entry : (app leaks).PlayerEntry) : Prop :=
   who = alice → entry.beforeView.application.publicView.clock = 1 →
     commit bob ∈ entry.beforeView.application.publicView.observation.completionOrder
 
+variable (risk) in
 /-- A packet has a receipt, or it was sent just now and the next command takes it. -/
 def Receipted (c : (app leaks).Control) (who : Player) (entry : (app leaks).PlayerEntry)
     (message : Message Player (app leaks).Payload) : Prop :=
   (∃ accepted, (message.id, accepted) ∈ c.execution.receipts) ∨
-    c.actor = none ∧ Sure who c.execution ∧
+    c.actor = none ∧ Sure risk who c.execution ∧
       entry.beforeView.application.publicView.clock = c.execution.application.clock ∧
       ∃ (before : (app leaks).Execution) (submission : (app leaks).Submission),
         c.execution = before.respond (app leaks) who ⟨some submission⟩ ∧
           before.network.SerialsBeforeNext ∧ message.id = (who, before.network.nextSerial who)
 
+variable (risk) in
 /-- What the ledger has done for the players at each step, whatever they send. -/
 structure Supplied (c : (app leaks).Control) : Prop where
   schedule : OnSchedule c
@@ -91,12 +93,12 @@ structure Supplied (c : (app leaks).Control) : Prop where
       c.execution.application.readySince event = some entered →
         OwnerActivatedSince deadlines leaks c.execution.environmentRecall event who entered
   receipts : ∀ who, ∀ entry ∈ c.execution.logs who, ∀ message, entry.emitted = some message →
-    Assured who entry → Receipted c who entry message
+    Assured who entry → Receipted risk c who entry message
 
 /-- The next command surely takes a packet that the lottery cannot leave out. -/
 theorem assured_sure {remaining : ℕ} {who : Player} {e : (app leaks).Execution}
     (valid : OnSchedule ⟨remaining, some who, e⟩)
-    (assured : who = alice → e.application.clock = 1 → bound e bob ≠ none) : Sure who e := by
+    (assured : who = alice → e.application.clock = 1 → bound e bob ≠ none) : Sure risk who e := by
   obtain ⟨slot, position, duty⟩ := valid.acts who rfl
   have budget : remaining + e.environmentRecall.length = 22 := valid.budget
   have clock : e.application.clock = hour e.environmentRecall.length := valid.clock
@@ -105,10 +107,10 @@ theorem assured_sure {remaining : ℕ} {who : Player} {e : (app leaks).Execution
   rw [position] at clock ⊢
   rcases after_turn slot (by omega) who duty with block | ⟨lottery, owner, one⟩
   · exact .inl block
-  · exact .inr ⟨lottery, owner, assured owner (clock.trans one)⟩
+  · exact .inr ⟨lottery, owner, .inr (assured owner (clock.trans one))⟩
 
 theorem supplied : (app leaks).TurnInvariant (builder risk leaks) (fun _ _ _ => True)
-    Supplied where
+    (Supplied risk) where
   respond remaining who e action valid _ := by
     have past := (app leaks).respond_environmentRecall e who action
     obtain ⟨_, _, config, view⟩ := respond_kept valid.schedule.kept valid.schedule.quiet who action
@@ -144,7 +146,7 @@ theorem supplied : (app leaks).TurnInvariant (builder risk leaks) (fun _ _ _ => 
           rcases member with prior | rfl
           · exact (old prior).elim
           · cases Option.some.inj emitted
-            have sure := assured_sure valid.schedule fun owner one =>
+            have sure := assured_sure (risk := risk) valid.schedule fun owner one =>
               ((completed_iff e (commit bob)).2 p).mp (assured owner one)
             exact .inr ⟨rfl, sure.respond valid.schedule _,
               (congrArg PublicView.clock view).symm, e, submission, rfl,
@@ -185,14 +187,14 @@ theorem supplied : (app leaks).TurnInvariant (builder risk leaks) (fun _ _ _ => 
       · exact ⟨accepted,
           ((app leaks).environmentStep_receipts_prefix e next cmd moved).subset received⟩
       · change e = _ at same
-        change Sure p e at sure
+        change Sure risk p e at sure
         rw [sure.builder_eq] at chosen
         obtain rfl := (PMF.mem_support_pure_iff _ _).mp chosen
         subst same
         rw [identified]
         exact (app leaks).includeLatest_submit_receipt before next p submission serials moved
 
-theorem supplied_begin (bit : Bool) : Supplied ⟨horizon, none, begin_ leaks bit⟩ where
+theorem supplied_begin (bit : Bool) : Supplied risk ⟨horizon, none, begin_ leaks bit⟩ where
   schedule := onSchedule_begin bit
   reachable := ⟨_, State.initial_invariant _⟩
   activated event _ _ near := by
@@ -202,7 +204,7 @@ theorem supplied_begin (bit : Bool) : Supplied ⟨horizon, none, begin_ leaks bi
 
 theorem supplied_history {state : (app leaks).ProtocolState}
     (trace : ((app leaks).protocol (initial leaks) horizon (builder risk leaks)).Trace state)
-    (c : (app leaks).Control) (same : state = some c) : Supplied c := by
+    (c : (app leaks).Control) (same : state = some c) : Supplied risk c := by
   refine supplied.history (initial leaks) horizon (fun start_ supported => ?_) trace c same
   rw [initial_eq] at supported
   obtain ⟨bit, _, rfl⟩ := (PMF.mem_support_map_iff ..).mp supported

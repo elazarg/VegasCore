@@ -153,10 +153,21 @@ $e<\tfrac12$ for $C=1$, the following is checked.
 
 `Vegas.Examples.GuessingGame.small_risk` puts these together.
 
-The last two items hold for every $e$ from 0 to 1. Not checked are the equality in the formula for
-$\delta(e)$, that is, that the distance $\tfrac12$ is attained and that it is 0 at $e=0$.
+The last two items hold for every $e$ from 0 to 1.
 
-The proof compares the equilibrium with a few deviations. Alice does better by opening what she has
+At $e=0$ some sequential equilibrium has the results of a play of the program
+(`Vegas.Examples.GuessingGame.safe_equilibrium`). So $\delta(0)=0$ is checked, and $\delta(e)\ge\tfrac12$ for
+small $e>0$. Not checked is that the distance $\tfrac12$ is attained.
+
+For $e=0$ the proof lets Bob pay a small fee unless his first packet commits him to `true`. Without a risk
+Alice always publishes a guess, so he can only lose by not doing so, and in every sequential equilibrium
+with the fee he sends this packet (`Vegas.Examples.GuessingGame.fee_prompt`). Alice then sees the same for
+both bits (`Vegas.Examples.GuessingGame.prompt_traffic`). When the fee goes to 0, a limit of these
+equilibria is a sequential equilibrium without the fee. That a vanishing fee can select an equilibrium
+in this way holds for every finite game
+(`GameTheory.Protocol.InformationModel.exists_sequentialEquilibrium_of_fees`).
+
+For $e>0$ the proof compares the equilibrium with a few deviations. Alice does better by opening what she has
 committed to, and by committing once she sees that Bob has. Then Bob's two types strictly prefer
 different times, as above. So Alice can earn $1-\tfrac12e(1+C)$ by waiting and reading the bit, and a wrong
 guess with positive probability would leave her with less.

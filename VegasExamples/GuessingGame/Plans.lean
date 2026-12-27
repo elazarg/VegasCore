@@ -114,10 +114,17 @@ def Opens (who : Player) (policy : (app leaks).Policy) : Prop :=
         ∃ opened, result (settled e who action).config (reveal who) = some (.success opened)
 
 variable (risk) in
-/-- A policy of Alice commits to a guess at the second turn, if it has not committed and Bob is
-done. -/
+/-- A policy of Alice does not fail at the first turn. It may wait. -/
+def Starts (policy : (app leaks).Policy) : Prop :=
+  ∀ e action, Legal risk ⟨21, some alice, e⟩ →
+    action ∈ (policy (e.logs alice) (e.observe (app leaks) alice)).support →
+      result (settled e alice action).config (commit alice) ≠ some .failure
+
+variable (risk) in
+/-- A policy of Alice commits to a guess at the second turn, if it has not committed and the lottery
+surely takes the packet. -/
 def Commits (policy : (app leaks).Policy) : Prop :=
-  ∀ e action, Legal risk ⟨16, some alice, e⟩ → bound e alice = none → bound e bob ≠ none →
+  ∀ e action, Legal risk ⟨16, some alice, e⟩ → bound e alice = none → Secured risk e →
     action ∈ (policy (e.logs alice) (e.observe (app leaks) alice)).support →
       ∃ value, result (settled e alice action).config (commit alice) = some (.success value)
 
@@ -238,14 +245,14 @@ include opens
 /-- A response of Alice at the second turn that commits to a guess is published, if a block surely
 takes it. -/
 theorem publishes_second {e f : (app leaks).Execution} (legal : Legal risk ⟨16, some alice, e⟩)
-    (done : bound e bob ≠ none) {action : (app leaks).Action}
+    (secured : Secured risk e) {action : (app leaks).Action}
     (member : action ∈ (menu leaks).actions alice (e.logs alice) (e.observe (app leaks) alice))
     {value : Bool}
     (known : result (settled e alice action).config (commit alice) = some (.success value))
     (reached : f ∈ (run risk players 16 (e.respond (app leaks) alice action)).support) :
     shown f alice = some (.success value) := by
   obtain ⟨middle, block, settled_, rest⟩ := settles (count := 15) legal.onSchedule
-    (.inr ⟨by rw [legal.onSchedule.place]; rfl, rfl, done⟩) action reached
+    (.inr ⟨by rw [legal.onSchedule.place]; rfl, rfl, secured⟩) action reached
   exact publishes admitted opens (count := 6)
     ((legal.respond member).run admitted (remaining := 15) (count := 1) block)
     (by rw [bound, settled_]; exact known) rest
@@ -269,17 +276,18 @@ theorem second_turn {e f : (app leaks).Execution} (legal : Legal risk ⟨18, non
       open_
   · exact bound_still (remaining := 17) (count := 1) legal.onSchedule moved (by decide)
 
-/-- **After Bob has committed at once, Alice publishes a guess.** -/
+/-- **Alice publishes a guess if the lottery surely takes its packet**, for instance after Bob has
+committed at once. -/
 theorem answers (commits : Commits risk (players alice)) {e f : (app leaks).Execution}
-    (legal : Legal risk ⟨18, none, e⟩) (done : bound e bob ≠ none)
+    (legal : Legal risk ⟨18, none, e⟩) (secured : Secured risk e)
     (open_ : bound e alice = none) (reached : f ∈ (run risk players 18 e).support) :
     ∃ value, shown f alice = some (.success value) := by
   obtain ⟨_, moved, rest⟩ := (run_split 2 16).mp reached
   obtain ⟨g, action, rfl, turn, mine, theirs, played, member⟩ :=
     second_turn admitted legal open_ moved
-  obtain ⟨value, success⟩ := commits g action turn mine (by rw [theirs]; exact done) played
-  exact ⟨value, publishes_second admitted opens turn (by rw [theirs]; exact done) member success
-    rest⟩
+  have still : Secured risk g := secured.imp_right fun done => by rwa [theirs]
+  obtain ⟨value, success⟩ := commits g action turn mine still played
+  exact ⟨value, publishes_second admitted opens turn still member success rest⟩
 
 end
 

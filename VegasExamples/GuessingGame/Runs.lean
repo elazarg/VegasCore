@@ -253,17 +253,27 @@ theorem completed_iff (e : (app leaks).Execution) (event : graph.EventId) :
   rw [ne_eq, result_eq_none, not_not]
   exact ⟨e.application.config.history_exact _, fun _ => e.application.config.history_exact _⟩
 
+variable (risk) in
+/-- The lottery surely takes the packet of Alice: it leaves out nothing, or Bob is done. -/
+def Secured (e : (app leaks).Execution) : Prop := risk = safe ∨ bound e bob ≠ none
+
+variable (risk) in
 /-- The next command surely takes the packet of the player. -/
 def Sure (who : Player) (e : (app leaks).Execution) : Prop :=
   calendar e.environmentRecall.length = .block who ∨
-    calendar e.environmentRecall.length = .lottery ∧ who = alice ∧ bound e bob ≠ none
+    calendar e.environmentRecall.length = .lottery ∧ who = alice ∧ Secured risk e
 
-theorem Sure.builder_eq {who : Player} {e : (app leaks).Execution} (sure : Sure who e) :
+theorem Sure.builder_eq {who : Player} {e : (app leaks).Execution} (sure : Sure risk who e) :
     builder risk leaks e.environmentRecall (e.observeEnvironment (app leaks)) =
       PMF.pure ((app leaks).includeLatest who (e.observeEnvironment (app leaks))) := by
   change perform risk leaks (calendar e.environmentRecall.length) _ = _
-  rcases sure with duty | ⟨duty, rfl, done⟩ <;> rw [duty]
+  rcases sure with duty | ⟨duty, rfl, rfl | done⟩ <;> rw [duty]
   · rfl
+  · unfold perform
+    dsimp only
+    split
+    · rfl
+    · exact mix_zero _ _
   · exact ite_eq_left ((completed_iff e (commit bob)).1.mpr done)
 
 /-- After a command that activates nobody, the round is over. -/
@@ -274,22 +284,23 @@ theorem dispatch_passive {cmd : (app leaks).Command} (passive : cmd.actor? (app 
   rw [passive]
   exact PMF.bind_pure _
 
-theorem Sure.run_eq {who : Player} {e : (app leaks).Execution} (sure : Sure who e) (count : ℕ) :
+theorem Sure.run_eq {who : Player} {e : (app leaks).Execution} (sure : Sure risk who e)
+    (count : ℕ) :
     run risk players (count + 1) e = (e.environmentStep (app leaks) ((app leaks).includeLatest who
       (e.observeEnvironment (app leaks)))).bind (run risk players count) := by
   change ((builder risk leaks e.environmentRecall _).bind _).bind _ = _
   rw [sure.builder_eq, PMF.pure_bind, dispatch_passive (includeLatest_passive who _).1]
 
 theorem Sure.respond {remaining : ℕ} {who : Player} {e : (app leaks).Execution}
-    (valid : OnSchedule ⟨remaining, some who, e⟩) (sure : Sure who e)
-    (action : (app leaks).Action) : Sure who (e.respond (app leaks) who action) := by
-  unfold Sure bound at *
+    (valid : OnSchedule ⟨remaining, some who, e⟩) (sure : Sure risk who e)
+    (action : (app leaks).Action) : Sure risk who (e.respond (app leaks) who action) := by
+  unfold Sure Secured bound at *
   rwa [(app leaks).respond_environmentRecall e who action,
     (respond_kept valid.kept valid.quiet who action).2.2.1]
 
 /-- **A sure block settles a response.** -/
 theorem settles {who : Player} {remaining count : ℕ} {e f : (app leaks).Execution}
-    (valid : OnSchedule ⟨remaining, some who, e⟩) (sure : Sure who e)
+    (valid : OnSchedule ⟨remaining, some who, e⟩) (sure : Sure risk who e)
     (action : (app leaks).Action)
     (reached : f ∈ (run risk players (count + 1) (e.respond (app leaks) who action)).support) :
     ∃ middle ∈ (run risk players 1 (e.respond (app leaks) who action)).support,

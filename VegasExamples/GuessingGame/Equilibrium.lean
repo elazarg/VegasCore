@@ -138,7 +138,8 @@ theorem waiting_value (positive : 0 < risk.1) (small : risk.1 < 1) (loses : 0 < 
   | true =>
       refine (expect_constant _ _).symm.le.trans (expect_mono (fun f reached => ?_)
         (payoffIntegrable_constant _ _) (reward_integrable _ _))
-      have known := publishes_second admitted opens turn (by rw [theirs]; exact tells.mpr rfl)
+      have known := publishes_second admitted opens turn
+        (.inr (by rw [theirs]; exact tells.mpr rfl))
         member success reached
       obtain ⟨final, same⟩ := done reached
       rw [reward_published final known, same]

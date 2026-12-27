@@ -41,9 +41,6 @@ private theorem mix_close {α : Type*} (t : ℝ) (low : 0 ≤ t) (high : t ≤ 1
   rw [sub_sub_cancel] at close
   exact close.symm
 
-/-- The lottery that leaves out nothing. -/
-def safe : Set.Icc (0 : ℝ) 1 := ⟨0, le_rfl, zero_le_one⟩
-
 theorem perform_mix (duty : Duty) (view : (app leaks).EnvironmentView) :
     ∃ left, perform risk leaks duty view =
       mix risk.1 risk.2.1 risk.2.2 left (perform safe leaks duty view) := by

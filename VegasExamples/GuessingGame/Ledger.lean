@@ -63,6 +63,9 @@ def calendar : ℕ → Duty
   | 21 => .close 3
   | _ => .rest
 
+/-- The lottery that leaves out nothing. -/
+def safe : Set.Icc (0 : ℝ) 1 := ⟨0, le_rfl, zero_le_one⟩
+
 variable (risk : Set.Icc (0 : ℝ) 1) (leaks : Leaks)
 
 abbrev app := reactiveApplication deadlines leaks
@@ -121,13 +124,19 @@ def payoff (loss : ℝ) (state : (app leaks).ProtocolState) (who : Player) : ℝ
   state.elim 0 fun control => setup.graphConfigPayoff dependencies secret (utility loss)
     control.execution.application.config who
 
-/-- The assessments of the ledger that are sequential equilibria. -/
-def IsEquilibrium [leaks.FiniteSupport] (loss : ℝ)
+/-- The assessments of the ledger that are sequential equilibria if a state is worth `value` to the
+players. -/
+def IsEquilibriumFor [leaks.FiniteSupport] (value : Player → (app leaks).ProtocolState → ℝ)
     (assessment : (model risk leaks).BehavioralAssessment) : Prop :=
   assessment.IsSequentialEquilibrium
     ((menu leaks).decisionInformationAntichain (initial leaks) horizon (builder risk leaks))
     ((menu leaks).bounded (initial leaks) horizon (builder risk leaks)).wellFoundedHistories
-    fun who h => payoff leaks loss h.state who
+    fun who h => value who h.state
+
+/-- The assessments of the ledger that are sequential equilibria. -/
+def IsEquilibrium [leaks.FiniteSupport] (loss : ℝ)
+    (assessment : (model risk leaks).BehavioralAssessment) : Prop :=
+  IsEquilibriumFor risk leaks (fun who state => payoff leaks loss state who) assessment
 
 theorem equilibrium_exists [leaks.FiniteSupport] (loss : ℝ) :
     ∃ assessment, IsEquilibrium risk leaks loss assessment :=

@@ -8,6 +8,7 @@ public import GameTheoryExtensions.Analysis.Protocol.Transfer.ImplementationDist
 public import GameTheoryExtensions.Analysis.Protocol.Transfer.DisclosureObstruction
 public import GameTheoryExtensions.Analysis.Protocol.Transfer.PassageRestrictionExtension
 public import GameTheoryExtensions.Analysis.Protocol.Transfer.UtilityLinearity
+public import GameTheoryExtensions.Analysis.Protocol.Transfer.VanishingFees
 public import GameTheoryExtensions.Analysis.Protocol.Transfer.EquilibriumPayoffLimit
 public import GameTheoryExtensions.Analysis.Protocol.Transfer.ProfileDependentEquilibrium
 

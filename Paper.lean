@@ -41,6 +41,7 @@ public import VegasExamples.OddsEvens.FullSource
 public import VegasExamples.Auction.CommitRevealAuctionLedger
 public import VegasExamples.ConcurrentRevealOrderDistribution
 public import VegasExamples.DroppedOpening.LostDecisions
+public import VegasExamples.GuessingGame.NoRisk
 public import VegasExamples.GuessingGame.Separation
 public import VegasExamples.WaitingGame.LargeLoss
 public import VegasExamples.LateDrop.Equilibria
@@ -2666,7 +2667,8 @@ executions by at most `risk`. The compiled clients are a Nash equilibrium and ke
 the bit and the published guess, in which the guess is wrong with probability one half. If `risk` is
 positive and `risk * (1 + loss) < 1`, then a sequential equilibrium exists, every sequential
 equilibrium publishes only right guesses, and its joint law is at least one half away from that of
-every play of the program. -/
+every play of the program. If the builder never leaves out a packet, then some sequential
+equilibrium has the joint law of a play of the program. -/
 theorem Vegas.Paper.guessingGame_results_apart (leaks : Leaks) [leaks.FiniteSupport]
     (risk : Set.Icc (0 : ℝ) 1) {loss : ℝ} (loses : 0 < loss) :
     (TimelyBuilder deadlines leaks (initial leaks) horizon (builder risk leaks) delay allowance ∧
@@ -2688,12 +2690,16 @@ theorem Vegas.Paper.guessingGame_results_apart (leaks : Leaks) [leaks.FiniteSupp
             value = bitOf final.application.config) ∧
         ∀ (profile : Profile setup.intendedModel.behavioralSignature) (error : ℝ),
           PMF.WithinTV error ((execution assessment.strategy).map ledgerReport)
-            ((programRun profile).map programReport) → 1 / 2 ≤ error) :=
+            ((programRun profile).map programReport) → 1 / 2 ≤ error) ∧
+    ∃ assessment, IsEquilibrium safe leaks loss assessment ∧
+      ∃ profile : Profile setup.intendedModel.behavioralSignature,
+        (execution assessment.strategy).map ledgerReport = (programRun profile).map programReport :=
   ⟨⟨timely, meets⟩, lottery_close, fun profile => ⟨clients_nash loses.le profile,
     clients_report profile, program_missed profile⟩, fun positive small =>
       ⟨equilibrium_exists risk leaks loss, fun _ equilibrium =>
         ⟨equilibrium_right positive loses small equilibrium, fun profile _ close =>
-          equilibrium_apart positive loses small equilibrium profile close⟩⟩⟩
+          equilibrium_apart positive loses small equilibrium profile close⟩⟩,
+    safe_equilibrium loses⟩
 
 /-- info: 'Vegas.Paper.guessingGame_results_apart' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
