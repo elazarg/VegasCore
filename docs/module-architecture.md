@@ -257,51 +257,39 @@ comparison by one commitment.
 Both results use the existing dependency-parametric `Vegas.serviceGame` and
 native application.
 
-[OwnedCompletionConfig](../Vegas/Pending/OwnedCompletionConfig.lean) derives a
-focal decision from actual native recall at a solitary active event. When the
-joint law of the current configuration and native traffic factors through the
-focal graph observation, the induced action is observation-local and its graph
-step followed by automatic completion has the exact stopped native
-configuration law. The initial graph observation supplies the traffic factor
-for initialized executions, including correlated inputs. For a graph whose
-only event is focal-owned, this realizes the full native deviation
-configuration law by one graph policy. [InitialDecisionSimulation](../Vegas/Pending/InitialDecisionSimulation.lean)
-extends this deviation law to an arbitrary foreign and chance suffix when
-the first event is the focal player's sole decision. It uses first-turn clients
-for the other players and the existing service, timing and realizability
-hypotheses.
-A defaulted event already completed
-by automatic service advances its graph checkpoint without another native
-round. When the selected owner follows the first-turn reference, the
-configuration step and automatic completion law also holds with arbitrary
-policies for the other players.
-
 [EffectiveOpeningSimulation](../Vegas/Pending/EffectiveOpeningSimulation.lean)
-proves a direct deviation law between the native ledger and the canonical
-execution of a sequentialized event graph. Against first-turn clients that only
-disclose successful openings, one graph behavioral policy realizes any raw unilateral ledger policy
-at every graph rank and on the full terminal configuration. The inputs can have
-any joint distribution. The hypotheses are the asynchronous service contract
-and its timing budget. Opponents can randomize, including withholding a valid
-opening. Neither the binding policy nor the deviator needs an opening-safety
-condition. For a ready owner roster, apply this theorem with
-[readyRoster_owner_contract](../Vegas/Pending/ReadyRosterService.lean) and
-[rosterScheduler_asyncTimely](../Vegas/Pending/ServiceRosterAsync.lean).
-[SingleOwnerSimulation](../Vegas/Pending/SingleOwnerSimulation.lean) needs only
-completion when every decision belongs to the deviator. It allows arbitrary
-client timing and interleaved public samples.
+states what a deviating client can do when the ledger runs in program order. The
+other players use first-turn clients that open only values that will be accepted.
+They may randomize, and they may refuse to open. Then every deviation on the ledger
+has a policy in the program that gives the same law of the configuration after every
+event and at the end. The inputs may be correlated. The hypotheses are the
+asynchronous service contract and its timing budget. For a ready owner roster, apply
+the theorem with [readyRoster_owner_contract](../Vegas/Pending/ReadyRosterService.lean)
+and [rosterScheduler_asyncTimely](../Vegas/Pending/ServiceRosterAsync.lean).
 
-[PhysicalPrefix](../Vegas/Pending/PhysicalPrefix.lean) stops the actual
-initialized execution at successive graph events. Several events can share
-one physical stop when service automatically completes a defaulted owner's
-instructions. Restricting the cut, store and chronological history to the
-requested rank recovers the primary graph checkpoint. At each rank the proof
-factors the joint law of this checkpoint and the deviator's observed traffic
-through the deviator's graph observation. Own decisions use recalled actions,
-public samples use their visible value, foreign bindings expose admission, and
-foreign publications expose their result.
-[PhysicalPrefixPolicy](../Vegas/Pending/PhysicalPrefixPolicy.lean) assembles
-the resulting observation-local choices into one graph policy for the entire run.
+The proof goes event by event. [PhysicalPrefix](../Vegas/Pending/PhysicalPrefix.lean)
+stops the ledger after each event and restricts the configuration to the events up
+to there. The ledger may already have completed later events of a disqualified
+player, so several events can share one stop.
+[PhysicalPrefixPolicy](../Vegas/Pending/PhysicalPrefixPolicy.lean) puts the policies
+for the single events together. For one event there are two cases:
+
+* The event belongs to another player
+  ([ForeignPhase](../Vegas/Pending/ForeignPhase.lean)). What the deviating client
+  sees of it is what the player sees in the program. Commitments and reveals are one
+  case.
+* The event belongs to the deviating player, or it is a random draw
+  ([SeenPhase](../Vegas/Pending/SeenPhase.lean)). Then the player sees the whole
+  step, so its action can be read off what it sees.
+
+Both use one theorem on what a client sees until an event is complete
+([EventTraffic](../Vegas/Pending/EventTraffic.lean)). It is a case of the theorem on
+runs of events ([RunTraffic](../Vegas/Pending/RunTraffic.lean)), which the
+concurrent proof uses as well.
+[InitialDecisionSimulation](../Vegas/Pending/InitialDecisionSimulation.lean) covers a
+player whose only decision is the first event. There the other players may also open
+values that will be rejected.
+
 The [source prefix law](../Vegas/Game/SourceClientPrefixDistribution.lean) also reads the
 entire typed protocol state at any such stop for the recovered first-turn
 source clients with normalized disclosures.

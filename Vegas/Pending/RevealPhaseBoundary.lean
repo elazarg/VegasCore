@@ -53,26 +53,4 @@ structure PhaseBoundary (inputs : PMF graph.Inputs) (scheduler : (app).Scheduler
         owner ∈ execution.application.config.defaulted
   seen : SeenOnly (fun event : graph.EventId => event.val < rank) execution
 
-/-- A run within the horizon keeps the execution supported and within the
-horizon. -/
-theorem runUntilHorizon_bounded {horizon : Nat}
-    {scheduler : (app).Scheduler}
-    {players : Player → (app).Policy}
-    {stop : (app).Execution → Prop} [DecidablePred stop]
-    {execution final : (app).Execution}
-    (supported : execution ∈ ((app).roundsFrom
-      (inputs.map State.initial) scheduler players
-        execution.environmentRecall.length).support)
-    (bounded : execution.environmentRecall.length ≤ horizon)
-    (reached : final ∈ ((app).runUntilHorizon scheduler players stop horizon execution).support) :
-    final ∈ ((app).roundsFrom
-      (inputs.map State.initial) scheduler players
-        final.environmentRecall.length).support ∧
-    final.environmentRecall.length ≤ horizon := by
-  refine ⟨(app).roundsFrom_runUntil scheduler players (inputs.map State.initial) stop _
-    execution final supported reached, ?_⟩
-  obtain ⟨used, enough, _, lengths⟩ := (app).runUntil_runRounds scheduler players stop _
-    execution final reached
-  omega
-
 end Vegas

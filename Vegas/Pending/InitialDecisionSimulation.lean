@@ -3,8 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Pending.FirstTurnSimulation
-public import Vegas.Pending.OwnedCompletionConfig
-public import Vegas.EventGraph.PolicyPatch
+public import Vegas.Pending.SeenPhase
 
 @[expose] public section
 
@@ -14,7 +13,7 @@ noncomputable section
 
 namespace Vegas.EventGraphRuntime
 
-open Interaction GameTheory.Math.Probability
+open EventGraph Interaction GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L}
@@ -45,112 +44,82 @@ theorem focal_initial_decision_config_distribution
         (fun final => final.application.config) =
       inputs.bind (graph.sequentialize.runPolicies graph.sequentialize.canonicalScheduler
         (Function.update reference focal policy)) := by
-  classical
   intro app players
   let G := graph.sequentialize
-  let timing : TurnTiming G turns := firstTurnTiming
-  let start := fun seed => ReactiveApplication.Execution.initial app (State.initial seed)
-  let stop := fun final : app.Execution => event ∈ final.application.config.cut.completed
-  let phase := fun seed => app.runUntilHorizon scheduler players stop horizon (start seed)
-  let plan := G.policyPlan reference G.canonicalScheduler
-  let onward := fun config : G.Config => G.runPlan plan config.remaining config
-  have ordered : (EventOrder.Cut.empty G.order).IsPrefix event.val :=
-    first ▸ EventOrder.Cut.empty_isPrefix _
-  have ready := ordered.ready event.isLt
-  obtain ⟨law, phaseLaw⟩ := focal_initial_completed_config_distribution timeouts leaks scheduler
-    bound turns
-    timing reference focal deviation event owned (graph.sequentialize_solitary event) ready
-    inputs horizon contract.completes
-  let policy : G.BehavioralPolicy focal :=
-    fun other ownerEq observed active =>
-      if same : other = event then
-        cast (congrArg (fun current => PMF (G.Action current)) same.symm) (law observed)
-      else reference focal other ownerEq observed active
+  let plan := fun profile => G.policyPlan profile G.canonicalScheduler
+  let onward := fun profile (config : G.Config) =>
+    G.runPlan (plan profile) config.remaining config
+  let boundary := physicalPrefix timeouts leaks scheduler players inputs horizon
+  let config := fun execution : app.Execution => Config.rankPrefix 1 execution.application.config
+  obtain ⟨init, noise, factor⟩ := physicalPrefix_zero_traffic (timeouts := timeouts)
+    (leaks := leaks) scheduler players inputs horizon focal
+  obtain ⟨policy, _, joint⟩ := physicalPrefix_seen_policyStep scheduler bound inputs reference
+    contract.completes focal deviation event
+    (fun _ acting => Option.some.inj (acting.symm.trans owned)) noise
+    (by simpa only [first] using factor)
   refine ⟨policy, ?_⟩
+  let updated := Function.update reference focal policy
+  have moved : (boundary 1).map config =
+      (inputs.map Config.initial).bind (G.runPlan (plan updated) 1) := by
+    have projected := congrArg (PMF.map Prod.fst) joint
+    simp only [first, PMF.map_bind, PMF.map_comp, Function.comp_def, pmf_map_fun_const,
+      PMF.bind_pure] at projected
+    rw [← init]
+    exact projected
   have localLaw := eventCompletionPreservesReadout_of_event_steps (scheduler := scheduler)
-    (players := players)
-    inputs reference 1 (by
-      intro other before boundary later within
+    (players := players) inputs reference 1 (by
+      intro other before atBoundary later within
       refine firstTurn_event_config_distribution_of_owner_follows timeouts leaks (turns := turns)
         scheduler delay bound inputs reference contract timely realizable other players
-        ?_ before boundary within
-      intro owner ownerEq
-      have different : owner ≠ focal := by
-        rintro rfl
-        have same := only other ownerEq
-        rw [same, first] at later
-        omega
-      exact Function.update_of_ne different _ _)
-  have native :
-      (app.roundsFrom (inputs.map State.initial) scheduler players horizon).map
-          (fun final => final.application.config) =
-        (inputs.bind fun seed => (phase seed).map (fun final => final.application.config)).bind
-          onward := by
-    rw [ReactiveApplication.roundsFrom, PMF.map_bind, PMF.bind_map, PMF.bind_bind]
+        ?_ before atBoundary within
+      intro owner acting
+      refine Function.update_of_ne ?_ _ _
+      rintro rfl
+      rw [only other acting, first] at later
+      omega)
+  have native : (app.roundsFrom (inputs.map State.initial) scheduler players horizon).map
+      (fun final => final.application.config) =
+        ((boundary 1).map config).bind (onward reference) := by
+    rw [← physicalPrefix_bind_runToHorizon timeouts leaks scheduler players inputs horizon 1,
+      PMF.map_bind, PMF.bind_map]
     apply bind_congr_on_support _
-    intro seed present
-    have boundary : PrefixBoundary (inputs.map State.initial) scheduler players event.val
-        (start seed) := by
-      rw [first]
-      exact PrefixBoundary.initial _ scheduler players (State.initial seed)
-        ((PMF.mem_support_map_iff _ _ _).mpr ⟨seed, present, rfl⟩)
-        (EventOrder.Cut.empty_isPrefix _)
-    change (app.runToHorizon scheduler players horizon (start seed)).map _ = _
-    rw [app.runToHorizon_eq_runUntilHorizon_bind scheduler players stop, PMF.map_bind,
-      PMF.bind_map]
-    apply bind_congr_on_support _
-    intro stopped reached
-    have progress := runUntilHorizon_event_progress contract.completes event (start seed)
-      stopped boundary.supported (Nat.zero_le _) ready.1 reached
-    obtain ⟨within, rank, later, nextBoundary⟩ := PrefixBoundary.stopped timeouts leaks
-      event (start seed) boundary (Nat.zero_le _) stopped reached progress.2.2.1
-    have above : 1 ≤ rank := by omega
-    have suffix := localLaw.runToHorizon contract.completes stopped
-      ⟨rank, above, nextBoundary⟩ nextBoundary.supported within
-    simpa only [Function.comp_def, PMF.map_id, id_eq] using suffix
-  have tails (config : G.Config) (completed : event ∈ config.cut.completed) :
-      G.runPlan (G.policyPlan (Function.update reference focal policy) G.canonicalScheduler)
-        config.remaining config = onward config := by
-    have agree (current : G.Config) (other : G.EventId) (different : other ≠ event) :
-        EventGraph.actionDistribution (Function.update reference focal policy) current other =
-          EventGraph.actionDistribution reference current other := by
-      cases actor : G.actor? other with
-      | none => rw [EventGraph.actionDistribution_of_ownerless _ _ actor,
-          EventGraph.actionDistribution_of_ownerless _ _ actor]
-      | some owner =>
-          have unfocal : owner ≠ focal := fun same => different (only other (same ▸ actor))
-          rw [EventGraph.actionDistribution_of_actor _ _ actor,
-            EventGraph.actionDistribution_of_actor _ _ actor]
-          by_cases inactive : owner ∈ current.defaulted
-          · rw [dite_eq_left inactive, dite_eq_left inactive]
-          · rw [dite_eq_right inactive, dite_eq_right inactive, Function.update_of_ne unfocal]
-    exact EventGraph.runPlan_congr_of_actionDistribution G.canonicalScheduler
-      (fun other => other = event)
-      agree config.remaining config (fun _ same => same.symm ▸ completed)
-  rw [native, phaseLaw, PMF.bind_bind]
+    intro stopped member
+    have facts := physicalPrefix_supported timeouts leaks scheduler players inputs horizon
+      contract.completes 1 (by have := event.isLt; omega) stopped member
+    have suffix := localLaw.runToHorizon contract.completes stopped facts.boundary facts.supported
+      facts.within
+    rw [PMF.map_id] at suffix
+    refine suffix.trans ?_
+    have drained : stopped.application.config = State.drainConfig (config stopped) := facts.drained
+    rw [drained]
+    exact (State.drain_runPlan_canonical graph reference (State.ofConfig (config stopped))).symm
+  have tails (current : G.Config) (completed : event ∈ current.cut.completed) :
+      onward updated current = onward reference current := by
+    refine EventGraph.runPlan_congr_of_actionDistribution G.canonicalScheduler
+      (fun other => other = event) (fun current other different => ?_) current.remaining current
+      (fun _ same => same.symm ▸ completed)
+    cases actor : G.actor? other with
+    | none => rw [EventGraph.actionDistribution_of_ownerless _ _ actor,
+        EventGraph.actionDistribution_of_ownerless _ _ actor]
+    | some owner =>
+        have unfocal : owner ≠ focal := fun same => different (only other (same ▸ actor))
+        rw [EventGraph.actionDistribution_of_actor _ _ actor,
+          EventGraph.actionDistribution_of_actor _ _ actor]
+        simp only [updated, Function.update_of_ne unfocal]
+  rw [native, moved, PMF.bind_map, PMF.bind_bind]
   apply bind_congr_on_support _
   intro seed _
-  let initial : G.Config := EventGraph.Config.initial seed
-  have active : focal ∉ initial.defaulted := by change focal ∉ (∅ : Finset Player); simp
-  change (((law (G.playerObserve focal initial)).bind fun action =>
-    (initial.step event ready action).map State.drainConfig).bind onward) =
-      G.runPlan (G.policyPlan (Function.update reference focal policy) G.canonicalScheduler)
-        initial.remaining initial
-  rw [EventGraph.runPlan_remaining_canonical_step _ initial event ready
-    (fun other _ => Fin.le_iff_val_le_val.mpr (by rw [first]; exact Nat.zero_le _)),
-    EventGraph.eventStep, EventGraph.actionDistribution_of_actor _ _ owned, dite_eq_right active,
-    Function.update_self, PMF.bind_bind, PMF.bind_bind]
-  simp only [policy, dite_eq_left rfl, cast_eq]
-  apply bind_congr_on_support _
-  intro action _
-  rw [PMF.bind_map]
-  apply bind_congr_on_support _
-  intro next member
-  have completed : event ∈ next.cut.completed := by
-    rw [initial.step_cut event ready action next member, EventOrder.Cut.mem_complete]
-    exact Or.inl rfl
-  have drained : onward (State.drainConfig next) = onward next :=
-    (State.drain_runPlan_canonical graph reference (State.ofConfig next)).symm
-  exact drained.trans (tails next completed).symm
+  let initial : G.Config := Config.initial seed
+  have ordered : initial.cut.IsPrefix event.val := first ▸ EventOrder.Cut.empty_isPrefix _
+  change (G.runPlan (plan updated) 1 initial).bind (onward reference) = onward updated initial
+  rw [show G.runPlan (plan updated) 1 initial = _ from
+    runPlan_one_at_prefix updated initial event ordered]
+  refine Eq.trans (bind_congr_on_support _ fun next member => ?_)
+    (EventGraph.runPlan_remaining_canonical_step _ initial event (ordered.ready event.isLt)
+      (fun other _ => Fin.le_iff_val_le_val.mpr (by rw [first]; exact Nat.zero_le _))).symm
+  obtain ⟨action, _, stepped⟩ := (PMF.mem_support_bind_iff _ _ _).mp member
+  refine (tails next ?_).symm
+  rw [initial.step_cut event _ action next stepped, EventOrder.Cut.mem_complete]
+  exact Or.inl rfl
 
 end Vegas.EventGraphRuntime

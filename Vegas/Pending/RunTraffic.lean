@@ -230,31 +230,13 @@ theorem round_traffic_congr (serial : graph.ActorSerial) {horizon : Nat}
   have environments : left.environmentRecall = right.environmentRecall :=
     congrArg (fun value => value.2.2.1) same
   have observed := observeEnvironment_eq_of_bindingTraffic who same
-  have views : left.application.playerView who = right.application.playerView who :=
-    congrArg (fun value => value.2.2.2.2.1) same
   obtain ⟨leftTrace⟩ := leftHistory.trace
   obtain ⟨rightTrace⟩ := rightHistory.trace
   have leftFacts := legalFacts timeouts leaks inputs horizon scheduler _ leftTrace
   have rightFacts := legalFacts timeouts leaks inputs horizon scheduler _ rightTrace
-  refine (app).round_map_congr scheduler _ _ left right _ environments observed ?_ ?_
-  · intro actor selected sample sampled
-    let leftActive := left.sampledActivation app actor sample
-    let rightActive := right.sampledActivation app actor sample
-    have activated : bindingTraffic timeouts leaks who leftActive =
-        bindingTraffic timeouts leaks who rightActive :=
-      bindingTraffic_activation timeouts leaks left right who actor same sample
-    change ((players leftReference actor (leftActive.logs actor)
-        (leftActive.observe app actor)).map (leftActive.respond app actor)).map _ =
-      ((players rightReference actor (rightActive.logs actor)
-        (rightActive.observe app actor)).map (rightActive.respond app actor)).map _
-    by_cases isWho : actor = who
-    · subst actor
-      have recalled : leftActive.logs who = rightActive.logs who :=
-        congrArg (fun value => value.2.2.2.1) activated
-      simp only [players, Function.update_self]
-      rw [recalled, observe_eq_of_bindingTraffic who activated, PMF.map_comp, PMF.map_comp]
-      exact map_congr_on_support _ fun response _ =>
-        bindingTraffic_owner_response timeouts leaks leftActive rightActive who activated response
+  refine round_traffic_congr_of_answers scheduler _ _ who
+    (by simp only [players, Function.update_self]) same ?_ ?_
+  · intro actor isWho selected sample sampled leftActive rightActive activated
     simp only [players, Function.update_of_ne isWho]
     obtain ⟨leftRemaining, leftCounted⟩ : ∃ remaining,
         horizon - left.environmentRecall.length = remaining + 1 :=
@@ -294,34 +276,21 @@ theorem round_traffic_congr (serial : graph.ActorSerial) {horizon : Nat}
       (Ne.symm isWho) leftActiveTrace rightActiveTrace activated leftHonest.1 rightHonest.1
       leftHonest.2 rightHonest.2 sameTurns records
       (fun event owned ready => alike.chosen event actor owned isWho ready)
-  · intro command selected inactive
-    cases command with
-    | activate actor => cases inactive
-    | «include» id =>
-        have included : bindingTraffic timeouts leaks who (left.includePending app id) =
-            bindingTraffic timeouts leaks who (right.includePending app id) := by
-          apply include_bindingTraffic_of_handled same id
-          intro message found
-          apply handle_playerView_congr left.application right.application who views
-            leftFacts.binding rightFacts.binding ⟨message.id, message.payload.call⟩
-          intro event candidate raw call owned other ready
-          apply alike.submitted event message.sender owned other ready
-          obtain ⟨entry, member, material, transmitted, _, state, known, packet⟩ :=
-            leftFacts.provenance.lookup id message found
-          refine (eventRecorded_iff timeouts leaks _ event).mpr ⟨entry, member, ?_⟩
-          have named : material.call.packet = message.payload.call :=
-            congrArg (fun value => value.call) packet
-          simp only [submittedEvent?, transmitted, named]
-          change message.payload.call.event? graph = some event
-          rw [show message.payload.call = .opening event candidate raw from call]
-          rfl
-        simp only [ReactiveApplication.Execution.environmentStep, PMF.pure_map]
-        rw [environments, observed]
-        exact congrArg PMF.pure (bindingTraffic_with_environmentRecall who included _)
-    | application command => exact application_environmentStep_traffic_congr same command
-    | wait =>
-        simp only [ReactiveApplication.Execution.environmentStep, PMF.pure_map]
-        exact congrArg PMF.pure (bindingTraffic_record (leaks := leaks) who same .wait)
+  · intro id message found
+    apply handle_playerView_congr left.application right.application who
+      (congrArg (fun value => value.2.2.2.2.1) same) leftFacts.binding rightFacts.binding
+      ⟨message.id, message.payload.call⟩
+    intro event candidate raw call owned other ready
+    apply alike.submitted event message.sender owned other ready
+    obtain ⟨entry, member, material, transmitted, _, state, known, packet⟩ :=
+      leftFacts.provenance.lookup id message found
+    refine (eventRecorded_iff timeouts leaks _ event).mpr ⟨entry, member, ?_⟩
+    have named : material.call.packet = message.payload.call :=
+      congrArg (fun value => value.call) packet
+    simp only [submittedEvent?, transmitted, named]
+    change message.payload.call.event? graph = some event
+    rw [show message.payload.call = .opening event candidate raw from call]
+    rfl
 
 /-- **What a player sees of a run.** Play two profiles from two executions that look the same to
 `who`, until a stop that `who` can see. If the two sides show `who` the same all the way, then it

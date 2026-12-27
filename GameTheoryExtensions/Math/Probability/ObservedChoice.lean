@@ -40,11 +40,109 @@ theorem map_readout_choice {Choice Readout Target : Type*} (law : PMF Readout)
   rw [fiberPosterior_support law choose choice chosen] at member
   rw [show choose readout = choice from member.1]
 
-/-- **A choice drawn from an observation-local auxiliary readout is a
-behavioral choice of the observation.** The phase law depends on the point
-only through its readout; the new readout determines the old view and the
-choice, which in turn determine the new view. The choice kernel is supported on
-realized choices and, at unrealized views, on a given fallback. -/
+/-- **A choice read off an observation is a choice of the observer.** A phase runs from a hidden
+state; what is observed at its end depends only on what was observed before. The observation at the
+end determines a choice, and the new state is the old one advanced by this choice. If the view of
+the new state determines the old view and the choice, then the choice has a law that depends only
+on the old view, and what is observed at the end depends on the new state only through its view. -/
+theorem exists_read_choice_factorization
+    {Seed Source View Readout Final NextReadout Choice NextSource NextView : Type*}
+    (prior : PMF Seed) (source : Seed → Source) (read : Seed → Readout)
+    (view : Source → View) (noise : View → PMF Readout)
+    (factor : prior.map (fun seed => (source seed, read seed)) =
+      (prior.map source).bind fun config =>
+        (noise (view config)).map fun extra => (config, extra))
+    (phase : Seed → PMF Final) (out : Final → NextReadout)
+    (coupled : ∀ left ∈ prior.support, ∀ right ∈ prior.support,
+      read left = read right → (phase left).map out = (phase right).map out)
+    (pick : NextReadout → Choice) (advance : Source → Choice → NextSource)
+    (nextView : NextSource → NextView)
+    (reflects : ∀ left ∈ prior.support, ∀ leftFinal ∈ (phase left).support,
+      ∀ right ∈ prior.support, ∀ rightFinal ∈ (phase right).support,
+      nextView (advance (source left) (pick (out leftFinal))) =
+          nextView (advance (source right) (pick (out rightFinal))) →
+        view (source left) = view (source right) ∧
+          pick (out leftFinal) = pick (out rightFinal)) :
+    ∃ kernel : View → PMF Choice, ∃ nextNoise : NextView → PMF NextReadout,
+      (∀ seed ∈ prior.support, ∀ choice ∈ (kernel (view (source seed))).support,
+        ∃ other ∈ prior.support, source other = source seed ∧
+          ∃ final ∈ (phase other).support, pick (out final) = choice) ∧
+      (prior.bind fun seed => (phase seed).map fun final =>
+          (advance (source seed) (pick (out final)), out final)) =
+        ((prior.map source).bind fun config => (kernel (view config)).map (advance config)).bind
+          fun next => (nextNoise (nextView next)).map fun extra => (next, extra) := by
+  classical
+  obtain ⟨readout, readoutLaw⟩ := exists_updated_observation_kernel_of_readout prior source read
+    view noise factor (fun _ => PMF.pure Unit.unit) (fun config _ => config) view
+    (fun seed _ => (phase seed).map out)
+    (fun _ _ _ _ _ _ _ _ same => same)
+    (fun left leftSupport _ _ right rightSupport _ _ _ same =>
+      coupled left leftSupport right rightSupport same)
+  have joint : (prior.bind fun seed => (phase seed).map fun final => (source seed, out final)) =
+      (prior.map source).bind fun config =>
+        (readout (view config)).map fun extra => (config, extra) := by
+    simpa only [PMF.pure_bind, PMF.pure_map, PMF.bind_pure, PMF.map_comp,
+      Function.comp_def] using readoutLaw
+  have realized (seed : Seed) (supported : seed ∈ prior.support) (choice : Choice)
+      (chosen : choice ∈ ((readout (view (source seed))).map pick).support) :
+      ∃ other ∈ prior.support, source other = source seed ∧
+        ∃ final ∈ (phase other).support, pick (out final) = choice := by
+    obtain ⟨extra, member, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp chosen
+    have pair : (source seed, extra) ∈ ((prior.map source).bind fun config =>
+        (readout (view config)).map fun extra => (config, extra)).support :=
+      (PMF.mem_support_bind_iff _ _ _).mpr ⟨source seed,
+        (PMF.mem_support_map_iff _ _ _).mpr ⟨seed, supported, rfl⟩,
+        (PMF.mem_support_map_iff _ _ _).mpr ⟨extra, member, rfl⟩⟩
+    rw [← joint] at pair
+    obtain ⟨other, otherSupport, paired⟩ := (PMF.mem_support_bind_iff _ _ _).mp pair
+    obtain ⟨final, reached, same⟩ := (PMF.mem_support_map_iff _ _ _).mp paired
+    obtain ⟨sameSource, sameReadout⟩ := Prod.mk.inj same
+    exact ⟨other, otherSupport, sameSource, final, reached, congrArg pick sameReadout⟩
+  let posterior := fun next : NextView =>
+    if present : ∃ seed ∈ prior.support, ∃ final ∈ (phase seed).support,
+        nextView (advance (source seed) (pick (out final))) = next then
+      fiberPosterior (readout (view (source present.choose))) pick
+        (pick (out present.choose_spec.2.choose))
+    else prior.bind fun seed => (phase seed).map out
+  have posterior_eq (seed : Seed) (supported : seed ∈ prior.support) (choice : Choice)
+      (chosen : choice ∈ ((readout (view (source seed))).map pick).support) :
+      posterior (nextView (advance (source seed) choice)) =
+        fiberPosterior (readout (view (source seed))) pick choice := by
+    obtain ⟨other, otherSupport, sameSource, final, reached, rfl⟩ :=
+      realized seed supported choice chosen
+    have present : ∃ first ∈ prior.support, ∃ last ∈ (phase first).support,
+        nextView (advance (source first) (pick (out last))) =
+          nextView (advance (source seed) (pick (out final))) :=
+      ⟨other, otherSupport, final, reached, by rw [sameSource]⟩
+    simp only [posterior, dite_eq_left present]
+    obtain ⟨views, choices⟩ := reflects _ present.choose_spec.1 _
+      present.choose_spec.2.choose_spec.1 other otherSupport final reached (by
+        rw [sameSource]
+        exact present.choose_spec.2.choose_spec.2)
+    rw [views, choices, sameSource]
+  refine ⟨fun observed => (readout observed).map pick, posterior, realized, ?_⟩
+  calc
+    _ = (prior.bind fun seed => (phase seed).map fun final => (source seed, out final)).map
+        fun pair => (advance pair.1 (pick pair.2), pair.2) := by
+      simp only [PMF.map_bind, PMF.map_comp, Function.comp_def]
+    _ = (prior.map source).bind fun config => ((readout (view config)).map pick).bind
+        fun choice => (posterior (nextView (advance config choice))).map fun extra =>
+          (advance config choice, extra) := by
+      rw [joint, PMF.map_bind]
+      simp only [PMF.map_comp, Function.comp_def]
+      apply bind_congr_on_support _
+      intro config supported
+      obtain ⟨seed, seedSupport, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp supported
+      refine (map_readout_choice (readout (view (source seed))) pick
+        (fun choice extra => (advance (source seed) choice, extra))).trans
+          (bind_congr_on_support _ fun choice chosen => ?_)
+      rw [posterior_eq seed seedSupport choice chosen]
+    _ = _ := by
+      simp only [PMF.bind_bind, PMF.bind_map, Function.comp_def]
+
+/-- The same, if the choice is not read off directly: the observation at the end determines the
+view of the new state, and this view determines the choice. The state may be decoded into another
+type. At a view that does not occur, the choice has a given fallback law. -/
 theorem exists_observed_choice_factorization
     {Seed Source View Readout Final NextReadout Choice NextSource NextView Decoded : Type*}
     [Nonempty Choice]
@@ -104,93 +202,45 @@ theorem exists_observed_choice_factorization
       seed supported final reached _ choice witness same
       present.choose_spec.2.choose_spec.2
     exact (reflects _ present.choose_spec.1 _ _ supported _ views).2
-  -- The new readout depends on the state only through the old view.
-  obtain ⟨readout, readoutLaw⟩ := exists_updated_observation_kernel_of_readout prior source read
-    view noise factor (fun _ => PMF.pure Unit.unit) (fun config _ => config) view
-    (fun seed _ => (phase seed).map out)
-    (fun _ _ _ _ _ _ _ _ same => same)
-    (fun left leftSupport _ _ right rightSupport _ _ _ same =>
-      coupled left leftSupport right rightSupport same)
-  have joint : (prior.bind fun seed => (phase seed).map fun final => (source seed, out final)) =
-      (prior.map source).bind fun config =>
-        (readout (view config)).map fun extra => (config, extra) := by
-    simpa only [PMF.pure_bind, PMF.pure_map, PMF.bind_pure, PMF.map_comp,
-      Function.comp_def] using readoutLaw
-  let realizedView := fun observed : View => ∃ seed ∈ prior.support, view (source seed) = observed
-  let kernel := fun observed : View =>
-    if realizedView observed then (readout observed).map readChoice else fallback observed
-  let posterior := fun (observed : View) (choice : Choice) =>
-    fiberPosterior (readout observed) readChoice choice
-  let default : PMF NextReadout := prior.bind fun seed => (phase seed).map out
-  let nextNoise := fun next : NextView =>
-    if present : ∃ seed ∈ prior.support, ∃ choice,
-        nextView (advance (source seed) choice) = next then
-      posterior (view (source present.choose)) present.choose_spec.2.choose
-    else default
-  have nextNoise_eq (seed : Seed) (supported : seed ∈ prior.support) (choice : Choice) :
-      nextNoise (nextView (advance (source seed) choice)) =
-        posterior (view (source seed)) choice := by
-    have present : ∃ other ∈ prior.support, ∃ otherChoice,
-        nextView (advance (source other) otherChoice) =
-          nextView (advance (source seed) choice) := ⟨seed, supported, choice, rfl⟩
-    simp only [nextNoise, dite_eq_left present]
-    obtain ⟨views, choices⟩ := reflects _ present.choose_spec.1 _ _ supported _
-      present.choose_spec.2.choose_spec
-    rw [views, choices]
-  refine ⟨kernel, ?_, nextNoise, ?_⟩
+  have read_eq (seed : Seed) (supported : seed ∈ prior.support) (final : Final)
+      (reached : final ∈ (phase seed).support) :
+      decode seed final = embed (advance (source seed) (readChoice (out final))) := by
+    obtain ⟨choice, same⟩ := decoded seed supported final reached
+    rw [readChoice_spec seed supported final reached choice same, same]
+  obtain ⟨kernel, nextNoise, realized, law⟩ := exists_read_choice_factorization prior source read
+    view noise factor phase out coupled readChoice advance nextView
+    (fun left leftSupport _ _ right rightSupport _ _ same =>
+      reflects left leftSupport _ right rightSupport _ same)
+  refine ⟨fun observed => if ∃ seed ∈ prior.support, view (source seed) = observed then
+    kernel observed else fallback observed, ?_, nextNoise, ?_⟩
   · intro observed choice member
-    by_cases realized : realizedView observed
+    by_cases present : ∃ seed ∈ prior.support, view (source seed) = observed
     · right
-      simp only [kernel, ite_eq_left realized, PMF.support_map] at member
-      obtain ⟨extra, extraSupport, rfl⟩ := member
-      obtain ⟨start, startSupport, startView⟩ := realized
-      have pair : (source start, extra) ∈ ((prior.map source).bind fun config =>
-          (readout (view config)).map fun extra => (config, extra)).support := by
-        rw [PMF.support_bind]
-        refine Set.mem_iUnion₂.mpr ⟨source start, PMF.support_map .. ▸ ⟨start, startSupport, rfl⟩,
-          ?_⟩
-        rw [PMF.support_map]
-        exact ⟨extra, by rwa [startView], rfl⟩
-      rw [← joint, PMF.support_bind] at pair
-      obtain ⟨seed, seedSupport, member⟩ := Set.mem_iUnion₂.mp pair
-      obtain ⟨final, reached, same⟩ := PMF.support_map .. ▸ member
-      obtain ⟨actual, decodedEq⟩ := decoded seed seedSupport final reached
-      have chosen := readChoice_spec seed seedSupport final reached actual decodedEq
-      rw [show out final = extra from (Prod.mk.inj same).2] at chosen
-      rw [chosen]
-      exact ⟨seed, seedSupport, final, reached, decodedEq⟩
+      simp only [ite_eq_left present] at member
+      obtain ⟨seed, supported, rfl⟩ := present
+      obtain ⟨other, otherSupport, _, final, reached, rfl⟩ := realized seed supported choice member
+      exact ⟨other, otherSupport, final, reached, read_eq other otherSupport final reached⟩
     · left
-      simpa only [kernel, ite_eq_right realized] using member
+      simpa only [ite_eq_right present] using member
   · calc
-      _ = (prior.bind fun seed => (phase seed).map fun final => (source seed, out final)).map
-          fun pair => (embed (advance pair.1 (readChoice pair.2)), pair.2) := by
+      _ = (prior.bind fun seed => (phase seed).map fun final =>
+            (advance (source seed) (readChoice (out final)), out final)).map
+              (fun pair => (embed pair.1, pair.2)) := by
         rw [PMF.map_bind]
         apply bind_congr_on_support _
         intro seed supported
         rw [PMF.map_comp]
         apply map_congr_on_support _
         intro final reached
-        obtain ⟨choice, decodedEq⟩ := decoded seed supported final reached
-        have chosen := readChoice_spec seed supported final reached choice decodedEq
-        simp only [Function.comp_apply, chosen, decodedEq]
-      _ = (prior.map source).bind fun config =>
-          (readout (view config)).map fun extra =>
-            (embed (advance config (readChoice extra)), extra) := by
-        rw [joint, PMF.map_bind]
-        simp only [PMF.map_comp, Function.comp_def]
-      _ = (prior.map source).bind fun config =>
-          (kernel (view config)).bind fun choice =>
-            (nextNoise (nextView (advance config choice))).map fun extra =>
-              (embed (advance config choice), extra) := by
-        apply bind_congr_on_support _
-        intro config supported
-        obtain ⟨seed, seedSupport, rfl⟩ := PMF.support_map .. ▸ supported
-        have realized : realizedView (view (source seed)) := ⟨seed, seedSupport, rfl⟩
-        simp only [kernel, ite_eq_left realized, nextNoise_eq seed seedSupport]
-        exact map_readout_choice (readout (view (source seed))) readChoice
-          (fun choice extra => (embed (advance (source seed) choice), extra))
+        rw [read_eq seed supported final reached]
+        rfl
       _ = _ := by
-        simp only [PMF.bind_bind, PMF.bind_map, Function.comp_def]
+        rw [law, PMF.map_bind]
+        simp only [PMF.map_comp, Function.comp_def]
+        refine congrArg (fun next => PMF.bind next _) (bind_congr_on_support _ ?_)
+        intro config supported
+        obtain ⟨seed, seedSupport, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp supported
+        rw [ite_eq_left ⟨seed, seedSupport, rfl⟩]
 
 theorem fiberPosterior_observation_channel
     {Source View Noise Flag : Type} (prior : PMF Source) (view : Source → View)

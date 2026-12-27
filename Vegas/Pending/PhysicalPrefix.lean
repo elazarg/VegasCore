@@ -52,6 +52,77 @@ theorem drainConfig_rankPrefix_succ (graph : Vegas.EventGraph Player L)
     exact congrArg State.config (state.drain_eq_completeAutomatic_of_unique event automatic
       (fun query enabled => unique query enabled)).symm
 
+section StoppedAt
+
+variable {timeouts : EventTimeouts graph.sequentialize}
+  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize)}
+
+local notation "app" => (reactiveApplication timeouts) leaks
+
+/-- What is known about an execution that is stopped at a rank. The ledger may already have
+completed later events for disqualified players, so the completed events may reach further than the
+rank. The configuration at the rank determines the actual one. -/
+structure StoppedAt (inputs : PMF graph.sequentialize.Inputs) (horizon : Nat)
+    (scheduler : (app).Scheduler) (players : Player → (app).Policy) (rank : Nat)
+    (execution : (app).Execution) : Prop where
+  boundary : ∃ actual, rank ≤ actual ∧
+    PrefixBoundary (inputs.map State.initial) scheduler players actual execution
+  within : execution.environmentRecall.length ≤ horizon
+  ordered : (Config.rankPrefix rank execution.application.config).cut.IsPrefix rank
+  drained : execution.application.config =
+    State.drainConfig (Config.rankPrefix rank execution.application.config)
+
+namespace StoppedAt
+
+variable {inputs : PMF graph.sequentialize.Inputs} {horizon : Nat}
+  {scheduler : (reactiveApplication timeouts leaks).Scheduler}
+  {players : Player → (reactiveApplication timeouts leaks).Policy}
+  {execution : (reactiveApplication timeouts leaks).Execution}
+
+theorem supported {rank : Nat}
+    (stopped : StoppedAt inputs horizon scheduler players rank execution) :
+    execution ∈ ((app).roundsFrom (inputs.map State.initial) scheduler players
+      execution.environmentRecall.length).support :=
+  stopped.boundary.choose_spec.2.supported
+
+variable {event : graph.sequentialize.EventId}
+
+/-- The next event is ready at the rank. -/
+theorem ready
+    (stopped : StoppedAt inputs horizon scheduler players event.val execution) :
+    (Config.rankPrefix event.val execution.application.config).cut.Ready event :=
+  stopped.ordered.ready event.isLt
+
+/-- If the next event is not complete, then the completed events reach exactly to the rank. -/
+theorem prefixBoundary
+    (stopped : StoppedAt inputs horizon scheduler players event.val execution)
+    (pending : event ∉ execution.application.config.cut.completed) :
+    PrefixBoundary (inputs.map State.initial) scheduler players event.val execution := by
+  obtain ⟨actual, above, boundary⟩ := stopped.boundary
+  have atRank : actual = event.val := le_antisymm
+    (Nat.le_of_not_lt fun late => pending ((boundary.ordered.2 event).mpr late)) above
+  exact atRank ▸ boundary
+
+/-- If the owner of the next event is not disqualified, then the ledger has completed nothing
+beyond the rank. -/
+theorem config_eq
+    (stopped : StoppedAt inputs horizon scheduler players event.val execution)
+    (active : ∀ owner, graph.sequentialize.actor? event = some owner →
+      owner ∉ (Config.rankPrefix (graph := graph.sequentialize) event.val
+        execution.application.config).defaulted) :
+    execution.application.config =
+      Config.rankPrefix event.val execution.application.config := by
+  let atRank : State graph.sequentialize :=
+    State.ofConfig (Config.rankPrefix event.val execution.application.config)
+  refine stopped.drained.trans (State.drainConfig_of_quiescent atRank fun other automatic => ?_)
+  obtain rfl := graph.sequentialize_ready_unique _ automatic.1 stopped.ready
+  obtain ⟨owner, owned, inactive⟩ := automatic.owned
+  exact active owner owned inactive
+
+end StoppedAt
+
+end StoppedAt
+
 variable (timeouts : EventTimeouts graph.sequentialize)
   (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize))
 
@@ -90,21 +161,14 @@ theorem physicalPrefix_succ (scheduler : (app).Scheduler) (players : Player → 
   cases event
   rfl
 
-/-- The stop at a rank has the actual initialized history. The graph prefix
-at the specified rank drains to the native configuration, even across ranks
-already passed by automatic completion. -/
+/-- Every execution in the law of a rank is stopped at this rank. -/
 theorem physicalPrefix_supported (scheduler : (app).Scheduler) (players : Player → (app).Policy)
     (inputs : PMF graph.sequentialize.Inputs) (horizon : Nat)
     (completes : CompletesPlay timeouts leaks (inputs.map State.initial) horizon scheduler)
     (rank : Nat) (bounded : rank ≤ graph.order.eventCount) (execution : (app).Execution)
     (member : execution ∈ (physicalPrefix timeouts leaks scheduler players inputs
       horizon rank).support) :
-    ∃ actualRank, rank ≤ actualRank ∧
-      PrefixBoundary (inputs.map State.initial) scheduler players actualRank execution ∧
-      execution.environmentRecall.length ≤ horizon ∧
-      (Config.rankPrefix rank execution.application.config).cut.IsPrefix rank ∧
-      execution.application.config =
-        State.drainConfig (Config.rankPrefix rank execution.application.config) := by
+    StoppedAt inputs horizon scheduler players rank execution := by
   classical
   induction rank generalizing execution with
   | zero =>
@@ -118,7 +182,7 @@ theorem physicalPrefix_supported (scheduler : (app).Scheduler) (players : Player
       have fixed : State.drainConfig state.config = state.config := by
         rw [← state.drain_config_eq]
         exact congrArg State.config (state.drain_eq_of_empty rfl)
-      refine ⟨0, le_rfl, before, Nat.zero_le _, ?_, ?_⟩
+      refine ⟨⟨0, le_rfl, before⟩, Nat.zero_le _, ?_, ?_⟩
       · change (Config.rankPrefix 0 state.config).cut.IsPrefix 0
         rwa [recovered]
       · change state.config = State.drainConfig (Config.rankPrefix 0 state.config)
@@ -131,7 +195,7 @@ theorem physicalPrefix_supported (scheduler : (app).Scheduler) (players : Player
         (event.val + 1)).support at member
       rw [physicalPrefix_succ] at member
       obtain ⟨before, seen, stopped⟩ := (PMF.mem_support_bind_iff _ _ _).mp member
-      obtain ⟨actualRank, lower, boundary, within, primary, drained⟩ := ih (by omega) before seen
+      obtain ⟨⟨actualRank, lower, boundary⟩, within, primary, drained⟩ := ih (by omega) before seen
       by_cases done : stop before
       · unfold ReactiveApplication.runUntilHorizon at stopped
         rw [(app).runUntil_of_stop scheduler players stop _ before done,
@@ -144,7 +208,7 @@ theorem physicalPrefix_supported (scheduler : (app).Scheduler) (players : Player
           exact done
         obtain ⟨ordered, fixed⟩ := drainConfig_rankPrefix_succ graph event primary completed
         rw [← drained] at ordered fixed
-        exact ⟨actualRank, later, boundary, within, ordered, fixed.symm⟩
+        exact ⟨⟨actualRank, later, boundary⟩, within, ordered, fixed.symm⟩
       · have atRank : actualRank = rank := by
           have notLater : ¬ rank < actualRank :=
             fun later => done ((boundary.ordered.2 event).mpr later)
@@ -167,7 +231,7 @@ theorem physicalPrefix_supported (scheduler : (app).Scheduler) (players : Player
           exact boundary.ordered.complete_at event ready rfl
         have recovery := Config.rankPrefix_of_path nativePrefix native.drain_graph_steps
         rw [← completed] at recovery
-        refine ⟨nextRank, advances, nextBoundary, within', recovery ▸ nativePrefix, ?_⟩
+        refine ⟨⟨nextRank, advances, nextBoundary⟩, within', recovery ▸ nativePrefix, ?_⟩
         rw [recovery, completed, native.drain_config_eq]
 
 /-- Every supported continuation of an actual stop preserves the stop's rank
@@ -184,7 +248,7 @@ theorem physicalPrefix_rankPrefix_eq_runToHorizon
     (continued : final ∈ ((app).runToHorizon scheduler players horizon stopped).support) :
     Config.rankPrefix rank stopped.application.config =
       Config.rankPrefix rank final.application.config := by
-  obtain ⟨_, _, _, _, ordered, drained⟩ := physicalPrefix_supported timeouts leaks scheduler
+  obtain ⟨_, _, ordered, drained⟩ := physicalPrefix_supported timeouts leaks scheduler
     players inputs horizon completes rank bounded stopped reached
   let checkpoint := Config.rankPrefix rank stopped.application.config
   have toStop : Relation.ReflTransGen Config.Step checkpoint stopped.application.config := by
@@ -229,7 +293,7 @@ theorem roundsFrom_config_eq_physicalPrefix (scheduler : (app).Scheduler)
     PMF.map_bind, ← PMF.bind_pure_comp]
   apply bind_congr_on_support _
   intro before present
-  obtain ⟨actual, lower, boundary, _⟩ :=
+  obtain ⟨⟨actual, lower, boundary⟩, _⟩ :=
     physicalPrefix_supported timeouts leaks scheduler players inputs horizon completes
       graph.order.eventCount le_rfl before present
   have equal : actual = graph.order.eventCount := le_antisymm boundary.ordered.1 lower

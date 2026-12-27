@@ -139,7 +139,7 @@ variable {D} {members : D.graph.BehavioralProfile} {execution final : D.app.Exec
 theorem runUntil (reached : D.Reached members execution)
     (later : final ∈ (D.app.runUntilHorizon D.scheduler (D.players members) stop D.horizon
       execution).support) : D.Reached members final :=
-  have next := runUntilHorizon_bounded reached.supported reached.within later
+  have next := D.app.roundsFrom_runUntilHorizon _ _ reached.supported reached.within later
   ⟨next.1, next.2⟩
 
 /-- If the end of the program stops the ledger, the ledger does not run out of time before. -/

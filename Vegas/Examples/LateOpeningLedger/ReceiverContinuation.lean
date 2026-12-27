@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.LateOpeningLedger.ReceiverRationality
-public import Vegas.Pending.FocalContinuation
+public import Vegas.Pending.RoundTraffic
 
 @[expose] public section
 
@@ -53,17 +53,26 @@ theorem receiver_continuation_traffic (q : Chance) (left right : app.Execution)
     (same : bindingTraffic deadlines leaks bob left = bindingTraffic deadlines leaks bob right) :
     (app.runRounds (scheduler q) first count left).map (bindingTraffic deadlines leaks bob) =
     (app.runRounds (scheduler q) second count right).map (bindingTraffic deadlines leaks bob) := by
-  let players := focalPlayers deadlines leaks bob (first bob)
-  have agreed : first bob = players bob := by simp [players, focalPlayers]
+  let players := Function.update (fun _ => app.silentPolicy) bob (first bob)
+  have agreed : first bob = players bob := by simp only [players, Function.update_self]
   have time := congrArg (fun traffic => traffic.2.2.1.length) same
   change left.environmentRecall.length = right.environmentRecall.length at time
   rw [receiver_only_rounds q first players agreed count left late,
     receiver_only_rounds q second players (policy.symm.trans agreed) count right (time ▸ late)]
-  apply focalRounds_traffic_congr (scheduler q) bob (first bob) count left right _ same
-  intro event owner owned other
-  fin_cases event
-  · exact closed
-  · exact (other (Option.some.inj (native_actors.2.1.symm.trans owned)).symm).elim
-  · exact (other (Option.some.inj (native_actors.2.2.symm.trans owned)).symm).elim
+  clear late time agreed policy
+  induction count generalizing left right with
+  | zero => simpa only [ReactiveApplication.runRounds, PMF.pure_map] using congrArg PMF.pure same
+  | succ count ih =>
+    simp only [ReactiveApplication.runRounds, PMF.map_bind]
+    refine bind_eq_of_map_eq _ _ _ _ (silentRound_traffic_congr (scheduler q) players bob
+      (fun _ other => Function.update_of_ne other _ _) ?_ same) _ _ ?_
+    · intro event ready
+      fin_cases event
+      · exact (ready.1 closed).elim
+      · exact Or.inr native_actors.2.1
+      · exact Or.inr native_actors.2.2
+    · intro next reached other _ equal
+      exact ih next other (EventGraph.Config.Step.path_completed_mono
+        (reactive_round_graph_steps deadlines leaks (scheduler q) _ left next reached) closed) equal
 
 end Vegas.Examples.LateOpeningLedger

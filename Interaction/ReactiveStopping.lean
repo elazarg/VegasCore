@@ -188,6 +188,22 @@ theorem roundsFrom_runUntil (initial : PMF app.State) (stop : app.Execution → 
   rw [length]
   exact app.roundsFrom_runRounds scheduler players initial _ used execution stopped supported rounds
 
+/-- An execution at which a run stops within the horizon is reached by complete rounds within the
+horizon. -/
+theorem roundsFrom_runUntilHorizon {initial : PMF app.State} {stop : app.Execution → Prop}
+    [DecidablePred stop] {horizon : Nat} {execution stopped : app.Execution}
+    (supported : execution ∈ (app.roundsFrom initial scheduler players
+      execution.environmentRecall.length).support)
+    (bounded : execution.environmentRecall.length ≤ horizon)
+    (reached : stopped ∈ (app.runUntilHorizon scheduler players stop horizon execution).support) :
+    stopped ∈ (app.roundsFrom initial scheduler players
+        stopped.environmentRecall.length).support ∧
+      stopped.environmentRecall.length ≤ horizon := by
+  obtain ⟨used, enough, _, lengths⟩ := app.runUntil_runRounds scheduler players stop _ execution
+    stopped reached
+  exact ⟨app.roundsFrom_runUntil scheduler players initial stop _ execution stopped supported
+    reached, by omega⟩
+
 /-- A stopped point before the horizon satisfies the predicate, or the horizon is
 spent. -/
 theorem runUntilHorizon_stopped

@@ -43,9 +43,9 @@ one structure, `Vegas.ClientDeviation`. A random draw, a run of reveals and a ru
 commitments are its three cases. What the ledger does to one event or one run of
 events is stated for any event graph, in `Vegas/Pending`, and both chains use it from
 there. What a player sees of a run of events is
-[one theorem](../Vegas/Pending/RunTraffic.lean), and the runs of commitments and of
-reveals are cases of it. What remains is that several facts about a single commitment
-or reveal still have a proof of their own although they are its one-event case.
+[one theorem](../Vegas/Pending/RunTraffic.lean). Its cases are the runs of commitments
+and of reveals in the concurrent proof, and
+[a single event](../Vegas/Pending/EventTraffic.lean) in the proof for program order.
 
 **Done when** the three cases are instances of one statement, both chains use the
 shared part, and no fact about one event is proved apart from the fact about a run.

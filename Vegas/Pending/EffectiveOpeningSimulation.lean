@@ -2,8 +2,8 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Pending.SingleOwnerSimulation
 public import Vegas.Pending.ForeignPhase
+public import Vegas.Pending.SeenPhase
 
 @[expose] public section
 
@@ -62,16 +62,12 @@ theorem safePublication_deviation_config_distribution {horizon turns : Nat}
   apply physicalPrefix_policy_of_steps scheduler players inputs horizon reference focal
     contract.completes
   intro event
-  have own (controlled : (G).actor? event = none ∨ (G).actor? event = some focal) :=
-    physicalPrefix_policyStep_of_focal_or_chance timeouts leaks scheduler bound turns
-      firstTurnTiming reference focal deviation inputs horizon
-      contract.completes event controlled
-  cases owned : (G).actor? event with
-  | none => exact own (Or.inl owned)
-  | some owner =>
-      by_cases equal : owner = focal
-      · exact own (Or.inr (equal ▸ owned))
-      · exact physicalPrefix_foreign_policyStep scheduler delay bound inputs reference contract
-          timely focal owner deviation equal event owned (safe event owner equal owned)
+  by_cases sees : ∀ owner, (G).actor? event = some owner → owner = focal
+  · exact physicalPrefix_seen_policyStep scheduler bound inputs reference contract.completes focal
+      deviation event sees
+  · push Not at sees
+    obtain ⟨owner, owned, other⟩ := sees
+    exact physicalPrefix_foreign_policyStep scheduler delay bound inputs reference contract timely
+      focal owner deviation other event owned (safe event owner other owned)
 
 end Vegas.EventGraphRuntime

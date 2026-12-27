@@ -77,6 +77,25 @@ theorem rankPrefix_of_path {before after : graph.Config} {rank : Nat}
     change (after.history.filter _) = before.history
     rw [← history, List.filter_append, earlier, later, List.append_nil]
 
+/-- If only the next event is ready, then a path that completes it starts with this event, and the
+configuration after this one step is recovered from the end of the path. -/
+theorem exists_step_rankPrefix_of_path {before after : graph.Config} {event : graph.EventId}
+    (ordered : before.cut.IsPrefix event.val)
+    (alone : ∀ other, before.cut.Ready other → other = event)
+    (path : Relation.ReflTransGen Step before after) (done : event ∈ after.cut.completed) :
+    ∃ action, rankPrefix (event.val + 1) after ∈
+        (before.step event (ordered.ready event.isLt) action).support ∧
+      Relation.ReflTransGen Step (rankPrefix (event.val + 1) after) after := by
+  rcases path.cases_head with same | ⟨next, ⟨other, ready, action, moved⟩, rest⟩
+  · exact ((ordered.ready event.isLt).1 (same ▸ done)).elim
+  · obtain rfl := alone other ready
+    have recovered : rankPrefix (other.val + 1) after = next := by
+      refine rankPrefix_of_path ?_ rest
+      rw [before.step_cut other ready action next moved]
+      exact ordered.complete_at other ready rfl
+    rw [recovered]
+    exact ⟨action, moved, rest⟩
+
 end Vegas.EventGraph.Config
 
 namespace Vegas.EventGraph

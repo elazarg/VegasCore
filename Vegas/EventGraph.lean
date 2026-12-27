@@ -31,6 +31,7 @@ public import Vegas.EventGraph.NormalizedRestriction
 public import Vegas.EventGraph.RunKey
 public import Vegas.EventGraph.PrefixRestriction
 public import Vegas.EventGraph.CompletionObservation
+public import Vegas.EventGraph.SeenCompletion
 public import Vegas.EventGraph.PrefixConfiguration
 public import Vegas.EventGraph.FootprintIndependence
 public import Vegas.EventGraph.ErasureTwin

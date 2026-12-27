@@ -217,13 +217,7 @@ theorem before_ready_activation (bit : Bool) (origin : app.Execution) (start : N
         rw [now, appEq, ite_eq_left (show 212 < start + (count + 1) by omega)]
     · omega
 
-abbrev quietPlayers : Player → app.Policy :=
-  focalPlayers timeouts leakRule odd app.silentPolicy
-
-private theorem quiet_even (execution : app.Execution) :
-    quietPlayers even (execution.logs even) (execution.observe app even) = PMF.pure ⟨none⟩ := by
-  simp only [quietPlayers, focalPlayers, Function.update_of_ne (show even ≠ odd by decide)]
-  rfl
+abbrev quietPlayers : Player → app.Policy := fun _ => app.silentPolicy
 
 /-- From the first successful inclusion, the handwritten client and the silent
 profile reach the same idle boundary just before the next Odd activation.
@@ -255,7 +249,7 @@ theorem readyCommitmentInterval (bit : Bool) (origin : app.Execution)
     rw [show 135 = 134 + 1 by rfl, app.runRounds_add, law, PMF.pure_bind]
     simp only [ReactiveApplication.runRounds, PMF.bind_pure]
     rw [activation_round _ _ _ active, silent, PMF.pure_map]
-  refine ⟨next, run policy (even_silent bit _ cfg), run quietPlayers (quiet_even _),
+  refine ⟨next, run policy (even_silent bit _ cfg), run quietPlayers rfl,
     ?_, cfg, ?_, net ▸ pending, ?_⟩
   · exact (withSchedulerCommand_length e _).trans (by rw [length])
   · exact congrArg State.clock state
@@ -279,10 +273,9 @@ private theorem interval_traffic (leftBit rightBit : Bool) (left right : app.Exe
   | succ count ih =>
     obtain ⟨next, leftLaw, _, leftState, _⟩ := before_ready_activation leftBit left 143
       lc le_rfl (by decide) ls lt lp count (by omega)
-    obtain ⟨other, rightLaw, _, rightState, _⟩ := before_ready_activation rightBit right 143
+    obtain ⟨other, rightLaw, _⟩ := before_ready_activation rightBit right 143
       rc le_rfl (by decide) rs rt rp count (by omega)
     have nextState : next.application.config = afterFirstCommitment leftBit := leftState ▸ ls
-    have otherState : other.application.config = afterFirstCommitment rightBit := rightState ▸ rs
     have leftPure := leftLaw quietPlayers
     have rightPure := rightLaw quietPlayers
     have paired := ih (by omega)
@@ -293,20 +286,15 @@ private theorem interval_traffic (leftBit rightBit : Bool) (left right : app.Exe
           (PMF.pure (bindingTraffic timeouts leakRule odd next)).support :=
         (PMF.mem_support_pure_iff _ _).mpr rfl
       rwa [paired, PMF.mem_support_pure_iff] at member
-    have focal (bit : Bool) (execution : app.Execution)
-        (config : execution.application.config = afterFirstCommitment bit)
-        (event : compiled.EventId) (ready : execution.application.config.cut.Ready event) :
-        compiled.actor? event = none ∨ compiled.actor? event = some odd := by
-      have named := setup.dataflowGraph.sequentialize_ready_unique
-        execution.application.config.cut ready (config.symm ▸ commit_ready bit)
-      subst event
-      exact Or.inr rfl
     rw [app.runRounds_add schedule quietPlayers count 1 left,
       app.runRounds_add schedule quietPlayers count 1 right,
       leftPure, rightPure, PMF.pure_bind, PMF.pure_bind]
     simp only [ReactiveApplication.runRounds, PMF.bind_pure]
-    exact focalRound_traffic_congr schedule odd app.silentPolicy
-      (focal leftBit next nextState) (focal rightBit other otherState) same
+    refine silentRound_traffic_congr schedule quietPlayers odd (fun _ _ => rfl) ?_ same
+    intro event ready
+    obtain rfl := setup.dataflowGraph.sequentialize_ready_unique
+      next.application.config.cut ready (nextState.symm ▸ commit_ready leftBit)
+    exact Or.inr rfl
 
 /-- The actual next environment command activates Odd at its ready
 commitment. No pending packet is delivered, so its view and preceding

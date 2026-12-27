@@ -34,6 +34,13 @@ def bindingTraffic (timeouts : EventTimeouts graph)
   (execution.network, execution.receipts, execution.environmentRecall, execution.logs focal,
     execution.application.playerView focal, execution.application.publicView)
 
+/-- The type of `Vegas.EventGraphRuntime.bindingTraffic`. -/
+abbrev BindingTraffic (timeouts : EventTimeouts graph)
+    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)) :=
+  let app := (reactiveApplication timeouts) leaks
+  MessageNetwork Player app.Payload × List (MessageId Player × Bool) ×
+    List app.EnvironmentEntry × List app.PlayerEntry × PlayerView graph × PublicView graph
+
 /-- The native initial traffic is determined by the focal graph observation,
 including the focal player's candidate catalogue. -/
 theorem initial_bindingTraffic_eq_of_observation (timeouts : EventTimeouts graph)

@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.EventGraph.BindingSubmission
-public import Vegas.Pending.FocalTraffic
+public import Vegas.Pending.RoundTraffic
 public import Vegas.Pending.CanonicalSlots
 public import Vegas.Pending.EventBindingInvariant
 public import Vegas.Pending.ExecutionFacts

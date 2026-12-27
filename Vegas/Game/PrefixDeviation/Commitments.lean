@@ -8,7 +8,7 @@ public import Vegas.EventGraph.PrefixDeviation
 public import Vegas.EventGraph.RunKey
 public import Vegas.Pending.BindingBlockCompletion
 public import Vegas.Game.PrefixDeviation.Boundary
-public import Vegas.Pending.FocalTraffic
+public import Vegas.Pending.RoundTraffic
 
 @[expose] public section
 

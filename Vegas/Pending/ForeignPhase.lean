@@ -288,50 +288,35 @@ theorem physicalPrefix_foreign_policyStep {horizon turns : Nat} (scheduler : (ap
   have facts (execution : (app).Execution) (member : execution ∈ prior.support) :=
     physicalPrefix_supported timeouts leaks scheduler players inputs horizon contract.completes
       event.val event.isLt.le execution member
-  have ordered (execution : (app).Execution) (member : execution ∈ prior.support) :
-      (config execution).cut.IsPrefix event.val := by
-    obtain ⟨_, _, _, _, ordered, _⟩ := facts execution member
-    exact ordered
-  have aligned (execution : (app).Execution) (member : execution ∈ prior.support) :
-      execution.application.config = State.drainConfig (config execution) := by
-    obtain ⟨_, _, _, _, _, aligned⟩ := facts execution member
-    exact aligned
-  have bounded (execution : (app).Execution) (member : execution ∈ prior.support) :
-      execution.environmentRecall.length ≤ horizon := by
-    obtain ⟨_, _, _, bounded, _, _⟩ := facts execution member
-    exact bounded
   have exactConfig (execution : (app).Execution) (member : execution ∈ prior.support)
       (active : owner ∉ (config execution).defaulted) :
-      execution.application.config = config execution := by
-    refine (aligned execution member).trans
-      (State.drainConfig_of_quiescent (State.ofConfig (config execution)) fun other automatic => ?_)
-    obtain rfl := solitary _ automatic.1 ((ordered execution member).ready event.isLt)
-    have inactive := automatic.2
-    rw [owned] at inactive
-    exact active inactive
+      execution.application.config = config execution :=
+    (facts execution member).config_eq fun other acting =>
+      Option.some.inj (owned.symm.trans acting) ▸ active
   have boundary (execution : (app).Execution) (member : execution ∈ prior.support)
       (active : owner ∉ (config execution).defaulted) :
-      PrefixBoundary (inputs.map State.initial) scheduler players event.val execution := by
-    obtain ⟨actualRank, _, boundary, _, primary, _⟩ := facts execution member
-    have atRank : actualRank = event.val :=
-      boundary.ordered.unique ((exactConfig execution member active).symm ▸ primary)
-    exact atRank ▸ boundary
+      PrefixBoundary (inputs.map State.initial) scheduler players event.val execution :=
+    (facts execution member).prefixBoundary fun done => (facts execution member).ready.1 (by
+      change event ∈ (config execution).cut.completed
+      rwa [← exactConfig execution member active])
   have serial : (G).ActorSerial := fun next => (graph.sequentialize_solitary next).ownerSolitary
   obtain ⟨nextNoise, joint⟩ := foreign_checkpoint_traffic_factor (graph := G)
     (timeouts := timeouts) (leaks := leaks) (inputs := inputs) serial scheduler delay bound
     reference contract timely focal owner deviation foreign event owned solitary
     prior config noise factor
-    (fun execution member => (ordered execution member).ready event.isLt) aligned boundary bounded
+    (fun execution member => (facts execution member).ready)
+    (fun execution member => (facts execution member).drained) boundary
+    (fun execution member => (facts execution member).within)
     (by
       intro execution member active action chosen
       obtain ⟨trace⟩ := (app).raw_trace_roundsFrom (inputs.map State.initial) horizon scheduler
-        players execution.environmentRecall.length (bounded execution member) execution
+        players execution.environmentRecall.length (facts execution member).within execution
         (boundary execution member active).supported
       obtain ⟨initial, present, invariant⟩ :=
         reactive_history_invariant timeouts leaks inputs horizon scheduler trace
       exact accepted initial present (config execution)
         (exactConfig execution member active ▸ invariant.reachable)
-        ((ordered execution member).ready event.isLt) active action chosen)
+        (facts execution member).ready active action chosen)
   refine ⟨reference focal, nextNoise, ?_⟩
   simp only [Function.update_eq_self]
   rw [physicalPrefix_succ]
@@ -340,7 +325,7 @@ theorem physicalPrefix_foreign_policyStep {horizon turns : Nat} (scheduler : (ap
   simp only [PMF.map_bind, PMF.map_comp, Function.comp_def] at lifted
   rw [PMF.map_bind, PMF.bind_map, PMF.bind_bind]
   refine lifted.trans (bind_congr_on_support _ fun execution member => ?_)
-  have atPrefix := ordered execution member
+  have atPrefix : (config execution).cut.IsPrefix event.val := (facts execution member).ordered
   have ready := atPrefix.ready event.isLt
   simp only [dite_eq_left ready, PMF.map_bind, PMF.map_comp, Function.comp_def]
   rw [show (G).runPlan ((G).policyPlan reference (G).canonicalScheduler) 1

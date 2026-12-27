@@ -4,7 +4,7 @@ module
 
 public import Vegas.EventGraph.TrafficPolicy
 public import Vegas.Pending.PhysicalPrefix
-public import Vegas.Pending.OwnedCompletionConfig
+public import Vegas.Pending.ReactiveBindingLikelihood
 
 @[expose] public section
 
@@ -45,6 +45,37 @@ def PhysicalPrefixPolicyStep (scheduler : (app).Scheduler) (players : Player →
         (((boundary event.val).map (config event.val)).bind ((G).runPlan
           ((G).policyPlan (Function.update reference focal policy) (G).canonicalScheduler) 1)).bind
             fun primary => (nextNoise (observe primary)).map fun extra => (primary, extra)
+
+/-- Before the first event, what a player sees of the ledger is determined by what it sees in the
+program. -/
+theorem physicalPrefix_zero_traffic (scheduler : (app).Scheduler)
+    (players : Player → (app).Policy) (inputs : PMF (G).Inputs) (horizon : Nat) (focal : Player) :
+    let start := physicalPrefix timeouts leaks scheduler players inputs horizon 0
+    let config := fun execution : (app).Execution =>
+      Config.rankPrefix 0 execution.application.config
+    start.map config = inputs.map Config.initial ∧
+      ∃ noise : (G).PlayerObservation focal → PMF (BindingTraffic timeouts leaks),
+        start.map (fun before => (config before, bindingTraffic timeouts leaks focal before)) =
+          (start.map config).bind fun before =>
+            (noise ((G).playerObserve focal before)).map fun extra => (before, extra) := by
+  intro start config
+  have atZero (seed : (G).Inputs) :
+      Config.rankPrefix 0 (Config.initial (graph := G) seed) = Config.initial seed :=
+    Config.rankPrefix_of_path (EventOrder.Cut.empty_isPrefix _) .refl
+  have init : start.map config = inputs.map Config.initial := by
+    simp only [start, physicalPrefix, PMF.map_comp, Function.comp_def, config]
+    apply congrArg (fun f => inputs.map f)
+    funext seed
+    exact atZero seed
+  obtain ⟨noise, factor⟩ := initial_bindingTraffic_factorization timeouts leaks focal inputs
+  refine ⟨init, noise, ?_⟩
+  rw [init]
+  change ((inputs.map _).map _) = _
+  rw [PMF.map_comp]
+  convert factor using 1
+  apply congrArg (fun f => inputs.map f)
+  funext seed
+  exact Prod.ext (atZero seed) rfl
 
 private theorem actionDistribution_diagonal {g : Vegas.EventGraph Player L}
     (reference : g.BehavioralProfile) (focal : Player)
@@ -96,25 +127,9 @@ theorem physicalPrefix_policy_of_steps
       (noise : (G).PlayerObservation focal → PMF (BindingTraffic timeouts leaks)) =>
       joint rank = (marginal rank).bind fun before =>
       (noise (observe before)).map fun extra => (before, extra)
-  have atZero (seed : (G).Inputs) :
-      Config.rankPrefix 0 (Config.initial (graph := G) seed) = Config.initial seed :=
-    Config.rankPrefix_of_path (EventOrder.Cut.empty_isPrefix _) .refl
-  have init : marginal 0 = inputs.map Config.initial := by
-    simp only [marginal, boundary, physicalPrefix, PMF.map_comp, Function.comp_def, config]
-    apply congrArg (fun f => inputs.map f)
-    funext seed
-    exact atZero seed
-  have initialNoise : ∃ noise, WithNoise 0 noise := by
-    obtain ⟨noise, factor⟩ := initial_bindingTraffic_factorization timeouts leaks focal inputs
-    refine ⟨noise, ?_⟩
-    change joint 0 = (marginal 0).bind _
-    rw [init]
-    change ((inputs.map _).map _) = _
-    rw [PMF.map_comp]
-    convert factor using 1
-    apply congrArg (fun f => inputs.map f)
-    funext seed
-    exact Prod.ext (atZero seed) rfl
+  obtain ⟨init, initialNoise⟩ :=
+    physicalPrefix_zero_traffic (timeouts := timeouts) (leaks := leaks) scheduler players inputs
+      horizon focal
   have fst (rank : Nat) : (joint rank).map Prod.fst = marginal rank := by
     simp only [joint, marginal, PMF.map_comp, Function.comp_def]
   have project {rank : Nat} {ideal : PMF (G).Config}
@@ -153,7 +168,8 @@ theorem physicalPrefix_policy_of_steps
     induction rank with
     | zero =>
       intro _
-      rw [init, ← PMF.bind_pure_comp]
+      refine init.trans ?_
+      rw [← PMF.bind_pure_comp]
       rfl
     | succ rank ih =>
       intro bounded
@@ -162,8 +178,8 @@ theorem physicalPrefix_policy_of_steps
         refine (laws event).trans (bind_congr_on_support _ ?_)
         intro primary member
         obtain ⟨execution, supported, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp member
-        obtain ⟨_, _, _, _, ordered, _⟩ := physicalPrefix_supported timeouts leaks scheduler
-          players inputs horizon completes rank (Nat.le_of_lt event.isLt) execution supported
+        have ordered := (physicalPrefix_supported timeouts leaks scheduler players inputs horizon
+          completes rank (Nat.le_of_lt event.isLt) execution supported).ordered
         change (G).runPlan _ 1 (config rank execution) = (G).runPlan _ 1 (config rank execution)
         rw [runPlan_one_at_prefix _ _ event ordered, runPlan_one_at_prefix _ _ event ordered]
         unfold eventStep
@@ -179,7 +195,7 @@ theorem physicalPrefix_policy_of_steps
   refine Eq.trans ?_ (allRanks (G).order.eventCount le_rfl)
   apply map_congr_on_support _
   intro final member
-  obtain ⟨actual, lower, atBoundary, _⟩ := physicalPrefix_supported timeouts leaks scheduler
+  obtain ⟨⟨actual, lower, atBoundary⟩, _⟩ := physicalPrefix_supported timeouts leaks scheduler
     players inputs horizon completes (G).order.eventCount le_rfl final member
   have full := le_antisymm atBoundary.ordered.1 lower
   exact (Config.rankPrefix_of_path (full ▸ atBoundary.ordered) .refl).symm
