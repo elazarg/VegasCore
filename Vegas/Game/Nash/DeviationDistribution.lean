@@ -41,8 +41,8 @@ variable
 
 include timely meets effective
 
-/-- One source policy matches both the completed graph configuration of the recovered
-clients and the terminal source readout of their ledger execution. -/
+/-- One source policy matches both the completed graph configuration that a deviation from the
+compiled clients reaches and the terminal source readout of their ledger execution. -/
 theorem compiledClient_deviation_config_and_readout :
     let players := Function.update
       (compiledClient setup setup.informationDependencies timeouts.duration

@@ -1170,6 +1170,38 @@ def Vegas.Paper.intendedJointDistribution
             (fun terminal => (terminal.state, terminal.disqualifications)),
           readoutPayoff ledger.setup (sourcePayoff ledger.setup parameter utility) final.state)
 
+/-- On the bounded raw ledger, clients have the joint distribution of results and settled payoffs of
+the program, however their holes are filled (`ClientHoles`), and a count audit charges nobody. -/
+theorem Vegas.Paper.every_filling_faithful
+    (values : ledger.bounds.CoversOutputValues)
+    (slots : ∀ who, bindingEventCount ledger.setup.informationGraph who <
+      ledger.bounds.candidateCount)
+    (wellFormed : ledger.setup.WellFormed) (disqualifiedPayoff : Player → ℝ)
+    (collector : EvidenceCollector (CountEvidence ledger.setup.informationGraph))
+    (intended : Profile ledger.setup.intendedModel.behavioralSignature)
+    (holes : ClientHoles (.whole wellFormed) ⟨ledger.duration⟩ ledger.leaks ledger.bounds
+      ledger.horizon ledger.builder) :
+    let base := disqualificationBase ledger.setup ⟨ledger.duration⟩ parameter utility
+      disqualifiedPayoff ledger.leaks
+    let audit := countAudit ⟨ledger.duration⟩ ledger.leaks collector.sample
+    let law := ledger.run ledger.rawMenu (rawClient holes intended)
+    (∀ final ∈ law.support, ∀ who,
+      TerminalAudit.charge ledger.app.stateTraffic audit final.state who = 0) ∧
+    law.bind (fun final =>
+        (TerminalAudit.settlement base ledger.app.stateTraffic audit deposit final.state).map
+          fun payoffs => (sourceReadout ledger.setup ⟨ledger.duration⟩ ledger.leaks final.state,
+            payoffs)) =
+      (ledger.setup.intendedModel.runBehavioral intended
+        (instructionCount ledger.setup.program + 1)).map
+          (programReadoutDisqualification ledger.setup parameter utility disqualifiedPayoff) :=
+  ledger.rawClient_settlement values slots _ parameter utility disqualifiedPayoff collector deposit
+    holes intended
+
+/-- info: 'Vegas.Paper.every_filling_faithful' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.every_filling_faithful
+
 /-- Let a player that is disqualified get a fixed payoff that is no better than what the program
 gives it, and let deposits fund a count audit. Then the clients of a Nash equilibrium of the program
 are a Nash equilibrium of the bounded raw ledger, however their holes are filled (`ClientHoles`). -/

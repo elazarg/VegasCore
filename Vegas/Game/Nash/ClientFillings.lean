@@ -14,11 +14,15 @@ public import Vegas.Game.Program.IntendedHistory
 
 /-! # Clients of a Nash equilibrium, however their holes are filled
 
-In the one-packet game a player that fails has a fixed exit payoff. Then the clients of a Nash
-equilibrium of the program are a Nash equilibrium, whatever they do after a missed chance and at
-the inputs for which there are no rules (`Vegas.LedgerSetup.isεNash_client`). If everyone has to
-act in the program, and nobody prefers to fail, then the converse holds as well
-(`Vegas.LedgerSetup.isεNash_client_iff_intended`).
+If everyone runs a client, then the results and payoffs on the bounded raw ledger are those of the
+program (`Vegas.LedgerSetup.rawClient_settlement`).
+
+In the one-packet game a player that fails has a fixed exit payoff. If everyone has to act in the
+program, and nobody prefers to fail, then a profile is a Nash equilibrium of the program if and only
+if its clients are one, whatever they do after a missed chance and at the inputs for which there are
+no rules (`Vegas.LedgerSetup.isεNash_client_iff_intended`). If players may omit actions, then the
+profile has to extend to a Nash equilibrium of the source game, in which players may also bind
+values that must fail (`Vegas.LedgerSetup.isεNash_client`).
 
 On the bounded raw ledger a client has a third hole: what it does at the inputs that the one-packet
 game does not have. Under a count audit with sufficient deposits this hole does not matter either:
@@ -90,10 +94,10 @@ theorem deliveredPayoff_of_terminal
       exact disqualificationBase_eq_readout_of_readout ledger.setup time parameter utility exit
         ledger.leaks _ terminal read who
 
-/-- **The clients of a Nash equilibrium of the program are a Nash equilibrium of the one-packet
-game, however their holes are filled.** A player that fails has a fixed exit payoff. If everyone has
-to act in the program, then nobody prefers it. If players may omit actions, then the inputs of
-players that have failed have to be irrelevant. -/
+/-- **If a profile of the program extends to a Nash equilibrium of the source game, then its clients
+are a Nash equilibrium of the one-packet game, however their holes are filled.** A player that fails
+has a fixed exit payoff. If everyone has to act in the program, then nobody prefers it. If players
+may omit actions, then the inputs of players that have failed have to be irrelevant. -/
 theorem isεNash_client
     (irrelevant : omits = true → ledger.setup.FailedInputsIrrelevant parameter utility)
     (below : omits = false → ∀ (final : (ledger.setup.offeredProtocol omits).History),
@@ -150,6 +154,31 @@ theorem isεNash_client
   rw [compiled] at paid
   exact (laws.isεNash_client_iff stakes (ledger.setup.offered_bounded omits).wellFoundedHistories
     bounded _ _ _ _ ε).mp paid
+
+/-- **Clients have the results and settled payoffs of the program on the bounded raw ledger**,
+however their holes are filled, and the audit charges nobody. -/
+theorem rawClient_settlement (collector : EvidenceCollector (CountEvidence
+      ledger.setup.informationGraph)) (deposit : Player → ℝ)
+    (holes : ClientHoles O time ledger.leaks ledger.bounds ledger.horizon ledger.builder)
+    (strategy : (who : Player) → (ledger.setup.offeredModel omits).BehavioralPolicy who) :
+    let audit := countAudit time ledger.leaks collector.sample
+    let observe := ledger.app.stateTraffic
+    let law := ledger.run ledger.rawMenu (rawClient holes strategy)
+    (∀ final ∈ law.support, ∀ who, TerminalAudit.charge observe audit final.state who = 0) ∧
+    law.bind (fun final => (TerminalAudit.settlement
+        (disqualificationBase ledger.setup time parameter utility exit ledger.leaks) observe audit
+        deposit final.state).map fun payoffs =>
+          (sourceReadout ledger.setup time ledger.leaks final.state, payoffs)) =
+      ((ledger.setup.offeredModel omits).runBehavioral strategy
+        (instructionCount ledger.setup.program + 1)).map
+          (programReadoutDisqualification ledger.setup parameter utility exit) := by
+  have : ledger.setup.FiniteInitialSupport := ledger.initialFinite
+  have : Finite (ledger.setup.offeredProtocol omits).History :=
+    ledger.setup.offered_finite_history omits
+      (finiteBindingTypes_of_initialValues ledger.setup ledger.bounds ledger.values)
+  exact Vegas.rawClient_settlement (delivery_laws (O := O) covers slots ledger.timely.opportunity
+    ledger.timely.inclusion ledger.timely.completes ledger.meets) ledger.timely.completes parameter
+    utility exit collector deposit holes strategy
 
 omit covers slots in
 /-- **Clients that are a Nash equilibrium of the one-packet game are one on the bounded raw ledger,

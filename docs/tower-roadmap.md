@@ -352,8 +352,10 @@ the program becomes at each step, and it names the choices that the compiler can
 strategy and of the holes, for the one-packet game
 (`GameTheory.Protocol.InformationModel.Delivery.client`) and for the bounded raw ledger (`Vegas.rawClient`). The
 sequential equilibria of the ledger consist of such clients (`Vegas.ClientCompilation.strategy_eq_client`), with a
-filling that the proof chooses. For Nash equilibrium every filling works, if failures have a fixed payoff
-(`Vegas.LedgerSetup.isεNash_client`, `Vegas.LedgerSetup.isεNash_rawClient`). The client of the Nash theorem is the
+filling that the proof chooses. Every filling gives the results and payoffs of the program
+(`Vegas.LedgerSetup.rawClient_settlement`). For Nash equilibrium every filling works as well, if failures have a fixed payoff
+(`Vegas.LedgerSetup.isεNash_client_iff_intended`, `Vegas.LedgerSetup.isεNash_rawClient`; the
+[guide](client-language.md) says what is needed if players may omit actions). The client of the Nash theorem is the
 one that gives up after a missed chance (`Vegas.restrict_compiledClient_eq_client`).
 
 ## Beside the route

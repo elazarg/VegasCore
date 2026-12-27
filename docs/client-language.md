@@ -115,7 +115,7 @@ translation of the strategy (`Vegas.prefixClients`).
 
 A client of the one-packet game sends at most one packet for each of its own actions. The raw ledger
 allows every client. Within the bounds of the one-packet game, the audit punishes exactly the difference: a
-response that the bounded raw ledger offers and the one-packet game does not, up to renamed handles, sends a
+response that the bounded raw ledger offers and the one-packet game does not, after normalizing private submission aliases, sends a
 packet that the count audit forbids (`Vegas.Ledger.MessageBounds.onePacket_extra`). So the audit checks the
 shape of a client at run time. It does not check the rules: a commitment that cannot be opened is permitted.
 It does not check the bounds either.
@@ -132,7 +132,13 @@ A deferring client is the only one that breaks a rule, since it may let its firs
 clause: it is silent if its packet could miss the deadline. At a first turn under a timely builder
 this never happens (`Vegas.Ledger.inclusionFitsDeadline_of_unrecalled_turn`).
 
-## What the holes are good for
+## Which fillings work
+
+| Claim | Filling | Theorem |
+| --- | --- | --- |
+| the clients have the results and payoffs of the program | every | `Vegas.Paper.every_filling_faithful` |
+| a Nash equilibrium of the program stays one | every, on the bounded raw ledger with a funded count audit | `Vegas.Paper.nash_every_filling` |
+| a sequential equilibrium of the program stays one | some, chosen together with the beliefs | `Vegas.Paper.clients_keep_decisions_and_beliefs` |
 
 1. **Sequential equilibrium: some filling works.** For every sequential equilibrium of the program, the ledger has
    a sequential equilibrium that consists of clients of its strategies and keeps its beliefs
@@ -142,21 +148,28 @@ this never happens (`Vegas.Ledger.inclusionFitsDeadline_of_unrecalled_turn`).
    compute the filling, and it does not say that another one works.
 2. **If nobody deviates, the holes do not matter.** Everyone sends or omits at a first chance, nobody breaks the
    rules, and a player that has omitted an action stays silent
-   (`GameTheory.Protocol.InformationModel.Delivery.Laws.runBehavioral_client`). So the clients of a sequential
+   (`GameTheory.Protocol.InformationModel.Delivery.Laws.runBehavioral_client`). So on the bounded raw ledger the
+   results and settled payoffs are those of the program for every filling, and the audit charges nobody
+   (`Vegas.LedgerSetup.rawClient_settlement`). If players may omit actions, the private inputs have to be
+   independent for this. The clients of a sequential
    equilibrium and those of the Nash theorem have the same distribution of histories
    (`Vegas.Paper.firstTurn_history_laws`). For deferring clients this is false: they use `?late` although nobody
    deviates.
-3. **Nash equilibrium: every filling works.** Suppose that a player who fails gets a fixed payoff, and that nobody
-   prefers it. Then the clients of a Nash equilibrium of the program form a Nash equilibrium of the one-packet game for
-   every filling (`Vegas.LedgerSetup.isεNash_client`), and if everyone has
-   to act in the program, the converse holds as well (`Vegas.LedgerSetup.isεNash_client_iff_intended`). If one player
+3. **Nash equilibrium: every filling works**, if a player who fails gets a fixed payoff. If one player
    deviates, the others still send at their first chance, so `?late` makes no difference. They reach
    `?unplanned` only after the deviator has failed, and then its payoff is fixed
-   (`GameTheory.Protocol.InformationModel.Delivery.Laws.deviation_value`).
+   (`GameTheory.Protocol.InformationModel.Delivery.Laws.deviation_value`). The theorem depends on the program.
+   * *Everyone has to act, and nobody prefers to fail.* A profile is a Nash equilibrium of the program if and only if
+     its clients are one of the one-packet game (`Vegas.LedgerSetup.isεNash_client_iff_intended`).
+   * *Players may omit actions.* The theorem (`Vegas.LedgerSetup.isεNash_client`) does not start from an arbitrary Nash
+     equilibrium of this program. The profile has to extend to a Nash equilibrium of the larger source game, in which players
+     may also bind values that must fail. In addition, private inputs have to be independent, and those of a failed
+     player irrelevant to the payoffs of the others.
 4. **The same on the bounded raw ledger**, under a funded count audit
    (`Vegas.LedgerSetup.isεNash_rawClient`, `Vegas.Paper.nash_every_filling`). Within the bounds, a player leaves
-   the one-packet game only with a forbidden packet. The packet stays in the traffic, so its sender is charged whatever the
-   others do then, and the expected charge is at least what it can gain
+   the one-packet game only with a forbidden packet. The packet stays in the traffic, so whatever the others do then,
+   the audit collects with at least the guaranteed probability. It may miss the packet, but the expected charge is at least what
+   the sender can gain
    (`Vegas.Ledger.MessageBounds.onePacket_raw_isεNash`). In Lean, `?violation` reads everything the player sees,
    except which of several submissions with the same effect it has made.
 

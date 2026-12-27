@@ -48,6 +48,32 @@ local notation "Menu" => bounds.onePacketMenu timeouts leaks
 local notation "N" => onePacketModel setup timeouts leaks bounds (initialDistribution setup) horizon
   builder
 
+/-- **Clients have the results and payoffs of the program**, however their holes are filled. -/
+theorem delivery_client_distribution [Finite (setup.offeredProtocol omits).History]
+    (laws : (delivery O timeouts leaks bounds horizon builder).Laws)
+    (completes : CompletesPlay timeouts leaks Initial horizon builder)
+    (strategy : (who : Player) → (setup.offeredModel omits).BehavioralPolicy who)
+    (late : (delivery O timeouts leaks bounds horizon builder).Key →
+      PMF (Option (delivery O timeouts leaks bounds horizon builder).Way))
+    (unplanned : (who : Player) → (N).BehavioralPolicy who) :
+    ((N).runBehavioral ((delivery O timeouts leaks bounds horizon builder).client strategy late
+        unplanned) (2 * horizon + 1)).map
+      (readoutDisqualification setup timeouts leaks bounds Initial horizon builder parameter
+        utility disqualifiedPayoff) =
+      ((setup.offeredModel omits).runBehavioral strategy (instructionCount setup.program + 1)).map
+        (programReadoutDisqualification setup parameter utility disqualifiedPayoff) := by
+  classical
+  have : Finite ((Menu).protocol Initial horizon builder).History :=
+    (Menu).finite_history Initial horizon builder
+  have bounded := (Menu).bounded Initial horizon builder
+  rw [← (N).runBehavioralTerminalFrom_initHistory bounded.wellFoundedHistories _ bounded,
+    ← (setup.offeredModel omits).runBehavioralTerminalFrom_initHistory
+      (setup.offered_bounded omits).wellFoundedHistories _ (setup.offered_bounded omits)]
+  exact laws.terminal_map _ _ Delivery.client_plays
+    (fun _ _ first => Delivery.timing_of_first first) delivery_start rfl
+    fun placed over => Prod.ext (delivery_readout completes placed over)
+      (funext fun who => delivery_pays parameter utility disqualifiedPayoff completes placed over)
+
 /-- If the ledger delivers the program, then every sequential equilibrium of the program is played
 on it. The strategies of the program are followed, and the results and payoffs are the same. -/
 theorem delivery_sequentialEquilibrium [Finite (setup.offeredProtocol omits).History]
@@ -88,12 +114,8 @@ theorem delivery_sequentialEquilibrium [Finite (setup.offeredProtocol omits).His
   refine ⟨onLedger, lottery, hidden, follows,
     (BehavioralAssessment.isSequentialEquilibrium_iff_truncated_of_bounded _ onLedger _
       bounded.wellFoundedHistories bounded _).mp optimal, ?_⟩
-  rw [← (N).runBehavioralTerminalFrom_initHistory bounded.wellFoundedHistories _ bounded,
-    ← (setup.offeredModel omits).runBehavioralTerminalFrom_initHistory
-      (setup.offered_bounded omits).wellFoundedHistories _ (setup.offered_bounded omits)]
-  exact laws.terminal_map _ _ follows.plays follows.prompt delivery_start rfl
-    fun placed over => Prod.ext (delivery_readout completes placed over)
-      (funext fun who => delivery_pays parameter utility disqualifiedPayoff completes placed over)
+  rw [follows.eq_client]
+  exact delivery_client_distribution parameter utility disqualifiedPayoff laws completes _ _ _
 
 /-- **Sequential equilibria of a program in which players may omit actions are played with one
 packet per event**, by clients of the strategies and with the decisions and beliefs of the program.

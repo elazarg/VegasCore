@@ -11,10 +11,11 @@ public import Vegas.Game.OnePacket.Raw.Extension
 /-! # Nash equilibria of the one-packet game under a count audit
 
 Within the message bounds, a player leaves the one-packet game only by sending a packet that the
-count verdict forbids. The packet stays in the traffic, so the audit charges its sender at the end,
-whatever happens in between. If the expected charge covers what a player can gain, then a Nash
-equilibrium of the one-packet game stays one on the bounded raw ledger, *for any behaviour* after
-such a packet (`Vegas.Ledger.MessageBounds.onePacket_raw_isεNash`).
+count verdict forbids. The packet stays in the traffic, so at the end the audit collects the deposit
+of its sender with at least the guaranteed probability, whatever happens in between. If the expected
+charge covers what a player can gain, then a Nash equilibrium of the one-packet game stays one on
+the bounded raw ledger, *for any behaviour* after such a packet
+(`Vegas.Ledger.MessageBounds.onePacket_raw_isεNash`).
 -/
 
 noncomputable section
@@ -69,7 +70,8 @@ theorem CountViolated.reaches {initial : PMF (reactiveApplication timeouts leaks
         (countPermits_congr _ _ message retained.2).trans forbidden⟩
 
 omit [Fintype Player] in
-/-- The audit charges the sender of a forbidden packet at every later state. -/
+/-- At every later state the audit collects from the sender of a forbidden packet with at least the
+guaranteed probability. -/
 theorem CountViolated.charge {initial : PMF (reactiveApplication timeouts leaks).State}
     {horizon : Nat} {builder : (reactiveApplication timeouts leaks).Builder}
     (collector : EvidenceCollector (CountEvidence graph))
