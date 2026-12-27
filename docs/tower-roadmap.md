@@ -339,7 +339,9 @@ which everyone follows the rules satisfy it on the raw ledger
 that plays a given equilibrium of the program in which players may omit actions
 (`Vegas.offered_raw_sequentialEquilibrium_preserved`). So the ledger adds to a client only when to
 speak after a missed chance, how its packets look, and what to do after somebody has broken the
-rules.
+rules. If everyone has to act in the program, it also adds what to do after a failure. This may depend on
+everything the player has seen, and not only on the program
+(`Vegas.Examples.DroppedOpening.answer_reads_expired_opening`).
 
 If a payoff depends on what a failed player knew, then a program can have decisions that no
 equilibrium of the one-packet game keeps (`Vegas.Examples.DroppedOpening.not_preserved`). So a client

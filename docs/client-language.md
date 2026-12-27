@@ -29,35 +29,59 @@ A client of the program puts a decision rule at each `choose` and `open`. A rule
 sees to a distribution over its choices. This level exists: `Vegas.SourceProgram.BehavioralPolicy` is
 a type that is computed from the program, with one rule for each instruction of the player.
 
+## Where the rules apply
+
+A rule answers what the program shows. On the ledger a player also sees situations that the program does not
+have, so the client first needs to know whether its rules are made for what it sees. It can test only
+this: everything it has seen and done, called its *input*. It cannot test whether somebody has broken the
+rules, because a forbidden packet may still be invisible to it.
+
+| Input of the player | What the client does |
+| --- | --- |
+| It also arises in a play in which everyone follows the program, though perhaps late (`GameTheory.Protocol.InformationModel.Delivery.Asked`). | the rule of the program, sent as described below |
+| Otherwise, it arises in the one-packet game. | `?unplanned` |
+| It does not arise there, even if the player's own submissions are normalized. | `?violation` |
+
+This is how the ledger equilibrium is built. The rules hold exactly at the inputs of the first row
+(`GameTheory.Protocol.InformationModel.Delivery.Plays`), and the equilibrium of the one-packet game is
+extended to the other inputs of the raw ledger
+(`Vegas.Ledger.MessageBounds.ExtendsOnePacketAssessment.decodeProfile_eq`).
+
+What counts as following the program depends on the program. If players may omit actions, a failure is an
+omission, and the rules cover it. If everyone has to act, then every input that shows a failure is unplanned.
+
+**The view of the program is not enough there.** Bob gets a reward if his answer says Alice's bit. Alice
+opens late, Bob sees the opening while it is pending, and it expires. For the program Alice has failed,
+and Bob's view of it is the same for both bits. But in every sequential equilibrium his answer says the
+bit (`Vegas.Examples.DroppedOpening.answer_reads_expired_opening`). Nobody has sent a forbidden
+packet, and Bob has missed no chance. So `?unplanned` has to read everything the player sees. For
+programs with omissions, the preservation theorem excludes such payoffs: what a failed player
+knew must not matter to the others.
+
 ## What an action becomes
 
-On the ledger, a client does the same thing whenever it is activated:
+At an input of the first row, the client does the same thing whenever it is activated:
 
 ```
-if somebody has broken the rules:        ?violation
-else if it is not my turn, or I have sent:  silence
+if it is not my turn, or I have sent:  silence
 else:
-    draw when to send                    now at a first chance, ?late after that
+    draw when to send                  now at a first chance, ?late after that
     if now: draw the choice by the rule of the program
             omission: silence for the rest of the turn
             choice:   send the packet that carries it
 ```
 
-Each step of the tower adds one part of this.
+Each step of the tower adds one hole.
 
 | Step adds | `choose` and `open` become | Hole | What the hole may read |
 | --- | --- | --- | --- |
-| omission | choose, or leave | `?failed`: the rules after somebody has failed | what the player sees of the program |
 | late messages | at each chance, send now or wait | `?late`: when and how to send after a missed chance | the traffic it has seen, its own earlier turns, and the value it is about to open |
-| raw ledger | a packet with a handle, and a certificate if it opens | `?violation`: everything after a forbidden packet | everything the player sees |
-
-`?failed` is a hole only if the given strategy is one for play in which everyone follows the rules. A
-strategy for the program with omissions already says what to do after a failure.
+| failures the program does not have | | `?unplanned`: everything after such a failure | everything the player sees |
+| raw ledger | a packet with a handle, and a certificate if it opens | `?violation`: everything after it has seen a forbidden packet, or sent one | everything the player sees |
 
 The last column is the type of the hole. For `?late` it says something: the hole does not read the
-other private values of the player. This is how the ledger equilibrium is built
-(`GameTheory.Protocol.InformationModel.Delivery.Follows`, where the hole is called `lottery` and its
-argument is `Vegas.TurnKey`).
+other private values of the player (`GameTheory.Protocol.InformationModel.Delivery.Follows`, where the
+hole is called `lottery` and its argument is `Vegas.TurnKey`).
 
 A client that omits an action remembers this for the rest of the turn. A behavioral strategy has no
 such memory, so in Lean it draws from the conditional distribution instead
@@ -65,30 +89,33 @@ such memory, so in Lean it draws from the conditional distribution instead
 
 ## Following a behaviour
 
-A client of the one-packet game follows its behaviour: it sends at most one packet for each of its
-own actions. The raw ledger allows every client. The audit punishes exactly the difference: a
-response that the raw ledger offers and the one-packet game does not, up to renamed handles, sends a
-packet that the count audit forbids (`Vegas.Ledger.MessageBounds.onePacket_extra`). So the
-last step goes from typed to untyped clients, and the audit is a type check at run time.
+A client of the one-packet game sends at most one packet for each of its own actions. The raw ledger
+allows every client. The audit punishes exactly the difference: a response that the raw ledger offers and
+the one-packet game does not, up to renamed handles, sends a packet that the count audit forbids
+(`Vegas.Ledger.MessageBounds.onePacket_extra`). So the audit checks the shape of a client at run time. It does
+not check the rules: a commitment that cannot be opened is permitted.
 
 ## The clients we have
 
 The three kinds of client in the paper are this client with different fillings.
 
-| Client | First chance | `?late` | `?violation` | `?failed` |
-| --- | --- | --- | --- | --- |
-| for Nash equilibrium | now | silence | go on with the program | anything |
-| deferring | a lottery | a lottery | go on with the program | anything |
-| for sequential equilibrium | now | some filling exists | some filling exists | some filling exists |
+| Client | First chance | `?late` | `?unplanned` and `?violation` |
+| --- | --- | --- | --- |
+| prompt, for Nash equilibrium | now | silence | go on with the program |
+| deferring | a lottery | a lottery | go on with the program |
+| for sequential equilibrium | now | some filling exists | some filling exists |
 
-Two details of the present definition (`Vegas.Ledger.clientPolicy`) do not fit the
-table, and neither matters for play.
+To go on with the program means to apply its rules, with any answers to failures, wherever it is the player's
+turn. This client does not have to know in which row of the first table its input is.
+
+The present definition (`Vegas.Ledger.clientPolicy`) has two more clauses.
 
 * The client is silent after it has itself done something that it would not do. The results are the
   same without this clause (`Vegas.Ledger.clientPolicy_roundsFrom`), also if another
   player deviates (`Vegas.compiledClient_deviation_roundsFrom`).
 * The client is silent if its packet could miss the deadline. At a first turn under a timely builder
-  this never happens (`Vegas.Ledger.inclusionFitsDeadline_of_unrecalled_turn`).
+  this never happens (`Vegas.Ledger.inclusionFitsDeadline_of_unrecalled_turn`). For a deferring client it
+  can happen, so there the clause has to stay.
 
 ## Theorems to aim for
 
@@ -96,48 +123,64 @@ table, and neither matters for play.
    holes makes the clients a sequential equilibrium of the ledger that keeps decisions and beliefs.
    Under the hypotheses of the present theorems, this is what their proofs construct. New in the
    statement: the clients are written out, and `?late` reads only what the table says.
-2. **The holes do not matter if everyone runs a compiled client.** By hand: everyone sends or omits
-   at a first chance, nobody breaks the rules, and a player that has omitted an action stays silent.
+2. **The holes do not matter if everyone runs a prompt client.** By hand, for a timely builder: everyone sends or
+   omits at a first chance, nobody breaks the rules, and a player that has omitted an action stays silent.
    For play that follows the rules, `Vegas.Paper.firstTurn_history_laws` already gives the
-   distribution of histories.
-3. **Nash equilibrium.** If nobody prefers to fail, the clients of a Nash equilibrium form a Nash
-   equilibrium for *every* filling of `?late` and `?failed`. By hand: if one player deviates, the
-   others still send at their first chance, so they never reach `?late`. For `?failed` this is the
-   present theorem. `?violation` has to go on with the program if there is no audit. By hand: under
-   a funded audit it can be anything, because a forbidden packet costs more than it can gain.
+   distribution of histories. For deferring clients this is false: they use `?late` although nobody deviates.
+3. **Nash equilibrium.** If nobody prefers to fail, the prompt clients of a Nash equilibrium form a Nash
+   equilibrium for *every* filling of `?late` and `?unplanned`. By hand: if one player deviates, the
+   others still send at their first chance, so they never reach `?late`. They reach `?unplanned` only after the
+   deviator has failed, and then its payoff is fixed. `?violation` has to go on with the program if there is
+   no audit. By hand: under a funded audit it can be anything, because from the first forbidden packet on the
+   expected charge is at least what the player can gain, whatever the others do. The deviations here are
+   arbitrary, also outside the bounded menu.
 
 So the two notions of equilibrium differ only in the holes. For Nash equilibrium nearly every filling
 works. For sequential equilibrium one has to exist, and here the hypotheses about private inputs and
-late messages are used.
+late messages are used. Going on with the program is then not always right. After a violation this can
+depend on the audit, as the [Odds–Evens client](ledger-client-correctness.md) shows by hand.
 
 ## What can be executed
 
-Everything outside the holes can be executed if the rules of the given strategy can.
+The clients that go on with the program can be executed if the rules of the given strategy can. For the others
+there are four questions.
 
-* **`?violation` cannot always be filled by a program.** No countable set of programs is enough for
-  every audit (`Vegas.Paper.offPath_audit_outside_client_code`). That example uses forbidden packets.
-* **`?late`** is an open question. Guess: for a builder and a leak rule with finite rational tables, a
+* **Which row applies?** The rows are defined by the histories of the game, so they depend on the builder
+  and on what leaks. A finite game has a finite table of its inputs. A better test is not known.
+* **Omissions.** A private flag for an omitted action is enough for play. The behavioral strategy in Lean needs
+  more: after a prompt first chance it has to decide whether the rule omits with probability exactly
+  zero (`GameTheory.Protocol.InformationModel.Delivery.ready`). A program that can only draw from the rule
+  cannot decide this, but it can be read from a finite table with exact entries. The flag also does not say what to do
+  after a past that the client itself would never have produced.
+* **`?late`** is open. Guess: for a builder and a leak rule with finite rational tables, a
   program can fill it. Sending is worth the probability of success times a gain that is not
   negative, so the player only looks for the best time to send. What is missing: its belief about
   hidden traffic could depend on when the others sent late packets.
-* **`?failed`** is part of an equilibrium of the program with omissions. It is as hard as finding one.
+* **`?unplanned` and `?violation`** have to be chosen together with the beliefs. No countable set of programs is
+  enough for every audit (`Vegas.Paper.offPath_audit_outside_client_code`). That example uses forbidden packets.
 
 ## What it would replace
 
-A client definition that stands next to the present ones is not worth having. Done means:
+A client definition that stands next to the present ones is not worth having. Done means, in program order:
 
 * `Vegas.Ledger.turnPolicy` and `Vegas.Ledger.clientPolicy` are instances of the
   one client, or are gone;
 * `Vegas.honestChoice` is the client at a first chance;
-* the speech clause of `Vegas.AssessmentFidelity` follows from the client's definition;
+* for prompt clients, the speech clause of `Vegas.AssessmentFidelity` follows from the client's definition;
 * the paper has one definition of a client in place of two;
 * the parts of the [compiler note](semantic-client-compiler.md) and the [note on a handwritten
   client](ledger-client-correctness.md) that describe clients are merged into this page.
 
+There is an obstacle. The theorems about concurrent events use `Vegas.Ledger.turnPolicy` too, and the first table
+above is defined only for games in which one player moves at a time. So what the definitions
+share has to be the behaviour at a turn, and not the table.
+
 ## Order of work
 
-1. Define the client and its holes for the one-packet game, and prove that the present Nash client is
-   an instance for play. If this fails, stop: the language would then be one more layer.
-2. Restate the two theorems about sequential equilibrium with it.
-3. Prove theorem 3, and delete the old definitions.
-4. Change the paper.
+1. Define the client for the one-packet game: the rule where it applies, and a hole for everything else. Show that
+   the equilibrium that the present proof constructs is an instance.
+2. Show that the prompt Nash client is an instance as well. Equal play is not enough: it has to agree for
+   every deviation of one player. If this fails, stop: the language would then be one more layer.
+3. Restate the two theorems about sequential equilibrium with it, and prove theorem 3.
+4. Delete the old definitions. Until then they stay as they are.
+5. Change the paper.
