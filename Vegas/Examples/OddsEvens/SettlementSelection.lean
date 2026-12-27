@@ -106,7 +106,7 @@ private theorem reference_payments :
   change (pairs.map read).map Prod.snd = _
   rw [PMF.map_comp, eq, ← PMF.map_comp, fair]
 
-/-- At zero deposit some raw sequential equilibrium completes both openings, disqualifications
+/-- At zero deposit some raw sequential equilibrium completes both openings, disqualifies
 neither player, and has the exact joint monetary settlement law of the fair clients. -/
 theorem exists_fair_settlement_without_disqualification :
     ∃ assessment : (ledgerModel).BehavioralAssessment,

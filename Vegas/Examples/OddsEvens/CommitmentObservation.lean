@@ -51,7 +51,7 @@ private theorem serial : compiled.ActorSerial :=
 
 private theorem history (bit : Bool) (start : app.Execution)
     (reached : start ∈ (fixedFirstCommitmentRun bit).support) :
-    HonestHistory (PMF.pure initialInputs) horizon schedule odd start := by
+    HonestHistory (PMF.pure initialInputs) horizon schedule (fun _ => 2) (· ≠ odd) start := by
   have initial : initialExecution ∈ (app.roundsFrom
       ((PMF.pure initialInputs).map Ledger.State.initial) schedule (fixedPlayers bit)
         initialExecution.environmentRecall.length).support :=
@@ -65,9 +65,8 @@ theorem oddCommitmentWindow_firstReadyOddObservation :
     (oddCommitmentWindow false).map firstReadyOddObservation =
       (oddCommitmentWindow true).map firstReadyOddObservation := by
   let traffic := bindingTraffic timeouts leaks odd
-  let observeTraffic := fun read : MessageNetwork Player app.Payload ×
-      List (MessageId Player × Bool) × List app.EnvironmentEntry × List app.PlayerEntry ×
-        PlayerView compiled × PublicView compiled => firstReadyOddObservationOfRecall read.2.2.2.1
+  let observeTraffic := fun read : BindingTraffic timeouts leaks =>
+    firstReadyOddObservationOfRecall read.2.2.2.1
   have same :
       (oddCommitmentWindow false).map traffic = (oddCommitmentWindow true).map traffic := by
     unfold oddCommitmentWindow

@@ -283,37 +283,29 @@ theorem compilePrescribedProfile_submits {Γ : SourceCtx Player L} {openNames : 
       (compilePrescribedProfile program deps profile) :=
   submitsBindings_submitProfile _ _
 
-/-- Disclosing source policies compile to point-mass opening at every active publication. -/
-theorem compilePrescribedProfile_publication {Γ : SourceCtx Player L} {openNames : Finset VarId}
+/-- Compiled disclosing policies open every publication, whatever the players see. -/
+theorem compileEventProfile_opensPublications {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames) (deps : (toEventGraph program).Dependencies)
-    (profile : BehavioralProfile program) (disclosing : ∀ who, Disclosing program (profile who))
-    (who : Player) (event : ((toEventGraph program).withDependencies deps).EventId)
-    (actor : ((toEventGraph program).withDependencies deps).actor? event = some who)
-    (publication : (((toEventGraph program).withDependencies deps).outputLayout
-      event).IsPublication)
-    (observation : ((toEventGraph program).withDependencies deps).PlayerObservation who)
-    (active : who ∉ observation.disqualified) :
-    compilePrescribedProfile program deps profile who event actor observation active =
-      PMF.pure (EventField.openAction _ publication) := by
-  unfold compilePrescribedProfile submitProfile submitPolicy prefixProfile prefixPolicy
-    compileEventProfile
-  rw [compileEventPolicy_publication program who _ (disclosing who) event actor publication]
-  rw [PMF.pure_map]
-  congr 1
-  exact EventField.submitAction_eq_self _ _
-    (EventField.submitted_of_publication _ publication _)
+    (profile : BehavioralProfile program) (disclosing : ∀ who, Disclosing program (profile who)) :
+    ((toEventGraph program).withDependencies deps).OpensPublications
+      (((toEventGraph program).withDependencies deps).submitProfile
+        (compileEventProfile program profile)) := by
+  intro who event actor publication observation active
+  change (compileEventPolicy program who (profile who) event actor observation active).map
+    (EventField.submitAction _) = _
+  rw [compileEventPolicy_publication program who (profile who) (disclosing who) event actor
+    publication, PMF.pure_map]
+  exact congrArg PMF.pure (EventField.submitAction_eq_self _ _
+    (EventField.submitted_of_publication _ publication _))
 
-/-- A prescribed opening is the decisive alternative to refusing publication. -/
-theorem compilePrescribedProfile_opensDecisively {Γ : SourceCtx Player L}
+/-- The prescribed profile of a disclosing program opens every publication. -/
+theorem compilePrescribedProfile_opensPublications {Γ : SourceCtx Player L}
     {openNames : Finset VarId} (program : SourceProgram Player L Γ openNames)
     (deps : (toEventGraph program).Dependencies) (profile : BehavioralProfile program)
-    (disclosing : ∀ who, Disclosing program (profile who)) (who : Player) :
-    ((toEventGraph program).withDependencies deps).OpensDecisively who
-      (compilePrescribedProfile program deps profile who) := by
-  apply opensDecisively_of_opens
-  intro config event actor publication active
-  exact compilePrescribedProfile_publication program deps profile disclosing who event actor
-    publication (((toEventGraph program).withDependencies deps).playerObserve who config) active
+    (disclosing : ∀ who, Disclosing program (profile who)) :
+    ((toEventGraph program).withDependencies deps).OpensPublications
+      (compilePrescribedProfile program deps profile) :=
+  (compileEventProfile_opensPublications program deps profile disclosing).prefix
 
 theorem compilePolicyTable_submitBindings {Field : Type}
     {layout : Field → EventField Player L} :

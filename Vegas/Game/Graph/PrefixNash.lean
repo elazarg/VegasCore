@@ -26,32 +26,6 @@ open Vegas.EventGraph GameTheory GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
-private theorem submitted_compile_oblivious (setup : Setup (Player := Player) (L := L))
-    (deps : setup.dataflowGraph.Dependencies) (source : BehavioralProfile setup.program)
-    (disclosing : ∀ who, Disclosing setup.program (source who)) :
-    (setup.dataflowGraph.withDependencies deps).ObliviousAtPublications
-      ((setup.dataflowGraph.withDependencies deps).submitProfile
-        (compileEventProfile setup.program source)) := by
-  let graph := setup.dataflowGraph.withDependencies deps
-  let submitted : graph.BehavioralProfile :=
-    graph.submitProfile (compileEventProfile setup.program source)
-  have opens (who : Player) (event : graph.EventId) (actor : graph.actor? event = some who)
-      (publication : (graph.outputLayout event).IsPublication)
-      (observation : graph.PlayerObservation who) (active : who ∉ observation.disqualified) :
-      submitted who event actor observation active =
-        PMF.pure (EventField.openAction _ publication) := by
-    change (compileEventPolicy setup.program who (source who) event actor observation active).map
-      (EventField.submitAction _) = _
-    rw [compileEventPolicy_publication setup.program who (source who)
-      (disclosing who) event actor publication,
-      PMF.pure_map]
-    congr 1
-    exact EventField.submitAction_eq_self _ _
-      (EventField.submitted_of_publication _ publication _)
-  intro who event actor publication left right leftActive rightActive
-  exact (opens who event actor publication left leftActive).trans
-    (opens who event actor publication right rightActive).symm
-
 /-- Prescribed clients of a submitting, disclosing source equilibrium retain its Nash error
 under every public scheduler of a reveal-relaxed dependency choice. -/
 theorem isεNash_compilePrescribedProfile (setup : Setup (Player := Player) (L := L))
@@ -80,12 +54,11 @@ theorem isεNash_compilePrescribedProfile (setup : Setup (Player := Player) (L :
   let payoff := disqualificationUtility setup.program disqualifiedPayoff utility
   have actions : graph.FiniteActions := toInformationGraph_finiteActions setup.program finite
   have oblivious : graph.ObliviousAtPublications submitted :=
-    submitted_compile_oblivious setup deps source
-      disclosing
+    (compileEventProfile_opensPublications setup.program deps source disclosing).oblivious
   have decisive (who : Player) :
-      graph.OpensDecisively who (graph.prefixPolicy who (submitted who)) := by
-    exact compilePrescribedProfile_opensDecisively setup.program deps source
-      disclosing who
+      graph.OpensDecisively who (graph.prefixPolicy who (submitted who)) :=
+    (compilePrescribedProfile_opensPublications setup.program deps source
+      disclosing).opensDecisively who
   have graphNash := (setup.parameterEventGame_approximate_nash_iff parameter finite
     setup.informationGraph.canonicalScheduler payoff ε source).mpr equilibrium
   rw [IsεNash, isNash_iff] at graphNash
@@ -156,8 +129,7 @@ private theorem compilePrescribedProfile_run_distribution (setup : Setup (Player
   let compiled : graph.BehavioralProfile := compileEventProfile setup.program source
   let submitted : graph.BehavioralProfile := graph.submitProfile compiled
   have oblivious : graph.ObliviousAtPublications submitted :=
-    submitted_compile_oblivious setup deps source
-      disclosing
+    (compileEventProfile_opensPublications setup.program deps source disclosing).oblivious
   have law := relaxed.runPolicies_prefixProfile_map_eq_canonical submitted oblivious scheduler
     (setup.graphInputs deps) (setup.graphObservation deps parameter utility disqualifiedPayoff)
     (setup.graphObservation_factors deps parameter utility disqualifiedPayoff)

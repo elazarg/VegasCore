@@ -4,6 +4,7 @@ module
 
 public import Vegas.Ledger.View.HandledPacket
 public import Vegas.Ledger.Response.SubmissionRecall
+public import Vegas.Ledger.Client.HonestHistory
 public import Interaction.Game.EnvironmentStep
 public import Interaction.Trace.MixtureRounds
 public import Interaction.Trace.RawRoundTrace
@@ -124,75 +125,6 @@ theorem eventRecorded_congr_of_traffic
 
 end Counters
 
-/-- An execution between two rounds in which every player but `who` has so far submitted only at
-its turns and used its commitment slots in order. -/
-structure HonestHistory (inputs : PMF graph.Inputs) (horizon : Nat) (builder : (app).Builder)
-    (who : Player) (execution : (app).Execution) : Prop where
-  trace : Nonempty (((app).protocol (inputs.map State.initial) horizon builder).Trace
-    (some ⟨horizon - execution.environmentRecall.length, none, execution⟩))
-  bounded : execution.environmentRecall.length ≤ horizon
-  honest : ∀ owner, owner ≠ who → OwnSubmissionsAtTurn timeouts leaks execution owner ∧
-    CanonicalSlotsUsed timeouts leaks execution owner
-
-/-- Playing any profile of the graph from the start gives such an execution. -/
-theorem HonestHistory.of_roundsFrom (serial : graph.ActorSerial) {horizon : Nat}
-    {builder : (app).Builder} {players : Player → (app).Policy} {who : Player}
-    {bound : graph.EventId → Nat} {turns : Nat} {reference : graph.BehavioralProfile}
-    (follows : ∀ owner, owner ≠ who →
-      players owner = turnPolicy timeouts leaks bound turns firstTurnTiming reference owner)
-    {execution : (app).Execution}
-    (supported : execution ∈ ((app).roundsFrom (inputs.map State.initial) builder players
-      execution.environmentRecall.length).support)
-    (bounded : execution.environmentRecall.length ≤ horizon) :
-    HonestHistory inputs horizon builder who execution where
-  trace := (app).raw_trace_roundsFrom (inputs.map State.initial) horizon builder players
-    execution.environmentRecall.length bounded execution supported
-  bounded := bounded
-  honest owner other := canonicalSlots_roundsFrom timeouts leaks inputs serial builder players
-    owner firstTurnTiming reference (follows owner other) _ execution supported
-
-/-- One more round of any profile keeps the history honest. -/
-theorem HonestHistory.round (serial : graph.ActorSerial) {horizon : Nat}
-    {builder : (app).Builder} {who : Player} {execution next : (app).Execution}
-    (history : HonestHistory inputs horizon builder who execution)
-    (within : execution.environmentRecall.length < horizon)
-    (bound : graph.EventId → Nat) (turns : Nat) (reference : graph.BehavioralProfile)
-    (deviation : (app).Policy)
-    (reached : next ∈ ((app).round builder (Function.update
-      (turnPolicy timeouts leaks bound turns firstTurnTiming reference) who deviation)
-        execution).support) :
-    HonestHistory inputs horizon builder who next := by
-  obtain ⟨trace⟩ := history.trace
-  have length := (app).round_environmentRecall_length builder _ execution next reached
-  obtain ⟨remaining, counted⟩ : ∃ remaining, horizon - execution.environmentRecall.length =
-      remaining + 1 := ⟨horizon - execution.environmentRecall.length - 1, by omega⟩
-  rw [counted] at trace
-  refine ⟨?_, by omega, fun owner other => ?_⟩
-  · rw [length, show horizon - (execution.environmentRecall.length + 1) = remaining by omega]
-    exact (app).raw_trace_round (inputs.map State.initial) horizon builder _ remaining execution
-      next trace reached
-  · have follows := Function.update_of_ne other deviation
-      (turnPolicy timeouts leaks bound turns firstTurnTiming reference)
-    exact canonicalSlots_round timeouts leaks serial
-      (follows ▸ turnPolicy_submitsCanonically timeouts leaks bound turns firstTurnTiming
-        reference owner)
-      (follows ▸ turnPolicy_submitsAtTurn timeouts leaks bound turns firstTurnTiming reference
-        owner) trace (history.honest owner other).1 (history.honest owner other).2 reached
-
-/-- A player that never had its turn for an event has not submitted for it. -/
-theorem HonestHistory.eventRecorded_eq_false {horizon : Nat} {builder : (app).Builder}
-    {who owner : Player} {execution : (app).Execution}
-    (history : HonestHistory inputs horizon builder who execution) (other : owner ≠ who)
-    {event : graph.EventId}
-    (untouched : ∀ entry ∈ execution.logs owner,
-      ¬ entry.beforeView.application.publicView.EventReady event) :
-    eventRecorded timeouts leaks (execution.logs owner) event = false := by
-  by_contra recorded
-  obtain ⟨entry, remembered, submitted⟩ := (eventRecorded_iff timeouts leaks _ event).mp
-    (Bool.eq_true_of_not_eq_false recorded)
-  exact untouched entry remembered (entry.beforeView.application.publicView.ownTurn?_spec owner
-    event ((history.honest owner other).1 entry remembered event submitted)).1
-
 /-- What the other players are about to show `who` is the same in two executions. At its ready
 event, a player shows the same with the same probabilities under both profiles. Once a player has
 submitted for an event, the two states also show the same for each of its actions. -/
@@ -216,8 +148,8 @@ theorem round_traffic_congr (serial : graph.ActorSerial) {horizon : Nat}
     (builder : (app).Builder) (bound : graph.EventId → Nat) (turns : Nat)
     (leftReference rightReference : graph.BehavioralProfile) (who : Player)
     (deviation : (app).Policy) {left right : (app).Execution}
-    (leftHistory : HonestHistory inputs horizon builder who left)
-    (rightHistory : HonestHistory inputs horizon builder who right)
+    (leftHistory : HonestHistory inputs horizon builder bound (· ≠ who) left)
+    (rightHistory : HonestHistory inputs horizon builder bound (· ≠ who) right)
     (within : left.environmentRecall.length < horizon)
     (same : bindingTraffic timeouts leaks who left = bindingTraffic timeouts leaks who right)
     (alike : ShowsAlike who leftReference rightReference left right) :
@@ -268,13 +200,15 @@ theorem round_traffic_congr (serial : graph.ActorSerial) {horizon : Nat}
     have records : ∀ event, eventRecorded timeouts leaks (leftActive.logs actor) event =
         eventRecorded timeouts leaks (rightActive.logs actor) event :=
       eventRecorded_congr_of_traffic leftTrace rightTrace same actor
-    have leftHonest : OwnSubmissionsAtTurn timeouts leaks leftActive actor ∧
-        CanonicalSlotsUsed timeouts leaks leftActive actor := leftHistory.honest actor isWho
-    have rightHonest : OwnSubmissionsAtTurn timeouts leaks rightActive actor ∧
-        CanonicalSlotsUsed timeouts leaks rightActive actor := rightHistory.honest actor isWho
+    have leftHonest : HonestSubmissions bound leftActive actor :=
+      let past := leftHistory.submissions actor isWho
+      ⟨past.atTurn, past.slots, past.calls, past.once⟩
+    have rightHonest : HonestSubmissions bound rightActive actor :=
+      let past := rightHistory.submissions actor isWho
+      ⟨past.atTurn, past.slots, past.calls, past.once⟩
     exact turnPolicy_traffic_congr serial bound turns leftReference rightReference
-      (Ne.symm isWho) leftActiveTrace rightActiveTrace activated leftHonest.1 rightHonest.1
-      leftHonest.2 rightHonest.2 sameTurns records
+      (Ne.symm isWho) leftActiveTrace rightActiveTrace activated leftHonest.atTurn
+      rightHonest.atTurn leftHonest.slots rightHonest.slots sameTurns records
       (fun event owned ready => alike.chosen event actor owned isWho ready)
   · intro id message found
     apply handle_playerView_congr left.application right.application who
@@ -304,21 +238,22 @@ theorem runUntilHorizon_traffic_congr (serial : graph.ActorSerial) {horizon : Na
       bindingTraffic timeouts leaks who left = bindingTraffic timeouts leaks who right →
         (stop left ↔ stop right))
     (leftHolds rightHolds : (app).Execution → Prop)
-    (leftRound : ∀ current, HonestHistory inputs horizon builder who current →
+    (leftRound : ∀ current, HonestHistory inputs horizon builder bound (· ≠ who) current →
       current.environmentRecall.length < horizon → leftHolds current → ¬ stop current →
       ∀ next ∈ ((app).round builder (Function.update (turnPolicy timeouts leaks bound turns
         firstTurnTiming leftReference) who deviation) current).support, leftHolds next)
-    (rightRound : ∀ current, HonestHistory inputs horizon builder who current →
+    (rightRound : ∀ current, HonestHistory inputs horizon builder bound (· ≠ who) current →
       current.environmentRecall.length < horizon → rightHolds current → ¬ stop current →
       ∀ next ∈ ((app).round builder (Function.update (turnPolicy timeouts leaks bound turns
         firstTurnTiming rightReference) who deviation) current).support, rightHolds next)
-    (alike : ∀ left right, HonestHistory inputs horizon builder who left →
-      HonestHistory inputs horizon builder who right → leftHolds left → rightHolds right →
+    (alike : ∀ left right, HonestHistory inputs horizon builder bound (· ≠ who) left →
+      HonestHistory inputs horizon builder bound (· ≠ who) right →
+      leftHolds left → rightHolds right →
       bindingTraffic timeouts leaks who left = bindingTraffic timeouts leaks who right →
       ¬ stop left → ShowsAlike who leftReference rightReference left right)
     {left right : (app).Execution}
-    (leftHistory : HonestHistory inputs horizon builder who left)
-    (rightHistory : HonestHistory inputs horizon builder who right)
+    (leftHistory : HonestHistory inputs horizon builder bound (· ≠ who) left)
+    (rightHistory : HonestHistory inputs horizon builder bound (· ≠ who) right)
     (leftStart : leftHolds left) (rightStart : rightHolds right)
     (same : bindingTraffic timeouts leaks who left = bindingTraffic timeouts leaks who right) :
     let players := fun reference => Function.update
@@ -331,10 +266,10 @@ theorem runUntilHorizon_traffic_congr (serial : graph.ActorSerial) {horizon : Na
   have environments : left.environmentRecall = right.environmentRecall :=
     congrArg (fun value => value.2.2.1) same
   let invariant := fun (holds : (app).Execution → Prop) (count : Nat)
-      (current : (app).Execution) => HonestHistory inputs horizon builder who current ∧
+      (current : (app).Execution) => HonestHistory inputs horizon builder bound (· ≠ who) current ∧
     current.environmentRecall.length + count = horizon ∧ holds current
   have advance (reference : graph.BehavioralProfile) (holds : (app).Execution → Prop)
-      (keeps : ∀ current, HonestHistory inputs horizon builder who current →
+      (keeps : ∀ current, HonestHistory inputs horizon builder bound (· ≠ who) current →
         current.environmentRecall.length < horizon → holds current → ¬ stop current →
         ∀ next ∈ ((app).round builder (players reference) current).support, holds next)
       (count : Nat) (current : (app).Execution) (valid : invariant holds (count + 1) current)
@@ -343,7 +278,8 @@ theorem runUntilHorizon_traffic_congr (serial : graph.ActorSerial) {horizon : Na
       invariant holds count next := by
     obtain ⟨history, counted, held⟩ := valid
     have length := (app).round_environmentRecall_length builder _ current next reached
-    exact ⟨history.round serial (by omega) bound turns reference deviation reached, by omega,
+    exact ⟨history.round serial (by omega) (fun _ other => Function.update_of_ne other _ _) reached,
+      by omega,
       keeps current history (by omega) held running next reached⟩
   unfold ReactiveApplication.runUntilHorizon
   rw [← environments]

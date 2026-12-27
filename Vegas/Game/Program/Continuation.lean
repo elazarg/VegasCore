@@ -34,7 +34,7 @@ variable {Player : Type} [DecidableEq Player]
   (admission : CommitmentInterface setup.program)
 
 /-- A payoff spread bound on terminal legal histories. Values on impossible
-record of disqualifications and unsupported initial parameters are unrestricted. -/
+records of disqualifications and unsupported initial parameters are unrestricted. -/
 def TerminalPayoffSpread {Parameter : Type}
     (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)

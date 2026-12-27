@@ -6,7 +6,6 @@ public import GameTheory.Math.Probability.ExpectationConditioning
 public import Vegas.Game.Graph.Charge
 public import Vegas.Game.Ledger.IntendedContinuation
 public import Vegas.Game.Replay.ChargedContinuation
-public import Vegas.Ledger.Concurrent.PhaseBoundary
 public import Vegas.Ledger.View.Run
 public import Vegas.Game.Ledger.Basic
 public import Vegas.Game.Ledger.CanonicalSlots
@@ -143,22 +142,22 @@ theorem runUntil (reached : D.Reached members execution)
   have next := D.app.roundsFrom_runUntilHorizon _ _ reached.supported reached.within later
   ⟨next.1, next.2⟩
 
+/-- The other clients have followed the rules. -/
+theorem history (reached : D.Reached members execution) :
+    HonestHistory (timeouts := D.timeouts) (leaks := D.leaks)
+      (setup.initialDistribution.map setup.eventInputs) D.horizon D.builder D.bound
+      (· ≠ D.deviator) execution :=
+  .of_roundsFrom D.relaxed.actorSerial (fun _ other => D.players_of_ne members other)
+    reached.supported reached.within
+
 /-- If the end of the program stops the ledger, the ledger does not run out of time before. -/
 theorem stops (reached : D.Reached members execution)
     (terminal : ∀ current : D.app.Execution, current.application.config.cut.Terminal →
       stop current)
     (later : final ∈ (D.app.runUntilHorizon D.builder (D.players members) stop D.horizon
       execution).support) : stop final :=
-  runUntilHorizon_stop D.timely (D.players members) stop terminal execution reached.supported
+  runUntilHorizon_stop D.timely (D.players members) stop terminal execution reached.history.trace
     reached.within final later
-
-/-- The other clients have submitted what they were due to submit, at their turns. -/
-theorem history (reached : D.Reached members execution) :
-    HonestHistory (timeouts := D.timeouts) (leaks := D.leaks)
-      (setup.initialDistribution.map setup.eventInputs) D.horizon D.builder D.deviator execution :=
-  .of_roundsFrom D.relaxed.actorSerial
-    (reference := effectiveOpening (D.graph.prefixProfile members))
-    (fun _ other => D.players_of_ne members other) reached.supported reached.within
 
 theorem reachable (reached : D.Reached members execution) :
     ∃ initial : State L setup.context, Config.Reachable (graph := D.graph)
@@ -168,14 +167,6 @@ theorem reachable (reached : D.Reached members execution) :
     (setup.initialDistribution.map setup.eventInputs) D.horizon D.builder trace
   obtain ⟨initial, _, same⟩ := (PMF.mem_support_map_iff _ _ _).mp selected
   exact ⟨initial, same ▸ valid.reachable⟩
-
-theorem calls (reached : D.Reached members execution) {owner : Player} (other : owner ≠ D.deviator)
-    :
-    OwnFreshCalls D.bound execution owner ∧
-      OneCallPerEvent execution owner :=
-  turnPolicy_freshCalls D.builder (D.players members) owner
-    firstTurnTiming (effectiveOpening (D.graph.prefixProfile members))
-    (D.players_of_ne members other) _ execution reached.supported
 
 /-- Once the deviating client is disqualified, it gets no more than the charge leaves it. -/
 theorem charged (reached : D.Reached members execution)
@@ -474,7 +465,7 @@ theorem reached (at_ : run.At point) : D.Reached run.members run.execution :=
 
 /-- Nobody is disqualified on the ledger. -/
 theorem clear (at_ : run.At point) : run.execution.application.config.disqualified = ∅ :=
-  (disqualified_eq_of_completionOf_eq (congrArg (fun key => key.2.2) at_.key)).trans
+  (disqualified_eq_of_runKey_eq at_.key).trans
     at_.position.ghost_clear
 
 /-- The ledger stores the values of the program. -/

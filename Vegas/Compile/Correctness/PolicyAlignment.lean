@@ -46,294 +46,118 @@ theorem compileEventProfile_update
     simp [compileEventProfile, Profile.update_same]
   · simp [compileEventProfile, Profile.update_of_ne _ _ same]
 
-/-- At a reachable canonical decision, recompiling an arbitrary graph
-policy's source backtranslation yields its original graph kernel. -/
+section Rest
+
+variable {wholeΓ : SourceCtx Player L} {wholeOpen : Finset VarId}
+  {whole : SourceProgram Player L wholeΓ wholeOpen}
+  {Γ : SourceCtx Player L} {openNames : Finset VarId}
+  {program : SourceProgram Player L Γ openNames} {refs : ContextRefs (graphLayout whole) Γ}
+  {embedding : OutputEmbedding (inputLayout wholeΓ) (outputLayout whole) program} {offset : Nat}
+
+/-- The program is what is left of the whole program from event `offset` on. Its variables are
+stored at `refs`, and its events are at `embedding`. -/
+private structure IsRest (whole : SourceProgram Player L wholeΓ wholeOpen)
+    (program : SourceProgram Player L Γ openNames) (refs : ContextRefs (graphLayout whole) Γ)
+    (embedding : OutputEmbedding (inputLayout wholeΓ) (outputLayout whole) program)
+    (offset : Nat) : Prop where
+  before : ContextRefsBefore refs embedding
+  actorEq : ∀ index, (toInformationGraph whole).actor? (embedding.event index) =
+    eventOwner? program index
+  rankEq : ∀ index, (embedding.event index).val = offset + index.val
+  covered : refs.CoversPrefix whole offset
+
+private theorem IsRest.tail (rest : IsRest whole program refs embedding offset)
+    {name : VarId} {cell : CellTy Player L} {nextOpen : Finset VarId}
+    (next : SourceProgram Player L ((name, cell) :: Γ) nextOpen)
+    (countEq : eventCount program = (eventCount next).succ)
+    (layoutTail : ∀ index,
+      outputLayout program (Fin.cast countEq.symm (Fin.succ index)) = outputLayout next index)
+    (ownerTail : ∀ index,
+      eventOwner? program (Fin.cast countEq.symm (Fin.succ index)) = eventOwner? next index)
+    (head : Vegas.EventGraph.FieldRef (graphLayout whole) (cellField cell))
+    (headField : head.field = .inr (embedding.event (Fin.cast countEq.symm 0))) :
+    IsRest whole next (refs.cons head) (embedding.tail next countEq layoutTail) (offset + 1) where
+  before := ContextRefsBefore.tail_cons rest.before next countEq layoutTail head headField
+  actorEq index := (rest.actorEq _).trans (ownerTail index)
+  rankEq index := (rest.rankEq _).trans (by simp only [Fin.val_cast, Fin.val_succ]; omega)
+  covered := rest.covered.cons whole head _ headField ((rest.rankEq _).trans (by simp))
+
+variable {who : Player} {inputs : (toInformationGraph whole).Inputs}
+  {config : (toInformationGraph whole).Config}
+
+/-- When an event of the rest is due, its owner's observation in the graph is the encoding of a
+view of the program. -/
+private theorem IsRest.exists_view (rest : IsRest whole program refs embedding offset)
+    (reachable : config.Reachable inputs) {index : Fin (eventCount program)}
+    (first : index.val = 0) (ordered : config.cut.IsPrefix (embedding.event index).val)
+    (ready : config.cut.Ready (embedding.event index))
+    (actor : (toInformationGraph whole).actor? (embedding.event index) = some who)
+    (active : who ∉ config.disqualified) :
+    ∃ observation, decodeObservation? who refs
+        ((toInformationGraph whole).playerStore who config.store) = some observation ∧
+      encodeDecisionView? whole refs who (embedding.event index)
+          ⟨observation, config.disqualifications, decodeCompletions whole
+            ((toInformationGraph whole).ownCompletions who config.history)⟩ =
+        some ((toInformationGraph whole).playerObserve who config) := by
+  have rank : (embedding.event index).val = offset := by rw [rest.rankEq, first, Nat.add_zero]
+  rw [rank] at ordered
+  obtain ⟨observation, decoded⟩ := exists_decodeObservation_of_prefix whole refs embedding
+    rest.before index offset config ordered rank who
+  exact ⟨observation, decoded, encodeDecisionView?_decodeActual_eq whole refs offset rest.covered
+    inputs config reachable ordered _ rank ready who actor active observation decoded⟩
+
+/-- Translating a policy of the graph back to the rest of the program and compiling it again gives
+the policy of the graph at every event that is due. -/
 private theorem compilePolicyTable_backtranslate_eq
-    {wholeΓ : SourceCtx Player L} {wholeOpen : Finset VarId}
-    (whole : SourceProgram Player L wholeΓ wholeOpen)
-    (who : Player)
-    (replacement : (toInformationGraph whole).BehavioralPolicy who) :
-    ∀ {Γ : SourceCtx Player L} {openNames : Finset VarId}
-      (program : SourceProgram Player L Γ openNames)
-      (refs : ContextRefs (graphLayout whole) Γ)
-      (embedding : OutputEmbedding (inputLayout wholeΓ) (outputLayout whole) program)
-      (_refsBefore : ContextRefsBefore refs embedding)
-      (suffixOffset : Nat),
-      (actorEq : ∀ index,
-        (toInformationGraph whole).actor? (embedding.event index) =
-          eventOwner? program index) →
-      (rankEq : ∀ index, (embedding.event index).val = suffixOffset + index.val) →
-      refs.CoversPrefix whole suffixOffset →
-      ∀ (inputs : (toInformationGraph whole).Inputs)
-        (config : (toInformationGraph whole).Config),
-      config.Reachable inputs →
-      ∀ (selectedOffset : Nat), config.cut.IsPrefix selectedOffset →
-      ∀ (index : Fin (eventCount program)),
-      (rank : (embedding.event index).val = selectedOffset) →
-      (ready : config.cut.Ready (embedding.event index)) →
-      (actor : (toInformationGraph whole).actor?
-        (embedding.event index) = some who) →
-      (active : who ∉ config.disqualified) →
-      compilePolicyTable program refs embedding.ref who
-          (backtranslatePolicyTable whole who replacement program refs
-            embedding actorEq)
-          index ((toInformationGraph whole).playerObserve who config).store config.disqualifications
-          (decodeCompletions whole
-            ((toInformationGraph whole).playerObserve who config).ownActions) =
-        cast (congrArg PMF
-          (congrArg Vegas.EventGraph.EventField.Action (embedding.layout_eq index)))
-          (replacement (embedding.event index) actor
-            ((toInformationGraph whole).playerObserve who config) active) := by
-  intro Γ openNames program
-  induction program with
-  | ret payoffs =>
-      intro refs embedding refsBefore
-        suffixOffset actorEq rankEq covered inputs config reachable selectedOffset ordered index
-      exact nomatch index
+    (replacement : (toInformationGraph whole).BehavioralPolicy who)
+    (reachable : config.Reachable inputs) (active : who ∉ config.disqualified)
+    (rest : IsRest whole program refs embedding offset) (index : Fin (eventCount program))
+    (ordered : config.cut.IsPrefix (embedding.event index).val)
+    (ready : config.cut.Ready (embedding.event index))
+    (actor : (toInformationGraph whole).actor? (embedding.event index) = some who) :
+    compilePolicyTable program refs embedding.ref who
+        (backtranslatePolicyTable whole who replacement program refs embedding rest.actorEq)
+        index ((toInformationGraph whole).playerObserve who config).store config.disqualifications
+        (decodeCompletions whole ((toInformationGraph whole).playerObserve who config).ownActions) =
+      cast (congrArg PMF (congrArg Vegas.EventGraph.EventField.Action (embedding.layout_eq index)))
+        (replacement (embedding.event index) actor
+          ((toInformationGraph whole).playerObserve who config) active) := by
+  induction program generalizing offset with
+  | ret payoffs => exact nomatch index
   | sample name fresh law next ih =>
-      intro refs embedding refsBefore
-        suffixOffset actorEq rankEq covered inputs config reachable selectedOffset ordered index
-      refine Fin.cases ?_ (fun tail => ?_) index <;> intro rank ready actor active
-      · let headIndex : Fin (eventCount (.sample name fresh law next)) :=
-          ⟨0, by simp [eventCount]⟩
-        have ownerless : (toInformationGraph whole).actor?
-            (embedding.event headIndex) = none := by
-          simpa [headIndex, eventOwner?] using actorEq headIndex
-        have strategic : (toInformationGraph whole).actor?
-            (embedding.event headIndex) = some who := by
-          simpa [headIndex] using actor
-        rw [strategic] at ownerless
-        contradiction
-      · let headIndex : Fin (eventCount (.sample name fresh law next)) :=
-          ⟨0, by simp [eventCount]⟩
-        let tailEmbedding := embedding.tail next (by simp [eventCount]) (fun _ => rfl)
-        let tailRefs := refs.cons (name := name) (cell := .publicData _)
-          (embedding.ref headIndex)
-        have tailRefsBefore : ContextRefsBefore tailRefs tailEmbedding := by
-          exact refsBefore.tail_cons next (by simp [eventCount]) (fun _ => rfl) _ rfl
-        have tailActorEq : ∀ current,
-            (toInformationGraph whole).actor? (tailEmbedding.event current) =
-              eventOwner? next current := by
-          intro current
-          simpa [tailEmbedding, OutputEmbedding.tail, eventOwner?, eventCount,
-            Fin.cases_succ] using actorEq (Fin.succ current)
-        have tailRankEq : ∀ current,
-            (tailEmbedding.event current).val = suffixOffset + 1 + current.val := by
-          intro current
-          have indexEq : Fin.cast (by simp) (Fin.succ current) =
-              Fin.succ current := Fin.ext rfl
-          simpa [tailEmbedding, OutputEmbedding.tail, indexEq, Nat.add_assoc,
-            Nat.add_comm 1 current.val] using rankEq (Fin.succ current)
-        have headRank : (embedding.event headIndex).val = suffixOffset := by
-          simpa [headIndex] using rankEq headIndex
-        have tailCovered : tailRefs.CoversPrefix whole (suffixOffset + 1) :=
-          covered.cons whole (tailRefs.get HasVar.here) (embedding.event headIndex)
-            rfl headRank
-        have current :=
-          ih tailRefs tailEmbedding tailRefsBefore (suffixOffset + 1)
-            tailActorEq tailRankEq tailCovered inputs config reachable selectedOffset
-            ordered tail rank ready actor active
-        have outputsEq : (fun remaining => embedding.ref (Fin.succ remaining)) =
-            tailEmbedding.ref := by
-          funext remaining
-          rfl
-        rw [← outputsEq] at current
-        simpa [headIndex, tailEmbedding, tailRefs, OutputEmbedding.tail,
-          OutputEmbedding.ref,
-          eventCount, Fin.cases_succ, compilePolicyTable, backtranslatePolicyTable,
-          outputLayout] using current
+      refine Fin.cases (fun _ _ actor => ?_) (fun tail ordered ready actor => ?_) index ordered
+        ready actor
+      · exact nomatch (rest.actorEq _).symm.trans actor
+      · exact ih (rest.tail next rfl (fun _ => rfl) (fun _ => rfl)
+          (embedding.ref ⟨0, Nat.succ_pos _⟩) rfl) tail ordered ready actor
   | commit name owner fresh guard next ih =>
-      intro refs embedding refsBefore
-        suffixOffset actorEq rankEq covered inputs config reachable selectedOffset ordered index
-      refine Fin.cases ?_ (fun tail => ?_) index <;> intro rank ready actor active
-      · let headIndex : Fin (eventCount (.commit name owner fresh guard next)) :=
-          ⟨0, by simp [eventCount]⟩
-        have headActor : (toInformationGraph whole).actor?
-            (embedding.event headIndex) = some who := by
-          simpa [headIndex] using actor
-        have ownerEq : owner = who := by
-          have this : eventOwner? (.commit name owner fresh guard next) headIndex =
-              some who := actorEq headIndex ▸ headActor
-          simpa [headIndex, eventOwner?] using this
-        have headRank : (embedding.event headIndex).val = suffixOffset := by
-          simpa [headIndex] using rankEq headIndex
-        have selectedRank : (embedding.event headIndex).val = selectedOffset := by
-          simpa [headIndex] using rank
-        have offsetEq : selectedOffset = suffixOffset := by omega
-        rw [offsetEq] at ordered
-        have headReady : config.cut.Ready (embedding.event headIndex) := by
-          simpa [headIndex] using ready
-        obtain ⟨sourceObservation, decodedStore⟩ :=
-          exists_decodeObservation_of_prefix whole refs embedding
-            refsBefore headIndex suffixOffset config ordered headRank who
-        let view : DecisionView who _ :=
-          ⟨sourceObservation, config.disqualifications, decodeCompletions whole
-            ((toInformationGraph whole).playerObserve who config).ownActions⟩
-        have encoded := encodeDecisionView?_decodeActual_eq
-          whole refs suffixOffset covered inputs config reachable
-          ordered (embedding.event headIndex) headRank headReady who headActor active
-          sourceObservation decodedStore
-        have kernel := backtranslatePolicyTable_commit_kernel whole who replacement
-          refs embedding actorEq
-          ownerEq view active _ encoded active
-        change compilePolicyTable (.commit name owner fresh guard next) refs
-            embedding.ref who
-            (backtranslatePolicyTable whole who replacement
-              (.commit name owner fresh guard next) refs embedding actorEq)
-            headIndex ((toInformationGraph whole).playerStore who config.store)
-              config.disqualifications
-            (decodeCompletions whole
-              ((toInformationGraph whole).ownCompletions who config.history)) =
-          cast (congrArg PMF (congrArg Vegas.EventGraph.EventField.Action
-            (embedding.layout_eq headIndex)))
-            (replacement (embedding.event headIndex) headActor
-              ((toInformationGraph whole).playerObserve who config) active)
-        rw [compilePolicyTable_commit_of_decode refs embedding.ref
-          (backtranslatePolicyTable whole who replacement
-            (.commit name owner fresh guard next) refs embedding actorEq)
-          ownerEq _ _ active _ sourceObservation decodedStore]
+      refine Fin.cases (fun ordered ready actor => ?_) (fun tail ordered ready actor => ?_) index
+        ordered ready actor
+      · obtain ⟨observation, decoded, encoded⟩ :=
+          rest.exists_view reachable rfl ordered ready actor active
+        have same : owner = who := Option.some.inj ((rest.actorEq _).symm.trans actor)
+        refine (compilePolicyTable_commit_of_decode refs embedding.ref _ same _ _ active _
+          observation decoded).trans ?_
         rw [cast_eq_map_cast]
-        change _ = (replacement (embedding.event headIndex) headActor
-          ((toInformationGraph whole).playerObserve who config) active).map
-              embedding.commitHeadAction
-        simpa [headIndex, view] using kernel
-      · let headIndex : Fin (eventCount (.commit name owner fresh guard next)) :=
-          ⟨0, by simp [eventCount]⟩
-        let tailEmbedding := embedding.tail next (by simp [eventCount]) (fun _ => rfl)
-        let tailRefs := refs.cons (name := name) (cell := .commitment owner _)
-          (embedding.ref headIndex)
-        have tailRefsBefore : ContextRefsBefore tailRefs tailEmbedding := by
-          exact refsBefore.tail_cons next (by simp [eventCount]) (fun _ => rfl) _ rfl
-        have tailActorEq : ∀ current,
-            (toInformationGraph whole).actor? (tailEmbedding.event current) =
-              eventOwner? next current := by
-          intro current
-          simpa [tailEmbedding, OutputEmbedding.tail, eventOwner?, eventCount,
-            Fin.cases_succ] using actorEq (Fin.succ current)
-        have tailRankEq : ∀ current,
-            (tailEmbedding.event current).val = suffixOffset + 1 + current.val := by
-          intro current
-          have indexEq : Fin.cast (by simp) (Fin.succ current) =
-              Fin.succ current := Fin.ext rfl
-          simpa [tailEmbedding, OutputEmbedding.tail, indexEq, Nat.add_assoc,
-            Nat.add_comm 1 current.val] using rankEq (Fin.succ current)
-        have headRank : (embedding.event headIndex).val = suffixOffset := by
-          simpa [headIndex] using rankEq headIndex
-        have tailCovered : tailRefs.CoversPrefix whole (suffixOffset + 1) :=
-          covered.cons whole (tailRefs.get HasVar.here) (embedding.event headIndex)
-            rfl headRank
-        have current :=
-          ih tailRefs tailEmbedding tailRefsBefore (suffixOffset + 1)
-            tailActorEq tailRankEq tailCovered inputs config reachable selectedOffset
-            ordered tail rank ready actor active
-        have outputsEq : (fun remaining => embedding.ref (Fin.succ remaining)) =
-            tailEmbedding.ref := by
-          funext remaining
-          rfl
-        rw [← outputsEq] at current
-        simpa [headIndex, tailEmbedding, tailRefs,
-          OutputEmbedding.tail, OutputEmbedding.ref, eventCount, Fin.cases_succ, compilePolicyTable,
-          backtranslatePolicyTable, outputLayout] using current
+        exact backtranslatePolicyTable_commit_kernel whole who replacement refs embedding
+          rest.actorEq same ⟨observation, config.disqualifications, _⟩ active _ encoded active
+      · exact ih (rest.tail next rfl (fun _ => rfl) (fun _ => rfl)
+          (embedding.ref ⟨0, Nat.succ_pos _⟩) rfl) tail ordered ready actor
   | reveal published owner name fresh selected unresolved next ih =>
-      intro refs embedding refsBefore
-        suffixOffset actorEq rankEq covered inputs config reachable selectedOffset ordered index
-      refine Fin.cases ?_ (fun tail => ?_) index <;> intro rank ready actor active
-      · let headIndex : Fin (eventCount
-            (.reveal published owner name fresh selected unresolved next)) :=
-          ⟨0, by simp [eventCount]⟩
-        have headActor : (toInformationGraph whole).actor?
-            (embedding.event headIndex) = some who := by
-          simpa [headIndex] using actor
-        have ownerEq : owner = who := by
-          have : eventOwner?
-              (.reveal published owner name fresh selected unresolved next) headIndex =
-                some who := actorEq headIndex ▸ headActor
-          simpa [headIndex, eventOwner?] using this
-        have headRank : (embedding.event headIndex).val = suffixOffset := by
-          simpa [headIndex] using rankEq headIndex
-        have selectedRank : (embedding.event headIndex).val = selectedOffset := by
-          simpa [headIndex] using rank
-        have offsetEq : selectedOffset = suffixOffset := by omega
-        rw [offsetEq] at ordered
-        have headReady : config.cut.Ready (embedding.event headIndex) := by
-          simpa [headIndex] using ready
-        obtain ⟨sourceObservation, decodedStore⟩ :=
-          exists_decodeObservation_of_prefix whole refs embedding
-            refsBefore headIndex suffixOffset config ordered headRank who
-        let view : DecisionView who _ :=
-          ⟨sourceObservation, config.disqualifications, decodeCompletions whole
-            ((toInformationGraph whole).playerObserve who config).ownActions⟩
-        have encoded := encodeDecisionView?_decodeActual_eq
-          whole refs suffixOffset covered inputs config reachable
-          ordered (embedding.event headIndex) headRank headReady who headActor active
-          sourceObservation decodedStore
-        have kernel := backtranslatePolicyTable_reveal_kernel whole who replacement
-          refs embedding actorEq
-          ownerEq view active _ encoded active
-        change compilePolicyTable
-            (.reveal published owner name fresh selected unresolved next) refs
-            embedding.ref who
-            (backtranslatePolicyTable whole who replacement
-              (.reveal published owner name fresh selected unresolved next) refs
-                embedding actorEq)
-            headIndex ((toInformationGraph whole).playerStore who config.store)
-              config.disqualifications
-            (decodeCompletions whole
-              ((toInformationGraph whole).ownCompletions who config.history)) =
-          cast (congrArg PMF (congrArg Vegas.EventGraph.EventField.Action
-            (embedding.layout_eq headIndex)))
-            (replacement (embedding.event headIndex) headActor
-              ((toInformationGraph whole).playerObserve who config) active)
-        rw [compilePolicyTable_reveal_of_decode refs embedding.ref
-          (backtranslatePolicyTable whole who replacement
-            (.reveal published owner name fresh selected unresolved next) refs
-              embedding actorEq)
-          ownerEq _ _ active _ sourceObservation decodedStore]
+      refine Fin.cases (fun ordered ready actor => ?_) (fun tail ordered ready actor => ?_) index
+        ordered ready actor
+      · obtain ⟨observation, decoded, encoded⟩ :=
+          rest.exists_view reachable rfl ordered ready actor active
+        have same : owner = who := Option.some.inj ((rest.actorEq _).symm.trans actor)
+        refine (compilePolicyTable_reveal_of_decode refs embedding.ref _ same _ _ active _
+          observation decoded).trans ?_
         rw [cast_eq_map_cast]
-        change _ = (replacement (embedding.event headIndex) headActor
-          ((toInformationGraph whole).playerObserve who config) active).map
-              embedding.revealHeadAction
-        simpa [headIndex, view] using kernel
-      · let headIndex : Fin (eventCount
-            (.reveal published owner name fresh selected unresolved next)) :=
-          ⟨0, by simp [eventCount]⟩
-        let resultRef : Vegas.EventGraph.FieldRef (graphLayout whole)
-            (.publication _) := by
-          simpa [headIndex, outputLayout, eventCount] using embedding.ref headIndex
-        let tailEmbedding := embedding.tail next (by simp [eventCount]) (fun _ => rfl)
-        let tailRefs := refs.cons (name := published) (cell := .publication _) resultRef
-        have tailRefsBefore : ContextRefsBefore tailRefs tailEmbedding := by
-          exact refsBefore.tail_cons next (by simp [eventCount]) (fun _ => rfl) _ rfl
-        have tailActorEq : ∀ current,
-            (toInformationGraph whole).actor? (tailEmbedding.event current) =
-              eventOwner? next current := by
-          intro current
-          simpa [tailEmbedding, OutputEmbedding.tail, eventOwner?, eventCount,
-            Fin.cases_succ] using actorEq (Fin.succ current)
-        have tailRankEq : ∀ current,
-            (tailEmbedding.event current).val = suffixOffset + 1 + current.val := by
-          intro current
-          have indexEq : Fin.cast (by simp) (Fin.succ current) =
-              Fin.succ current := Fin.ext rfl
-          simpa [tailEmbedding, OutputEmbedding.tail, indexEq, Nat.add_assoc,
-            Nat.add_comm 1 current.val] using rankEq (Fin.succ current)
-        have headRank : (embedding.event headIndex).val = suffixOffset := by
-          simpa [headIndex] using rankEq headIndex
-        have tailCovered : tailRefs.CoversPrefix whole (suffixOffset + 1) :=
-          covered.cons whole (tailRefs.get HasVar.here) (embedding.event headIndex)
-            rfl headRank
-        have current :=
-          ih tailRefs tailEmbedding
-            tailRefsBefore (suffixOffset + 1) tailActorEq tailRankEq
-            tailCovered inputs config reachable selectedOffset ordered tail rank ready actor active
-        have outputsEq : (fun remaining => embedding.ref (Fin.succ remaining)) =
-            tailEmbedding.ref := by
-          funext remaining
-          rfl
-        rw [← outputsEq] at current
-        simpa [headIndex, tailEmbedding, tailRefs, resultRef,
-          OutputEmbedding.tail, OutputEmbedding.ref, eventCount, Fin.cases_succ, compilePolicyTable,
-          backtranslatePolicyTable, outputLayout] using current
+        exact backtranslatePolicyTable_reveal_kernel whole who replacement refs embedding
+          rest.actorEq same ⟨observation, config.disqualifications, _⟩ active _ encoded active
+      · exact ih (rest.tail next rfl (fun _ => rfl) (fun _ => rfl)
+          (embedding.ref ⟨0, Nat.succ_pos _⟩) rfl) tail ordered ready actor
+
+end Rest
 
 /-- Recompiling an arbitrary graph policy's setup-uniform source
 backtranslation agrees with its original graph kernel at every
@@ -355,18 +179,14 @@ theorem compileEventPolicy_backtranslate_at_prefix
         (backtranslateEventPolicy program who replacement)
         event actor ((toInformationGraph program).playerObserve who config) active =
       replacement event actor ((toInformationGraph program).playerObserve who config) active := by
-  have aligned := compilePolicyTable_backtranslate_eq
-    program who replacement program
-    (ContextRefs.initial Γ (outputLayout program))
-    (outputEmbedding program) (initialRefsBefore program) 0
-    (fun current => (eventOwner?_eq_actor program current).symm)
-    (fun current => by simp [outputEmbedding])
-    (ContextRefs.initial_coversPrefix program) inputs config reachable offset ordered
-    event rank ready actor active
-  have refsEq : (outputEmbedding program).ref = outputRef program := by
-    funext current
-    exact outputEmbedding_ref program current
-  rw [refsEq] at aligned
+  have rest : IsRest program program (ContextRefs.initial Γ (outputLayout program))
+      (outputEmbedding program) 0 :=
+    ⟨initialRefsBefore program, fun current => (eventOwner?_eq_actor program current).symm,
+      fun current => by simp [outputEmbedding], ContextRefs.initial_coversPrefix program⟩
+  have aligned := compilePolicyTable_backtranslate_eq replacement reachable active rest event
+    (rank ▸ ordered) ready actor
+  rw [show (outputEmbedding program).ref = outputRef program from
+    funext (outputEmbedding_ref program)] at aligned
   simpa [compileEventPolicy, backtranslateEventPolicy, outputEmbedding,
     outputEmbedding_ref, toInformationGraph] using aligned
 

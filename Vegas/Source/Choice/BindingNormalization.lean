@@ -8,7 +8,6 @@ public import Vegas.Source.Protocol.ObservationRecall
 public import GameTheory.Math.Probability.Support
 public import Vegas.Source.Language.Purification
 public import Vegas.Source.Language.InitialState
-public import Vegas.Source.Language.FiniteSupport
 public import GameTheory.Math.Probability.ExpectationAlgebra
 public import GameTheory.Math.Probability.ExpectationBind
 
@@ -33,7 +32,7 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 abbrev ViewMap (who : Player) (Γ : SourceCtx Player L) :=
   DecisionView who Γ → SourceObservation L who Γ × List (OwnAction Player L)
 
-/-- Restore private observations and recall without modifying record of disqualifications. -/
+/-- Restore private observations and recall without changing the record of disqualifications. -/
 def ViewMap.restore {who : Player} {Γ : SourceCtx Player L} (unpatch : ViewMap who Γ)
     (view : DecisionView who Γ) : DecisionView who Γ :=
   ⟨(unpatch view).1, view.disqualifications, (unpatch view).2⟩

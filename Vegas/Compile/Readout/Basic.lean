@@ -212,15 +212,6 @@ theorem terminalPayouts_eq_source {Γ : SourceCtx Player L}
     terminalPayoffs_eq_source program result.1 result.2 state agree]
   simp [SourceProgram.evaluatePayoffs, List.map_map]
 
-end Vegas
-
-namespace Vegas
-
-open SourceProgram
-
-variable {Player : Type} [DecidableEq Player]
-variable {L : IExpr} [R : IExpr.ResultTypes L]
-
 /-- Reconstruct a terminal source configuration from the graph's typed store,
 actual decisions, record of disqualifications, and syntax-determined metadata. -/
 def decodeConfig?

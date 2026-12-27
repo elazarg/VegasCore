@@ -4,6 +4,7 @@ module
 
 public import Vegas.EventGraph.Scheduler.NormalizedRestriction
 public import Vegas.EventGraph.Scheduler.Erasure
+public import Vegas.EventGraph.Information.Commitment
 public import Vegas.EventGraph.Canonical.Step
 public import Vegas.EventGraph.Execution.ResolutionProvenance
 
@@ -310,18 +311,23 @@ theorem Config.Reachable.ready_publication_of_canonicalDistribution_eq
       present) (.success value)]
   exact passed
 
-/-- A completed binding of a still-active owner retains its submitted action and value. -/
+/-- Recorded commitments persist. -/
+theorem Config.Committed.path {before after : graph.Config} {event : graph.EventId}
+    {owner : Player} {payload : L.Ty}
+    {binding : graph.outputLayout event = .binding owner payload}
+    {result : PublicationResult (L.Val payload)} (committed : before.Committed binding result)
+    (path : Relation.ReflTransGen Config.Step before after) : after.Committed binding result where
+  record := Config.Step.path_completionOf_of_some path event _ committed.record
+  output := Config.Step.path_store_of_some path (.inr event) _ committed.output
+
+/-- A commitment that is complete while its owner is still active has been recorded. -/
 theorem Config.Step.path_active_binding_record
     {origin final : graph.Config} (path : Relation.ReflTransGen Config.Step origin final)
     (event : graph.EventId) (pending : event ∉ origin.cut.completed)
     (completed : event ∈ final.cut.completed) (owner : Player) (payload : L.Ty)
     (binding : graph.outputLayout event = .binding owner payload)
     (active : owner ∉ final.disqualified) :
-    ∃ result : PublicationResult (L.Val payload),
-      completionOf final event = some (EventGraph.completion graph event
-        (some (cast (congrArg EventField.Action binding.symm) (some result)))
-        (cast (congrArg EventField.Value binding.symm) result)) ∧
-      final.outputs event = some (cast (congrArg EventField.Value binding.symm) result) := by
+    ∃ result, final.Committed binding result := by
   obtain ⟨current, next, ready, action, _value, _prefix, moved, suffix, _record, _stored⟩ :=
     Config.Step.path_at_completion path event pending completed
   have codeEq : cast (congrArg (EventCode graph.layout) binding) (graph.nodes event) =

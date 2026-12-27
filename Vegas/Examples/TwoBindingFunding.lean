@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.Coordination.Ledger
-public import Vegas.Examples.OddsEvens.SilentDefault
+public import Vegas.Examples.OddsEvens.SilentPlay
 
 @[expose] public section
 

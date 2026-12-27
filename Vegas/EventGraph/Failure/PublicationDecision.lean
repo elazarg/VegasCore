@@ -9,9 +9,9 @@ public import Vegas.EventGraph.Failure.Withholding
 /-! # Opening and withholding at a publication
 
 A publication is produced by a reveal node, whose only actions are opening and
-withholding; withholding is the node's failure action, and taking it makes the
-active owner disqualification. A kernel that plays opening as a point mass at every one
-of its owner's publications therefore opens decisively.
+withholding; withholding is the node's failure action, and taking it disqualifies the
+active owner. A profile that opens every publication, whatever the players see, therefore opens
+decisively. It also decides at publications without using what the players see.
 -/
 
 noncomputable section
@@ -63,18 +63,27 @@ end EventCode
 
 variable {graph : Vegas.EventGraph Player L}
 
-/-- A kernel that opens as a point mass at its owner's active publications opens decisively. -/
-theorem opensDecisively_of_opens (who : Player) (honest : graph.BehavioralPolicy who)
-    (opens : ∀ (config : graph.Config) (event : graph.EventId)
-      (actor : graph.actor? event = some who)
-      (publication : (graph.outputLayout event).IsPublication)
-      (active : who ∉ config.disqualified),
-      honest event actor (graph.playerObserve who config) active =
-        PMF.pure (EventField.openAction _ publication)) :
-    graph.OpensDecisively who honest := by
+variable (graph) in
+/-- Whatever they see, the active players open all their publications. -/
+def OpensPublications (profile : graph.BehavioralProfile) : Prop :=
+  ∀ owner event (actor : graph.actor? event = some owner)
+    (publication : (graph.outputLayout event).IsPublication)
+    (observation : graph.PlayerObservation owner) (active : owner ∉ observation.disqualified),
+    profile owner event actor observation active = PMF.pure (EventField.openAction _ publication)
+
+theorem OpensPublications.oblivious {profile : graph.BehavioralProfile}
+    (opens : graph.OpensPublications profile) : graph.ObliviousAtPublications profile :=
+  fun owner event actor publication left right leftActive rightActive =>
+    (opens owner event actor publication left leftActive).trans
+      (opens owner event actor publication right rightActive).symm
+
+theorem OpensPublications.opensDecisively {profile : graph.BehavioralProfile}
+    (opens : graph.OpensPublications profile) (who : Player) :
+    graph.OpensDecisively who (profile who) := by
   intro config event ready actor publication active
   have owned : (graph.nodes event).actor = some who := actor
-  refine ⟨_, opens config event actor publication active, fun action different next member => ?_⟩
+  refine ⟨_, opens who event actor publication (graph.playerObserve who config) active,
+    fun action different next member => ?_⟩
   have failure := ((graph.nodes event).publication_actions publication who owned).2 action
     different
   subst failure

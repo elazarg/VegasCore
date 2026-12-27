@@ -114,7 +114,7 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   (setup : Setup (Player := Player) (L := L))
 
 /-- On every intended history the exit utility agrees with the ordinary payoff,
-because no player publicly disqualifications. -/
+because it disqualifies nobody. -/
 theorem intended_disqualificationReadoutUtility (wellFormed : setup.WellFormed) {Parameter : Type}
     (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)

@@ -136,13 +136,20 @@ result is a correspondence for
 clients, which gives the approximate versions.
 
 *With concurrent events.* The [graph result](../Vegas/Game/Graph/PrefixCorrespondence.lean)
-lets independent commitments and reveals run together. On the ledger, honest clients give the
-[intended law](../Vegas/Game/Concurrent/OutcomeDistribution.lean). A
+lets independent commitments and reveals run together. It uses that a player
+[gains nothing by withholding](../Vegas/EventGraph/Failure/Withholding.lean) if no result is
+worse for it than a disqualification. On the ledger, clients that follow the
+rules [have the outcomes of the graph](../Vegas/Ledger/Concurrent/HonestPlay.lean), and this gives
+the [intended law](../Vegas/Game/Concurrent/OutcomeDistribution.lean). The proof goes phase by
+phase, and a [phase](../Vegas/Ledger/Concurrent/HonestPrefix.lean) starts when the events before
+it are complete. A
 [deviating client](../Vegas/Game/Concurrent/Deviation.lean) gains no more than a player of
 the program can. That proof goes backward through the program, with one theorem for a random
 draw, one for a run of reveals and one for a run of commitments. In a run of commitments it
 draws the values of the other players in advance, since the ledger may order the commitments
-differently. Together they give the
+differently. In a run of reveals the ledger can only leave the graph by
+[disqualifying the client](../Vegas/Ledger/Concurrent/PublicationSurvival.lean), which the client
+pays for. Together they give the
 [correspondence](../Vegas/Game/Concurrent/Correspondence.lean).
 
 Both paths use the same theorem on what a player

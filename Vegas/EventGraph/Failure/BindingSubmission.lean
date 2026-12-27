@@ -135,8 +135,7 @@ theorem PolicySubmitsBindings.honestAtPublications {who : Player}
 
 variable {graph}
 
-/-- Any action changed by binding submission immediately disqualifications its active
-owner under the original action. -/
+/-- An action that binding submission changes would disqualify its owner at once. -/
 theorem Config.submitAction_ne_disqualified (config : graph.Config) (event : graph.EventId)
     (ready : config.cut.Ready event) (who : Player) (actor : graph.actor? event = some who)
     (active : who ∉ config.disqualified) (action : graph.Action event)
@@ -156,126 +155,20 @@ theorem Config.submitAction_ne_disqualified (config : graph.Config) (event : gra
     Disqualifications.disqualified_record_some]
   exact Finset.mem_insert_self _ _
 
-/-- Replacing binding omissions weakly raises any payoff whose absorbing exit
-value is a global lower bound, under every scheduler and every other policy. -/
-private theorem submitPolicy_runValue_le_of_remaining (finite : graph.FiniteActions)
-    (profile : graph.BehavioralProfile) (who : Player) (scheduler : graph.PublicScheduler)
-    {payoff : graph.Config → ℝ} {disqualifiedPayoff : ℝ}
-      (low : ∀ config, disqualifiedPayoff ≤ payoff config)
-    (atDisqualified : ∀ config, who ∈ config.disqualified → payoff config = disqualifiedPayoff) :
-    ∀ fuel (config : graph.Config), config.remaining = fuel →
-      runValue profile scheduler payoff config ≤
-        runValue (Profile.update (sig := graph.gameSignature) profile who
-          (graph.submitPolicy who (profile who))) scheduler payoff config := by
-  let improved := Profile.update (sig := graph.gameSignature) profile who
-    (graph.submitPolicy who (profile who))
-  intro fuel
-  induction fuel with
-  | zero =>
-    intro config remaining
-    unfold runValue
-    rw [remaining]
-    simp only [EventGraph.runPlan, expect_pure, le_refl]
-  | succ fuel ih =>
-    intro config remaining
-    by_cases disqualified : who ∈ config.disqualified
-    · rw [runValue_of_disqualified profile scheduler atDisqualified config disqualified]
-      exact le_runValue finite _ scheduler low config
-    have notTerminal : ¬ config.cut.Terminal := fun terminal => by
-      have := (config.terminal_iff_remaining_zero).mp terminal
-      omega
-    rw [runValue_step finite profile scheduler payoff config notTerminal,
-      runValue_step finite improved scheduler payoff config notTerminal]
-    apply expect_mono _ (payoffIntegrable_of_finite _ _) (payoffIntegrable_of_finite _ _)
-    intro selected _
-    let event := selected.1
-    have ready : config.cut.Ready event := (EventOrder.Cut.mem_enabled _ _).mp selected.2
-    have next (action : graph.Action event) (stepped : graph.Config)
-        (member : stepped ∈ (config.step event ready action).support) :
-        stepped.remaining = fuel := by
-      have := config.remaining_step event ready action stepped member
-      omega
-    have stepIntegrable (action : graph.Action event) (value : graph.Config → ℝ) :
-        PayoffIntegrable (config.step event ready action) value :=
-      payoffIntegrable_of_finite_support _ _ (config.step_support_finite event ready action)
-    have eventIntegrable (chosen : graph.BehavioralProfile) (value : graph.Config → ℝ) :
-        PayoffIntegrable (eventStep chosen config event ready) value :=
-      payoffIntegrable_of_finite_support _ _
-        (eventStep_support_finite chosen (finite.profileFiniteSupport chosen) config event ready)
-    by_cases owned : graph.actor? event = some who
-    · have improvedLaw : actionDistribution improved config event =
-          (actionDistribution profile config event).map
-            (EventField.submitAction (graph.outputLayout event)) := by
-        rw [actionDistribution_of_actor improved config owned, actionDistribution_of_actor profile
-          config owned,
-          dite_eq_right disqualified, dite_eq_right disqualified]
-        simp only [improved, Profile.update_same, submitPolicy]
-      have improvedStep : eventStep improved config event ready =
-          (actionDistribution profile config event).bind fun action =>
-            config.step event ready ((graph.outputLayout event).submitAction action) := by
-        unfold eventStep
-        rw [improvedLaw, PMF.bind_map]
-        rfl
-      have improvedIntegrable := eventIntegrable improved (runValue improved scheduler payoff)
-      rw [improvedStep] at improvedIntegrable
-      change expect ((actionDistribution profile config event).bind (config.step event ready)) _ ≤
-        expect (eventStep improved config event ready) _
-      rw [improvedStep, expect_bind_tower _ _ _ (eventIntegrable profile _),
-        expect_bind_tower _ _ _ improvedIntegrable]
-      apply expect_mono _ (payoffIntegrable_of_finite_support _ _
-          (actionDistribution_support_finite finite profile config event))
-        (payoffIntegrable_of_finite_support _ _
-          (actionDistribution_support_finite finite profile config event))
-      intro action _
-      by_cases same : (graph.outputLayout event).submitAction action = action
-      · rw [same]
-        exact expect_mono (fun stepped member => ih stepped (next action stepped member))
-          (stepIntegrable _ _) (stepIntegrable _ _)
-      · rw [expect_congr_on_support (g := fun _ => disqualifiedPayoff) fun stepped member =>
-          runValue_of_disqualified profile scheduler atDisqualified stepped
-            (config.submitAction_ne_disqualified event ready who owned disqualified action same
-              stepped member), expect_constant]
-        have bound := expect_mono
-          (μ := config.step event ready ((graph.outputLayout event).submitAction action))
-          (f := fun _ => disqualifiedPayoff) (g := runValue improved scheduler payoff)
-          (fun stepped _ => le_runValue finite improved scheduler low stepped)
-          (payoffIntegrable_constant _ _) (stepIntegrable _ _)
-        rwa [expect_constant] at bound
-    · have sameLaw : actionDistribution improved config event =
-        actionDistribution profile config event := by
-        cases ownerEq : (graph.nodes event).actor with
-        | none => rw [actionDistribution_of_ownerless _ _ ownerEq, actionDistribution_of_ownerless
-          _ _ ownerEq]
-        | some owner =>
-          rw [actionDistribution_of_actor _ _ ownerEq, actionDistribution_of_actor _ _ ownerEq]
-          by_cases inactive : owner ∈ config.disqualified
-          · rw [dite_eq_left inactive, dite_eq_left inactive]
-          rw [dite_eq_right inactive, dite_eq_right inactive]
-          have different : owner ≠ who := fun same => owned (same ▸ ownerEq)
-          simp only [improved, Profile.update_of_ne _ _ different]
-      change expect ((actionDistribution profile config event).bind (config.step event ready)) _ ≤
-        expect ((actionDistribution improved config event).bind (config.step event ready)) _
-      rw [sameLaw]
-      change expect (eventStep profile config event ready) _ ≤
-        expect (eventStep profile config event ready) _
-      apply expect_mono _ (eventIntegrable profile _) (eventIntegrable profile _)
-      intro stepped member
-      obtain ⟨action, _, steppedMember⟩ := (PMF.mem_support_bind_iff _ _ _).mp member
-      exact ih stepped (next action stepped steppedMember)
-
-/-- Replacing omissions by accepted unopenable bindings weakly raises the
-deciding player's absorbing-exit value from every configuration. -/
+/-- Committing to something that cannot be opened is at least as good as omitting the commitment,
+from every configuration. -/
 theorem submitPolicy_runValue_le (finite : graph.FiniteActions)
     (profile : graph.BehavioralProfile) (who : Player) (scheduler : graph.PublicScheduler)
     {payoff : graph.Config → ℝ} {disqualifiedPayoff : ℝ}
-      (low : ∀ config, disqualifiedPayoff ≤ payoff config)
+    (low : ∀ config, disqualifiedPayoff ≤ payoff config)
     (atDisqualified : ∀ config, who ∈ config.disqualified → payoff config = disqualifiedPayoff)
     (config : graph.Config) :
     runValue profile scheduler payoff config ≤
       runValue (Profile.update (sig := graph.gameSignature) profile who
         (graph.submitPolicy who (profile who))) scheduler payoff config :=
-  submitPolicy_runValue_le_of_remaining finite profile who scheduler low atDisqualified
-    config.remaining config rfl
+  runValue_le_of_replace finite profile who _ scheduler low atDisqualified
+    (fun config event ready actor active => ⟨(graph.outputLayout event).submitAction, rfl,
+      config.submitAction_ne_disqualified event ready who actor active⟩) config
 
 /-- A configuration's completed bindings have no disqualification markers. -/
 def Config.NoBindingDisqualifications (config : graph.Config) : Prop :=
@@ -321,8 +214,8 @@ theorem submitted_binding_newlyDisqualified {owner : Player} {payload : L.Ty}
 
 end EventCode
 
-/-- A supported binding step under submitting policies records no public
-default, including when the owner was already inactive. -/
+/-- If all players submit their commitments, then a commitment step disqualifies nobody, also when
+its owner was already disqualified. -/
 theorem completion_bind_disqualified_none_of_submits (profile : graph.BehavioralProfile)
     (submits : graph.SubmitsBindings profile) (config : graph.Config) (event : graph.EventId)
     (owner : Player) (payload : L.Ty) (outputEq : graph.outputLayout event = .binding owner payload)
@@ -383,8 +276,8 @@ theorem Config.NoBindingDisqualifications.planReachable {profile : graph.Behavio
     exact ih.eventStep submits selected.1 ((EventOrder.Cut.mem_enabled _ _).mp selected.2) _
       supported
 
-/-- Every policy-plan history of a submitting profile has no binding-default
-marker. No finiteness or equilibrium assumption is needed. -/
+/-- If all players submit their commitments, then no history disqualifies a player at a
+commitment. -/
 theorem noBindingDisqualifications_of_planReachable (profile : graph.BehavioralProfile)
     (submits : graph.SubmitsBindings profile) (scheduler : graph.PublicScheduler)
     (inputs : graph.Inputs) (final : graph.Config)
@@ -408,8 +301,7 @@ theorem Config.NoBindingDisqualifications.disqualificationOf_binding {config : g
     exact clean completion member owner payload (same ▸ binding)
 
 omit [DecidableEq Player] in
-/-- A completed private event of a submitting run carries no public-default
-marker, whether or not its owner was already disqualified elsewhere. -/
+/-- A completed private event of such a history disqualifies nobody. -/
 theorem Config.NoBindingDisqualifications.disqualificationOf_private {config : graph.Config}
     (clean : config.NoBindingDisqualifications) (event : graph.EventId)
     (privateOutput : ¬ (graph.outputLayout event).IsPublic) :

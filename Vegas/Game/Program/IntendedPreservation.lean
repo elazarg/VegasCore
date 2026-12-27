@@ -238,79 +238,46 @@ abbrev IntendedSequentialEquilibrium [Finite Player] {Parameter : Type}
     (fun who final => (setup.protocolReadout final.state).elim 0
       (fun terminal => utility (setup.parameterOutcome parameter terminal) who))
 
-/-- Every terminal continuation of a new action at an intended decision site
-retains the deviating owner's owed failure, independently of later choices. -/
-theorem deviation_owesFailure [Finite Player]
+/-- After an action that intended play does not offer, every play ends with a failed reveal of the
+player who took it. -/
+theorem deviation_failedReveals_pos [Finite Player]
     (admission : CommitmentInterface setup.program) (wellFormed : setup.WellFormed)
-    (certificate :
-      (setup.executionProtocol admission).WellFoundedHistories)
-    [∀ who, DecidableEq
-      ((setup.informationModel admission).InfoState who)]
-    (profile : ∀ who,
-      (setup.informationModel admission).BehavioralPolicy who)
+    (certificate : (setup.executionProtocol admission).WellFoundedHistories)
+    [∀ who, DecidableEq ((setup.informationModel admission).InfoState who)]
+    (profile : ∀ who, (setup.informationModel admission).BehavioralPolicy who)
     (who : Player) (site : setup.intendedModel.InformationSite who)
     (action : (setup.informationModel admission).Choice who
       ((setup.intendedRestriction admission).site who site).1)
     (extra : action ∉ Set.range ((setup.intendedRestriction admission).choice who site.1))
     (history : setup.intendedModel.InformationHistory who site.1) :
-    ∀ final ∈ ((setup.informationModel
-        admission).runBehavioralTerminalFrom certificate
-        (Profile.update
-          (sig := (setup.informationModel
-            admission).behavioralSignature) profile who
-          ((profile who).commit
-            ((setup.intendedRestriction admission).site who site).1 action))
+    ∀ final ∈ ((setup.informationModel admission).runBehavioralTerminalFrom certificate
+        (Profile.update (sig := (setup.informationModel admission).behavioralSignature) profile who
+          ((profile who).commit ((setup.intendedRestriction admission).site who site).1 action))
         ((setup.intendedRestriction admission).history history.1)).support,
-      setup.OwesFailureState who final.state ∧
-        (setup.executionProtocol admission).terminal final.state := by
+      ∃ terminal, setup.protocolReadout final.state = some terminal ∧
+        1 ≤ failedReveals setup.program who (publicOutcome setup.program terminal) := by
   have active : (setup.executionProtocol admission).active history.1.state who :=
     InformationModel.InformationSite.active (M := setup.intendedModel) site history
   have siteView : site.1 = setup.protocolObserve who history.1.state :=
     history.2.symm.trans (setup.offered_info who history.1.trace)
   have unintended : action.1 ∉ setup.intendedMenu who (setup.protocolObserve who history.1.state) :=
     siteView ▸ fun permitted => extra ⟨⟨action.1, permitted⟩, Subtype.ext rfl⟩
-  refine (setup.informationModel admission).runBehavioralTerminalFrom_commit_closed certificate
-    profile who action _ (((setup.intendedRestriction admission).observed who history.1).trans
-      (congrArg ((setup.intendedRestriction admission).information who) history.2))
+  have closed := (setup.informationModel admission).runBehavioralTerminalFrom_commit_closed
+    certificate profile who action _ (((setup.intendedRestriction admission).observed who
+      history.1).trans (congrArg ((setup.intendedRestriction admission).information who) history.2))
     (setup.not_terminal_of_active _ active) (setup.OwesFailureState who)
-    (setup.owesFailureState_step who admission) fun joint legal chosen target reached => ?_
-  cases offered : action.1 with
-  | none =>
-      have permitted := legal.2 who
-      rw [chosen, offered] at permitted
-      exact (permitted active).elim
-  | some selected =>
-      exact setup.owesFailureState_of_deviation admission who
-        (setup.intendedState_trace wellFormed history.1.trace) joint legal (chosen.trans offered)
-        (offered ▸ unintended) target reached
-
-/-- Every terminal continuation of an extra action records an own failed reveal. -/
-theorem deviation_failedReveals_pos [Finite Player]
-    (admission : CommitmentInterface setup.program) (wellFormed : setup.WellFormed)
-    (certificate :
-      (setup.executionProtocol admission).WellFoundedHistories)
-    [∀ who, DecidableEq
-      ((setup.informationModel admission).InfoState who)]
-    (profile : ∀ who,
-      (setup.informationModel admission).BehavioralPolicy who)
-    (who : Player) (site : setup.intendedModel.InformationSite who)
-    (action : (setup.informationModel admission).Choice who
-      ((setup.intendedRestriction admission).site who site).1)
-    (extra : action ∉ Set.range ((setup.intendedRestriction admission).choice who site.1))
-    (history : setup.intendedModel.InformationHistory who site.1) :
-    ∀ final ∈ ((setup.informationModel
-        admission).runBehavioralTerminalFrom certificate
-        (Profile.update
-          (sig := (setup.informationModel
-            admission).behavioralSignature) profile who
-          ((profile who).commit
-            ((setup.intendedRestriction admission).site who site).1 action))
-        ((setup.intendedRestriction admission).history history.1)).support,
-      ∃ terminal, setup.protocolReadout final.state = some terminal ∧
-        1 ≤ failedReveals setup.program who (publicOutcome setup.program terminal) := by
+    (setup.owesFailureState_step who admission) fun joint legal chosen target reached => by
+      cases offered : action.1 with
+      | none =>
+          have permitted := legal.2 who
+          rw [chosen, offered] at permitted
+          exact (permitted active).elim
+      | some selected =>
+          exact setup.owesFailureState_of_deviation admission who
+            (setup.intendedState_trace wellFormed history.1.trace) joint legal
+            (chosen.trans offered) (offered ▸ unintended) target reached
   intro final supported
-  obtain ⟨owed, stopped⟩ := setup.deviation_owesFailure admission wellFormed certificate
-    profile who site action extra history final supported
+  obtain ⟨owed, stopped⟩ := closed final supported
   cases finalState : final.state with
   | none =>
       rw [finalState] at owed
@@ -479,18 +446,8 @@ theorem intended_forfeit_sequentialEquilibrium_preserved [Finite Player]
     simp only [PMF.map_comp] at readouts
     exact readouts.symm
 
-end Vegas.SourceProgram.Setup
-
-namespace Vegas.SourceProgram.Setup
-
-open GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
-  GameTheory.Math.Probability
-
-variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-
 /-- At a genuine intended history, a debt-free legal successor used an intended local option. -/
 theorem intended_option_of_not_owesFailure
-    (setup : Setup (Player := Player) (L := L))
     (admission : CommitmentInterface setup.program) (wellFormed : setup.WellFormed)
     (history : setup.intendedProtocol.History) (joint : Player → Option (OwnAction Player L))
     (legal : (setup.executionProtocol admission).Legal history.state joint)

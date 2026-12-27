@@ -288,13 +288,6 @@ theorem fromSequentialConfig_prefixObservation (who : Player) (event : graph.Eve
   · rfl
   · rfl
 
-end Vegas.EventGraph
-
-namespace Vegas.EventGraph
-
-variable {Player : Type} [DecidableEq Player]
-  {L : IExpr} [IExpr.ResultTypes L] {graph : Vegas.EventGraph Player L}
-
 theorem store_eq_of_binding_paths
     {inputs : graph.Inputs} (origin left right : graph.Config) (start finish : Nat)
     (originReach : origin.Reachable inputs) (before : origin.cut.IsPrefix start)

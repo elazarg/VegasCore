@@ -18,7 +18,7 @@ publications of a player's reveals, and `Vegas.SourceProgram.forfeitUtility`
 subtracts a forfeit for each of them from a utility. Nothing is subtracted on a
 terminal state in which no cell records a failure.
 The canonical fixed exit-utility rule is defined in
-`Vegas.SourceProgram.disqualificationUtility` using record of disqualifications.
+`Vegas.SourceProgram.disqualificationUtility` from the record of disqualifications.
 -/
 
 noncomputable section

@@ -5,13 +5,9 @@ module
 public import Vegas.Compile.Policy.Publication
 public import Vegas.EventGraph.Canonical.Blocks
 public import Vegas.EventGraph.Canonical.RunKey
-public import Vegas.Ledger.Concurrent.BindingRun
-public import Vegas.Ledger.Event.PublicationTimeliness
 public import Vegas.Game.Ledger.Payoffs
-public import Vegas.Ledger.ProgramOrder.SoleEvent
 public import Vegas.Game.Graph.PrefixNash
 public import Vegas.Game.Ledger.Completion
-public import Vegas.Ledger.Outcome.Accepted
 public import Vegas.Ledger.Concurrent.HonestPlay
 
 @[expose] public section
@@ -60,15 +56,6 @@ theorem effectiveOpening_compilePrescribedProfile_forceDisclose
     rw [compileEventPolicy_forceDisclose_of_not_publication program who (source who) event actor
       publication]
 
-section
-
-variable {setup : Setup (Player := Player) (L := L)}
-  {deps : setup.dataflowGraph.Dependencies}
-  {duration : (compiledGraph setup deps).EventId → Nat}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (compiledGraph setup deps))}
-
-end
-
 private theorem ledger_intended_distribution_of_disclosing (setup : Setup (Player := Player)
     (L := L))
     [Finite Player] (deps : setup.dataflowGraph.Dependencies)
@@ -116,87 +103,37 @@ private theorem ledger_intended_distribution_of_disclosing (setup : Setup (Playe
   let graphPlay := (G.gameForm (setup.graphInputs deps) G.canonicalScheduler).play ordinary
   have ordinaryEq : G.prefixProfile base = ordinary :=
     (G.submitProfile_prefixProfile raw).symm
-  have baseSubmits : G.SubmitsBindings base := submitsBindings_submitProfile G raw
-  have opensBase : ∀ owner event (actor : G.actor? event = some owner)
-      (publication : (G.outputLayout event).IsPublication) (view : G.PlayerObservation owner)
-      (active : owner ∉ view.disqualified),
-      base owner event actor view active = PMF.pure (EventField.openAction _ publication) := by
-    intro owner event actor publication view active
-    change (compileEventPolicy setup.program owner (source owner) event actor view active).map
-      (EventField.submitAction (G.outputLayout event)) = _
-    rw [compileEventPolicy_publication setup.program owner (source owner) (disclosing owner) event
-      actor publication view active, PMF.pure_map]
-    congr 1
-    exact EventField.submitAction_eq_self _ _
-      (EventField.submitted_of_publication _ publication _)
-  have opensOrdinary : ∀ owner event (actor : G.actor? event = some owner)
-      (publication : (G.outputLayout event).IsPublication) (view : G.PlayerObservation owner)
-      (active : owner ∉ view.disqualified),
-      ordinary owner event actor view active = PMF.pure (EventField.openAction _ publication) := by
-    intro owner event actor publication view active
-    exact compilePrescribedProfile_publication setup.program deps source disclosing owner event
-      actor publication view active
-  have twins : ErasureTwins reference ordinary :=
-    erasureTwins_effectiveOpening_honest ordinary opensOrdinary
   have graphClean (outcome : G.gameSignature.Outcome) (member : outcome ∈ graphPlay.support) :
       outcome.1.disqualified = ∅ := by
     have clean := (setup.compileIntendedExtension_clean deps relaxed wellFormed intended target
       agrees disclosing G.canonicalScheduler outcome member).1
     change (rankedConfig (graph := G) outcome.1 outcome.2).disqualified = ∅ at clean
     rwa [disqualified_rankedConfig] at clean
-  have disqualificationsKey (left right : G.Config) (same : runKey left = runKey right) :
-      left.disqualified = right.disqualified :=
-    disqualified_eq_of_completionOf_eq (congrArg (fun key => key.2.2) same)
-  have initialClean : (ledgerInitialDistribution setup deps).bind (fun state =>
+  have safe : (ledgerInitialDistribution setup deps).bind (fun state =>
       outcomeDistribution ordinary Config.disqualified state.config) = PMF.pure ∅ := by
     rw [← play_outcomeDistribution setup deps ordinary Config.disqualified]
     exact (map_congr_on_support _ graphClean).trans (pmf_map_fun_const _ _)
-  have initialEffectiveClean : (ledgerInitialDistribution setup deps).bind (fun state =>
-      outcomeDistribution reference Config.disqualified state.config) = PMF.pure ∅ := by
-    calc
-      _ = (ledgerInitialDistribution setup deps).bind (fun state =>
-          outcomeDistribution ordinary Config.disqualified state.config) :=
-        bind_congr_on_support _ (fun state _ => twins.runPlan_map_of_erase_invariant
-          G.canonicalScheduler Config.disqualified Config.erase_disqualified _ state.config)
-      _ = _ := initialClean
-  have baseSafe : (ledgerInitialDistribution setup deps).bind (fun state => outcomeDistribution
-      (effectiveOpening (G.prefixProfile base)) Config.disqualified state.config) = PMF.pure ∅ := by
-    rw [ordinaryEq]
-    exact initialEffectiveClean
-  have ledgerDisqualificationLaw := honest_prefix_roundsFrom_outcomeDistribution
-    (turns := turns) builder bound
-    relaxed timely meets base baseSubmits opensBase Config.disqualified disqualificationsKey
-    Config.erase_disqualified baseSafe
-  dsimp only at ledgerDisqualificationLaw
-  rw [ordinaryEq] at ledgerDisqualificationLaw
+  have honest {Outcome : Type} (read : G.Config → Outcome)
+      (keyed : ∀ left right, runKey left = runKey right → read left = read right)
+      (invariant : ∀ config, read config.erase = read config) :
+      onLedger.map (fun final => read final.application.config) =
+        (ledgerInitialDistribution setup deps).bind fun state =>
+          outcomeDistribution ordinary read state.config := by
+    have law := honest_roundsFrom_outcomeDistribution (turns := turns) relaxed timely meets base
+      (submitsBindings_submitProfile G raw)
+      (compileEventProfile_opensPublications setup.program deps source disclosing) read keyed
+      invariant (ordinaryEq ▸ safe)
+    rwa [ordinaryEq] at law
   have ledgerClean (final : app.Execution) (selected : final ∈ onLedger.support) :
       final.application.config.disqualified = ∅ := by
     have observed : final.application.config.disqualified ∈
         (onLedger.map (fun final => final.application.config.disqualified)).support :=
       (PMF.mem_support_map_iff _ _ _).mpr ⟨final, selected, rfl⟩
-    change (onLedger.map (fun final => final.application.config.disqualified)) =
-      (ledgerInitialDistribution setup deps).bind _ at ledgerDisqualificationLaw
-    rw [ledgerDisqualificationLaw, initialEffectiveClean, PMF.mem_support_pure_iff] at observed
-    exact observed
+    rwa [honest Config.disqualified (fun _ _ => disqualified_eq_of_runKey_eq)
+      Config.erase_disqualified, safe, PMF.mem_support_pure_iff] at observed
   refine ⟨ledgerClean, ?_⟩
   let read := fun config : G.Config =>
     setup.graphObservation deps parameter utility disqualifiedPayoff config.erase
-  have keyed (left right : G.Config) (same : runKey left = runKey right) : read left = read right :=
-    setup.graphObservation_factors deps parameter utility disqualifiedPayoff _ _
-      (erasedKey_congr same)
-  have invariant (config : G.Config) : read config.erase = read config := by
-    simp only [read, Config.erase_erase]
-  have honest := honest_prefix_roundsFrom_outcomeDistribution
-    (turns := turns) builder bound relaxed
-    timely meets base baseSubmits opensBase read keyed invariant baseSafe
-  dsimp only at honest
-  rw [ordinaryEq] at honest
-  have ledgerOrdinary : onLedger.map (fun final => read final.application.config) =
-      (ledgerInitialDistribution setup deps).bind (fun state => outcomeDistribution ordinary read
-        state.config) := by
-    refine honest.trans ?_
-    exact bind_congr_on_support _ (fun state _ => twins.runPlan_map_of_erase_invariant
-      G.canonicalScheduler read invariant _ state.config)
   have sourceDistribution := setup.compileIntendedExtension_distribution deps relaxed wellFormed
     parameter utility
     disqualifiedPayoff intended target agrees disclosing G.canonicalScheduler
@@ -207,7 +144,10 @@ private theorem ledger_intended_distribution_of_disclosing (setup : Setup (Playe
       dsimp only [read]
       rw [final.application.config.erase_eq_of_disqualified_empty (ledgerClean final selected)]
     _ = (ledgerInitialDistribution setup deps).bind
-        (fun state => outcomeDistribution ordinary read state.config) := ledgerOrdinary
+        (fun state => outcomeDistribution ordinary read state.config) :=
+      honest read (fun _ _ same => setup.graphObservation_factors deps parameter utility
+        disqualifiedPayoff _ _ (erasedKey_congr same)) fun config => by
+          simp only [read, Config.erase_erase]
     _ = graphPlay.map (fun outcome => read outcome.1) :=
       (play_outcomeDistribution setup deps ordinary read).symm
     _ = graphPlay.map (fun outcome => (some (setup.graphReadout deps outcome), fun who =>

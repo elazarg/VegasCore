@@ -27,7 +27,7 @@ noncomputable section
 
 namespace Vegas
 
-open SourceProgram Ledger GameTheory.Math.Probability
+open SourceProgram Ledger Interaction GameTheory GameTheory.Protocol GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)} {profile : BehavioralProfile setup.program}
@@ -50,6 +50,8 @@ theorem ProgramPoint.terminal_readout {Γ : SourceCtx Player L} {names : Finset 
   rw [transport,
     decodeSourcePrefix?_terminal_state, Option.bind_map, Option.bind_map]
   rfl
+
+section Finite
 
 variable [Finite Player]
 
@@ -141,18 +143,12 @@ theorem SourceResidual.runPlan_readout_distribution {rank : Nat}
     _ = (SourceProgram.runFrom residual.program residual.point.restProfile residual.source).bind
         terminalLaw := by rw [PMF.bind_map]; rfl
     _ = _ := sourceDistribution
-end Vegas
 
-namespace Vegas
-
-open SourceProgram GameTheory GameTheory.Protocol GameTheory.Math.Probability
-
-variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
+end Finite
 
 /-- A supported residual source step at a genuine intended prefix retains a genuine history. -/
 theorem SourceResidual.intendedHistory_of_step
-    {setup : Setup (Player := Player) (L := L)} [Fintype Player]
-    (intended : Profile setup.intendedModel.behavioralSignature)
+    [Fintype Player] (intended : Profile setup.intendedModel.behavioralSignature)
     (target : Profile (setup.informationModel
       (CommitmentInterface.forfeiture setup.program)).behavioralSignature)
     (agrees : (setup.intendedRestriction
@@ -188,9 +184,7 @@ theorem SourceResidual.intendedHistory_of_step
     (some (residual.point.lift after)) wholeSelected
 
 /-- Any legal intended joint step retains a genuine history, including off-support choices. -/
-theorem SourceResidual.intendedHistory_of_legal_step
-    {setup : Setup (Player := Player) (L := L)}
-    {profile : BehavioralProfile setup.program} {rank : Nat}
+theorem SourceResidual.intendedHistory_of_legal_step {rank : Nat}
     {ghost : setup.informationGraph.Config}
     (residual : SourceResidual setup profile rank ghost)
     (history : setup.intendedProtocol.History)
@@ -214,26 +208,13 @@ theorem SourceResidual.intendedHistory_of_legal_step
     exact (PMF.mem_support_map_iff _ _ _).mpr ⟨after, selected, rfl⟩
   exact ⟨history.extend legal wholeSelected, rfl⟩
 
-end Vegas
-
-namespace Vegas
-
 /-! ## From first-turn play to the source law
 
 An equality of graph configuration laws gives one of typed readouts
 (`Vegas.sourceReadout_distribution_of_config_distribution`).
 -/
 
-open SourceProgram
-
-open GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
-open GameTheory.Math.Probability Interaction Ledger
-
-variable {Player : Type} [DecidableEq Player]
-  {L : IExpr} [IExpr.ResultTypes L]
-
-variable (setup : Setup (Player := Player) (L := L))
-  (timeouts : EventTimeouts setup.informationGraph)
+variable (setup) (timeouts : EventTimeouts setup.informationGraph)
   (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
 
 /-- Project a full ledger-to-graph configuration law through the typed terminal decoder.

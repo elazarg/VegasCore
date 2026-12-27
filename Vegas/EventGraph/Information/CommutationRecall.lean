@@ -9,10 +9,10 @@ public import Vegas.EventGraph.Information.Basic
 
 /-! # Commutation of ready events with different actors
 
-Completing an event can make only its own actor disqualification. Two distinct ready
-events whose actors differ therefore leave each other's effective action and
-recorded decision unchanged, and fixed actions at them commute after projecting
-a configuration to its typed store and the completion recorded for each event.
+Completing an event can disqualify only its own actor. Two distinct ready events whose actors
+differ therefore leave each other's effective action and recorded decision unchanged, and fixed
+actions at them commute after projecting a configuration to its typed store and the completion
+recorded for each event.
 The order of the two completions, and of their disqualifications, remains observable and
 is not part of the projection.
 -/

@@ -10,8 +10,8 @@ public import Vegas.EventGraph.Canonical.Step
 
 /-! # The canonical outcome law at its head event
 
-The outcome law of a ready-independent profile ignores automatic default
-completion. At a ready event that precedes every unfinished event, the canonical
+The outcome law of a ready-independent profile ignores the automatic completion of
+events of disqualified players. At a ready event that precedes every unfinished event, the canonical
 run takes that event first: an active owner draws its action from the profile,
 and a chance event steps without any player.
 -/

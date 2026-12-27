@@ -589,10 +589,6 @@ def listReadFields {Field : Type} [DecidableEq Field]
   | [] => ∅
   | check :: checks => check.readFields ∪ listReadFields checks
 
-end GuardCheck
-
-namespace GuardCheck
-
 /-- Evaluate every completed check and accept exactly when all accept. -/
 def allAccepted? {Field : Type} [DecidableEq Field]
     {layout : Field → EventField Player L} {payload : L.Ty}
@@ -964,13 +960,19 @@ theorem failureAction_eval? (code : EventCode layout output) (owner : Player)
         resolveOutput?_false_eq_failure binding checks store available, Option.map_some]
   | sample => simp [actor] at owned
 
-end Vegas.EventGraph.EventCode
+/-- Identifying typed node code transports its automatic action along the same equality. -/
+theorem failureAction_eq_cast {left right : EventField Player L} (same : left = right)
+    (original : EventCode layout left) (code : EventCode layout right)
+    (codeEq : cast (congrArg (EventCode layout) same) original = code)
+    (owner : Player) (ownedOriginal : original.actor = some owner)
+    (ownedCode : code.actor = some owner) :
+    original.failureAction owner ownedOriginal =
+      cast (congrArg EventField.Action same.symm) (code.failureAction owner ownedCode) := by
+  cases same
+  subst code
+  rfl
 
-namespace Vegas.EventGraph.EventCode
-
-variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {Field : Type} [DecidableEq Field] {layout : Field → EventField Player L}
-  {output : EventField Player L}
+variable [DecidableEq Player]
 
 /-- The requested action, replaced by mechanical failure for a disqualified owner. -/
 def effectiveAction (code : EventCode layout output) (disqualified : Finset Player)
@@ -1006,25 +1008,5 @@ theorem actualDecision_of_disqualified (code : EventCode layout output)
     (inactive : owner ∈ disqualified) (requested : code.Action) :
     code.actualDecision disqualified requested = none := by
   simp [actualDecision, owned, inactive]
-
-end Vegas.EventGraph.EventCode
-
-namespace Vegas.EventGraph.EventCode
-
-variable {Player : Type} {L : IExpr} [IExpr.ResultTypes L]
-  {Field : Type} [DecidableEq Field] {layout : Field → EventField Player L}
-  {left right : EventField Player L}
-
-/-- Identifying typed node code transports its automatic action along the same equality. -/
-theorem failureAction_eq_cast (same : left = right) (original : EventCode layout left)
-    (code : EventCode layout right)
-    (codeEq : cast (congrArg (EventCode layout) same) original = code)
-    (owner : Player) (ownedOriginal : original.actor = some owner)
-    (ownedCode : code.actor = some owner) :
-    original.failureAction owner ownedOriginal =
-      cast (congrArg EventField.Action same.symm) (code.failureAction owner ownedCode) := by
-  cases same
-  subst code
-  rfl
 
 end Vegas.EventGraph.EventCode

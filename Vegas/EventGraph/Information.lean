@@ -7,6 +7,7 @@ public import Vegas.EventGraph.Information.Recall
 public import Vegas.EventGraph.Information.ObservationStep
 public import Vegas.EventGraph.Information.CompletionObservation
 public import Vegas.EventGraph.Information.CommutationRecall
+public import Vegas.EventGraph.Information.Commitment
 public import Vegas.EventGraph.Information.Validation
 public import Vegas.EventGraph.Information.OwnedStep
 public import Vegas.EventGraph.Information.ActorTurns

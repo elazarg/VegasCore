@@ -631,31 +631,40 @@ theorem reactive_round_binding_disqualifications_iff (timeouts : EventTimeouts g
     rw [State.completeFailure_disqualified _ event due.ready owner actor]
     exact all event owner due actor
 
-/-- If every currently ready event is a binding within its deadline, one ledger round
-creates no disqualification and performs at most one graph completion. -/
-theorem reactive_round_bindings_clear
-    {graph : Vegas.EventGraph Player L} (timeouts : EventTimeouts graph)
+/-- If every ready event is a commitment, and those of the `prompt` players are within their
+deadlines, then one round disqualifies one of the other owners, or it disqualifies nobody and
+completes at most one event. -/
+theorem reactive_round_bindings_clear_or_disqualified (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (builder : (reactiveApplication timeouts leaks).Builder)
     (players : Player → (reactiveApplication timeouts leaks).Policy)
-    (execution next : (reactiveApplication timeouts leaks).Execution)
+    (execution next : (reactiveApplication timeouts leaks).Execution) (prompt : Player → Prop)
     (clear : execution.application.config.disqualified = ∅)
     (bindings : ∀ event, execution.application.config.cut.Ready event →
       ∃ owner payload, graph.outputLayout event = .binding owner payload)
-    (meets : ∀ event, execution.application.config.cut.Ready event →
+    (meets : ∀ event owner, execution.application.config.cut.Ready event →
+      graph.actor? event = some owner → prompt owner →
       execution.application.WithinDeadline timeouts event)
     (reached : next ∈ ((reactiveApplication timeouts leaks).round builder players
       execution).support) :
-    next.application.config.disqualified = ∅ ∧
-      (next.application.config = execution.application.config ∨
-        ∃ (event : graph.EventId) (ready : execution.application.config.cut.Ready event)
-          (action : graph.Action event), next.application.config ∈
-            (execution.application.config.step event ready action).support) := by
+    (∃ event owner, execution.application.config.cut.Ready event ∧
+        graph.actor? event = some owner ∧ ¬ prompt owner ∧
+        owner ∈ next.application.config.disqualified) ∨
+      (next.application.config.disqualified = ∅ ∧
+        (next.application.config = execution.application.config ∨
+          ∃ (event : graph.EventId) (ready : execution.application.config.cut.Ready event)
+            (action : graph.Action event), next.application.config ∈
+              (execution.application.config.step event ready action).support)) := by
+  refine or_iff_not_imp_left.mpr fun safe => ?_
   have empty : next.application.config.disqualified = ∅ := by
     refine (reactive_round_binding_disqualifications_iff timeouts leaks players execution bindings
-      (· = ∅) clear).mpr ?_ builder next reached
-    intro event owner due _
-    exact (due.not_within (meets event due.ready)).elim
+      (fun disqualified => (¬ ∃ event owner, execution.application.config.cut.Ready event ∧
+        graph.actor? event = some owner ∧ ¬ prompt owner ∧ owner ∈ disqualified) →
+          disqualified = ∅) (fun _ => clear)).mpr ?_ builder next reached safe
+    intro event owner due actor live
+    by_cases timely : prompt owner
+    · exact (due.not_within (meets event owner due.ready actor timely)).elim
+    · exact (live ⟨event, owner, due.ready, actor, timely, Finset.mem_insert_self _ _⟩).elim
   exact ⟨empty, reactive_round_config_eq_or_step_of_clear timeouts leaks builder players
     execution next reached empty⟩
 
@@ -702,8 +711,6 @@ theorem blockRun_within_of_clear
           intro owner member
           have later := Config.Step.path_disqualified_mono tailPath member
           simp only [clear, Finset.notMem_empty] at later
-        have inside : InBlock start finish origin.application.config :=
-          ⟨within.1, fun event late completed => Nat.not_lt.mpr late (within.2 event completed)⟩
         have primary := reactive_round_config_eq_or_step_of_clear timeouts leaks builder players
           origin middle moved middleClear
         have nextWithin : middle.application.config.cut.Within start finish := by
@@ -713,7 +720,7 @@ theorem blockRun_within_of_clear
           · rw [origin.application.config.step_cut event ready action middle.application.config
               selected]
             exact within.complete event ready
-              (shaped _ inside (fun done => halted (completed origin done)) event ready).2
+              (shaped _ within (fun done => halted (completed origin done)) event ready).2
         exact ih middle final nextWithin rest clear
 
 /-- Stopping at a clear target completion leaves every dependent event unfinished. -/
@@ -764,41 +771,5 @@ theorem reactive_runUntil_dependent_pending_of_clear
           rw [cuts, EventOrder.Cut.mem_complete]
           exact not_or.mpr ⟨different, future pending⟩
       · exact ih middle final stopped rest clear
-
-/-- Protected foreign bindings leave only the deviating owner exposed to disqualification in a
-round. -/
-theorem reactive_round_bindings_clear_or_deviator_disqualified
-    (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (builder : (reactiveApplication timeouts leaks).Builder)
-    (players : Player → (reactiveApplication timeouts leaks).Policy)
-    (execution next : (reactiveApplication timeouts leaks).Execution) (deviator : Player)
-    (clear : execution.application.config.disqualified = ∅)
-    (bindings : ∀ event, execution.application.config.cut.Ready event →
-      ∃ owner payload, graph.outputLayout event = .binding owner payload)
-    (meets : ∀ event owner, execution.application.config.cut.Ready event →
-      graph.actor? event = some owner → owner ≠ deviator →
-      execution.application.WithinDeadline timeouts event)
-    (reached : next ∈ ((reactiveApplication timeouts leaks).round builder players
-      execution).support) :
-    deviator ∈ next.application.config.disqualified ∨
-      (next.application.config.disqualified = ∅ ∧
-        (next.application.config = execution.application.config ∨
-          ∃ (event : graph.EventId) (ready : execution.application.config.cut.Ready event)
-            (action : graph.Action event), next.application.config ∈
-              (execution.application.config.step event ready action).support)) := by
-  by_cases failed : deviator ∈ next.application.config.disqualified
-  · exact Or.inl failed
-  have nextClear : next.application.config.disqualified = ∅ := by
-    refine (reactive_round_binding_disqualifications_iff timeouts leaks players execution bindings
-      (fun disqualifications => deviator ∉ disqualifications → disqualifications = ∅)
-      (fun _ => clear)).mpr ?_ builder next reached failed
-    intro event owner due actor live
-    exact (due.not_within (meets event owner due.ready actor (by
-      intro same
-      subst owner
-      exact live (Finset.mem_insert_self _ _)))).elim
-  exact Or.inr ⟨nextClear, reactive_round_config_eq_or_step_of_clear timeouts leaks builder
-    players execution next reached nextClear⟩
 
 end Vegas.Ledger

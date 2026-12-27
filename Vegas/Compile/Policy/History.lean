@@ -53,7 +53,7 @@ theorem decodeActionAt_ownCompletions {Γ : SourceCtx Player L} {openNames : Fin
       cases decision : record.decision <;> simp [Option.filter, actor, decision]
 
 open EventGraph in
-/-- Decoding an active completed binding recovers the same submitted value and record. -/
+/-- Decoding a commitment that is complete while its owner is active recovers what is recorded. -/
 theorem completed_binding_source_record
     {Γ : SourceCtx Player L} {names : Finset VarId}
     (program : SourceProgram Player L Γ names)
@@ -73,19 +73,15 @@ theorem completed_binding_source_record
     ∃ result : PublicationResult (L.Val payload),
       OwnAction.binding owner name payload
         (decodeActionAt program event final.history) = some result ∧
-      completionOf final event = some (EventGraph.completion
-        ((toEventGraph program).withDependencies deps) event
-        (some (cast (congrArg EventField.Action binding.symm) (some result)))
-        (cast (congrArg EventField.Value binding.symm) result)) ∧
-      final.outputs event = some (cast (congrArg EventField.Value binding.symm) result) := by
-  obtain ⟨result, record, stored⟩ := Config.Step.path_active_binding_record path event pending
+      final.Committed binding result := by
+  obtain ⟨result, committed⟩ := Config.Step.path_active_binding_record path event pending
     completed owner payload binding active
-  refine ⟨result, ?_, record, stored⟩
+  refine ⟨result, ?_, committed⟩
   have decoded : decodeActionAt program event final.history =
       some (.commit owner name payload (some result)) := by
     unfold decodeActionAt
     change (completionOf final event).bind _ = _
-    rw [record]
+    rw [committed.record]
     change decodeEventAction program event
       (cast (congrArg EventField.Action binding.symm) (some result)) = _
     exact decode (some result)

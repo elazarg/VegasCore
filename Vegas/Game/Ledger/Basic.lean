@@ -22,7 +22,7 @@ noncomputable section
 
 namespace Vegas
 
-open SourceProgram
+open SourceProgram GameTheory.Math.Probability Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
@@ -33,16 +33,6 @@ theorem eventCount_eq_instructionCount {Γ : SourceCtx Player L} {O : Finset Var
   | sample name fresh law next ih => exact congrArg Nat.succ ih
   | commit name owner fresh guard next ih => exact congrArg Nat.succ ih
   | reveal published owner name fresh source unresolved next ih => exact congrArg Nat.succ ih
-
-end Vegas
-
-namespace Vegas
-
-open SourceProgram
-
-open GameTheory.Math.Probability Interaction Ledger
-
-variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 /-- The compiled event graph under a dependency choice. -/
 abbrev compiledGraph (setup : Setup (Player := Player) (L := L))

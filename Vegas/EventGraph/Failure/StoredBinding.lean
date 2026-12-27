@@ -3,6 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.EventGraph.Failure.BindingSubmission
+public import Vegas.EventGraph.Information.Commitment
 public import Vegas.EventGraph.Canonical.PolicyPatch
 
 @[expose] public section
@@ -104,19 +105,47 @@ theorem freezeBindingsBefore_at_rank (profile : graph.BehavioralProfile) (start 
   have outside : ¬ (start ≤ event.val ∧ event.val < start) := by omega
   simp only [freezeBindingsBefore, ite_eq_right outside]
 
-/-- A filled binding in the frozen interval prescribes its recorded result at every view. -/
-theorem freezeBindingsBefore_binding (profile : graph.BehavioralProfile) (start rank : Nat)
-    (ghost : graph.Config) (who : Player) (event : graph.EventId)
-    (actor : graph.actor? event = some who) (observation : graph.PlayerObservation who)
-    (active : who ∉ observation.disqualified) (inside : start ≤ event.val ∧ event.val < rank)
+/-- At the event, the owner commits to `result`, whatever it sees. -/
+def CommitsTo (profile : graph.BehavioralProfile) {event : graph.EventId} {owner : Player}
+    {payload : L.Ty} (binding : graph.outputLayout event = .binding owner payload)
+    (result : PublicationResult (L.Val payload)) : Prop :=
+  ∀ observation active, profile owner event
+    (EventCode.actor_eq_of_binding (graph.nodes event) binding) observation active =
+      PMF.pure (cast (congrArg EventField.Action binding.symm) (some result))
+
+/-- At the events from `start` to `finish`, the players in a set commit to what `table` has,
+whatever they see. -/
+def CommitsFrom (profile : graph.BehavioralProfile) (committing : Player → Prop)
+    (start finish : Nat) (table : graph.Config) : Prop :=
+  ∀ event : graph.EventId, start ≤ event.val → event.val < finish →
+    ∀ owner payload (binding : graph.outputLayout event = .binding owner payload),
+      committing owner → ∃ result, CommitsTo profile binding result ∧ table.Committed binding result
+
+/-- A frozen commitment is the stored one, whatever its owner sees. -/
+theorem freezeBindingsBefore_commitsTo (profile : graph.BehavioralProfile) (start rank : Nat)
+    (ghost : graph.Config) {event : graph.EventId} (inside : start ≤ event.val ∧ event.val < rank)
     {owner : Player} {payload : L.Ty}
     (binding : graph.outputLayout event = .binding owner payload)
     (value : PublicationResult (L.Val payload))
     (filled : ghost.outputs event = some (cast (congrArg EventField.Value binding.symm) value)) :
-    graph.freezeBindingsBefore profile start rank ghost who event actor observation active =
-      PMF.pure (cast (congrArg EventField.Action binding.symm) (some value)) := by
+    CommitsTo (graph.freezeBindingsBefore profile start rank ghost) binding value := by
+  intro observation active
   rw [freezeBindingsBefore, ite_eq_left inside]
   exact EventField.storedBindingDistribution_eq_pure_of_binding binding _ _ value filled
+
+/-- Once the commitments of an interval are frozen, all players commit to the stored ones. -/
+theorem freezeBindingsBefore_commitsFrom (profile : graph.BehavioralProfile)
+    (committing : Player → Prop) {start finish : Nat} {table : graph.Config}
+    (committed : ∀ event : graph.EventId, start ≤ event.val → event.val < finish →
+      ∃ owner payload, ∃ binding : graph.outputLayout event = .binding owner payload,
+        ∃ result, table.Committed binding result) :
+    CommitsFrom (graph.freezeBindingsBefore profile start finish table) committing start finish
+      table := by
+  intro event lower upper owner payload binding _
+  obtain ⟨_, _, other, result, found⟩ := committed event lower upper
+  obtain ⟨rfl, rfl⟩ := EventField.binding.inj (other.symm.trans binding)
+  exact ⟨result, freezeBindingsBefore_commitsTo profile start finish table ⟨lower, upper⟩ binding
+    result found.output, found⟩
 
 /-- When a commitment is completed, freezing it fixes the action that was played. -/
 theorem freezeBindingsBefore_succ (profile : graph.BehavioralProfile) (start : Nat)
@@ -132,9 +161,11 @@ theorem freezeBindingsBefore_succ (profile : graph.BehavioralProfile) (start : N
   funext who current actor observation active
   by_cases same : current = event
   · subst current
+    obtain rfl : owner = who := Option.some.inj
+      ((EventCode.actor_eq_of_binding (graph.nodes event) binding).symm.trans actor)
     rw [fixAction_self, chosen]
-    exact freezeBindingsBefore_binding profile start (event.val + 1) after who event actor
-      observation active ⟨later, Nat.lt_succ_self _⟩ binding value filled
+    exact freezeBindingsBefore_commitsTo profile start (event.val + 1) after
+      ⟨later, Nat.lt_succ_self _⟩ binding value filled observation active
   · rw [fixAction_of_ne _ _ same]
     have different : current.val ≠ event.val := fun equal => same (Fin.ext equal)
     have window : (start ≤ current.val ∧ current.val < event.val + 1) ↔

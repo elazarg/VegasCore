@@ -125,7 +125,7 @@ theorem ledgerPrefix_seen_policyStep {horizon turns : Nat} (builder : (app).Buil
   have ready (start : (app).Execution) (member : start ∈ prior.support) :
       (config start).cut.Ready event := (facts start member).ready
   have history (start : (app).Execution) (member : start ∈ prior.support) :
-      HonestHistory inputs horizon builder deviator start :=
+      HonestHistory inputs horizon builder bound (· ≠ deviator) start :=
     .of_roundsFrom serial (fun _ other => Function.update_of_ne other _ _)
       (facts start member).supported (facts start member).within
   have moves (start : (app).Execution) (member : start ∈ prior.support)

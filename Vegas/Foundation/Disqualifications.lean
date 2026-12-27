@@ -9,7 +9,7 @@ public import Mathlib.Data.Finset.Image
 /-! # The record of disqualifications
 
 Each completed instruction contributes one public entry, newest first.
-`some player` records a newly disqualification; `none` records completion without
+`some player` records a newly disqualified player; `none` records completion without
 a new disqualification. Keeping the entries preserves when a disqualification was observed.
 The current set of disqualified players is derived from this record.
 -/

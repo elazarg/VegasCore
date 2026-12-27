@@ -322,6 +322,52 @@ theorem runUntil_support_holds (builder : app.Builder)
         exact ih next (preserved count execution valid stopped next nextReached) final
           finalReached
 
+/-- A property that every round before the horizon keeps, as long as the run has not stopped, holds
+where the run stops. -/
+theorem runUntilHorizon_induction {builder : app.Builder} {players : Principal → app.Policy}
+    {stop : app.Execution → Prop} [DecidablePred stop] {horizon : Nat}
+    (holds : app.Execution → Prop)
+    (round : ∀ current, holds current → current.environmentRecall.length < horizon →
+      ¬ stop current → ∀ next ∈ (app.round builder players current).support, holds next)
+    {execution final : app.Execution} (start : holds execution)
+    (reached : final ∈ (app.runUntilHorizon builder players stop horizon execution).support) :
+    holds final := by
+  obtain ⟨_, held, _⟩ := app.runUntil_support_holds builder players stop
+    (fun count current => holds current ∧
+      (count = 0 ∨ current.environmentRecall.length + count = horizon))
+    (fun count current valid running next moved => by
+      have length := app.round_environmentRecall_length builder players current next moved
+      exact ⟨round current valid.1 (by omega) running next moved, by omega⟩)
+    _ execution ⟨start, by omega⟩ final reached
+  exact held
+
+/-- Some number of rounds leads from `execution` to `next`, which is within the horizon. -/
+def Leads (app : ReactiveApplication Principal) (builder : app.Builder)
+    (players : Principal → app.Policy) (horizon : Nat) (execution next : app.Execution) : Prop :=
+  next.environmentRecall.length ≤ horizon ∧
+    ∃ count, next ∈ (app.runRounds builder players count execution).support
+
+namespace Leads
+
+variable {builder : app.Builder} {players : Principal → app.Policy} {horizon : Nat}
+  {execution next final : app.Execution}
+
+theorem refl (bounded : execution.environmentRecall.length ≤ horizon) :
+    app.Leads builder players horizon execution execution :=
+  ⟨bounded, 0, (PMF.mem_support_pure_iff _ _).mpr rfl⟩
+
+theorem round (leads : app.Leads builder players horizon execution next)
+    (within : next.environmentRecall.length < horizon)
+    (moved : final ∈ (app.round builder players next).support) :
+    app.Leads builder players horizon execution final := by
+  obtain ⟨_, count, reached⟩ := leads
+  refine ⟨by rw [app.round_environmentRecall_length builder players next final moved]; exact within,
+    count + 1, ?_⟩
+  rw [app.runRounds_add builder players count 1, PMF.mem_support_bind_iff]
+  exact ⟨next, reached, by simpa only [runRounds, PMF.bind_pure] using moved⟩
+
+end Leads
+
 private theorem runUntil_map_eq_none_of_absorbing {Traffic : Type}
     (builder : app.Builder) (players : Principal → app.Policy)
     (stop bad : app.Execution → Prop) [DecidablePred stop]

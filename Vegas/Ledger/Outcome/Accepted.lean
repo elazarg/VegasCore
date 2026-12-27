@@ -10,7 +10,7 @@ public import Vegas.Ledger.Outcome.EffectiveOpening
 /-! # Publication rounds when only accepted openings are timely
 
 A client that opens a publication only when the opening would be accepted stays silent at a rejected
-one, and the publication may expire. The expiry publishes a failure and disqualifications the owner,
+one, and the publication may expire. The expiry publishes a failure and disqualifies the owner,
 exactly as the rejected opening of a reference that always opens. A readout that ignores the
 decisions of disqualified players therefore keeps its law, and only accepted openings remain to be
 checked.
@@ -28,7 +28,7 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 /-- An expiry at a rejected opening of an active owner preserves the outcome
 law of an opening reference. -/
 theorem outcomeDistribution_of_rejected_expiry {Outcome : Type*} {profile : graph.BehavioralProfile}
-    (independent : ReadyIndependent profile) (opens : OpensPublications profile)
+    (independent : ReadyIndependent profile) (opens : graph.OpensPublications profile)
     (read : graph.Config → Outcome)
     (keyed : ∀ left right : graph.Config, runKey left = runKey right → read left = read right)
     (invariant : ∀ config, read config.erase = read config)
@@ -58,7 +58,7 @@ theorem outcomeDistribution_of_rejected_expiry {Outcome : Type*} {profile : grap
     exact PMF.mem_support_pure_iff _ _ |>.mpr rfl
   have prescribed : actionDistribution profile config event = PMF.pure opening := by
     rw [actionDistribution_of_actor profile config owned, dite_eq_right active]
-    exact opens config event owner owned publication active
+    exact opens owner event owned publication (graph.playerObserve owner config) active
   rw [← outcomeDistribution_eq_of_canonicalDistribution_eq read keyed
     (State.canonicalDistribution_of_mem_step_of_actionDistribution independent _ _ event ready
       owner owned opening
@@ -71,7 +71,7 @@ theorem outcomeDistribution_of_rejected_expiry {Outcome : Type*} {profile : grap
 the outcome law are due publications that would actually succeed. The readout
 may give failure and opening the same law. -/
 theorem reactive_round_outcome_iff {Outcome : Type*} {profile : graph.BehavioralProfile}
-    (independent : ReadyIndependent profile) (opens : OpensPublications profile)
+    (independent : ReadyIndependent profile) (opens : graph.OpensPublications profile)
     (read : graph.Config → Outcome)
     (keyed : ∀ left right : graph.Config, runKey left = runKey right → read left = read right)
     (invariant : ∀ config, read config.erase = read config)

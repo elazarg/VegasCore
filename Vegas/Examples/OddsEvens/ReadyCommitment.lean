@@ -356,9 +356,7 @@ theorem oddReadyCommitmentRun_observation (metadata : ∀ bit execution,
         execution.network.pending = []) :
     (oddReadyCommitmentRun false).map oddObservation =
       (oddReadyCommitmentRun true).map oddObservation := by
-  let observeTraffic := fun read : MessageNetwork Player app.Payload ×
-      List (MessageId Player × Bool) × List app.EnvironmentEntry × List app.PlayerEntry ×
-        PlayerView compiled × PublicView compiled => (read.2.2.2.1,
+  let observeTraffic := fun read : BindingTraffic timeouts leakRule => (read.2.2.2.1,
     (⟨read.1.observe odd, read.2.2.2.2.1, read.2.1⟩ : app.PlayerView))
   have projected := congrArg (PMF.map observeTraffic) (readyRun_map_traffic metadata)
   rw [PMF.map_comp, PMF.map_comp] at projected

@@ -151,8 +151,8 @@ theorem event_traffic_congr (serial : graph.ActorSerial) {horizon : Nat}
     (leftReference rightReference : graph.BehavioralProfile) (who : Player)
     (deviation : (app).Policy) (event : graph.EventId) (solitary : graph.Solitary event)
     {left right : (app).Execution}
-    (leftHistory : HonestHistory inputs horizon builder who left)
-    (rightHistory : HonestHistory inputs horizon builder who right)
+    (leftHistory : HonestHistory inputs horizon builder bound (· ≠ who) left)
+    (rightHistory : HonestHistory inputs horizon builder bound (· ≠ who) right)
     (ready : event ∉ left.application.config.cut.completed →
       left.application.config.cut.Ready event)
     (determined : ∀ owner, graph.actor? event = some owner → owner ≠ who →

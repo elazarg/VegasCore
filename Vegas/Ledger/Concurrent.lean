@@ -7,8 +7,8 @@ public import Vegas.Ledger.Concurrent.BindingRecords
 public import Vegas.Ledger.Concurrent.BindingRun
 public import Vegas.Ledger.Concurrent.BindingTableSampling
 public import Vegas.Ledger.Concurrent.HonestPlay
+public import Vegas.Ledger.Concurrent.HonestPrefix
 public import Vegas.Ledger.Concurrent.PairedPublication
-public import Vegas.Ledger.Concurrent.PhaseBoundary
 public import Vegas.Ledger.Concurrent.PublicationSurvival
 
 /-! # Events that run concurrently

@@ -165,11 +165,7 @@ def sampledTrafficValue {graph : Vegas.EventGraph Player L} (timeouts : EventTim
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (event : graph.EventId) {payload : L.Ty}
     (outputEq : graph.outputLayout event = .publicData payload)
-    (traffic : MessageNetwork Player (reactiveApplication timeouts leaks).Payload ×
-      List (MessageId Player × Bool) ×
-      List (reactiveApplication timeouts leaks).EnvironmentEntry ×
-      List (reactiveApplication timeouts leaks).PlayerEntry ×
-      PlayerView graph × PublicView graph) :
+    (traffic : BindingTraffic timeouts leaks) :
     L.Val payload :=
   ((traffic.2.2.2.2.2.observation.store (.inr event)).map
     (cast (congrArg EventField.Value outputEq))).getD (L.someValue payload)

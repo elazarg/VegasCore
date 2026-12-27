@@ -127,7 +127,7 @@ theorem publicationsDisqualified_entry {Γ : SourceCtx Player L} {O : Finset Var
     PublicationsDisqualified program (entry program config) := by
   cases program <;> trivial
 
-/-- Actual publication failure and absorbing default preserve the provenance invariant. -/
+/-- Every step preserves that failed publications disqualify their owners. -/
 theorem publicationsDisqualified_step : {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → (before after : ProtocolState program) →
     (joint : Player → Option (OwnAction Player L)) →
@@ -289,8 +289,8 @@ theorem publicationsDisqualified_trace (setup : Setup (Player := Player) (L := L
           exact ProtocolState.publicationsDisqualified_step setup.program state target joint
             earlier supported
 
-/-- Actual initialized terminal histories turn any owed failure into public
-default, including hidden unusable bindings that only fail at their later reveal. -/
+/-- At the end of a play, a player that owed a failure is disqualified. The failure can come from a
+commitment that only fails when it is revealed. -/
 theorem disqualified_of_owesFailure_trace (setup : Setup (Player := Player) (L := L))
     (admission : CommitmentInterface setup.program)
     {state : SourceProgram.ProtocolState setup.program}

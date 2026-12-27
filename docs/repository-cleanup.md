@@ -78,6 +78,13 @@ what a definition could name.
   [the exact correspondence](../Vegas/Game/Nash/Unrestricted.lean) gives theirs.
 * A theorem for a response menu follows from the one for every ledger policy
   ([Menu](../Vegas/Game/Nash/Menu.lean)).
+* Play in which everybody follows the rules and play against a deviating client share
+  their lemmas. So the lemmas on
+  [runs of commitments](../Vegas/Ledger/Concurrent/BindingRun.lean) let some players
+  play anything.
+* The hypotheses that several theorems share are one structure, for example
+  [`Vegas.HonestPrefix`](../Vegas/Ledger/Concurrent/HonestPrefix.lean) and
+  [`Vegas.RevealStart`](../Vegas/Ledger/Concurrent/PublicationSurvival.lean).
 * The game, its clients, its payoffs and its settlement have names on
   [`Vegas.LedgerSetup`](../Vegas/Game/Ledger/Setup.lean), and statements use them.
 * [Paper.lean](../Paper.lean) keeps its statements spelled out, because a reader checks

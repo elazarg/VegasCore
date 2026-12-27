@@ -137,7 +137,7 @@ theorem RevealRelaxedOrdered.deviation_le_of_canonical (relaxed : graph.RevealRe
       (Profile.update (sig := graph.gameSignature) (graph.prefixProfile profile) who submitted)
       who honest decisive scheduler (payoff := value ∘ runKey)
         (disqualifiedPayoff := disqualifiedPayoff) low atDisqualified
-      _ (Config.initial initial) rfl
+      (Config.initial initial)
     simpa only [Profile.update_same, update_twice] using step
   refine coupled.trans ?_
   obtain ⟨mixture, law⟩ := relaxed.prefix_deviation_mixture finite profile submits oblivious who

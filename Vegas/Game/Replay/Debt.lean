@@ -117,8 +117,8 @@ private theorem decodeSourcePrefix?_replace_history {Field : Type} [DecidableEq 
         _ _ _ _ store history replacement disqualifications nextDisqualifications rest read
       exact ⟨.inr changed, congrArg (Option.map Sum.inr) changedRead, same⟩
 
-/-- Debt at a decoded program position depends only on the masked store. Own-action
-and records of disqualifications may differ, including disqualifications of unrelated players. -/
+/-- Debt at a decoded program position depends only on the masked store. The own
+actions and the records of disqualifications may differ. -/
 theorem owesFailure_of_decoded_playerStore_eq {graph : EventGraph Player L} (who : Player)
     {Γ : SourceCtx Player L} {names : Finset VarId}
     (program : SourceProgram Player L Γ names) (refs : ContextRefs graph.layout Γ)

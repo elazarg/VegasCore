@@ -26,6 +26,12 @@ variable {Player : Type} [DecidableEq Player]
 variable {L : IExpr} [IExpr.ResultTypes L]
 variable {graph : Vegas.EventGraph Player L}
 
+/-- A profile that opens every publication still does so when the players see the prefix. -/
+theorem OpensPublications.prefix {profile : graph.BehavioralProfile}
+    (opens : graph.OpensPublications profile) :
+    graph.OpensPublications (graph.prefixProfile profile) :=
+  fun owner event actor publication _ _ => opens owner event actor publication _ _
+
 /-- Repairing binding omissions commutes with source-prefix observation. -/
 theorem submitProfile_prefixProfile (profile : graph.BehavioralProfile) :
     graph.submitProfile (graph.prefixProfile profile) =

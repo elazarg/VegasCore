@@ -202,11 +202,7 @@ theorem step_of_opening_rejected (config : graph.Config) (event : graph.EventId)
 /-- Effective opening and an always-open base have the same erased event laws,
 without changing either profile's nonpublication kernels. -/
 theorem erasureTwins_effectiveOpening_honest (base : graph.BehavioralProfile)
-    (opens : ∀ owner event (actor : (graph.nodes event).actor = some owner)
-      (publication : (graph.outputLayout event).IsPublication)
-      (observation : graph.PlayerObservation owner) (active : owner ∉ observation.disqualified),
-      base owner event actor observation active =
-        PMF.pure (EventField.openAction _ publication)) :
+    (opens : graph.OpensPublications base) :
     ErasureTwins (effectiveOpening base) base := by
   apply erasureTwins_of_pointwise
   intro config event ready
@@ -337,15 +333,6 @@ theorem _root_.Vegas.EventGraph.SubmitsBindings.effectiveOpening
   · rw [effectiveOpening_of_not_publication base publication actor] at selected
     exact submits who event actor observation active action selected
 
-end Vegas.Ledger
-
-namespace Vegas.Ledger
-
-open EventGraph GameTheory.Math.Probability
-
-variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {graph : Vegas.EventGraph Player L}
-
 omit [DecidableEq Player] [IExpr.ResultTypes L] in
 private theorem storedBindingDistribution_publication
     (field : EventField Player L) (publication : field.IsPublication)
@@ -356,6 +343,17 @@ private theorem storedBindingDistribution_publication
   | publicData payload => cases publication
   | privateInput owner payload => cases publication
   | binding owner payload => cases publication
+
+/-- Effective opening leaves the commitments as they are. -/
+theorem _root_.Vegas.EventGraph.CommitsFrom.effectiveOpening {profile : graph.BehavioralProfile}
+    {committing : Player → Prop} {start finish : Nat} {table : graph.Config}
+    (commits : CommitsFrom profile committing start finish table) :
+    CommitsFrom (Ledger.effectiveOpening profile) committing start finish table := by
+  intro event lower upper owner payload binding member
+  obtain ⟨result, constant, committed⟩ := commits event lower upper owner payload binding member
+  refine ⟨result, fun observation active => ?_, committed⟩
+  rw [effectiveOpening_of_not_publication profile (by rw [binding]; exact id)]
+  exact constant observation active
 
 /-- Freezing binding results commutes with effective opening. -/
 theorem effectiveOpening_freezeBindingsBefore

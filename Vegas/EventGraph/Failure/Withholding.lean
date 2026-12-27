@@ -9,13 +9,10 @@ public import GameTheory.Math.Probability.ExpectationBind
 
 /-! # Withholding buys nothing against a disqualification payoff
 
-Fix a player and a payoff of final configurations that is never below an
-payoff of a disqualified player and equals it whenever the player is disqualified. Suppose that
-at every one of the player's publications an honest kernel plays one action
-and every other action makes the player disqualification. Replacing the player's kernel
-at its own publications by the honest one then weakly raises its expected
-payoff under every public scheduler: wherever the original kernel deviates,
-the player is disqualified, and disqualifications are absorbing.
+Suppose that no result of the game is worse for a player than being disqualified. A
+disqualification is final, so the player loses nothing by replacing actions that would disqualify
+it (`Vegas.EventGraph.runValue_le_of_replace`). In particular it can open all its commitments
+(`Vegas.EventGraph.honestAtPublications_runValue_le`).
 -/
 
 noncomputable section
@@ -37,8 +34,8 @@ def honestAtPublications (who : Player) (policy honest : graph.BehavioralPolicy 
     else policy event actor observation active
 
 variable (graph) in
-/-- At every active publication of its owner the honest kernel plays one
-action, and every other action there makes the owner disqualification. -/
+/-- At every publication of an active owner, the policy plays one action, and every other action
+there disqualifies the owner. -/
 def OpensDecisively (who : Player) (honest : graph.BehavioralPolicy who) : Prop :=
   ∀ (config : graph.Config) (event : graph.EventId) (ready : config.cut.Ready event)
     (actor : graph.actor? event = some who), (graph.outputLayout event).IsPublication →
@@ -159,21 +156,30 @@ theorem actionDistribution_support_finite (finite : graph.FiniteActions)
       · rw [dite_eq_right inactive]
         exact finite.profileFiniteSupport profile _ _ _ _ _
 
-/-- **Withholding coupling.** Against a disqualification payoff, playing the
-decisive honest kernel at the player's own publications weakly raises its
-value from every configuration, under every public scheduler. -/
-theorem honestAtPublications_runValue_le (finite : graph.FiniteActions)
-    (profile : graph.BehavioralProfile) (who : Player) (honest : graph.BehavioralPolicy who)
-    (decisive : graph.OpensDecisively who honest) (scheduler : graph.PublicScheduler)
-    {payoff : graph.Config → ℝ} {disqualifiedPayoff : ℝ}
-      (low : ∀ config, disqualifiedPayoff ≤ payoff config)
-    (atDisqualified : ∀ config, who ∈ config.disqualified → payoff config = disqualifiedPayoff) :
-    ∀ fuel (config : graph.Config), config.remaining = fuel →
-      runValue profile scheduler payoff config ≤
-        runValue (Profile.update (sig := graph.gameSignature) profile who
-          (graph.honestAtPublications who (profile who) honest)) scheduler payoff config := by
-  let improved := Profile.update (sig := graph.gameSignature) profile who
-    (graph.honestAtPublications who (profile who) honest)
+/-- **An action that disqualifies its player can be replaced.** Suppose that a policy differs from
+the player's own only by replacing actions that would disqualify the player. If the payoff is least
+for a disqualified player, then the policy is at least as good from every configuration, under
+every public scheduler. -/
+theorem runValue_le_of_replace (finite : graph.FiniteActions)
+    (profile : graph.BehavioralProfile) (who : Player) (policy : graph.BehavioralPolicy who)
+    (scheduler : graph.PublicScheduler) {payoff : graph.Config → ℝ} {disqualifiedPayoff : ℝ}
+    (low : ∀ config, disqualifiedPayoff ≤ payoff config)
+    (atDisqualified : ∀ config, who ∈ config.disqualified → payoff config = disqualifiedPayoff)
+    (replaces : ∀ (config : graph.Config) (event : graph.EventId)
+      (ready : config.cut.Ready event) (actor : graph.actor? event = some who)
+      (active : who ∉ config.disqualified), ∃ replace : graph.Action event → graph.Action event,
+        policy event actor (graph.playerObserve who config) active =
+          (profile who event actor (graph.playerObserve who config) active).map replace ∧
+        ∀ action, replace action ≠ action →
+          ∀ next ∈ (config.step event ready action).support, who ∈ next.disqualified)
+    (config : graph.Config) :
+    runValue profile scheduler payoff config ≤
+      runValue (Profile.update (sig := graph.gameSignature) profile who policy) scheduler payoff
+        config := by
+  let improved := Profile.update (sig := graph.gameSignature) profile who policy
+  suffices bounded : ∀ fuel (config : graph.Config), config.remaining = fuel →
+      runValue profile scheduler payoff config ≤ runValue improved scheduler payoff config from
+    bounded _ config rfl
   intro fuel
   induction fuel with
   | zero =>
@@ -192,81 +198,89 @@ theorem honestAtPublications_runValue_le (finite : graph.FiniteActions)
       rw [runValue_step finite profile scheduler payoff config notTerminal,
         runValue_step finite improved scheduler payoff config notTerminal]
       apply expect_mono _ (payoffIntegrable_of_finite _ _) (payoffIntegrable_of_finite _ _)
-      intro selected _
-      let event := selected.1
-      have ready : config.cut.Ready event := (EventOrder.Cut.mem_enabled _ _).mp selected.2
-      have next (action : graph.Action event) (stepped : graph.Config)
-          (steppedMember : stepped ∈ (config.step event ready action).support) :
-          stepped.remaining = fuel := by
-        have := config.remaining_step event ready action stepped steppedMember
-        omega
+      intro ⟨event, enabled⟩ _
+      have ready : config.cut.Ready event := (EventOrder.Cut.mem_enabled _ _).mp enabled
       have stepIntegrable (action : graph.Action event) (value : graph.Config → ℝ) :
           PayoffIntegrable (config.step event ready action) value :=
         payoffIntegrable_of_finite_support _ _ (config.step_support_finite event ready action)
+      have advance (action : graph.Action event) :
+          expect (config.step event ready action) (runValue profile scheduler payoff) ≤
+            expect (config.step event ready action) (runValue improved scheduler payoff) :=
+        expect_mono (fun next member => ih next (by
+          have := config.remaining_step event ready action next member
+          omega)) (stepIntegrable _ _) (stepIntegrable _ _)
+      obtain ⟨replace, law, bad⟩ : ∃ replace : graph.Action event → graph.Action event,
+          actionDistribution improved config event =
+            (actionDistribution profile config event).map replace ∧
+          ∀ action, replace action ≠ action →
+            ∀ next ∈ (config.step event ready action).support, who ∈ next.disqualified := by
+        by_cases owned : graph.actor? event = some who
+        · obtain ⟨replace, law, bad⟩ := replaces config event ready owned disqualified
+          refine ⟨replace, ?_, bad⟩
+          rw [actionDistribution_of_actor improved config owned,
+            actionDistribution_of_actor profile config owned, dite_eq_right disqualified,
+            dite_eq_right disqualified]
+          simpa only [improved, Profile.update_same] using law
+        · refine ⟨id, ?_, fun _ changed => (changed rfl).elim⟩
+          rw [PMF.map_id]
+          cases ownerEq : (graph.nodes event).actor with
+          | none => rw [actionDistribution_of_ownerless _ _ ownerEq,
+              actionDistribution_of_ownerless _ _ ownerEq]
+          | some owner =>
+              rw [actionDistribution_of_actor _ _ ownerEq, actionDistribution_of_actor _ _ ownerEq]
+              have other : owner ≠ who := fun same => owned (same ▸ ownerEq)
+              simp only [improved, Profile.update_of_ne _ _ other]
       have eventIntegrable (chosen : graph.BehavioralProfile) (value : graph.Config → ℝ) :
           PayoffIntegrable (eventStep chosen config event ready) value :=
         payoffIntegrable_of_finite_support _ _
           (eventStep_support_finite chosen (finite.profileFiniteSupport chosen) config event ready)
-      by_cases owned : graph.actor? event = some who ∧ (graph.outputLayout event).IsPublication
-      · obtain ⟨actor, publication⟩ := owned
-        obtain ⟨opened, honestOpens, othersDisqualified⟩ :=
-          decisive config event ready actor publication disqualified
-        have improvedLaw : actionDistribution improved config event = PMF.pure opened := by
-          rw [actionDistribution_of_actor improved config actor, dite_eq_right disqualified]
-          simp only [improved, Profile.update_same, honestAtPublications, ite_eq_left publication]
-          exact honestOpens
-        change expect ((actionDistribution profile config event).bind (config.step event ready)) _ ≤
-          expect ((actionDistribution improved config event).bind (config.step event ready)) _
-        rw [improvedLaw, PMF.pure_bind, expect_bind_tower _ _ _ (eventIntegrable profile _)]
-        have target := le_runValue finite improved scheduler low
-        calc _ ≤ expect (actionDistribution profile config event) (fun _ =>
-              expect (config.step event ready opened) (runValue improved scheduler payoff)) := by
-              apply expect_mono _ (payoffIntegrable_of_finite_support _ _
-                (actionDistribution_support_finite finite profile config event))
-                (payoffIntegrable_constant _ _)
-              intro action _
-              by_cases same : action = opened
-              · subst same
-                exact expect_mono (fun stepped steppedMember => ih stepped
-                    (next action stepped steppedMember))
-                  (stepIntegrable _ _) (stepIntegrable _ _)
-              · rw [expect_congr_on_support (g := fun _ => disqualifiedPayoff) fun stepped
-                  steppedMember =>
-                  runValue_of_disqualified profile scheduler atDisqualified stepped
-                    (othersDisqualified action same stepped steppedMember), expect_constant]
-                have bound := expect_mono (μ := config.step event ready opened)
-                  (f := fun _ => disqualifiedPayoff) (g := runValue improved scheduler payoff)
-                  (fun stepped _ => target stepped) (payoffIntegrable_constant _ _)
-                  (stepIntegrable _ _)
-                rwa [expect_constant] at bound
-          _ = _ := expect_constant _ _
-      · have sameLaw : actionDistribution improved config event =
-          actionDistribution profile config event := by
-          cases ownerEq : (graph.nodes event).actor with
-          | none => rw [actionDistribution_of_ownerless _ _ ownerEq,
-            actionDistribution_of_ownerless _ _ ownerEq]
-          | some owner =>
-              rw [actionDistribution_of_actor _ _ ownerEq, actionDistribution_of_actor _ _ ownerEq]
-              by_cases inactive : owner ∈ config.disqualified
-              · rw [dite_eq_left inactive, dite_eq_left inactive]
-              rw [dite_eq_right inactive, dite_eq_right inactive]
-              by_cases same : owner = who
-              · subst owner
-                have plain : ¬ (graph.outputLayout event).IsPublication :=
-                  fun publication => owned ⟨ownerEq, publication⟩
-                simp only [improved, Profile.update_same, honestAtPublications, ite_eq_right plain]
-              · simp only [improved, Profile.update_of_ne _ _ same]
-        change expect ((actionDistribution profile config event).bind (config.step event ready)) _ ≤
-          expect ((actionDistribution improved config event).bind (config.step event ready)) _
-        rw [sameLaw]
-        change expect (eventStep profile config event ready) _ ≤
-          expect (eventStep profile config event ready) _
-        apply expect_mono _ (eventIntegrable profile _) (eventIntegrable profile _)
-        intro stepped member
-        unfold eventStep at member
-        rw [PMF.support_bind] at member
-        simp only [Set.mem_iUnion] at member
-        obtain ⟨action, _, steppedMember⟩ := member
-        exact ih stepped (next action stepped steppedMember)
+      have improvedStep : eventStep improved config event ready =
+          (actionDistribution profile config event).bind fun action =>
+            config.step event ready (replace action) := by
+        unfold eventStep
+        rw [law, PMF.bind_map]
+        rfl
+      have improvedIntegrable := eventIntegrable improved (runValue improved scheduler payoff)
+      rw [improvedStep] at improvedIntegrable
+      change expect ((actionDistribution profile config event).bind (config.step event ready)) _ ≤
+        expect (eventStep improved config event ready) _
+      rw [improvedStep, expect_bind_tower _ _ _ (eventIntegrable profile _),
+        expect_bind_tower _ _ _ improvedIntegrable]
+      have finiteActions := actionDistribution_support_finite finite profile config event
+      apply expect_mono _ (payoffIntegrable_of_finite_support _ _ finiteActions)
+        (payoffIntegrable_of_finite_support _ _ finiteActions)
+      intro action _
+      by_cases same : replace action = action
+      · rw [same]
+        exact advance action
+      · rw [expect_congr_on_support (g := fun _ => disqualifiedPayoff) fun next member =>
+          runValue_of_disqualified profile scheduler atDisqualified next
+            (bad action same next member), expect_constant]
+        have bound := expect_mono (μ := config.step event ready (replace action))
+          (f := fun _ => disqualifiedPayoff) (g := runValue improved scheduler payoff)
+          (fun next _ => le_runValue finite improved scheduler low next)
+          (payoffIntegrable_constant _ _) (stepIntegrable _ _)
+        rwa [expect_constant] at bound
+
+/-- **Withholding buys nothing.** Opening the commitments at one's own publications, and playing as
+before elsewhere, is at least as good from every configuration. -/
+theorem honestAtPublications_runValue_le (finite : graph.FiniteActions)
+    (profile : graph.BehavioralProfile) (who : Player) (honest : graph.BehavioralPolicy who)
+    (decisive : graph.OpensDecisively who honest) (scheduler : graph.PublicScheduler)
+    {payoff : graph.Config → ℝ} {disqualifiedPayoff : ℝ}
+    (low : ∀ config, disqualifiedPayoff ≤ payoff config)
+    (atDisqualified : ∀ config, who ∈ config.disqualified → payoff config = disqualifiedPayoff)
+    (config : graph.Config) :
+    runValue profile scheduler payoff config ≤
+      runValue (Profile.update (sig := graph.gameSignature) profile who
+        (graph.honestAtPublications who (profile who) honest)) scheduler payoff config := by
+  refine runValue_le_of_replace finite profile who _ scheduler low atDisqualified ?_ config
+  intro config event ready actor active
+  by_cases publication : (graph.outputLayout event).IsPublication
+  · obtain ⟨opened, opens, others⟩ := decisive config event ready actor publication active
+    refine ⟨fun _ => opened, ?_, fun action changed => others action (Ne.symm changed)⟩
+    rw [pmf_map_fun_const, honestAtPublications, ite_eq_left publication, opens]
+  · refine ⟨id, ?_, fun _ changed => (changed rfl).elim⟩
+    rw [PMF.map_id, honestAtPublications, ite_eq_right publication]
 
 end Vegas.EventGraph

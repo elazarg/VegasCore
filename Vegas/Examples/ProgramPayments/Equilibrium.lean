@@ -333,7 +333,7 @@ theorem run_sourceProfile (bonus : Int) (choice : Bool) :
     (fun initial => (program bonus).run (profile bonus choice) initial) = _
   rw [PMF.pure_bind, run_profile]
 
-/-- Prescribed ledger clients preserve typed cells, record of disqualifications
+/-- Prescribed ledger clients preserve the typed cells, the record of disqualifications
 and actual cash jointly. The law is proved for both choices and every integer bonus. -/
 theorem settlement_distribution (bonus : Int) (choice : Bool) :
     (((model bonus).runBehavioral (clients bonus choice) (fuel bonus)).bind fun history =>

@@ -135,15 +135,6 @@ theorem runPlan_canonical_map_runKey_congr (profile : graph.BehavioralProfile)
           (fun next => (graph.runPlan (graph.policyPlan profile graph.canonicalScheduler)
             count next).map runKey) (fun a _ b _ eq => ih a b eq)
 
-end Vegas.EventGraph
-
-namespace Vegas.EventGraph
-
-open GameTheory.Math.Probability
-
-variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {graph : Vegas.EventGraph Player L}
-
 /-- Equal kernels on a bounded rank interval give the same complete configuration law there. -/
 theorem runPlan_canonical_prefix_congr
     (left right : graph.BehavioralProfile) :

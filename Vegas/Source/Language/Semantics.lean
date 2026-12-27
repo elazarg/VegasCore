@@ -374,8 +374,7 @@ omit resultTypes in
 @[simp] theorem Config.view_disqualified (who : Player) (config : Config Player L Γ) :
     (config.view who).disqualified = config.disqualified := rfl
 
-/-- A public sample records a non-default step while preserving the disqualified
-player set and strategic recall. -/
+/-- A public sample disqualifies nobody and leaves the players' recall as it is. -/
 def sampleSuccessor (name : VarId) (config : Config Player L Γ) (value : L.Val payload) :
     Config Player L ((name, .publicData payload) :: Γ) :=
   ⟨Env.cons value config.state, Registry.weaken config.registry,
@@ -477,7 +476,7 @@ theorem commitSuccessor_unopenable_opaque {owner : Player} (bindingName : VarId)
     (commitSuccessor bindingName guard config (some .failure)).disqualified = config.disqualified :=
   commitSuccessor_disqualified_of_accepted bindingName guard config .failure
 
-/-- Omitting an owned binding publicly disqualifications that owner. -/
+/-- Omitting an owned binding publicly disqualifies its owner. -/
 theorem commitSuccessor_disqualified_of_omission {owner : Player} (bindingName : VarId)
     (guard : SourceGuard L Γ owner bindingName payload) (config : Config Player L Γ) :
     (commitSuccessor bindingName guard config none).disqualified = insert owner config.disqualified

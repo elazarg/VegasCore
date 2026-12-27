@@ -98,28 +98,11 @@ private theorem ledger_chance_completionBoundary
   obtain ⟨afterClear, afterOrdered, _⟩ := ledger_chance_clear_endpoint builder players event
     ownerless solitary (horizon - before.environmentRecall.length) event.val before after
     boundary.ordered rfl clear reached completed
-  have shaped : BlockShaped (graph := G) event.val (event.val + 1) := by
-    intro config inside unfinished query queryReady
-    have pending : event ∉ config.cut.completed := by
-      intro done
-      apply unfinished
-      intro other early
-      by_cases prior : other.val < event.val
-      · exact inside.1 other prior
-      · have same : other = event := Fin.ext (by omega)
-        exact same ▸ done
-    have ready : config.cut.Ready event :=
-      ⟨pending, fun prior predecessor => inside.1 prior (G.order.predecessor_lt predecessor)⟩
-    have same := solitary _ queryReady ready
-    subst query
-    exact ⟨le_rfl, Nat.lt_succ_self _⟩
-  have inside : InBlock event.val (event.val + 1) before.application.config :=
-    ⟨fun query prior => (boundary.ordered.2 query).mpr prior,
-      fun query late done => Nat.not_lt.mpr (by omega) ((boundary.ordered.2 query).mp done)⟩
-  have untouched := blockRun_untouched shaped builder players
+  have untouched := blockRun_untouched solitary.shaped builder players
     (fun current => event ∈ current.application.config.cut.completed)
     (fun _ done => done event (Nat.lt_succ_self _))
-    (horizon - before.environmentRecall.length) before after inside
+    (horizon - before.environmentRecall.length) before after
+    (boundary.ordered.within (Nat.le_succ _))
     (fun query late => boundary.untouched query (by omega)) reached
   exact ⟨⟨supported, afterOrdered, untouched⟩, bounded, afterClear⟩
 
@@ -192,11 +175,8 @@ theorem BoundedAt.sample [Finite Player] {name : VarId} {payload : L.Ty}
   have codeEq : cast (congrArg (EventCode D.graph.layout) outputEq) (D.graph.nodes event) =
       .sample payload (compilePublicDist point.refs distribution) := point.sample_code
   have ownerless : D.graph.actor? event = none := point.sample_actor
-  have solitary : D.graph.Solitary event := by
-    intro cut other otherReady eventReady
-    apply D.relaxed.ready_alone_of_not_publication cut _ _ eventReady otherReady
-    · rw [outputEq]; trivial
-    · rw [outputEq]; exact False.elim
+  have solitary : D.graph.Solitary event := D.relaxed.solitary
+    (by rw [outputEq]; trivial) (by rw [outputEq]; exact False.elim)
   intro prior at_ informed
   let pick := fun final : D.app.Execution => sampledValue event outputEq final.application.config
   have ready (run) (supported : run ∈ prior.support) :
@@ -206,12 +186,10 @@ theorem BoundedAt.sample [Finite Player] {name : VarId} {payload : L.Ty}
     exact ordered.ready event.isLt
   have complete (run) (supported : run ∈ prior.support) :
       ∀ final ∈ (run.runUntil (D.Done event)).support, D.Done event final :=
-    runUntilHorizon_stop D.timely (D.players run.members) (D.Done event)
-      (fun _ terminal => by
-        change event ∈ _
-        rw [terminal]
-        exact Finset.mem_univ _)
-      run.execution (at_ run supported).boundary.supported (at_ run supported).within
+    fun final reached => (at_ run supported).reached.stops (fun _ terminal => by
+      change event ∈ _
+      rw [terminal]
+      exact Finset.mem_univ _) reached
   have sampled (run) (supported : run ∈ prior.support) :
       (run.runUntil (D.Done event)).map pick =
         L.evalDist distribution (sourcePublicEnv run.source.state) := by

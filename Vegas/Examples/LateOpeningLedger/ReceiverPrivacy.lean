@@ -249,9 +249,7 @@ theorem receiver_suffix_observation (q : Chance) (players : Player → app.Polic
   have step := receiver_continuation_traffic q (project e) (project f) players players rfl n
     (by simpa only [project, List.length_replicate] using Nat.lt_trans (by decide : 7 < 10) late)
     closed traffic
-  let fromTraffic := fun t : MessageNetwork Player app.Payload ×
-      List (MessageId Player × Bool) × List app.EnvironmentEntry × List app.PlayerEntry ×
-      PlayerView ledgerGraph × PublicView ledgerGraph =>
+  let fromTraffic := fun t : BindingTraffic deadlines leaks =>
         (t.2.2.2.1, (⟨t.1.observe bob, t.2.2.2.2.1, t.2.1⟩ : app.PlayerView))
   have recover : fromTraffic ∘ bindingTraffic deadlines leaks bob = read := by funext x; rfl
   simpa only [PMF.map_comp, recover] using congrArg (PMF.map fromTraffic) step

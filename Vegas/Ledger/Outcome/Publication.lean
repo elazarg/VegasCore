@@ -12,7 +12,7 @@ public import Vegas.Ledger.Outcome.EffectiveOpening
 
 The canonical outcome law observes the final configuration through a readout.
 Equality of full key laws suffices for every key-determined readout. When the
-reference never disqualifications, protected publication rounds can also be classified
+reference never disqualifies a player, protected publication rounds can also be classified
 by the exact sets of disqualifications permitted as exceptions.
 -/
 
@@ -45,19 +45,8 @@ theorem outcomeDistribution_eq_of_canonicalDistribution_eq {Outcome : Type*}
     (keyed : ∀ left right : graph.Config, runKey left = runKey right → read left = read right)
     {left right : graph.Config} (same : canonicalDistribution profile left = canonicalDistribution
       profile right) :
-    outcomeDistribution profile read left = outcomeDistribution profile read right := by
-  classical
-  let key : _ → Outcome := fun value =>
-    if found : ∃ config : graph.Config, runKey config = value then read (Classical.choose found)
-    else read left
-  have factor : read = key ∘ runKey := by
-    funext config
-    have found : ∃ other : graph.Config, runKey other = runKey config := ⟨config, rfl⟩
-    simp only [Function.comp_apply, key, dite_eq_left found]
-    exact (keyed _ _ (Classical.choose_spec found)).symm
-  unfold outcomeDistribution
-  rw [factor, ← PMF.map_comp, ← PMF.map_comp]
-  exact congrArg (PMF.map key) same
+    outcomeDistribution profile read left = outcomeDistribution profile read right :=
+  map_congr_of_factors runKey read same (keyed _ _)
 
 /-- Automatic completion preserves the outcome law of a
 ready-independent profile through a key-determined readout. -/
@@ -113,8 +102,7 @@ theorem runPlan_bind_outcomeDistribution {Outcome : Type*} (profile : graph.Beha
             exact bind_congr_on_support _ (fun next _ => ih next)
           _ = _ := head config terminal
 
-/-- A continuation supported on empty disqualifications has no current disqualification.
-This uses only the absorbing graph semantics. -/
+/-- If nobody is disqualified at the end, then nobody is disqualified now. -/
 theorem disqualified_eq_empty_of_outcomeDistribution
     (profile : graph.BehavioralProfile) (config : graph.Config)
     (clean : outcomeDistribution profile Config.disqualified config = PMF.pure ∅) :
@@ -133,20 +121,21 @@ theorem disqualified_eq_empty_of_outcomeDistribution
   have later := growing member
   simp only [observed, Finset.notMem_empty] at later
 
-private theorem disqualificationDistribution_eq_of_canonicalDistribution_eq
+/-- Configurations that go on alike have the same distribution of disqualified players. -/
+theorem disqualificationDistribution_eq_of_canonicalDistribution_eq
     {profile : graph.BehavioralProfile}
     {left right : graph.Config}
     (same : canonicalDistribution profile left = canonicalDistribution profile right) :
     outcomeDistribution profile Config.disqualified left = outcomeDistribution profile
       Config.disqualified right :=
   outcomeDistribution_eq_of_canonicalDistribution_eq Config.disqualified
-    (fun _ _ equal => disqualified_eq_of_completionOf_eq (congrArg (fun key => key.2.2) equal)) same
+    (fun _ _ => disqualified_eq_of_runKey_eq) same
 
-/-- If an ordinary-opening continuation never disqualifications, every ready publication
+/-- If a continuation with ordinary openings never disqualifies a player, every ready publication
 has an accepted opening. This is a property of the semantic continuation law. -/
 theorem openingAccepted_of_disqualificationDistribution
     {profile : graph.BehavioralProfile} (independent : ReadyIndependent profile)
-    (opens : OpensPublications profile) (config : graph.Config)
+    (opens : graph.OpensPublications profile) (config : graph.Config)
     (law : outcomeDistribution profile Config.disqualified config = PMF.pure ∅)
     (event : graph.EventId) (ready : config.cut.Ready event)
     (publication : (graph.outputLayout event).IsPublication) :
@@ -166,7 +155,7 @@ theorem openingAccepted_of_disqualificationDistribution
     exact (PMF.mem_support_pure_iff _ _).mpr rfl
   have prescribed : actionDistribution profile config event = PMF.pure action := by
     rw [actionDistribution_of_actor profile config owned, dite_eq_right active,
-      opens config event owner owned publication active,
+      opens owner event owned publication (graph.playerObserve owner config) active,
       openAction_eq_cast_true outputEq publication]
   have same := State.canonicalDistribution_of_mem_step_of_actionDistribution independent config
     failed event ready
@@ -183,12 +172,12 @@ theorem openingAccepted_of_disqualificationDistribution
   rw [failedClear] at inactive
   simp at inactive
 
-/-- When the reference never disqualifications, a round preserves its full key law outside
+/-- When the reference never disqualifies a player, a round preserves its full key law outside
 a specified set of exceptional sets of disqualified players exactly when each due owner is an
 allowed singleton. No restriction is placed on the client responses. -/
 theorem reactive_round_publication_disqualifications_iff
     {profile : graph.BehavioralProfile} (independent : ReadyIndependent profile)
-    (opens : OpensPublications profile) (timeouts : EventTimeouts graph)
+    (opens : graph.OpensPublications profile) (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (players : Player → (reactiveApplication timeouts leaks).Policy)
     (execution : (reactiveApplication timeouts leaks).Execution)

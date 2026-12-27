@@ -6,6 +6,7 @@ public import Vegas.Ledger.Response.SilentAction
 public import Vegas.Ledger.Event.Boundary
 public import Vegas.Ledger.Response.SubmissionRecall
 public import Vegas.Ledger.Response.CanonicalDecision
+public import Vegas.Ledger.Response.ExecutionFacts
 public import Vegas.Ledger.Execution.FailureEvidence
 public import Vegas.Ledger.Contract.CommandFrame
 public import Vegas.Ledger.Contract.EventOwnership
@@ -187,30 +188,6 @@ private theorem respond_no_owned_pending (timeouts : EventTimeouts graph)
         · exact safe message old sender named
         · obtain rfl := List.mem_singleton.mp fresh
           exact same sender
-
-private theorem pending_call_rejected (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (execution : (reactiveApplication timeouts leaks).Execution)
-    (event : graph.EventId) (solitary :
-      graph.Solitary event)
-        (ready : execution.application.config.cut.Ready event)
-    (owner : Player) (owned : graph.actor? event = some owner)
-    (safe : ∀ message ∈ execution.network.pending, message.sender = owner →
-      message.payload.call.event? graph ≠ some event)
-    (message : Message Player (WitnessedPacket graph))
-    (pending : message ∈ execution.network.pending) :
-    (reactiveApplication timeouts leaks).handle execution.application message = none := by
-  apply reactiveHandle_none
-  cases handled : handle timeouts execution.application ⟨message.id, message.payload.call⟩ with
-  | none => rfl
-  | some next =>
-      obtain ⟨query, named, queryReady, _action, _moved⟩ :=
-        handle_config_mem_step timeouts execution.application next _ handled
-      have same := solitary _ queryReady ready
-      subst query
-      have authored := handle_sender_actor timeouts execution.application next _ handled event named
-      have sender : message.sender = owner := Option.some.inj (authored.symm.trans owned)
-      exact (safe message pending sender named).elim
 
 private theorem environment_silent_result (timeouts : EventTimeouts graph)
     {Result : Type*} (continuation : graph.Config → PMF Result)

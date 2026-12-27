@@ -94,6 +94,10 @@ theorem disqualified_eq_of_completionOf_eq {left right : graph.Config}
   ext who
   rw [mem_disqualified_iff_completionOf, mem_disqualified_iff_completionOf, same]
 
+theorem disqualified_eq_of_runKey_eq {left right : graph.Config}
+    (same : runKey left = runKey right) : left.disqualified = right.disqualified :=
+  disqualified_eq_of_completionOf_eq (congrArg (fun key => key.2.2) same)
+
 /-- Completing an event adds exactly its record. -/
 theorem completionOf_complete (config : graph.Config) (event : graph.EventId)
     (ready : config.cut.Ready event) (action : graph.Action event)

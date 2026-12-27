@@ -34,7 +34,7 @@ public import Vegas.Examples.OddsEvens.Security
 public import Vegas.Examples.OddsEvens.Ledger
 public import Vegas.Examples.OddsEvens.SettlementSelection
 public import Vegas.Examples.OddsEvens.Setup
-public import Vegas.Examples.OddsEvens.SilentDefault
+public import Vegas.Examples.OddsEvens.SilentPlay
 public import Vegas.Examples.OddsEvens.TimedDelivery
 public import Vegas.Examples.OddsEvens.Unaudited
 public import Vegas.Examples.OddsEvens.UnauditedNash

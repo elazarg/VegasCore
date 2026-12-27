@@ -280,24 +280,18 @@ def submittedFailurePolicy (deviator : Player) : graph.BehavioralPolicy deviator
   graph.submitPolicy deviator fun event actor _ _ =>
     PMF.pure ((graph.nodes event).failureAction deviator actor)
 
-/-- A supported submitted binding action is retained by its exact semantic step. -/
+/-- In a clear configuration, a submitted commitment is recorded as it was made. -/
 theorem step_submitted_binding_frame
     (config : graph.Config) (clear : config.disqualified = ∅)
     (event : graph.EventId) (ready : config.cut.Ready event)
-    (owner : Player) (payload : L.Ty)
+    {owner : Player} {payload : L.Ty}
     (binding : graph.outputLayout event = .binding owner payload)
     (action : graph.Action event)
     (submitted : (graph.outputLayout event).Submitted action)
     (next : graph.Config) (moved : next ∈ (config.step event ready action).support) :
     ∃ result : PublicationResult (L.Val payload),
       action = cast (congrArg EventField.Action binding.symm) (some result) ∧
-      next.disqualified = ∅ ∧ Relation.ReflTransGen Config.Step config next ∧
-        completionOf next event = some (EventGraph.completion graph event
-          (some (cast (congrArg EventField.Action binding.symm) (some result)))
-          (cast (congrArg EventField.Value binding.symm) result)) ∧
-        next.outputs event = some (cast (congrArg EventField.Value binding.symm) result) := by
-  have path : Relation.ReflTransGen Config.Step config next :=
-    .single ⟨event, ready, action, moved⟩
+      next.disqualified = ∅ ∧ next.Committed binding result := by
   have codeEq : cast (congrArg (EventCode graph.layout) binding) (graph.nodes event) =
       .bind owner payload :=
     EventCode.cast_eq_bind _ binding
@@ -316,7 +310,7 @@ theorem step_submitted_binding_frame
         EventCode.eval?, Option.getD_some])
   rw [actionEq, law, PMF.pure_map, PMF.mem_support_pure_iff] at moved
   subst next
-  refine ⟨result, actionEq, ?_, path, ?_, Config.complete_output_same ..⟩
+  refine ⟨result, actionEq, ?_, ?_, Config.complete_output_same ..⟩
   · change (config.complete event ready
       (cast (congrArg EventField.Action binding.symm) (some result))
       (cast (congrArg EventField.Value binding.symm) result)).disqualifications.disqualified = ∅
@@ -328,43 +322,31 @@ theorem step_submitted_binding_frame
   · rw [completionOf_complete, Function.update_self,
       config.actualDecision_of_active event owner actor active]
 
-private theorem runPlan_binding_frame_of_allowed
-    (profile : graph.BehavioralProfile)
-    (allowed : (event : graph.EventId) → graph.Action event → Prop) :
+/-- From a clear prefix, a run of submitted commitments stays clear and records each of them. -/
+theorem runPlan_submitted_binding_frame
+    (profile : graph.BehavioralProfile) (submits : graph.SubmitsBindings profile) :
     ∀ count start (origin : graph.Config),
       origin.cut.IsPrefix start → origin.disqualified = ∅ →
       start + count ≤ graph.order.eventCount →
-      (∀ event : graph.EventId, start ≤ event.val → event.val < start + count →
-        ∀ owner actor observation active action,
-          action ∈ (profile owner event actor observation active).support →
-          (graph.outputLayout event).Submitted action ∧ allowed event action) →
       (∀ event : graph.EventId, start ≤ event.val → event.val < start + count →
         ∃ owner payload, graph.outputLayout event = .binding owner payload) →
       ∀ final ∈ (graph.runPlan (graph.policyPlan profile graph.canonicalScheduler)
         count origin).support,
       final.cut.IsPrefix (start + count) ∧
         Relation.ReflTransGen Config.Step origin final ∧ final.disqualified = ∅ ∧
-        final.NoBindingDisqualifications ∧
         ∀ event : graph.EventId, start ≤ event.val → event.val < start + count →
           ∃ owner payload, ∃ binding : graph.outputLayout event = .binding owner payload,
-            ∃ result : PublicationResult (L.Val payload),
-              allowed event (cast (congrArg EventField.Action binding.symm) (some result)) ∧
-              completionOf final event = some (EventGraph.completion graph event
-                (some (cast (congrArg EventField.Action binding.symm) (some result)))
-                (cast (congrArg EventField.Value binding.symm) result)) ∧
-              final.outputs event = some (cast (congrArg EventField.Value binding.symm)
-                result) := by
+            ∃ result, final.Committed binding result := by
   intro count
   induction count with
   | zero =>
-      intro start origin ordered clear _bounded _allowed _bindings final supported
+      intro start origin ordered clear _bounded _bindings final supported
       cases (PMF.mem_support_pure_iff _ _).mp supported
-      refine ⟨by simpa only [Nat.add_zero] using ordered, .refl, clear,
-        Config.NoBindingDisqualifications.of_clear clear, ?_⟩
+      refine ⟨by simpa only [Nat.add_zero] using ordered, .refl, clear, ?_⟩
       intro event lower upper
       omega
   | succ count ih =>
-      intro start origin ordered clear bounded permitted bindings final supported
+      intro start origin ordered clear bounded bindings final supported
       have inside : start < graph.order.eventCount := by omega
       let event : graph.EventId := ⟨start, inside⟩
       have ready : origin.cut.Ready event := ordered.ready inside
@@ -382,64 +364,62 @@ private theorem runPlan_binding_frame_of_allowed
         EventCode.actor_eq_of_binding (graph.nodes event) binding
       have active : owner ∉ origin.disqualified := by rw [clear]; simp
       rw [actionDistribution_of_actor _ _ actor, dite_eq_right active] at chosen
-      obtain ⟨submitted, admitted⟩ := permitted event (by rfl) (by dsimp only [event]; omega)
-        owner actor (graph.playerObserve owner origin) active action chosen
-      obtain ⟨result, actionEq, nextClear, firstPath, firstRecord, firstValue⟩ :=
-        step_submitted_binding_frame origin clear event ready owner payload binding action submitted
-          next stepped
+      obtain ⟨result, _, nextClear, committed⟩ := step_submitted_binding_frame origin clear event
+        ready binding action (submits owner event actor _ _ action chosen) next stepped
       have nextPrefix : next.cut.IsPrefix (start + 1) := by
         rw [origin.step_cut event ready action next stepped]
         exact ordered.complete inside
-      have remainingAllowed (other : graph.EventId) (lower : start + 1 ≤ other.val)
-          (upper : other.val < start + 1 + count) := permitted other (by omega) (by omega)
-      have remainingBindings (other : graph.EventId) (lower : start + 1 ≤ other.val)
-          (upper : other.val < start + 1 + count) := bindings other (by omega) (by omega)
-      obtain ⟨finalPrefix, tailPath, finalClear, finalClean, frame⟩ := ih (start + 1) next
-        nextPrefix nextClear (by omega) remainingAllowed remainingBindings final rest
+      obtain ⟨finalPrefix, tailPath, finalClear, frame⟩ := ih (start + 1) next nextPrefix
+        nextClear (by omega)
+        (fun other lower upper => bindings other (by omega) (by omega)) final rest
       refine ⟨by simpa only [Nat.add_assoc, Nat.add_comm 1 count] using finalPrefix,
-        firstPath.trans tailPath, finalClear, finalClean, ?_⟩
+        (Relation.ReflTransGen.single ⟨event, ready, action, stepped⟩).trans tailPath, finalClear,
+        ?_⟩
       intro prior lower upper
       by_cases same : prior = event
       · subst prior
-        refine ⟨owner, payload, binding, result, actionEq ▸ admitted,
-          Config.Step.path_completionOf_of_some tailPath event _ firstRecord,
-          Config.Step.path_store_of_some tailPath (.inr event) _ firstValue⟩
+        exact ⟨owner, payload, binding, result, committed.path tailPath⟩
       · exact frame prior (by
           have different : prior.val ≠ start := fun rank => same (Fin.ext rank)
           omega) (by omega)
 
-/-- Submission is required only at the binding interval being executed. -/
-theorem runPlan_submitted_binding_frame
-    (profile : graph.BehavioralProfile) (count start : Nat) (origin : graph.Config)
-    (ordered : origin.cut.IsPrefix start) (clear : origin.disqualified = ∅)
-    (bounded : start + count ≤ graph.order.eventCount)
-    (submits : ∀ event : graph.EventId, start ≤ event.val → event.val < start + count →
-      ∀ owner actor observation active action,
-        action ∈ (profile owner event actor observation active).support →
-          (graph.outputLayout event).Submitted action)
-    (bindings : ∀ event : graph.EventId, start ≤ event.val → event.val < start + count →
-      ∃ owner payload, graph.outputLayout event = .binding owner payload)
-    (final : graph.Config) (supported : final ∈ (graph.runPlan
-      (graph.policyPlan profile graph.canonicalScheduler) count origin).support) :
-    final.cut.IsPrefix (start + count) ∧ Relation.ReflTransGen Config.Step origin final ∧
-      final.disqualified = ∅ ∧ final.NoBindingDisqualifications ∧
-      ∀ event : graph.EventId, start ≤ event.val → event.val < start + count →
-        ∃ owner payload, ∃ binding : graph.outputLayout event = .binding owner payload,
-          ∃ result : PublicationResult (L.Val payload),
-            completionOf final event = some (EventGraph.completion graph event
-              (some (cast (congrArg EventField.Action binding.symm) (some result)))
-              (cast (congrArg EventField.Value binding.symm) result)) ∧
-            final.outputs event =
-              some (cast (congrArg EventField.Value binding.symm) result) := by
-  obtain ⟨prefixConfig, path, finalClear, finalClean, frame⟩ :=
-    runPlan_binding_frame_of_allowed profile (fun _ _ => True) count start origin ordered clear
-      bounded (fun event lower upper owner actor observation active action member =>
-        ⟨submits event lower upper owner actor observation active action member, trivial⟩)
-      bindings final supported
-  refine ⟨prefixConfig, path, finalClear, finalClean, ?_⟩
-  intro event lower upper
-  obtain ⟨owner, payload, binding, result, _, record, stored⟩ := frame event lower upper
-  exact ⟨owner, payload, binding, result, record, stored⟩
+/-- Restricting the observations to the prefix leaves fixed commitments as they are. -/
+theorem CommitsFrom.prefix {profile : graph.BehavioralProfile} {committing : Player → Prop}
+    {start finish : Nat} {table : graph.Config}
+    (commits : CommitsFrom profile committing start finish table) :
+    CommitsFrom (graph.prefixProfile profile) committing start finish table := by
+  intro event lower upper owner payload binding member
+  obtain ⟨result, constant, committed⟩ := commits event lower upper owner payload binding member
+  exact ⟨result, fun _ _ => constant _ _, committed⟩
+
+/-- Every player sees its own commitments, so tables that look the same to all players but one have
+the same commitments of these players. -/
+theorem CommitsFrom.of_bindingObservers {profile : graph.BehavioralProfile} {deviator : Player}
+    {start finish : Nat} {left right : graph.Config}
+    (commits : CommitsFrom profile (· ≠ deviator) start finish left)
+    (same : bindingObservers deviator left = bindingObservers deviator right) :
+    CommitsFrom profile (· ≠ deviator) start finish right := by
+  intro event lower upper owner payload binding other
+  obtain ⟨result, constant, committed⟩ := commits event lower upper owner payload binding other
+  have seen := congrFun (congrArg Prod.snd same) ⟨owner, other⟩
+  refine ⟨result, constant, ?_, ?_⟩
+  · have own := (graph.mem_ownCompletions owner left.history _).mpr
+      ⟨((completionOf_eq_some_iff left event _).mp committed.record).1,
+        EventCode.actor_eq_of_binding (graph.nodes event) binding, rfl⟩
+    rw [show graph.ownCompletions owner left.history = graph.ownCompletions owner right.history from
+      congrArg EventPlayerObservation.ownActions seen] at own
+    exact (completionOf_eq_some_iff right event _).mpr
+      ⟨((graph.mem_ownCompletions owner right.history _).mp own).1, rfl⟩
+  · have visible : graph.fieldVisibleTo owner (.inr event) := by
+      change (graph.outputLayout event).VisibleTo owner
+      rw [binding]
+      rfl
+    have stored := congrFun (congrArg EventPlayerObservation.store seen) (.inr event)
+    change graph.playerStore owner left.store (.inr event) =
+      graph.playerStore owner right.store (.inr event) at stored
+    rw [graph.playerStore_of_visible owner _ _ visible,
+      graph.playerStore_of_visible owner _ _ visible] at stored
+    exact stored.symm.trans committed.output
 
 /-- The placeholder submits an accepted failure at each owned binding. -/
 theorem submittedFailurePolicy_binding (owner : Player) (event : graph.EventId)

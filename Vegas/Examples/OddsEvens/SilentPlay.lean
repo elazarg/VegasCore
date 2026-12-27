@@ -38,7 +38,7 @@ private theorem silentInputs :
   environment e next command empty reached :=
     (app.environmentStep_inputs e next command reached).trans empty
 
-/-- When both players remain silent, every terminal execution has both disqualifications.
+/-- When both players remain silent, every terminal execution has disqualified both of them.
 The unaudited settlement pays zero to each player. -/
 theorem silent_disqualifications (final : app.Execution)
     (reached : final ∈ (app.roundsFrom initial wire silentPlayers horizon).support) (who : Bool) :

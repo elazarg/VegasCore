@@ -53,7 +53,7 @@ private theorem exists_path_commit {graph : EventGraph Player L}
   have cuts : onLedger.cut = (graph.fromSequentialConfig source).cut := congrArg Prod.fst same
   have ledgerReady : onLedger.cut.Ready event := cuts.symm ▸ liftedReady
   have ledgerClear : onLedger.disqualified = ∅ :=
-    (disqualified_eq_of_completionOf_eq (congrArg (fun key => key.2.2) same)).trans
+    (disqualified_eq_of_runKey_eq same).trans
       ((graph.fromSequentialConfig_disqualified source).trans clear)
   have active : owner ∉ onLedger.disqualified := by rw [ledgerClear]; simp
   have code : cast (congrArg (EventCode graph.layout) binding) (graph.nodes event) =
@@ -118,23 +118,13 @@ structure CommittingRun.At (run : D.CommittingRun Γ)
   future : ∀ owner node actor observation active, finish ≤ node.val →
     run.members owner node actor observation active =
       D.reference owner node actor observation active
-  fixed : ∀ node : D.graph.EventId, start ≤ node.val → node.val < finish →
-    ∀ owner payload (binding : D.graph.outputLayout node = .binding owner payload),
-      owner ≠ D.deviator → ∃ result : PublicationResult (L.Val payload),
-        completionOf run.table node = some (EventGraph.completion setup.informationGraph node
-          (some (cast (congrArg EventField.Action binding.symm) (some result)))
-          (cast (congrArg EventField.Value binding.symm) result)) ∧
-        run.table.outputs node = some (cast (congrArg EventField.Value binding.symm) result) ∧
-        ∀ observation active, run.members owner node
-          (EventCode.actor_eq_of_binding (D.graph.nodes node) binding) observation active =
-            PMF.pure (cast (congrArg EventField.Action binding.symm) (some result))
+  fixed : CommitsFrom (graph := setup.informationGraph) run.members (· ≠ D.deviator) start finish
+    run.table
   began : PrefixBoundary (ledgerInitialDistribution setup D.deps) D.builder
     (D.players run.members) start run.anchor
-  advanced : ∃ used, run.anchor.environmentRecall.length + used ≤ D.horizon ∧
-    run.execution ∈
-      (D.app.runRounds D.builder (D.players run.members) used run.anchor).support
+  advanced : D.app.Leads D.builder (D.players run.members) D.horizon run.anchor run.execution
   clear : run.execution.application.config.disqualified = ∅
-  inside : InBlock start finish run.execution.application.config
+  inside : run.execution.application.config.cut.Within start finish
   untouched : ∀ node : D.graph.EventId, finish ≤ node.val →
     Untouched node run.execution
   replay : ∃ onLedger : D.graph.Config,
@@ -257,16 +247,17 @@ namespace CommittingRun
 variable {point : ProgramPoint setup D.profile rest rank} {run : D.CommittingRun Γ}
 
 theorem At.anchored (at_ : run.At point start finish) : D.Reached run.members run.anchor := by
-  obtain ⟨used, enough, _⟩ := at_.advanced
+  obtain ⟨enough, used, counted⟩ := at_.advanced
+  have length := D.app.runRounds_environmentRecall_length D.builder (D.players run.members) used
+    run.anchor run.execution counted
   exact ⟨at_.began.supported, by omega⟩
 
 theorem At.reached (at_ : run.At point start finish) :
     D.Reached run.members run.execution := by
-  obtain ⟨used, enough, counted⟩ := at_.advanced
-  have length := D.app.runRounds_environmentRecall_length D.builder (D.players run.members) used
-    run.anchor run.execution counted
-  refine ⟨?_, length.trans_le enough⟩
-  rw [length]
+  obtain ⟨enough, used, counted⟩ := at_.advanced
+  refine ⟨?_, enough⟩
+  rw [D.app.runRounds_environmentRecall_length D.builder (D.players run.members) used run.anchor
+    run.execution counted]
   exact D.app.roundsFrom_runRounds D.builder (D.players run.members)
     (ledgerInitialDistribution setup D.deps) _ used run.anchor run.execution at_.began.supported
     counted
@@ -274,28 +265,31 @@ theorem At.reached (at_ : run.At point start finish) :
 theorem At.path (at_ : run.At point start finish) :
     Relation.ReflTransGen Config.Step run.anchor.application.config
       run.execution.application.config := by
-  obtain ⟨used, _, counted⟩ := at_.advanced
+  obtain ⟨_, used, counted⟩ := at_.advanced
   exact reactive_runRounds_graph_steps D.timeouts D.leaks D.builder (D.players run.members)
     used run.anchor run.execution counted
 
-/-- Whatever the other clients see, they commit what the table says. -/
-theorem At.constant (at_ : run.At point start finish) (commits : CommitRun D.graph start finish)
-    (node : D.graph.EventId) (lower : start ≤ node.val) (upper : node.val < finish)
-    (owner : Player) (actor : D.graph.actor? node = some owner) (other : owner ≠ D.deviator) :
-    ∃ (payload : L.Ty) (binding : D.graph.outputLayout node = .binding owner payload)
-      (result : PublicationResult (L.Val payload)),
-      (∀ view active, effectiveOpening (D.graph.prefixProfile run.members) owner node actor view
-        active = PMF.pure (cast (congrArg EventField.Action binding.symm) (some result))) ∧
-      completionOf run.table node = some (EventGraph.completion setup.informationGraph node
-        (some (cast (congrArg EventField.Action binding.symm) (some result)))
-        (cast (congrArg EventField.Value binding.symm) result)) := by
-  obtain ⟨binder, payload, binding⟩ := commits.bindings node lower upper
-  obtain rfl : binder = owner := Option.some.inj
-    ((EventCode.actor_eq_of_binding (D.graph.nodes node) binding).symm.trans actor)
-  obtain ⟨result, record, _, constant⟩ := at_.fixed node lower upper binder payload binding other
-  refine ⟨payload, binding, result, fun view active => ?_, record⟩
-  rw [effectiveOpening_of_not_publication _ (by rw [binding]; exact fun bad => bad) actor]
-  exact constant _ _
+theorem At.honest (at_ : run.At point start finish) :
+    HonestPrefix (timeouts := D.timeouts) (leaks := D.leaks)
+      (setup.initialDistribution.map setup.eventInputs) D.horizon D.builder D.bound
+      (· ≠ D.deviator) start run.anchor :=
+  at_.began.honest D.relaxed.actorSerial (fun _ other => D.players_of_ne run.members other)
+    at_.anchored.within
+
+/-- Whatever the other clients see, they commit what the table says. The ledger can have the
+commitments of any table that looks the same to these clients. -/
+theorem At.commitsFrom (at_ : run.At point start finish) {table : setup.informationGraph.Config}
+    (same : D.others run.table = D.others table) {onLedger : D.graph.Config}
+    (key : runKey onLedger = runKey (D.graph.fromSequentialConfig table)) :
+    CommitsFrom (effectiveOpening (D.graph.prefixProfile run.members)) (· ≠ D.deviator)
+      start finish onLedger := by
+  refine CommitsFrom.effectiveOpening (CommitsFrom.prefix
+    fun node lower upper owner payload binding other => ?_)
+  obtain ⟨result, constant, committed⟩ :=
+    at_.fixed.of_bindingObservers same node lower upper owner payload binding other
+  have lifted : (D.graph.fromSequentialConfig table).Committed binding result :=
+    ⟨committed.record, committed.output⟩
+  exact ⟨result, constant, lifted.congr (congrArg Prod.snd key).symm⟩
 
 /-- During the run, the deviating client learns nothing about the other commitments: the same
 traffic so far means the same law of the traffic at the end of a phase. -/
@@ -311,10 +305,10 @@ theorem runUntil_traffic_congr (commits : CommitRun D.graph start finish)
     (left.runUntil stop).map D.traffic = (right.runUntil stop).map D.traffic := by
   have shaped := commits.shaped D.relaxed
   have keeps (members : D.graph.BehavioralProfile) (current : D.app.Execution)
-      (inside : InBlock start finish current.application.config ∨ stop current)
+      (inside : current.application.config.cut.Within start finish ∨ stop current)
       (running : ¬ stop current) (next : D.app.Execution)
       (moved : next ∈ (D.app.round D.builder (D.players members) current).support) :
-      InBlock start finish next.application.config ∨ stop next := by
+      next.application.config.cut.Within start finish ∨ stop next := by
     by_cases unfinished : BlockDone finish next.application.config
     · exact Or.inr (done next unfinished)
     · exact Or.inl ((inside.resolve_right running).path shaped (reactive_round_graph_steps
@@ -322,7 +316,8 @@ theorem runUntil_traffic_congr (commits : CommitRun D.graph start finish)
   have shows {members : D.graph.BehavioralProfile} (submits : D.graph.SubmitsBindings members)
       {current : D.app.Execution}
       (history : HonestHistory (timeouts := D.timeouts) (leaks := D.leaks)
-        (setup.initialDistribution.map setup.eventInputs) D.horizon D.builder D.deviator current)
+        (setup.initialDistribution.map setup.eventInputs) D.horizon D.builder D.bound
+        (· ≠ D.deviator) current)
       {event : D.graph.EventId} {owner : Player} {payload : L.Ty}
       (outputEq : D.graph.outputLayout event = .binding owner payload)
       (actor : D.graph.actor? event = some owner)
@@ -339,8 +334,8 @@ theorem runUntil_traffic_congr (commits : CommitRun D.graph start finish)
     D.deviator D.deviation stop
     (fun first second equal => determined first second
       (cut_eq_of_publicView_eq (congrArg (fun value => value.2.2.2.2.2) equal)))
-    (fun current => InBlock start finish current.application.config ∨ stop current)
-    (fun current => InBlock start finish current.application.config ∨ stop current)
+    (fun current => current.application.config.cut.Within start finish ∨ stop current)
+    (fun current => current.application.config.cut.Within start finish ∨ stop current)
     (fun current _ _ => keeps left.members current) (fun current _ _ => keeps right.members current)
     (fun first second firstHistory secondHistory inside _ equal running => ?_)
     atLeft.reached.history atRight.reached.history (Or.inl atLeft.inside) (Or.inl atRight.inside)

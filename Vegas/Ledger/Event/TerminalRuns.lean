@@ -52,9 +52,8 @@ theorem runUntilHorizon_stop {horizon : Nat}
     (terminalStops : ∀ execution : (app).Execution,
       execution.application.config.cut.Terminal → stop execution)
     (execution : (app).Execution)
-    (supported : execution ∈ ((app).roundsFrom
-      (inputs.map State.initial) builder players
-        execution.environmentRecall.length).support)
+    (trace : Nonempty (((app).protocol (inputs.map State.initial) horizon builder).Trace
+      (some ⟨horizon - execution.environmentRecall.length, none, execution⟩)))
     (bounded : execution.environmentRecall.length ≤ horizon) :
     ∀ final ∈ ((app).runUntilHorizon builder players
       stop horizon execution).support, stop final := by
@@ -66,9 +65,7 @@ theorem runUntilHorizon_stop {horizon : Nat}
   · exact done
   obtain ⟨used, enough, rounds, _⟩ := (app).runUntil_runRounds builder players stop remaining
     execution final reached
-  obtain ⟨trace⟩ := (app).raw_trace_roundsFrom (inputs.map State.initial) horizon
-    builder
-    players execution.environmentRecall.length bounded execution supported
+  obtain ⟨trace⟩ := trace
   obtain ⟨finalTrace⟩ := (app).raw_trace_runRounds (inputs.map State.initial) horizon
     builder
     players (remaining - used) used execution final

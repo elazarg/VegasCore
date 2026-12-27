@@ -576,7 +576,7 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   by
   exact EventCompletion.disqualifications_append config.history _
 
-/-- Every event completion preserves all already disqualifications. -/
+/-- Completing an event keeps all earlier disqualifications. -/
 theorem complete_disqualified_mono (config : graph.Config) (event : graph.EventId)
     (ready : config.cut.Ready event) (action : graph.Action event)
     (value : (graph.outputLayout event).Value) :
@@ -693,13 +693,6 @@ theorem step_eq_of_disqualified (config : graph.Config) (event : graph.EventId)
   apply Option.some.inj
   exact (Option.some_get _).trans (evaluatedSame.trans (Option.some_get _).symm)
 
-end Vegas.EventGraph.Config
-
-namespace Vegas.EventGraph.Config
-
-variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {graph : Vegas.EventGraph Player L}
-
 /-- The typed compiler code certificate also identifies the exact disqualification event. -/
 theorem complete_disqualifications_of_code (config : graph.Config) (event : graph.EventId)
     (ready : config.cut.Ready event) {output : EventField Player L}
@@ -715,13 +708,6 @@ theorem complete_disqualifications_of_code (config : graph.Config) (event : grap
   cases outputEq
   subst code
   exact config.complete_disqualifications event ready action value
-
-end Vegas.EventGraph.Config
-
-namespace Vegas.EventGraph.Config
-
-variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {graph : Vegas.EventGraph Player L}
 
 /-- One supported transition of the graph's authoritative executor. -/
 def Step (before after : graph.Config) : Prop :=

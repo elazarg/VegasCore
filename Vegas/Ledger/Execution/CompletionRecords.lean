@@ -70,8 +70,8 @@ theorem State.completeAutomatic_history (state : State graph) (event : graph.Eve
   rw [state.config.actualDecision_of_disqualified event owner acting inactive action] at history
   exact history
 
-/-- Every new record in the actual automatic drain has no decision or new
-default, and belongs to an owner disqualified before that drain began. -/
+/-- Every new record in the actual automatic drain has no decision and no new
+disqualification, and belongs to an owner disqualified before that drain began. -/
 theorem State.drain_new_completion (state : State graph) (record : graph.Completion)
     (fresh : record ∉ state.config.history) (present : record ∈ state.drain.config.history) :
     record.decision = none ∧ record.newlyDisqualified = none ∧

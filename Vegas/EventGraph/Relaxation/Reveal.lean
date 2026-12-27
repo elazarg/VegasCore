@@ -209,6 +209,17 @@ theorem ready_pair_actors (relaxed : graph.RevealRelaxedOrdered)
       exact rightReady.1 (leftReady.2 (relaxed left right member
         (IndependentReveals.not_of_not_publication_left rightNotPublication)))
 
+/-- A reveal-relaxed graph keeps every barrier dependency of which one end is not
+a publication. -/
+theorem keeps (relaxed : graph.RevealRelaxedOrdered)
+    {prior event : graph.EventId}
+    (member : prior ∈ (barrierOrder graph.outputLayout).predecessors event)
+    (plain : ¬ (graph.outputLayout prior).IsPublication ∨
+      ¬ (graph.outputLayout event).IsPublication) :
+    prior ∈ graph.order.predecessors event :=
+  relaxed event prior member fun independent =>
+    plain.elim (fun notPrior => notPrior independent.1) (fun notEvent => notEvent independent.2.1)
+
 /-- A ready public event that is not a publication is ready alone. -/
 theorem ready_alone_of_not_publication (relaxed : graph.RevealRelaxedOrdered)
     (cut : graph.order.Cut) {event other : graph.EventId}

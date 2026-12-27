@@ -114,7 +114,7 @@ theorem no_sender_charge (q : Chance) (canDrop : q.1 < 1)
     ((singleOpening_preserved (answerValue index) bit).runRounds (builder q) 15
       _ _ (one_input bit label slot) reached)
 
-/-- From the same reachable default, Bob has two admissible continuations.
+/-- After the same reachable disqualification, Bob has two admissible continuations.
 Their terminal Alice payoffs differ by the reward for every forfeit and audit deposit. -/
 theorem no_constant_disqualification_payoff (q : Chance) (canDrop : q.1 < 1)
     (reward forfeit : ℝ) (positive : 0 < reward) (deposit : Player → ℝ)

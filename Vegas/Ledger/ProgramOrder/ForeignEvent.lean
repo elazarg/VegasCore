@@ -105,7 +105,7 @@ private theorem foreign_checkpoint_traffic_factor (serial : graph.ActorSerial)
       (fun _ other => solitary _ other (ready start member))).1
   have history (start : (app).Execution) (member : start ∈ prior.support)
       (active : owner ∉ (config start).disqualified) :
-      HonestHistory inputs horizon builder deviator start :=
+      HonestHistory inputs horizon builder bound (· ≠ deviator) start :=
     .of_roundsFrom serial (fun _ other => Function.update_of_ne other _ _)
       (boundary start member active).supported (bounded start member)
   let choice := fun before => actionDistribution reference before event

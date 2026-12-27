@@ -197,7 +197,7 @@ def bobAfterOpening (choice : Option (PublicationResult Bool)) :
     DecisionView true OpenCtx :=
   (revealSuccessor 2 (.there .here) (bobBinding choice) true).view true
 
-/-- Bob observes whether Alice disqualified before his binding. -/
+/-- Bob observes whether Alice was disqualified before his binding. -/
 example : (aliceBinding none).view true ≠ (aliceBinding (some .failure)).view true := by
   intro same
   have status := congrArg DecisionView.disqualified same

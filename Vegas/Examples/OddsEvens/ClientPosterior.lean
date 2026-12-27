@@ -297,8 +297,8 @@ theorem fixedFirstCommitmentRun_traffic :
         OddsEvensLedger.builder players 0 initialExecution :=
     PrefixBoundary.initial _ _ _ _ (by simp [inputLaw]) (EventOrder.Cut.empty_isPrefix _)
   have history : HonestHistory (timeouts := timeouts) (leaks := OddsEvensLedger.leaks) inputLaw
-      OddsEvensLedger.horizon OddsEvensLedger.builder odd initialExecution :=
-    .of_roundsFrom (bound := fun _ => 2) (turns := 1) (reference := initialReference) serial
+      OddsEvensLedger.horizon OddsEvensLedger.builder (fun _ => 2) (· ≠ odd) initialExecution :=
+    .of_roundsFrom (turns := 1) (reference := initialReference) serial
       (players := Function.update (turnPolicy timeouts OddsEvensLedger.leaks (fun _ => 2) 1
         firstTurnTiming initialReference) odd app.silentPolicy)
       (fun _ other => Function.update_of_ne other _ _) (boundary _).supported (by decide)
@@ -316,9 +316,7 @@ law at the first commitment's ledger stop in the periodic ledger. -/
 theorem fixedFirstCommitmentRun_oddObservation :
     (fixedFirstCommitmentRun false).map oddObservation =
       (fixedFirstCommitmentRun true).map oddObservation := by
-  let observeTraffic := fun read : MessageNetwork Player app.Payload ×
-      List (MessageId Player × Bool) × List app.EnvironmentEntry × List app.PlayerEntry ×
-        PlayerView compiled × PublicView compiled => (read.2.2.2.1,
+  let observeTraffic := fun read : BindingTraffic timeouts OddsEvensLedger.leaks => (read.2.2.2.1,
     (⟨read.1.observe odd, read.2.2.2.2.1, read.2.1⟩ : app.PlayerView))
   have projected := congrArg (PMF.map observeTraffic) fixedFirstCommitmentRun_traffic
   rw [PMF.map_comp, PMF.map_comp] at projected

@@ -9,7 +9,7 @@ public import Vegas.Game.OnePacket.Choice.CanonicalPermits
 /-! # The offered opening at a reveal is the canonical disclosure
 
 At a reveal of the player's turn, along every history, a canonical disclosure that transmits opens
-the accepted handle at the value of the binding (`Vegas.disclosure_transmits_form`). No other
+the accepted handle at the value of the binding (`Vegas.disclosure_normal_form`). No other
 opening is offered (`Vegas.onePacket_opening_eq_disclosure`).
 -/
 
@@ -27,62 +27,6 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {timeouts : EventTimeouts setup.informationGraph}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
   {horizon : Nat} {builder : (application setup timeouts leaks).Builder}
-
-/-- **The transmitting disclosure.** Along every history of the supplied ledger,
-at a reveal owned by the player, a transmitting canonical disclosure opens the
-accepted handle of the revealed binding, owned by the player and openable to
-the binding's stored value. -/
-theorem disclosure_transmits_form {control : (application setup timeouts leaks).Control}
-    (trace : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
-      builder).Trace
-      (some control))
-    (who : Player) (event : setup.informationGraph.EventId)
-    {payload : L.Ty} {binding : EventGraph.FieldRef setup.informationGraph.layout (.binding who
-      payload)}
-    {checks : List (EventGraph.GuardCheck setup.informationGraph.layout payload)}
-    {outputEq : setup.informationGraph.outputLayout event = .publication payload}
-    {codeEq : cast (congrArg (EventGraph.EventCode setup.informationGraph.layout) outputEq)
-      (setup.informationGraph.nodes event) = .resolve who payload binding checks}
-    (node : nodeView setup.informationGraph event = .resolve who payload binding checks outputEq
-      codeEq)
-    (material : (application setup timeouts leaks).Submission)
-    (sends : (canonicalResponse timeouts leaks who (control.execution.logs who)
-      (control.execution.observe (application setup timeouts leaks) who) event
-      (cast (congrArg EventGraph.EventField.Action outputEq.symm) true)).transmission =
-        some material) :
-    ∃ (handle : Handle setup.informationGraph) (value : L.Val payload),
-      control.execution.application.accepted binding.field = some handle ∧ handle.1 = who ∧
-      control.execution.application.candidates.lookup handle = .openable ⟨payload, value⟩ ∧
-      reactiveResolutionPacket who event payload binding checks outputEq
-        (cast (congrArg EventGraph.EventField.Action outputEq.symm) true)
-        (control.execution.observe (application setup timeouts leaks) who).application =
-          some (.opening event handle ⟨payload, value⟩) := by
-  have facts := legalFacts _ leaks _ horizon builder control trace
-  have active := canonicalResponse_active timeouts leaks who
-    (control.execution.logs who) (control.execution.observe (application setup timeouts leaks) who)
-    event _ material sends
-  rcases reactiveResolutionPacket_shape who event payload binding checks outputEq
-      (cast (congrArg EventGraph.EventField.Action outputEq.symm) true)
-      (control.execution.observe (application setup timeouts leaks) who).application with
-    ⟨handle, raw, packet⟩ | silent
-  · obtain ⟨_, _, _, value, stored, accepted, owned, rawEq⟩ :=
-      reactiveResolutionPacket_opening_spec who event payload binding checks outputEq _
-        (control.execution.observe (application setup timeouts leaks) who).application
-        event handle raw packet
-    subst rawEq
-    change binding.get? (setup.informationGraph.playerStore who
-      control.execution.application.config.store) = some (.success value) at stored
-    rw [EventGraph.FieldRef.get?_playerStore binding who _ rfl] at stored
-    obtain ⟨provenance, acceptedProvenance, _, openable⟩ :=
-      facts.binding.success_provenance binding value stored
-    have same : provenance = handle := Option.some.inj (acceptedProvenance.symm.trans accepted)
-    subst same
-    exact ⟨provenance, value, acceptedProvenance, owned, openable, packet⟩
-  · exfalso
-    simp only [Ledger.canonicalResponse,
-      Ledger.canonicalAction, ite_eq_right active, node, silent,
-      Option.map_none, ReactiveApplication.SubmissionNormalization.action] at sends
-    cases sends
 
 /-- A resolved opening fact holds at the state: an owned fact opens the
 player's own candidate, and a forwarded fact is sound evidence of the
@@ -134,10 +78,9 @@ theorem resolved_fact_holds {control : (application setup timeouts leaks).Contro
         · exact facts.evidence.ledger message ledger
       exact sound fact (by rw [carried]; simp)
 
-/-- **The normal form of the disclosure.** A transmitting canonical disclosure
-is the opening of its handle at its value, with the canonical certificate of
-that opening. -/
-theorem disclosure_normal_form {control : (application setup timeouts leaks).Control}
+section Disclosure
+
+variable {control : (application setup timeouts leaks).Control}
     (trace : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
       builder).Trace
       (some control))
@@ -154,7 +97,51 @@ theorem disclosure_normal_form {control : (application setup timeouts leaks).Con
     (sends : (canonicalResponse timeouts leaks who (control.execution.logs who)
       (control.execution.observe (application setup timeouts leaks) who) event
       (cast (congrArg EventGraph.EventField.Action outputEq.symm) true)).transmission =
-        some material) :
+        some material)
+
+include trace node sends
+
+/-- A transmitting disclosure opens the accepted handle of the revealed binding. The player owns the
+handle, and it opens to the stored value of the binding. -/
+private theorem disclosure_transmits_form :
+    ∃ (handle : Handle setup.informationGraph) (value : L.Val payload),
+      control.execution.application.accepted binding.field = some handle ∧ handle.1 = who ∧
+      control.execution.application.candidates.lookup handle = .openable ⟨payload, value⟩ ∧
+      reactiveResolutionPacket who event payload binding checks outputEq
+        (cast (congrArg EventGraph.EventField.Action outputEq.symm) true)
+        (control.execution.observe (application setup timeouts leaks) who).application =
+          some (.opening event handle ⟨payload, value⟩) := by
+  have facts := legalFacts _ leaks _ horizon builder control trace
+  have active := canonicalResponse_active timeouts leaks who
+    (control.execution.logs who) (control.execution.observe (application setup timeouts leaks) who)
+    event _ material sends
+  rcases reactiveResolutionPacket_shape who event payload binding checks outputEq
+      (cast (congrArg EventGraph.EventField.Action outputEq.symm) true)
+      (control.execution.observe (application setup timeouts leaks) who).application with
+    ⟨handle, raw, packet⟩ | silent
+  · obtain ⟨_, _, _, value, stored, accepted, owned, rawEq⟩ :=
+      reactiveResolutionPacket_opening_spec who event payload binding checks outputEq _
+        (control.execution.observe (application setup timeouts leaks) who).application
+        event handle raw packet
+    subst rawEq
+    change binding.get? (setup.informationGraph.playerStore who
+      control.execution.application.config.store) = some (.success value) at stored
+    rw [EventGraph.FieldRef.get?_playerStore binding who _ rfl] at stored
+    obtain ⟨provenance, acceptedProvenance, _, openable⟩ :=
+      facts.binding.success_provenance binding value stored
+    have same : provenance = handle := Option.some.inj (acceptedProvenance.symm.trans accepted)
+    subst same
+    exact ⟨provenance, value, acceptedProvenance, owned, openable, packet⟩
+  · exfalso
+    simp only [Ledger.canonicalResponse,
+      Ledger.canonicalAction, ite_eq_right active, node, silent,
+      Option.map_none, ReactiveApplication.SubmissionNormalization.action] at sends
+    cases sends
+
+/-- **The normal form of the disclosure.** A transmitting canonical disclosure
+is the opening of its handle at its value, with the canonical certificate of
+that opening. -/
+theorem disclosure_normal_form :
     ∃ (handle : Handle setup.informationGraph) (value : L.Val payload),
       control.execution.application.accepted binding.field = some handle ∧ handle.1 = who ∧
       control.execution.application.candidates.lookup handle = .openable ⟨payload, value⟩ ∧
@@ -188,6 +175,8 @@ theorem disclosure_normal_form {control : (application setup timeouts leaks).Con
     disclosureSubmission, Submission.normalizeReactive_none, EvidenceRequest.normalize,
     EvidenceRequest.resolve, Submission.candidateAfter, owner, verified, and_self,
     ↓reduceIte]
+
+end Disclosure
 
 variable [Fintype Player] {bounds : MessageBounds setup.informationGraph}
 

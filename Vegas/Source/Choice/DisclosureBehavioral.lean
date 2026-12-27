@@ -42,7 +42,7 @@ private theorem active_history_update_eq
     simp only [Function.update_self, agree owner prior]
   · simp only [Function.update_of_ne same, agree who prior]
 
-/-- Once an owner disqualifications its remembered intention cannot affect another
+/-- Once an owner is disqualified, its remembered intention cannot affect another
 activation. Histories of precisely the still-active owners suffice for execution. -/
 private theorem runFrom_active_histories_eq
     {Γ : SourceCtx Player L} {O : Finset VarId} (program : SourceProgram Player L Γ O) :

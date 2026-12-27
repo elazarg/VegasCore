@@ -3,6 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.EventGraph.Relaxation.RevealScheduling
+public import Vegas.EventGraph.Relaxation.Reveal
 
 @[expose] public section
 
@@ -48,5 +49,19 @@ omit [DecidableEq Player] in
 theorem sequentialize_solitary (graph : Vegas.EventGraph Player L) (event : graph.EventId) :
     graph.sequentialize.Solitary event :=
   fun cut _ otherReady ready => graph.sequentialize_ready_unique cut otherReady ready
+
+/-- A random draw is solitary. -/
+theorem RevealRelaxedOrdered.solitary (relaxed : graph.RevealRelaxedOrdered)
+    {event : graph.EventId} (isPublic : (graph.outputLayout event).IsPublic)
+    (plain : ¬ (graph.outputLayout event).IsPublication) : graph.Solitary event :=
+  fun cut _ otherReady ready =>
+    relaxed.ready_alone_of_not_publication cut isPublic plain ready otherReady
+
+/-- A random draw is leading. -/
+theorem RevealRelaxedOrdered.leading (relaxed : graph.RevealRelaxedOrdered)
+    {event : graph.EventId} (isPublic : (graph.outputLayout event).IsPublic)
+    (plain : ¬ (graph.outputLayout event).IsPublication) : graph.Leading event :=
+  fun _ _ ready unfinished => Nat.le_of_not_gt fun earlier => unfinished (ready.2
+    (relaxed.keeps (barrierOrder_public_event graph.outputLayout earlier isPublic) (.inr plain)))
 
 end Vegas.EventGraph

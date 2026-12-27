@@ -124,13 +124,13 @@ theorem blockRun_untouched
     (stop : (app).Execution → Prop) [DecidablePred stop]
     (completed : ∀ current, BlockDone finish current.application.config → stop current)
     (count : Nat) (origin final : (app).Execution)
-    (inside : InBlock start finish origin.application.config)
+    (inside : origin.application.config.cut.Within start finish)
     (untouched : ∀ event : graph.EventId, finish ≤ event.val → Untouched event origin)
     (reached : final ∈ ((app).runUntil builder players stop count origin).support) :
     ∀ event : graph.EventId, finish ≤ event.val →
       Untouched event final := by
   let holds := fun current : (app).Execution =>
-    ¬ stop current → InBlock start finish current.application.config
+    ¬ stop current → current.application.config.cut.Within start finish
   have initial : holds origin := fun _ => inside
   have preserved : ∀ current, holds current → ¬ stop current →
       ∀ next ∈ ((app).round builder players current).support, holds next := by

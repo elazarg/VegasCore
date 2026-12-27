@@ -10,7 +10,7 @@ public import Vegas.EventGraph.Scheduler.Basic
 /-! # Rank-normalized event-graph policies
 
 A normalized policy sees its actual observation with every chronological list
-rearranged into the graph's fixed event rank: the completion order, the default
+rearranged into the graph's fixed event rank: the completion order, the disqualification
 entry recorded for each completed event, and the player's own completions. The
 projected store is unchanged. A normalized policy therefore cannot react to the
 order in which a scheduler completed simultaneously ready events, and under the

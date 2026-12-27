@@ -52,19 +52,10 @@ theorem openAction_eq_cast_true {event : graph.EventId} {payload : L.Ty}
   subst outputEq
   rfl
 
-/-- A profile opens every publication of an active owner as a point mass. -/
-def OpensPublications (profile : graph.BehavioralProfile) : Prop :=
-  ∀ (config : graph.Config) (event : graph.EventId) (who : Player)
-    (actor : graph.actor? event = some who)
-    (publication : (graph.outputLayout event).IsPublication)
-    (active : who ∉ config.disqualified),
-    profile who event actor (graph.playerObserve who config) active =
-      PMF.pure (EventField.openAction _ publication)
-
 /-- An accepted call at a publication-only configuration preserves the
 canonical key law of a ready-independent opening profile. -/
 theorem handle_canonicalDistribution_of_publications {profile : graph.BehavioralProfile}
-    (independent : ReadyIndependent profile) (opens : OpensPublications profile)
+    (independent : ReadyIndependent profile) (opens : graph.OpensPublications profile)
     (timeouts : EventTimeouts graph) (state next : State graph)
     (message : Message Player (Payload graph))
     (publications : ∀ event, state.config.cut.Ready event →
@@ -90,14 +81,15 @@ theorem handle_canonicalDistribution_of_publications {profile : graph.Behavioral
       · apply State.canonicalDistribution_of_mem_step_of_actionDistribution independent _ _ event
           ready owner acting action _ stepped
         rw [actionDistribution_of_actor profile state.config acting, dite_eq_right inactive,
-          opens state.config event owner acting (publications event ready) inactive, actionEq,
+          opens owner event acting (publications event ready)
+            (graph.playerObserve owner state.config) inactive, actionEq,
           openAction_eq_cast_true outputEq]
 
 /-- **Exact publication criterion.** For any property admitting the reference key law
 and invariant under automatic completion, all builders preserve it exactly when each
 due active failure satisfies it. Every local obstruction has a deterministic command. -/
 theorem reactive_round_publication_iff {profile : graph.BehavioralProfile}
-    (independent : ReadyIndependent profile) (opens : OpensPublications profile)
+    (independent : ReadyIndependent profile) (opens : graph.OpensPublications profile)
     (timeouts : EventTimeouts graph)
     (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
     (players : Player → (reactiveApplication timeouts leaks).Policy)

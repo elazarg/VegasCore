@@ -26,8 +26,7 @@ open SourceProgram EventGraph GameTheory.Math.Probability
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)}
 
-/-- Decoding a genuine intended history forces the authoritative graph default
-set to be empty; no ledger source-prefix hypothesis is inferred from a view. -/
+/-- If the graph is at a state of intended play, then nobody is disqualified. -/
 theorem SourceResidual.clear_of_intended_history
     {profile : BehavioralProfile setup.program} {rank : Nat}
     {origin : setup.informationGraph.Config}

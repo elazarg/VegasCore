@@ -42,14 +42,6 @@ theorem roundsFrom_succ (initial : PMF app.State) (builder : app.Builder)
   apply bind_congr_on_support _
   intro execution _
   simp only [runRounds, PMF.bind_pure]
-end Interaction.ReactiveApplication
-
-namespace Interaction.ReactiveApplication
-
-open GameTheory.Math.Probability
-
-variable {Principal : Type} [DecidableEq Principal] (app : ReactiveApplication Principal)
-
 private theorem round_recall_subset
     (builder : app.Builder) (players : Principal → app.Policy)
     (before after : app.Execution) (reached : after ∈ (app.round builder players before).support)

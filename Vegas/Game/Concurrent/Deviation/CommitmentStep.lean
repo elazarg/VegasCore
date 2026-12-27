@@ -463,14 +463,14 @@ private theorem recorded (at_ : run.At point start finish) (upper : rank < finis
         completionOf final.application.config node = completionOf
           (D.graph.fromSequentialConfig (point.commitNext (some result) run.hidden).2) node := by
   have path := phasePath reached
-  obtain ⟨result, played, record, _⟩ := completed_binding_source_record setup.program path
+  obtain ⟨result, played, made⟩ := completed_binding_source_record setup.program path
     point.event (at_.pending point.event (point.event_val _).ge
       ((point.event_val _).trans_lt upper) point.commit_actor) (at_.done reached) D.deviator name
     payload point.commit_layout active point.commit_decode
   refine ⟨result, played, fun node before owned => ?_⟩
   by_cases same : node = point.event
   · subst node
-    exact record.trans (at_.position.completion_commit result).symm
+    exact made.record.trans (at_.position.completion_commit result).symm
   · refine (at_.own_persists path node ?_ owned).trans
       (at_.position.completion_commit_of_ne result same).symm
     refine lt_of_le_of_ne (Nat.le_of_lt_succ before) fun rankEq => same (Fin.ext ?_)
@@ -593,29 +593,10 @@ private theorem CommittingRun.At.commit (at_ : run.At point start finish)
     (D.players run.members) point.event D.deviator name payload point.commit_layout
     point.commit_decode _ run.execution final (by rw [at_.clear]; exact Finset.notMem_empty _)
     reached result played
-  obtain ⟨used, enough, counted⟩ := at_.advanced
-  have remaining : D.horizon - run.execution.environmentRecall.length =
-      D.horizon - run.anchor.environmentRecall.length - used := by
-    have := D.app.runRounds_environmentRecall_length D.builder (D.players run.members) used
-      run.anchor run.execution counted
-    omega
-  obtain ⟨trace⟩ := at_.anchored.history.trace
-  obtain ⟨clear, within, _, extra, extraEnough, extraCounted⟩ :=
-    fixedBinding_runUntil_clear_of_active D.builder D.bound D.relaxed.actorSerial D.timely
-      D.meets (effectiveOpening (D.graph.prefixProfile run.members)) D.deviator
-      (D.players run.members) (fun _ other => D.players_of_ne run.members other) run.anchor trace
-      (fun _ other => (at_.anchored.history.honest _ other).1)
-      (roundsFrom_activationsAnswered _ run.anchor at_.anchored.supported)
-      (fun _ other => (at_.anchored.calls other).1) (fun _ other => (at_.anchored.calls other).2)
-      start finish shaped commits.bindings
-      (fun node first last owner actor other =>
-        let ⟨payload, binding, result, constant, _⟩ :=
-          at_.constant commits node first last owner actor other
-        ⟨payload, binding, result, constant⟩)
-      (fun _ _ node first _ _ => at_.began.untouched node first) run.execution (by omega) counted
-      at_.clear at_.inside (D.Done point.event) stops final
-      (by rw [← remaining]; exact reached) active
-  have budget : run.anchor.environmentRecall.length + (used + extra) ≤ D.horizon := by omega
+  obtain ⟨clear, within, _, advanced⟩ := fixed_commitments_clear D.relaxed D.timely D.meets commits
+    (fun _ other => D.players_of_ne run.members other) at_.honest (at_.commitsFrom rfl rfl)
+    (D.Done point.event) stops at_.advanced at_.clear at_.inside reached
+    fun _ _ _ _ _ own => .inr (not_not.mp own ▸ active)
   obtain ⟨_, recordedPlayed, records⟩ := at_.recorded upper reached active
   obtain rfl := Option.some.inj (recordedPlayed.symm.trans played)
   rw [played] at sound
@@ -626,9 +607,9 @@ private theorem CommittingRun.At.commit (at_ : run.At point start finish)
     future := at_.future
     fixed := at_.fixed
     began := at_.began
-    advanced := ⟨used + extra, budget, extraCounted⟩
+    advanced := advanced
     clear := clear
-    inside := ⟨within.1, fun node after done => Nat.not_lt.mpr after (within.2 node done)⟩
+    inside := within
     untouched := blockRun_untouched shaped D.builder (D.players run.members) _ stops _
       run.execution final at_.inside at_.untouched reached
     replay := at_.position.replay_commit _ at_.replay

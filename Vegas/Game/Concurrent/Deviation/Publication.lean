@@ -53,30 +53,13 @@ private abbrev prescribed (D : ClientDeviation setup Parameter) : D.graph.Behavi
   compilePrescribedProfile setup.program D.deps D.profile
 
 private theorem prescribed_opens (D : ClientDeviation setup Parameter) :
-    OpensPublications D.prescribed :=
-  fun _ event owner actor publication _ =>
-    compilePrescribedProfile_publication setup.program D.deps D.profile D.disclosing
-      owner event actor publication _ _
+    D.graph.OpensPublications D.prescribed :=
+  compilePrescribedProfile_opensPublications setup.program D.deps D.profile D.disclosing
 
 private theorem prescribed_independent (D : ClientDeviation setup Parameter) :
-    ReadyIndependent D.prescribed := by
-  have opens (owner : Player) (event : D.graph.EventId) (actor : D.graph.actor? event = some owner)
-      (publication : (D.graph.outputLayout event).IsPublication)
-      (observation : D.graph.PlayerObservation owner) (active : owner ∉ observation.disqualified) :
-      D.graph.submitProfile (compileEventProfile setup.program D.profile) owner event actor
-        observation active = PMF.pure (EventField.openAction _ publication) := by
-    change (compileEventPolicy setup.program owner (D.profile owner) event actor observation
-      active).map (EventField.submitAction _) = _
-    rw [compileEventPolicy_publication setup.program owner (D.profile owner)
-      (D.disclosing owner) event actor publication, PMF.pure_map]
-    congr 1
-    exact EventField.submitAction_eq_self _ _
-      (EventField.submitted_of_publication _ publication _)
-  exact D.relaxed.readyIndependent_prefixProfile
-    (D.graph.submitProfile (compileEventProfile setup.program D.profile))
-    (fun owner event actor publication left right leftActive rightActive =>
-      (opens owner event actor publication left leftActive).trans
-        (opens owner event actor publication right rightActive).symm)
+    ReadyIndependent D.prescribed :=
+  D.relaxed.readyIndependent_prefixProfile _
+    (compileEventProfile_opensPublications setup.program D.deps D.profile D.disclosing).oblivious
 
 section Positions
 
@@ -150,7 +133,7 @@ private theorem Position.run_reveal {published name : VarId} {owner : Player} {p
   have opens : setup.informationGraph.prefixProfile D.reference owner point.event
       point.reveal_actor (setup.informationGraph.playerObserve owner hidden.2) active =
         PMF.pure (EventField.openAction _ publication) :=
-    compilePrescribedProfile_publication setup.program setup.informationDependencies
+    compilePrescribedProfile_opensPublications setup.program setup.informationDependencies
       D.profile D.disclosing owner point.event point.reveal_actor publication
       (setup.informationGraph.playerObserve owner hidden.2) active
   rw [runPlan_canonical_actor _ count hidden.2 point.event (position.reads.ready _)
@@ -208,19 +191,26 @@ private theorem exists_reveals [Finite Player] (D : ClientDeviation setup Parame
 private abbrev Run.survives (run : D.Run Γ) : Bool :=
   decide (D.deviator ∉ run.execution.application.config.disqualified)
 
-private theorem Run.At.phaseBoundary {run : D.Run Γ}
-    {point : ProgramPoint setup D.profile rest rank} (at_ : run.At point) :
-    PhaseBoundary (timeouts := D.timeouts) (leaks := D.leaks)
-      (setup.initialDistribution.map setup.eventInputs) D.builder (D.players run.members)
-      D.horizon rank run.execution where
-  supported := at_.boundary.supported
+/-- The ledger is about to start the run of reveals, which ends at `hidden` in the program. -/
+private theorem Run.At.revealStart [Finite Player]
+    {point : ProgramPoint setup D.profile rest start}
+    {last : ProgramPoint setup D.profile tail finish} {run : D.Run Γ} (at_ : run.At point)
+    {hidden} (position : D.Position last hidden)
+    (potential : canonicalDistribution D.prescribed run.execution.application.config =
+      canonicalDistribution D.prescribed (D.graph.fromSequentialConfig hidden.2)) :
+    RevealStart (timeouts := D.timeouts) (leaks := D.leaks)
+      (setup.initialDistribution.map setup.eventInputs) D.horizon D.turns D.builder D.bound
+      D.prescribed D.deviator start finish (D.players run.members) run.execution
+      (D.graph.fromSequentialConfig hidden.2) where
+  follows := ⟨_, fun _ other => D.players_of_ne _ other⟩
+  boundary := at_.boundary
   bounded := at_.within
-  earlier := fun event lower => (at_.boundary.ordered.2 event).mpr lower
-  later := fun event late done => absurd ((at_.boundary.ordered.2 event).mp done) (by omega)
-  seen := by
-    intro owner entry member event ready
-    by_contra late
-    exact at_.boundary.untouched event (Nat.le_of_not_gt late) owner entry member ready
+  reachable :=
+    have ⟨inputs, reached⟩ := position.reachable
+    ⟨inputs, Config.Reachable.fromSequentialConfig D.graph reached⟩
+  complete := position.reads.checkpoint.ordered
+  clean := position.outcome_clear
+  potential := potential
 
 /-- If the deviating client is not disqualified in a run of reveals, the ledger ends the run
 where the program does. -/
@@ -235,25 +225,19 @@ private theorem Run.At.after_reveals [Finite Player]
       BlockDone finish current.application.config).support)
     (survived : D.deviator ∉ final.application.config.disqualified) :
     (run.after hidden final).At last := by
-  have ordered : (D.graph.fromSequentialConfig hidden.2).cut.IsPrefix finish :=
-    position.reads.checkpoint.ordered
-  obtain ⟨_, key⟩ := publication_surviving_endpoint_key D.builder D.bound D.relaxed D.timely
-    D.meets D.prescribed (D.graph.prefixProfile run.members) D.prescribed_independent
-    D.prescribed_opens D.deviator D.deviation reveals run.execution at_.phaseBoundary
-    (D.graph.fromSequentialConfig hidden.2) ordered position.outcome_clear potential final reached
-    survived
+  have key := (at_.revealStart position potential).runKey_eq D.relaxed D.timely D.meets
+    D.prescribed_independent D.prescribed_opens reveals reached survived
   have nonempty := reveals.nonempty
   obtain ⟨supported, within⟩ := at_.reached.runUntil reached
   refine ⟨position, at_.submits, fun owner node actor observation active late =>
     at_.future owner node actor observation active (by omega), ⟨supported, ?_, ?_⟩, within, key⟩
   · rw [show final.application.config.cut = (D.graph.fromSequentialConfig hidden.2).cut from
       congrArg Prod.fst key]
-    exact ordered
+    exact position.reads.checkpoint.ordered
   · exact blockRun_untouched (reveals.shaped D.relaxed) D.builder (D.players run.members)
       (fun current => BlockDone finish current.application.config) (fun _ done => done)
       (D.horizon - run.execution.environmentRecall.length) run.execution final
-      ⟨at_.phaseBoundary.earlier, fun event late done =>
-        absurd ((at_.boundary.ordered.2 event).mp done) (by omega)⟩
+      (at_.boundary.ordered.within nonempty.le)
       (fun event late => at_.boundary.untouched event (by omega)) reached
 
 /-- **Runs of reveals.** If the comparison holds after the run, it holds before it. -/
@@ -300,18 +284,15 @@ theorem BoundedAt.reveals [Finite Player] (point : ProgramPoint setup D.profile 
       (canonicalDistribution_eq_of_pure_prefix D.prescribed _ _ start finish nonempty.le
         here.position.reads.checkpoint.ordered
         (atLast run.hidden here.position).reads.checkpoint.ordered head.symm)
-  obtain ⟨optional, joint⟩ := publication_surviving_joint D.builder D.bound D.relaxed
-    D.timely D.meets D.prescribed (fun run : D.Run Γ => D.graph.prefixProfile run.members)
-    D.prescribed_independent D.prescribed_opens D.deviator D.deviation reveals prior Run.hidden
-    (fun hidden => hidden.1.view D.deviator) advance (fun next => next.1.view D.deviator)
-    (fun next => D.graph.fromSequentialConfig next.2) Run.execution noise factor
-    (fun run supported => (at_ run supported).phaseBoundary)
-    (fun run supported => by
-      obtain ⟨inputs, reached⟩ := (atLast run.hidden (at_ run supported).position).reachable
-      exact ⟨inputs, Config.Reachable.fromSequentialConfig D.graph reached⟩)
-    (fun run supported => (atLast run.hidden (at_ run supported).position).reads.checkpoint.ordered)
-    (fun run supported => (atLast run.hidden (at_ run supported).position).outcome_clear)
-    potential
+  obtain ⟨optional, joint⟩ := exists_surviving_traffic_channel D.relaxed D.timely D.meets
+    D.prescribed_independent D.prescribed_opens reveals (prior := prior) (source := Run.hidden)
+    (observe := fun hidden => hidden.1.view D.deviator) (advance := advance)
+    (nextView := fun next => next.1.view D.deviator)
+    (donor := fun next => D.graph.fromSequentialConfig next.2) (execution := Run.execution)
+    (players := fun run => D.players run.members) factor
+    (fun run supported => (at_ run supported).revealStart
+      (atLast run.hidden (at_ run supported).position) (potential run supported))
+    (fun _ _ => by simp only [Function.update_self])
     (fun left leftSupported right rightSupported same => by
       obtain ⟨leftRun, leftMember, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp leftSupported
       obtain ⟨rightRun, rightMember, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp rightSupported

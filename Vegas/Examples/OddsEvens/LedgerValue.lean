@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Examples.OddsEvens.SilentDefault
+public import Vegas.Examples.OddsEvens.SilentPlay
 public import Vegas.Examples.OddsEvens.Security
 public import Vegas.Game.Nash.UnilateralSettlement
 public import Interaction.Equilibrium.MenuRationality

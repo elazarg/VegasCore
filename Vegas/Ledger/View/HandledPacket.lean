@@ -24,7 +24,7 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
 
 /-- An authentic opening of the same stored value has the same public and
-private effect of the viewer, including disqualification control. -/
+private effect for the viewer, including who is disqualified. -/
 theorem handle_opening_playerView_congr
     {event : graph.EventId} {owner : Player} {payload : L.Ty}
     {binding : FieldRef graph.layout (.binding owner payload)}

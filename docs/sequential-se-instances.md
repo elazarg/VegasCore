@@ -193,7 +193,7 @@ expectation and distributes all 200 on every supported terminal history.
 Joint silence is feasible and pays zero to both, so joint disqualification is excluded
 by incentives. [Source security](../Vegas/Examples/OddsEvens/Security.lean),
 [raw equilibrium value](../Vegas/Examples/OddsEvens/LedgerValue.lean), and
-[reachable settlements](../Vegas/Examples/OddsEvens/SilentDefault.lean).
+[reachable settlements](../Vegas/Examples/OddsEvens/SilentPlay.lean).
 
 Some zero-deposit raw sequential equilibrium has exactly the initialized
 ledger history law of the fair first-turn clients. Both openings succeed and
