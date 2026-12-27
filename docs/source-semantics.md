@@ -6,30 +6,84 @@ initial state can contain public data and persistent owner-private inputs drawn
 from a joint initial law. Owners and instruction order are fixed by the
 program; the language has no branching or loops.
 
-The [configuration evaluator](../Vegas/Source/Semantics.lean) represents binding
-omission separately from accepted unusability. Omission publicly defaults its
-owner; an accepted unusable binding remains opaque until public opening fails.
-A failed reveal defaults its owner. Later owned instructions complete
-mechanically, without a policy callback or an invented own action. Samples and
-other players continue. Public views retain the full default history.
+The tower is intended game -> source game -> dependency graph -> ledger model.
+Each level has one executor. The intended game restricts the source menus;
+source, graph and ledger execution share the same absorbing public defaults.
+[Compiler correctness](compiler-correctness.md) describes the lower levels.
 
-The source protocol uses the same instruction successors as the evaluator.
-The graph compiler preserves complete configurations and public default timing
-for every source profile and public graph scheduler. The ledger application
-derives default control from that graph configuration:
-`Vegas.EventGraphRuntime.State.completeAutomatic_step` represents each
-automatic completion by a supported step of the same graph executor.
+## Execution
 
-The [semantics guide](source-absorbing-failure.md) relates this execution to
-ordinary client correctness, unilateral deviation backtranslation and intended
-sequential-equilibrium compilation. Operational graph paths and probability
-laws have separate capstones with their stated service and strategic premises.
+[Semantics](../Vegas/Source/Semantics.lean) defines the recursive evaluator
+`SourceProgram.runFrom` over `Config`. The source protocol uses the same sample,
+binding and revelation successors. Execution returns the complete terminal
+configuration, including typed cells, guard metadata, revelations, actual own
+actions and the public default history.
+
+A binding decision is `Option (PublicationResult payload)`:
+
+- `none` omits the binding and publicly defaults its owner immediately.
+- `some (.success value)` accepts an ordinary opaque binding.
+- `some .failure` accepts an opaque but unopenable binding. Its owner remains
+  active until public opening fails, unless another public default occurs.
+
+Equal hidden failed cells therefore need not imply equal public status.
+At a reveal, withholding, an unopenable binding or guard rejection produces
+public failure and defaults the owner. Every later instruction owned by that
+player completes automatically with failure. It queries no policy callback and
+adds no invented own action. Other players and public samples continue.
+Automatic openings still resolve their binding and retain guard bookkeeping.
 
 A guard is a list of clauses, which read permitted public data and their author's
 commitments. Each clause is checked at the reveal that publishes the last of its
-inputs, and a failed input discharges only the clauses that read it. Executable
-transfers and an external valuation are separate utility components. A
-publicly defaulted player's source utility is its specified fixed exit value;
-the monetary compiler preserves the corresponding settlement and cash law.
+inputs, and a failed input discharges only the clauses that read it.
 
-See [the preservation scope and open questions](sequential-se-open-problems.md).
+## What players observe
+
+[DefaultHistory](../Vegas/Foundation/DefaultHistory.lean) is the authoritative
+public record. Every completed instruction contributes an entry, newest first:
+a newly defaulted player or `none`. `Vegas.SourceProgram.Config.defaulted` is
+derived from this record. An empty default set does not imply an empty record.
+The initialized record is empty regardless of hidden input binding values.
+
+Views retain this entire public record and actual own actions. Players can
+observe when a default happened, even when two histories have the same final
+failed cells and default set. [ObservationRecall](../Vegas/Source/ObservationRecall.lean)
+reconstructs earlier views by removing the last cell, its public entry and,
+only when the player was active, its own action.
+[SetupProtocolRecall](../Vegas/Source/SetupProtocolRecall.lean) proves perfect
+and decision recall. Active-only callbacks impose no restriction on an active
+player's action law and avoid arbitrary inactive responses.
+
+[ProtocolBehavioralPolicy](../Vegas/Source/ProtocolBehavioralPolicy.lean) and
+[SetupProtocolBehavioral](../Vegas/Source/SetupProtocolBehavioral.lean) identify
+source policies with legal protocol policies and their continuation laws.
+[Metadata](../Vegas/Source/Metadata.lean) reconstructs syntax-determined guard
+registries and revelations on actual supported terminal configurations.
+
+## Policy transformations
+
+[DisclosureBehavioral](../Vegas/Source/DisclosureBehavioral.lean) suppresses
+openings that are unopenable or whose retained guards reject publication. This
+preserves the joint typed-state/full-default-history law for arbitrary profiles
+and initial laws. Private intention lists can differ, so the transformation
+does not assert full configuration equality. Authentic openings remain legal
+even when a guard rejects them.
+
+[BindingNormalization](../Vegas/Source/BindingNormalization.lean) replaces
+accepted unusable bindings with values and withholds their openings, while
+retaining public omission and its exact public outcome law.
+[ValueBinding](../Vegas/Source/ValueBinding.lean) excludes accepted unusability
+without excluding omission. [Honest](../Vegas/Source/Honest.lean) instead
+requires successful admission at every active binding and disclosure at every
+active reveal. [IntendedPlay](../Vegas/Source/IntendedPlay.lean) proves that
+intended play has successful cells and no public defaults.
+
+## Utility
+
+[Utility](../Vegas/Source/Utility.lean) reads public default membership. A
+defaulted player receives its declared exit payoff; surviving players can value
+all typed cells and the complete public history. Failed-reveal counts are
+diagnostics of publication cells, not the controller. Optional count-penalty
+results use the same execution with another payoff rule. Executable transfers
+and an external valuation are separate utility components, so exit transfer and
+total exit utility are distinct when a valuation is present.

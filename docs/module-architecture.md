@@ -54,7 +54,7 @@ Source execution has one configuration-based evaluator, `SourceProgram.runFrom`.
 The source protocol uses the same sample, binding and revelation successors;
 it does not reproduce their state updates in another interpreter.
 
-The [absorbing-default semantics](source-absorbing-failure.md) checks that this source
+The [compiler theorems](compiler-correctness.md) show that this source
 executor and the graph executor preserve full configurations under compilation.
 The compiler first constructs declared dataflow dependencies, then adds the
 source information order to retain public completion and default timing. The
@@ -155,8 +155,8 @@ pending list alone is the special case `ObservationRule.fromPending`.
 The [Nash and sequential problems](../GameTheoryExtensions/Analysis/Protocol/Implementation.lean)
 use the same implementation relation. The transfer theorems compare games
 with different legal actions and histories through a common readout.
-The [bounded-payoff SE proof](../GameTheoryExtensions/Analysis/Protocol/BoundedSequentialIncentives.lean)
-can use Nash and optimality at unreached sites on infinite history carriers.
+Sequential consistency [implies Bayes' rule](../GameTheoryExtensions/Analysis/Protocol/BoundedSequentialIncentives.lean)
+at reached sites, also when there are infinitely many sites.
 [DisclosureObstruction](../GameTheoryExtensions/Analysis/Protocol/DisclosureObstruction.lean)
 uses sequential rationality at certified views to prove an implementation
 impossibility under shared payoffs.

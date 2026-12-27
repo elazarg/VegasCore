@@ -8,7 +8,7 @@ of those assumptions. No counterexample below refutes the checked statements.
 
 The [two-player instance](sequential-se-instances.md) exercises positive latency
 and imperfect audit coverage on the same forced-exit runtime as monetary preservation.
-The [client scenarios](sequential-client-scenarios.md) check concrete failure
+The [client scenarios](ledger-client-correctness.md#client-decisions-after-runtime-irregularities) check concrete failure
 responses and useful information in rejected traffic, separating simple
 fallback rules from an explicit client with full sequential rationality.
 The [uniform semantic compiler](semantic-client-compiler.md) supplies bounded

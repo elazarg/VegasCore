@@ -131,9 +131,8 @@ A client definition that stands next to the present ones is not worth having. Do
 * `Vegas.honestChoice` is the client at a first chance;
 * the speech clause of `Vegas.AssessmentFidelity` follows from the client's definition;
 * the paper has one definition of a client in place of two;
-* the parts of the [compiler note](semantic-client-compiler.md), the [note on ledger-reading
-  clients](ledger-client-correctness.md) and the [scenarios](sequential-client-scenarios.md) that
-  describe clients are merged into this page.
+* the parts of the [compiler note](semantic-client-compiler.md) and the [note on a handwritten
+  client](ledger-client-correctness.md) that describe clients are merged into this page.
 
 ## Order of work
 

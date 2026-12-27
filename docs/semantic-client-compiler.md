@@ -387,5 +387,5 @@ that deterministic source. [Exact statements and effective-input scope](rational
 Odds–Evens service, audit and source certificates to the generic compiler for
 every supplied intended equilibrium. It also checks ordinary-client clean
 runs and the fair assessment's exact joint outcome law. The
-[scenario fixtures](sequential-client-scenarios.md) are operational diagnostics;
+[scenario fixtures](ledger-client-correctness.md#client-decisions-after-runtime-irregularities) are operational diagnostics;
 their manually prescribed candidate is distinct from the certified strategy.

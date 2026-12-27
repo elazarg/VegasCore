@@ -50,6 +50,14 @@ December 2026 manuscript describes. Its message names the Overleaf commit, the
 VegasCore revision cited in the bibliography and the toolchain. The Lean files
 at the tag and at the cited revision are identical.
 
+## Declarations without a caller
+
+Commit `b4ac72cfdf5f8d71d83411a33e76dbdb556f5adb` is the last one with the
+declarations that no paper result, example, tool, test of live code or document
+used. They include a separate route to Nash equilibrium on graphs with concurrent
+reveals (the maintained route is that of the source-prefix clients) and bounds for
+charges that are summed along a history.
+
 ## Standalone proof developments
 
 The concurrent reveal closure and deviation simulation have a self-contained

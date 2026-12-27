@@ -100,8 +100,8 @@ conditions have separate APIs; the full-source physical compiler uses the
 information graph directly. Generic graph results and their regressions also
 cover less restrictive dependencies.
 [Operational refinement](Vegas/Pending/GraphRefinement.lean) separately covers
-arbitrary raw responses. The [completion guide](docs/compiler-correctness-plan.md)
-records their hypotheses and the optional stronger graph-policy interface.
+arbitrary raw responses. The [compiler guide](docs/compiler-correctness.md)
+records their hypotheses.
 
 The [uniform semantic client compiler](docs/semantic-client-compiler.md) takes
 an intended equilibrium and a certified specification, and returns an SE
