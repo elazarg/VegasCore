@@ -18,18 +18,15 @@ namespace Vegas.Examples.TwoGuests
 
 open SourceProgram
 
-theorem checkWellFormed_iff (n : Nat) :
-    (program n).checkWellFormed (L := simpleExpr) valueList [Env.empty _] = true ↔
-      (setup n).WellFormed :=
-  have all := mem_valueList (type := door n) rfl
-  (setup n).checkWellFormed_iff ⟨all, all, all, all, all, all, trivial⟩ (by simp [setup])
-
 theorem wellFormed : (setup 3).WellFormed :=
-  (checkWellFormed_iff 3).1 (by decide +kernel)
+  (setup 3).wellFormed_of_check (initials := [Env.empty _]) valueList_eq_nil_or_complete
+    (by simp [setup]) (by decide +kernel)
 
 /-- With three doors, two different picks and the car can cover all of them. -/
 theorem three_doors_not_wellFormed : ¬ (setup 2).WellFormed := by
-  rw [← checkWellFormed_iff]
+  have all := (valueList_eq_nil_or_complete (door 2)).resolve_left (by decide)
+  rw [← (setup 2).checkWellFormed_iff (values := valueList) (initials := [Env.empty _])
+    ⟨all, all, all, all, all, all, trivial⟩ (by simp [setup])]
   decide +kernel
 
 end Vegas.Examples.TwoGuests

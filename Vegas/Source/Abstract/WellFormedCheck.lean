@@ -15,7 +15,10 @@ the abstract game, if there are finitely many.
 
 `Vegas.SourceProgram.checkWellFormed` does this. It takes a list of the values of each type and a
 list of the initial states. `Vegas.SourceProgram.Setup.checkWellFormed_iff` says that it returns
-`true` exactly for the well-formed setups, if the lists are complete.
+`true` exactly for the well-formed setups, if the lists are complete. With an incomplete list of
+values the check could miss the choice that leaves no value for a later guard, and succeed wrongly.
+This cannot happen if every list is either empty or complete, as for `Vegas.valueList`: then every
+setup that passes the check is well formed (`Vegas.SourceProgram.Setup.wellFormed_of_check`).
 
 It is not enough to check that each guard can be satisfied by itself. An earlier choice may leave no
 value for a later one, as in `Vegas.Examples.TwoGuests.three_doors_not_wellFormed`.
@@ -143,6 +146,28 @@ theorem checkGuardsFrom_iff {values : (τ : L.Ty) → List (L.Val τ)} : {Γ : S
       rw [regular.reveal_state source] at later
       exact later
 
+/-- If every list is empty or complete, then a successful check shows that the lists contain every
+value that can be committed: the check found a value at each commitment. -/
+theorem listsBindings_of_checkGuardsFrom {values : (τ : L.Ty) → List (L.Val τ)}
+    (complete : ∀ τ, values τ = [] ∨ ∀ value, value ∈ values τ) : {Γ : SourceCtx Player L} →
+    {O : Finset VarId} → (program : SourceProgram Player L Γ O) → (state : State L Γ) →
+    checkGuardsFrom values program state = true → ListsBindings values program
+  | _, _, .ret _, _, _ => trivial
+  | _, _, .sample _ _ law next, state, checked => by
+      obtain ⟨value, possible⟩ :=
+        (L.evalRationalDistribution law (sourcePublicEnv state)).denote.support_nonempty
+      exact listsBindings_of_checkGuardsFrom complete next _ (List.all_eq_true.1 checked value
+        ((RationalDistribution.mem_supportList_iff _ _).2 possible))
+  | _, _, .commit (payload := payload) _ _ _ _ next, _, checked => by
+      simp only [checkGuardsFrom, Bool.and_eq_true, Bool.not_eq_true',
+        List.isEmpty_eq_false_iff_exists_mem, List.all_eq_true] at checked
+      obtain ⟨⟨value, accepted⟩, later⟩ := checked
+      exact ⟨(complete payload).resolve_left
+          (List.ne_nil_of_mem (List.mem_of_mem_filter accepted)),
+        listsBindings_of_checkGuardsFrom complete next _ (later value accepted)⟩
+  | _, _, .reveal _ _ _ _ _ _ next, _, checked =>
+      listsBindings_of_checkGuardsFrom complete next _ checked
+
 /-- **Decides whether a program is well formed** from the listed initial states, with the listed
 values. -/
 def checkWellFormed {Γ : SourceCtx Player L} {O : Finset VarId}
@@ -171,6 +196,20 @@ theorem Setup.checkWellFormed_iff (setup : Setup (Player := Player) (L := L))
       (checkGuardsFrom_iff _ listed _
         (setup.initialConfig_regular (formed.initialValues initial supported))).2
           (formed.guardsSatisfiable initial supported)⟩
+
+/-- **A successful check can be trusted.** If every list of values is empty or complete, as for
+`Vegas.valueList`, then a setup that passes the check is well formed. Nothing has to be shown about
+the types that the program commits to. -/
+theorem Setup.wellFormed_of_check (setup : Setup (Player := Player) (L := L))
+    {values : (τ : L.Ty) → List (L.Val τ)}
+    (complete : ∀ τ, values τ = [] ∨ ∀ value, value ∈ values τ)
+    {initials : List (State L setup.context)}
+    (possible : ∀ initial, initial ∈ initials ↔ initial ∈ setup.initialDistribution.support)
+    (checked : setup.program.checkWellFormed values initials = true) : setup.WellFormed := by
+  obtain ⟨initial, supported⟩ := setup.initialDistribution.support_nonempty
+  have first := List.all_eq_true.1 checked initial ((possible initial).2 supported)
+  exact (setup.checkWellFormed_iff (listsBindings_of_checkGuardsFrom complete _ initial
+    (Bool.and_eq_true_iff.1 first).2) possible).1 checked
 
 end SourceProgram
 
