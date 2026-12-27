@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import VegasExamples.TwoGuests.Step
+public import VegasExamples.TwoGuests.Program
 
 @[expose] public section
 
@@ -18,6 +18,47 @@ noncomputable section
 namespace Vegas.Examples.TwoGuests
 
 open SourceProgram GameTheory GameTheory.Math.Probability Player
+
+section Steps
+
+variable {Γ : SourceCtx Player simpleExpr} {name published : VarId} {payload : simpleExpr.Ty}
+  {owner : Player} {config : Config Player simpleExpr Γ}
+
+/-- A commitment whose active owner submits a fixed result has one successor. A disqualified owner
+submits nothing, and `commitSuccessor` then ignores the choice. -/
+theorem runFrom_commit_pure {Open : Finset VarId} {fresh : name ∉ Γ.map Prod.fst}
+    {guard : SourceGuard simpleExpr Γ owner name payload}
+    {next : SourceProgram Player simpleExpr ((name, .commitment owner payload) :: Γ)
+      (insert name Open)}
+    {profile : BehavioralProfile (.commit name owner fresh guard next)}
+    (choice : Option (PublicationResult (simpleExpr.Val payload)))
+    (chosen : ∀ active, commitKernel profile (config.view owner) active = PMF.pure choice) :
+    runFrom (.commit name owner fresh guard next) profile config =
+      runFrom next (afterCommit profile) (commitSuccessor name guard config choice) := by
+  rw [runFrom_commit]
+  split_ifs with disqualified
+  · rw [PMF.pure_bind]
+    simp only [commitSuccessor, disqualified, ite_true]
+  · exact (congrArg (PMF.bind · _) (chosen disqualified)).trans (PMF.pure_bind _ _)
+
+/-- A reveal whose active owner decides in a fixed way has one successor. -/
+theorem runFrom_reveal_pure {Open : Finset VarId} {fresh : published ∉ Γ.map Prod.fst}
+    {source : HasVar Γ name (.commitment owner payload)} {unresolved : name ∈ Open}
+    {next : SourceProgram Player simpleExpr ((published, .publication payload) :: Γ)
+      (Open.erase name)}
+    {profile : BehavioralProfile (.reveal published owner name fresh source unresolved next)}
+    (attempt : Bool)
+    (chosen : ∀ active, revealKernel profile (config.view owner) active = PMF.pure attempt) :
+    runFrom (.reveal published owner name fresh source unresolved next) profile config =
+      runFrom next (afterReveal profile)
+        (revealSuccessor published source config attempt) := by
+  rw [runFrom_reveal]
+  split_ifs with disqualified
+  · rw [PMF.pure_bind]
+    simp only [revealSuccessor, disqualified, ite_true]
+  · exact (congrArg (PMF.bind · _) (chosen disqualified)).trans (PMF.pure_bind _ _)
+
+end Steps
 
 /-- Door `number`, for the four-door program. -/
 def at_ (number : Fin 4) : Door 3 := ⟨(number.val : Int), by

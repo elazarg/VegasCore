@@ -182,6 +182,20 @@ theorem Vegas.Paper.abstract_no_failed_reveals (wellFormed : setup.WellFormed)
 #guard_msgs (whitespace := lax) in
 #print axioms Vegas.Paper.abstract_no_failed_reveals
 
+/-- Going through all plays of the abstract game decides whether a setup is well formed. The lists
+must contain all values that can be committed and exactly the possible initial states. -/
+theorem Vegas.Paper.checkWellFormed_iff
+    {values : (τ : L.Ty) → List (L.Val τ)} (listed : ListsBindings values setup.program)
+    {initials : List (State L setup.context)}
+    (possible : ∀ initial, initial ∈ initials ↔ initial ∈ setup.initialDistribution.support) :
+    setup.program.checkWellFormed values initials = true ↔ setup.WellFormed :=
+  setup.checkWellFormed_iff listed possible
+
+/-- info: 'Vegas.Paper.checkWellFormed_iff' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.checkWellFormed_iff
+
 /-- A game with finitely many histories has a sequential equilibrium. -/
 theorem Vegas.Paper.abstract_sequentialEquilibrium_exists [Finite Player]
     [Finite setup.abstractProtocol.History] {Parameter : Type}

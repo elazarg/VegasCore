@@ -66,7 +66,7 @@ theorem decodedState_regular_or_owes (wellFormed : setup.WellFormed)
     trace control current
   intro initial member
   exact Or.inl (ProtocolState.regular_entry setup.program _
-    (setup.initialConfig_regular wellFormed member)
+    (setup.initialConfig_regular (wellFormed.initialValues _ member))
     (wellFormed.guardsSatisfiable initial member))
 
 /-- Being regular for a player or owing a failed reveal is closed under every
@@ -96,7 +96,7 @@ theorem decodedState_regularFor_or_owes (wellFormed : setup.WellFormed) (who : P
     menu horizon builder trace control current
   intro initial member
   exact Or.inl (ProtocolState.regularFor_entry setup.program _
-    ((setup.initialConfig_regular wellFormed member).regularFor who))
+    ((setup.initialConfig_regular (wellFormed.initialValues _ member)).regularFor who))
 
 end History
 

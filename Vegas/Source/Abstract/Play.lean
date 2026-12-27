@@ -844,4 +844,21 @@ theorem failedReveals_pos_of_indebted (who : Player) :
 
 end ProtocolState
 
+/-- The play starts in a configuration of the abstract game if every sealed input holds a value. -/
+theorem Setup.initialConfig_regular (setup : Setup (Player := Player) (L := L))
+    {initial : State L setup.context}
+    (bound : ∀ {x : VarId} {owner : Player} {payload : L.Ty}
+      (cell : HasVar setup.context x (.commitment owner payload)),
+      ∃ value, initial.get cell = .success value) :
+    (Config.initial initial).Regular setup.sealedInputs where
+  clear := rfl
+  unique := setup.namesNodup
+  accounted := by
+    rw [setup.sealedInputs_eq]
+    exact Accounted.initial setup.context
+  bound := bound
+  publishes _ _ _ _ revealed := by
+    simp [Config.initial, Revelations.initial, Revelation.isRevealed] at revealed
+  predicted _ member := by simp [Config.initial] at member
+
 end Vegas.SourceProgram

@@ -88,19 +88,6 @@ theorem owesFailureState_of_deviation (admission : AdmissionRules setup.program)
         joint action chosen permitted.1 permitted.2
         (fun offered => new ⟨permitted.1, offered⟩) after supported
 
-theorem initialConfig_regular (wellFormed : setup.WellFormed) {initial : State L setup.context}
-    (supported : initial ∈ setup.initialDistribution.support) :
-    (Config.initial initial).Regular setup.sealedInputs where
-  clear := rfl
-  unique := setup.namesNodup
-  accounted := by
-    rw [setup.sealedInputs_eq]
-    exact Accounted.initial setup.context
-  bound := wellFormed.initialValues initial supported
-  publishes _ _ _ _ revealed := by
-    simp [Config.initial, Revelations.initial, Revelation.isRevealed] at revealed
-  predicted _ member := by simp [Config.initial] at member
-
 /-- Every history of the abstract game ends in a state of the abstract game. -/
 theorem regularState_trace (wellFormed : setup.WellFormed) :
     ∀ {state} (_ : setup.abstractProtocol.Trace state), setup.RegularState state
@@ -115,7 +102,7 @@ theorem regularState_trace (wellFormed : setup.WellFormed) :
           rw [PMF.support_map] at realized
           obtain ⟨initial, supported, rfl⟩ := realized
           exact ProtocolState.regular_entry setup.program _
-            (setup.initialConfig_regular wellFormed supported)
+            (setup.initialConfig_regular (wellFormed.initialValues initial supported))
             (wellFormed.guardsSatisfiable initial supported)
       | some before =>
           change _ ∈ ((ProtocolState.step setup.program before joint).map some).support

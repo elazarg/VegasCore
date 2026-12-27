@@ -49,7 +49,7 @@ theorem sound_of_trace (wellFormed : setup.WellFormed) :
       | none =>
           obtain ⟨_, drawn, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp reached
           exact ProtocolState.sound_entry setup.program fun who _ =>
-            (setup.initialConfig_regular wellFormed drawn).regularFor who
+            (setup.initialConfig_regular (wellFormed.initialValues _ drawn)).regularFor who
       | some source =>
           obtain ⟨_, moved, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp reached
           exact (ProtocolState.sound_step (offered_menu legal) earlier moved).1

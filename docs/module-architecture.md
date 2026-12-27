@@ -52,7 +52,7 @@ A layer may import only the layers above it.
 | [Source/Language](../Vegas/Source/Language.lean) | Instructions, states and execution, and the [setup](../Vegas/Source/Language/Setup.lean) that fixes the inputs. There is one evaluator, `Vegas.SourceProgram.runFrom`. |
 | [Source/Protocol](../Vegas/Source/Protocol.lean) | The [game of a program](../Vegas/Source/Protocol/Setup.lean) in which a player that fails is disqualified. |
 | [Source/Choice](../Vegas/Source/Choice.lean) | Normal forms: choices that amount to the same. |
-| [Source/Abstract](../Vegas/Source/Abstract.lean) | The [game that the author has in mind](../Vegas/Source/Abstract/Game.lean), in which nobody fails, the first departure from it, and the [forfeit](../Vegas/Source/Abstract/Forfeit.lean) of a disqualified player. |
+| [Source/Abstract](../Vegas/Source/Abstract.lean) | The [game that the author has in mind](../Vegas/Source/Abstract/Game.lean), in which nobody fails, the [check](../Vegas/Source/Abstract/WellFormedCheck.lean) that it always offers a value, the first departure from it, and the [forfeit](../Vegas/Source/Abstract/Forfeit.lean) of a disqualified player. |
 | [EventGraph/Structure](../Vegas/EventGraph/Structure.lean), [Execution](../Vegas/EventGraph/Execution.lean) | Events, the order between them, and what completing an event does. |
 | [EventGraph/Information](../Vegas/EventGraph/Information.lean) | What a player sees and remembers. |
 | [EventGraph/Scheduler](../Vegas/EventGraph/Scheduler.lean) | Runs under a public scheduler, and when its choices do not matter. |

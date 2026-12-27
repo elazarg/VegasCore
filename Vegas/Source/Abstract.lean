@@ -17,6 +17,7 @@ public import Vegas.Source.Abstract.SameCells
 public import Vegas.Source.Abstract.Omission
 public import Vegas.Source.Abstract.PublicPlay
 public import Vegas.Source.Abstract.StateHistory
+public import Vegas.Source.Abstract.WellFormedCheck
 
 /-! # The game that the author has in mind
 
