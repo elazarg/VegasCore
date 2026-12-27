@@ -17,7 +17,7 @@ The behaviour of a player is the program as this player sees it.
 | commit `x` | `choose x` | `wait x` |
 | reveal `x` | `open x` | `see x` |
 
-In [the program whose decisions late messages change](../Vegas/Examples/DroppedOpening.lean),
+In [the program whose decisions late messages change](../VegasExamples/DroppedOpening.lean),
 Alice has committed to a bit before the first instruction:
 
 ```

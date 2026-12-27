@@ -38,7 +38,7 @@ theorems for ideal authenticated commitment interfaces and specified builders.
 They do not themselves implement signatures, cryptography or an EVM backend.
 
 The [open-problems guide](docs/sequential-se-open-problems.md) states the exact
-boundaries and the next questions. The [two-player instance](Vegas/Examples/OddsEvens/Ledger.lean)
+boundaries and the next questions. The [two-player instance](VegasExamples/OddsEvens/Ledger.lean)
 uses the [shared periodic ledger](Vegas/Ledger/Periodic/Completion.lean), whose
 clock, opportunity, receipt and completion proofs exercise actual ledger
 premises on the builder.
@@ -48,19 +48,19 @@ positive latency with imperfect evidence capture and delivery on the same
 forced-exit ledger. Its fair source equilibrium, exact joint law, expected
 payoff of 100 per player, and funding scope are checked.
 
-The [concurrent Odds–Evens application](Vegas/Examples/OddsEvens/ConcurrentLedger.lean)
+The [concurrent Odds–Evens application](VegasExamples/OddsEvens/ConcurrentLedger.lean)
 uses the combined binding/reveal relaxation, full pending observation and the
 same periodic builder. Its compiled clients preserve fair Nash play and the
 complete configuration/payoff law against arbitrary ledger policies.
-The [bounded private-values auction](Vegas/Examples/Auction/BoundedPrivateValueAuctionSequential.lean)
+The [bounded private-values auction](VegasExamples/Auction/BoundedPrivateValueAuctionSequential.lean)
 has a truthful intended sequential equilibrium for every prior. Its
-[concrete ledger compilation](Vegas/Examples/Auction/BoundedAuctionLedger.lean) uses
+[concrete ledger compilation](VegasExamples/Auction/BoundedAuctionLedger.lean) uses
 independent uniform values, full pending observation for players and a funded
 finite raw interface, preserving the full law and expected utility 8/7 per bidder.
 Its [periodic builder](Vegas/Ledger/Periodic/Delivery.lean) processes the
 packets delivered at each block cutoff. The calendar schedules activations
 separately from inclusion. A
-[fixed public builder](Vegas/Examples/Auction/BoundedAuctionRoster.lean) gives each ready
+[fixed public builder](VegasExamples/Auction/BoundedAuctionRoster.lean) gives each ready
 event one activation and realizes truthful play for every joint
 valuation prior.
 
@@ -120,6 +120,9 @@ not extend automatically to every ledger or compiler. The small auction and
 payment examples distinguish the declared transfer law from truthful incentives.
 
 ## Working on the core
+
+`import Vegas` brings in the language, the compiler, the ledger and the theorems. The worked
+examples are a separate library, `import VegasExamples`. The default build covers both.
 
 Start with the [documentation index](docs/README.md), [module ownership](docs/module-architecture.md)
 and [open problems](docs/sequential-se-open-problems.md). Search the owning

@@ -38,7 +38,7 @@ pays, so it is constrained, and the same constraint now applies after the
 failure. A threat that rests on blaming one type for a failure can stop being
 credible.
 
-[LateDrop](../Vegas/Examples/LateDrop/Game.lean) is a three-player game with
+[LateDrop](../VegasExamples/LateDrop/Game.lean) is a three-player game with
 this structure. It is an abstract game with one late turn, not a compiled
 program. Here a failure pays the sender zero, opening pays 1, and a guess after a
 success pays it 3. The following is checked in Lean for $1/3<q<1$.
@@ -61,7 +61,7 @@ That theorem allows correlated private inputs, but it starts from an equilibrium
 withholds.
 
 **Decisions can be lost in a program.** The same lottery makes a program lose decisions. In
-[DroppedOpening](../Vegas/Examples/DroppedOpening.lean) Alice opens a bit exactly if her private
+[DroppedOpening](../VegasExamples/DroppedOpening.lean) Alice opens a bit exactly if her private
 label is good, and then Bob bets on the label. In the program he bets on a good label if she has
 opened and on a bad one if she has left. On the ledger he may see a late opening that is then
 included or dropped. He believes the same about the label in both cases
@@ -113,7 +113,7 @@ the exit payoff, so it is never better than sending at once.
 After a failure the others may believe something new about the player that failed. This does not
 change their decisions. The inputs are independent, so what they believe about anyone else stays the
 same, and no payoff that is still open depends on what the failed player knew. In
-[DroppedOpening](../Vegas/Examples/DroppedOpening.lean) Bob's payoff after Alice has failed does
+[DroppedOpening](../VegasExamples/DroppedOpening.lean) Bob's payoff after Alice has failed does
 depend on it, and this is where decisions change.
 
 So seeing pending messages costs nothing here. An opening may be seen early, but the player that
@@ -155,7 +155,7 @@ information, a lost message can contradict the beliefs behind it.
 
 ### How the two conditions matter
 
-The second condition cannot be dropped. In [DroppedOpening](../Vegas/Examples/DroppedOpening.lean)
+The second condition cannot be dropped. In [DroppedOpening](../VegasExamples/DroppedOpening.lean)
 the private inputs are independent (`Vegas.Examples.DroppedOpening.independentInputs`), and Bob is
 still paid according to Alice's label after she has left
 (`Vegas.Examples.DroppedOpening.not_failedInputsIrrelevant`). This is enough to lose decisions.

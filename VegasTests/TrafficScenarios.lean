@@ -2,9 +2,9 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Examples.Coordination.Ledger
-public import Vegas.Examples.OddsEvens.Ledger
-public import Vegas.Examples.OddsEvens.LedgerClient
+public import VegasExamples.Coordination.Ledger
+public import VegasExamples.OddsEvens.Ledger
+public import VegasExamples.OddsEvens.LedgerClient
 public import Vegas.Ledger.Response.PacketConformance
 public import Vegas.Game.Ledger.DisqualificationPayoff
 public import Vegas.Ledger.Execution.GraphSteps

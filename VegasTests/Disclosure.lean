@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Examples.WithholdingForfeit
+public import VegasExamples.WithholdingForfeit
 
 @[expose] public section
 

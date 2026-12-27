@@ -60,7 +60,7 @@ rest on Bob opening at once even after Alice has waited, which he would not do.
 
 ### The same game on the ledger
 
-The [formal version](../Vegas/Examples/WaitingGame.lean) has a loss and a reward with
+The [formal version](../VegasExamples/WaitingGame.lean) has a loss and a reward with
 0 < loss < reward, any nonnegative deposits and any rule for who sees which pending packets. Both
 players may send any packet at each of their turns, including malformed ones. A sequential
 equilibrium exists (`Vegas.Examples.WaitingGame.equilibrium_exists`), and in every one of them
@@ -134,7 +134,7 @@ remain when $e>0$.
 
 ### The guessing game on the ledger
 
-The [formal version](../Vegas/Examples/GuessingGame.lean) has the payoffs above, except that Alice loses any
+The [formal version](../VegasExamples/GuessingGame.lean) has the payoffs above, except that Alice loses any
 positive amount $C$ when she is disqualified. It has no deposits, and any rule for who sees which pending packets. Both players may send any packet at each of their turns. The
 builder leaves out the packet of Alice's second turn with probability $e$ if Bob's commitment is not
 complete by then; every other packet gets into the next block. For every $e>0$ with $e(1+C)<1$, which is

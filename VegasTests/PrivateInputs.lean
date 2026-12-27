@@ -4,7 +4,7 @@ module
 
 public import Vegas.Source.Language.PrivateInputs
 public import Vegas.Ledger.Contract.Basic
-public import Vegas.Examples.Auction.PrivateValueAuction
+public import VegasExamples.Auction.PrivateValueAuction
 public import Vegas.Compile.Lowering.Assembly
 
 @[expose] public section

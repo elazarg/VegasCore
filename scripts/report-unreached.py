@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Report modules none of whose declarations the paper, tests, examples or tools use.
 
-From every declaration of Paper.lean, the tools, test libraries and `Vegas.Examples`
+From every declaration of Paper.lean, the tools, test libraries and `VegasExamples`
 (which apply the theorems to concrete programs), follow the constants each
 declaration uses through the project libraries. A module with declarations but
 none reached is reported with its line count. Generated names, aggregators and
@@ -29,7 +29,7 @@ import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ROOT_SOURCES = ["Paper.lean", "VegasTests", "InteractionTests", "GameTheoryExtensionsTests",
-                "Vegas/Examples", "Tools.lean", "Tools"]
+                "VegasExamples", "Tools.lean", "Tools"]
 IDENTIFIER = re.compile(
     r"(?:(?<![\w'.!?])|(?<=[)\]}]\.))[^\W\d][\w'!?]*(?:\.[^\W\d][\w'!?]*)*")
 
@@ -51,6 +51,7 @@ LEAN = r'''
 import Paper
 import Tools
 import Vegas
+import VegasExamples
 import Interaction
 import GameTheoryExtensions
 import VegasTests
@@ -60,11 +61,11 @@ import GameTheoryExtensionsTests
 open Lean Elab Command
 
 def projectPrefixes : List Name :=
-  [`Vegas, `Interaction, `GameTheoryExtensions, `Paper, `Tools, `VegasTests, `InteractionTests,
-    `GameTheoryExtensionsTests]
+  [`Vegas, `Interaction, `GameTheoryExtensions, `Paper, `Tools, `VegasExamples, `VegasTests,
+    `InteractionTests, `GameTheoryExtensionsTests]
 
 def rootPrefixes : List Name :=
-  [`Paper, `Tools, `Vegas.Examples, `VegasTests, `InteractionTests, `GameTheoryExtensionsTests]
+  [`Paper, `Tools, `VegasExamples, `VegasTests, `InteractionTests, `GameTheoryExtensionsTests]
 
 def mentionsFile : System.FilePath := "MENTIONS_FILE"
 

@@ -2,7 +2,7 @@
 
 To compare preservation and impossibility, fix the target game, the observed
 law, and the requirements on the implementing strategy or assessment. For
-example, the [off-path audit](../Vegas/Examples/OffPathAudit/Implementation.lean)
+example, the [off-path audit](../VegasExamples/OffPathAudit/Implementation.lean)
 admits a faithful sequential equilibrium. Requiring its entire raw strategy
 to use rational menu rows makes implementation impossible. The game and the
 intended joint law are identical in both statements.
@@ -36,7 +36,7 @@ target deviation. `InformationModel.preserves_of_rootOrUnreached` uses
 consistent target beliefs and comparisons at the root and unreached sites.
 The sequential law uses terminal play, so it also covers well-founded
 protocols without a uniform horizon. Both the
-[fair wager](../Vegas/Examples/ArrivalIncentives.lean) and
+[fair wager](../VegasExamples/ArrivalIncentives.lean) and
 [informed disclosure](../GameTheoryExtensions/Analysis/Protocol/Transfer/DisclosureObstruction.lean)
 obstructions directly negate `Implements`.
 
@@ -82,7 +82,7 @@ because limits of rational rows can be irrational.
 
 The [ledger readout theorem](../Interaction/Equilibrium/ImplementationDistance.lean)
 uses the decoded clients' actual execution. In the
-[late-opening ledger](../Vegas/Examples/LateOpeningLedger/ReadoutDistance.lean),
+[late-opening ledger](../VegasExamples/LateOpeningLedger/ReadoutDistance.lean),
 for every fixed nonnegative forfeit there is a reward in {2, 1/2} and a
 builder probability strictly between zero and one that work for **all**
 strictly funded deposits. For each such deposit a nearest ledger SE exists

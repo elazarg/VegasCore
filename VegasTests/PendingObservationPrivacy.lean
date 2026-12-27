@@ -5,7 +5,7 @@ module
 public import Vegas.Ledger.Execution.Application
 public import Interaction.Recall.MessageReadout
 public import Interaction.Policy.LedgerOnly
-public import Vegas.Examples.Auction.PrivateValueAuction
+public import VegasExamples.Auction.PrivateValueAuction
 public import Vegas.Compile.Lowering.Assembly
 public import GameTheory.Math.Probability.Uniform
 public import GameTheory.Math.Probability.FiniteUniform

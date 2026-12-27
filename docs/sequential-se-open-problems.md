@@ -45,20 +45,20 @@ The certificate uses ordinary utilities net of the outside option and zero on
 disqualification. Its funding comparison can involve different draws on its two sides.
 The actual audit settles payoffs in the original units, and their joint law with
 the typed configuration is preserved.
-In the [private-value auction](../Vegas/Examples/Auction/BoundedAuctionLedger.lean),
+In the [private-value auction](../VegasExamples/Auction/BoundedAuctionLedger.lean),
 a disqualification costs six plus the bidder's initial valuation. Net payoffs lie
 in $[0,18]$, so one-quarter coverage and a deposit of 72 suffice
 for truthful bidding.
 
-The [three-instruction late-opening ledger](../Vegas/Examples/LateOpeningLedger/Model.lean)
-has a [ledger with a timely builder](../Vegas/Examples/LateOpeningLedger/Receipt.lean)
+The [three-instruction late-opening ledger](../VegasExamples/LateOpeningLedger/Model.lean)
+has a [ledger with a timely builder](../VegasExamples/LateOpeningLedger/Receipt.lean)
 and a sequential equilibrium for every inclusion probability and every fixed
-forfeit. Every [intended sequential equilibrium](../Vegas/Examples/LateOpeningLedger/SafeEquilibrium.lean)
+forfeit. Every [intended sequential equilibrium](../VegasExamples/LateOpeningLedger/SafeEquilibrium.lean)
 gives Bob the safe answer. In the ledger, sending at the first late turn lets Bob
 remember Alice's certified bit on both acceptance and expiry. Sending at the
 second late turn gives the same publication lottery with an empty pending-message
 observation at his earlier activation.
-[Joint ledger law](../Vegas/Examples/LateOpeningLedger/Expiry.lean).
+[Joint ledger law](../VegasExamples/LateOpeningLedger/Expiry.lean).
 
 For any positive omission probability, consider the same reachable expiry and
 the same initial draw with label zero. Bob can bind and publish either bit guess.
@@ -66,7 +66,7 @@ Guessing one gives Alice exactly the reward more than guessing zero, for every
 forfeit and audit deposit. Her single lawful packet incurs zero audit charge.
 Thus even an exit payoff indexed by her initial draw cannot equal her forfeit
 payoff on all these continuations.
-[Ledger payoff comparison](../Vegas/Examples/LateOpeningLedger/Externality.lean).
+[Ledger payoff comparison](../VegasExamples/LateOpeningLedger/Externality.lean).
 
 After Bob observes an opening at his first activation and later sees it expire,
 every raw SE gives him payoff one at that binding information set. Every
@@ -76,9 +76,9 @@ the late send probability zero. For any compatible raw history, Bob can bind
 and publish the matching answer in two receipts, with zero audit charge even
 in the presence of hidden foreign traffic. The argument also needs the
 initialized bit to survive terminal decoding under arbitrary alternatives.
-[Receiver rationality](../Vegas/Examples/LateOpeningLedger/ReceiverRationality.lean),
-[two receipts](../Vegas/Examples/LateOpeningLedger/ReceiverRounds.lean), and
-[receiver information](../Vegas/Examples/LateOpeningLedger/ReceiverInformation.lean).
+[Receiver rationality](../VegasExamples/LateOpeningLedger/ReceiverRationality.lean),
+[two receipts](../VegasExamples/LateOpeningLedger/ReceiverRounds.lean), and
+[receiver information](../VegasExamples/LateOpeningLedger/ReceiverInformation.lean).
 
 After a successful late opening at either timing, each label guess earns Bob
 exactly its probability under his raw posterior. If the posterior excludes one
@@ -87,8 +87,8 @@ fifths. If a label has posterior mass $m$, Bob's posterior probability
 of publishing a correct label guess is at least $(5m-2)/3$. Ruling out one
 label therefore gives a correct-guess probability of at least one sixth.
 Both successful observation sites are reachable for every positive inclusion
-probability. [Label guesses](../Vegas/Examples/LateOpeningLedger/LabelGuess.lean)
-and [correct-guess probability](../Vegas/Examples/LateOpeningLedger/PosteriorBound.lean).
+probability. [Label guesses](../VegasExamples/LateOpeningLedger/LabelGuess.lean)
+and [correct-guess probability](../VegasExamples/LateOpeningLedger/PosteriorBound.lean).
 
 Any admissible raw profile reproducing the intended typed terminal law must
 complete Alice's publication at the protected turn on every supported path.
@@ -103,9 +103,9 @@ publication event in the protected first two commands, on every supported
 execution of every private draw. A supported first response must attain
 the sender's conditional equilibrium value. A response that misses
 protection has strictly lower value than immediate opening.
-[Forfeit bound](../Vegas/Examples/LateOpeningLedger/Forfeit.lean),
-[unilateral comparison](../Vegas/Examples/LateOpeningLedger/Protected.lean), and
-[equilibrium protection](../Vegas/Examples/LateOpeningLedger/EquilibriumProtection.lean).
+[Forfeit bound](../VegasExamples/LateOpeningLedger/Forfeit.lean),
+[unilateral comparison](../VegasExamples/LateOpeningLedger/Protected.lean), and
+[equilibrium protection](../VegasExamples/LateOpeningLedger/EquilibriumProtection.lean).
 
 For the converse direction, reproducing the intended typed readout puts an upper
 bound of $R/2$ on every admissible unilateral sender deviation, separately for each
@@ -113,7 +113,7 @@ of the six initial draws. Alice can implement a deviation on one private draw
 while retaining her prescribed policy on the other five. This argument uses
 only her existing observations and allows arbitrary receiver packet policies.
 [Conditional Nash comparisons](../Interaction/Equilibrium/ConditionalNash.lean) and
-[the ledger sender bound](../Vegas/Examples/LateOpeningLedger/DrawIncentives.lean).
+[the ledger sender bound](../VegasExamples/LateOpeningLedger/DrawIncentives.lean).
 
 The three labels give Bob identical decision records at each canonical late receipt.
 After an unseen, dropped second send his record is also identical for both bits.
@@ -123,8 +123,8 @@ come from the relative rates of trembles. After Alice's last activation only Bob
 policy can affect the continuation. After her event closes, two executions with equal
 networks, receipts, builder records, Bob logs and Bob views have the same future law
 for these fields. This comparison includes pending envelopes that Bob may never see.
-[Receiver information and Bayes support](../Vegas/Examples/LateOpeningLedger/ReceiverSignals.lean)
-and [receiver continuations](../Vegas/Examples/LateOpeningLedger/ReceiverContinuation.lean).
+[Receiver information and Bayes support](../VegasExamples/LateOpeningLedger/ReceiverSignals.lean)
+and [receiver continuations](../VegasExamples/LateOpeningLedger/ReceiverContinuation.lean).
 
 At either late receipt, the law of Bob's terminal public answer is identical
 across all histories giving him the same decision record. Alice's hidden
@@ -134,8 +134,8 @@ terminal answer names a most likely label, even from a history with zero
 posterior probability. At an observed expiry, every compatible history yields
 the matching bit guess. These conclusions concern the answer he publishes
 after binding and opening on the ledger.
-[Receiver privacy](../Vegas/Examples/LateOpeningLedger/ReceiverPrivacy.lean) and
-[optimal replies](../Vegas/Examples/LateOpeningLedger/OptimalGuess.lean).
+[Receiver privacy](../VegasExamples/LateOpeningLedger/ReceiverPrivacy.lean) and
+[optimal replies](../VegasExamples/LateOpeningLedger/OptimalGuess.lean).
 
 In any raw sequential equilibrium, a player with a clean record assigns zero
 probability to a forbidden packet whenever the guaranteed expected charge
@@ -146,8 +146,8 @@ Alice can then induce either canonical late lottery by a unilateral deviation.
 On an expiry, for some bit and every label, seeing the pending opening raises
 the probability of Bob publishing the correct bit guess by at least one half.
 [Strict count deterrence](../Vegas/Game/OnePacket/Raw/CountDeterrence.lean),
-[unilateral lotteries](../Vegas/Examples/LateOpeningLedger/TimingDeviation.lean), and
-[expiry timing](../Vegas/Examples/LateOpeningLedger/ReceiptTiming.lean).
+[unilateral lotteries](../VegasExamples/LateOpeningLedger/TimingDeviation.lean), and
+[expiry timing](../VegasExamples/LateOpeningLedger/ReceiptTiming.lean).
 
 Suppose $0<q<1$, the reward and forfeit are nonnegative, Alice's deposit is
 nonnegative, Bob's deposit exceeds $1+D$, and $qR-(1-q)D>R/2$.
@@ -157,13 +157,13 @@ for each bit and timing. If any label were more likely, Bob would publish a
 label guess after success. A label-zero Alice would earn $R$ on success and
 at least $-D$ on expiry, beating her intended payoff $R/2$.
 The proof includes the audit and the ensuing rounds of binding and opening.
-[Posterior bounds](../Vegas/Examples/LateOpeningLedger/PreservingPosterior.lean).
+[Posterior bounds](../VegasExamples/LateOpeningLedger/PreservingPosterior.lean).
 
 For either send time and lottery outcome, every supported public answer maximizes
 Bob's posterior reward over all six answers. After success he uses only Safe or
 a label guess. After expiry he guesses a bit, including when he saw no pending
 opening. These conclusions cover every history compatible with his receipt.
-[Ledger receiver decision](../Vegas/Examples/LateOpeningLedger/ReceiverDecision.lean)
+[Ledger receiver decision](../VegasExamples/LateOpeningLedger/ReceiverDecision.lean)
 
 For $R>0$, $0<q<1$ and Bob's deposit above $1+D$, there is a bit for which
 one private label strictly prefers the first late send and another strictly
@@ -173,15 +173,15 @@ At the first late decision Alice remembers her initial draw and her protected
 silence. Every history in that information set has the same ledger state.
 Her assessed continuation value there dominates both unilateral timing values,
 so neither common send time is optimal for every label of that bit.
-[Ledger timing preferences](../Vegas/Examples/LateOpeningLedger/TimingPreference.lean) and
-[sender decisions](../Vegas/Examples/LateOpeningLedger/SenderDecision.lean).
+[Ledger timing preferences](../VegasExamples/LateOpeningLedger/TimingPreference.lean) and
+[sender decisions](../VegasExamples/LateOpeningLedger/SenderDecision.lean).
 
 For $D<R/2$ and every $0<q<1$, **no ledger sequential equilibrium reproduces
 the intended readout** under these deposit assumptions. A true-bit, label-zero
 sender earns at least $R/2$ if her first late send succeeds and exactly $R-D$
 if it expires after Bob saw it. Her expected payoff strictly exceeds $R/2$.
 This counterexample already uses a positive forfeit, for instance $R=2$ and
-$D=1/2$. [Ledger small-forfeit separation](../Vegas/Examples/LateOpeningLedger/TimingPreference.lean)
+$D=1/2$. [Ledger small-forfeit separation](../VegasExamples/LateOpeningLedger/TimingPreference.lean)
 
 If Alice’s deposit exceeds $R+2D$, every supported transmission after protected
 silence at the first late decision has exactly the authentic bit envelope, including
@@ -189,16 +189,16 @@ its identifier, certificate and token. After this packet she must stay silent at
 every further clean decision. The resulting continuation has the same settled value
 for every private representation of the packet. Consequently every label that
 strictly prefers the second send waits with probability one at its first late activation.
-[Sender packets](../Vegas/Examples/LateOpeningLedger/SenderPacket.lean) and
-[the equilibrium waiting decision](../Vegas/Examples/LateOpeningLedger/SenderContinuation.lean).
+[Sender packets](../VegasExamples/LateOpeningLedger/SenderPacket.lean) and
+[the equilibrium waiting decision](../VegasExamples/LateOpeningLedger/SenderContinuation.lean).
 
 When $qD>R$, withholding the last packet pays at most $R-D$, while an
 authentic send earns at least $-(1-q)D$. Under the strict deposit conditions,
 two labels of one bit then **separate with probability one** after protected
 silence. One sends at the first late turn. The other waits and sends at the
 second. This holds in every raw sequential equilibrium, including at
-$R=2$, $D=6$, $q=0.99$. [Late decisions](../Vegas/Examples/LateOpeningLedger/LastSend.lean)
-and [equilibrium timing](../Vegas/Examples/LateOpeningLedger/TimingChoice.lean).
+$R=2$, $D=6$, $q=0.99$. [Late decisions](../VegasExamples/LateOpeningLedger/LastSend.lean)
+and [equilibrium timing](../VegasExamples/LateOpeningLedger/TimingChoice.lean).
 
 **No fixed forfeit works uniformly on the ledger.** With reward 2, forfeit 6,
 and inclusion probability 0.99, every raw sequential equilibrium has a different
@@ -206,15 +206,15 @@ typed outcome law from every intended sequential equilibrium whenever Alice’s 
 exceeds 14 and Bob’s exceeds 7. Both games admit sequential equilibria.
 For every fixed $D>R>0$, the same reward and program admit a failing rate $q<1$.
 Across the two rewards $2$ and $1/2$, every nonnegative $D$ fails for some rate,
-even if the deposits are chosen after the rate. [Ledger separation and quantifiers](../Vegas/Examples/LateOpeningLedger/Separation.lean).
+even if the deposits are chosen after the rate. [Ledger separation and quantifiers](../VegasExamples/LateOpeningLedger/Separation.lean).
 
 The two successful receipts each require positive posterior mass on both separating
 labels. The [cross-site Bayes identity](../GameTheoryExtensions/Analysis/Protocol/Beliefs/CrossSiteBeliefs.lean)
 factors their probabilities through the actual earlier sender histories, even
 when those histories have zero equilibrium reach. Every receipt history has a
-[first-late ancestor](../Vegas/Examples/LateOpeningLedger/ReceiptAncestry.lean) with
-the actual bit and label. Both [matching continuations](../Vegas/Examples/LateOpeningLedger/MatchingReceipt.lean)
-have positive conditional probability, while [Bob’s recall](../Vegas/Examples/LateOpeningLedger/ReceiptReach.lean)
+[first-late ancestor](../VegasExamples/LateOpeningLedger/ReceiptAncestry.lean) with
+the actual bit and label. Both [matching continuations](../VegasExamples/LateOpeningLedger/MatchingReceipt.lean)
+have positive conditional probability, while [Bob’s recall](../VegasExamples/LateOpeningLedger/ReceiptReach.lean)
 rules out the crossed path from a waiting sender to a receipt with a visible pending
 packet. The two required positive posteriors contradict consistency of the assessment.
 

@@ -22,7 +22,7 @@ A layer may import only the layers above it.
 | [Vegas.Compile](../Vegas/Compile.lean) | From a program to an event graph, and from graph states back to points of the program. |
 | [Vegas.Ledger](../Vegas/Ledger.lean) | An event graph on the network: contract, builder, clients, audit. It does not know programs. |
 | [Vegas.Game](../Vegas/Game.lean) | The theorems about games: equilibria of a program and equilibria on the ledger. |
-| [Vegas.Examples](../Vegas/Examples.lean), `VegasTests` | Concrete programs, and checks of single definitions. |
+| [VegasExamples](../VegasExamples.lean), `VegasTests` | Concrete programs, and checks of single definitions. |
 | [Paper](../Paper.lean) | The statements of the paper, each followed by a check of its axioms. |
 | [Tools](../Tools.lean) | Executable checkers. No proof library imports them. |
 
@@ -202,18 +202,18 @@ listed with their reasons in the [review of standalone modules](module-review.md
 
 | Folder | What it shows |
 | --- | --- |
-| [OddsEvens](../Vegas/Examples/OddsEvens.lean) | The running example of the paper, on the raw ledger and with concurrent events, with an executable client. |
-| [Coordination](../Vegas/Examples/Coordination.lean) | Two players who want to match, and the deposit that this needs. |
-| [Auction](../Vegas/Examples/Auction.lean) | Truthful bids in an auction with finitely many bids, on the ledger, for every law of the valuations. |
-| [TwoGuests](../Vegas/Examples/TwoGuests.lean) | A Monty Hall game with two guests, whose guard involves several reveals. |
-| [ProgramPayments](../Vegas/Examples/ProgramPayments.lean) | Payments made by the program and paid on the ledger. |
-| [OffPathAudit](../Vegas/Examples/OffPathAudit.lean) | An equilibrium that no clients with rational probabilities play faithfully. |
-| [LateOpeningLedger](../Vegas/Examples/LateOpeningLedger.lean) | A late opening that others see before it counts. A deposit prevents it. |
-| [LateLeak](../Vegas/Examples/LateLeak.lean) | The same problem as a small game, with exact bounds. |
-| [LateDrop](../Vegas/Examples/LateDrop.lean) | A late message that may be dropped removes an equilibrium. |
-| [DroppedOpening](../Vegas/Examples/DroppedOpening.lean) | A compiled program that loses the decisions of every equilibrium, because one condition fails. |
-| [WaitingGame](../Vegas/Examples/WaitingGame.lean), [GuessingGame](../Vegas/Examples/GuessingGame.lean) | With concurrent events the ledger loses results of sequential equilibria. |
-| [CoalitionPrediction](../Vegas/Examples/CoalitionPrediction.lean) | On the ledger two players together take from a third what the program secures for it. |
+| [OddsEvens](../VegasExamples/OddsEvens.lean) | The running example of the paper, on the raw ledger and with concurrent events, with an executable client. |
+| [Coordination](../VegasExamples/Coordination.lean) | Two players who want to match, and the deposit that this needs. |
+| [Auction](../VegasExamples/Auction.lean) | Truthful bids in an auction with finitely many bids, on the ledger, for every law of the valuations. |
+| [TwoGuests](../VegasExamples/TwoGuests.lean) | A Monty Hall game with two guests, whose guard involves several reveals. |
+| [ProgramPayments](../VegasExamples/ProgramPayments.lean) | Payments made by the program and paid on the ledger. |
+| [OffPathAudit](../VegasExamples/OffPathAudit.lean) | An equilibrium that no clients with rational probabilities play faithfully. |
+| [LateOpeningLedger](../VegasExamples/LateOpeningLedger.lean) | A late opening that others see before it counts. A deposit prevents it. |
+| [LateLeak](../VegasExamples/LateLeak.lean) | The same problem as a small game, with exact bounds. |
+| [LateDrop](../VegasExamples/LateDrop.lean) | A late message that may be dropped removes an equilibrium. |
+| [DroppedOpening](../VegasExamples/DroppedOpening.lean) | A compiled program that loses the decisions of every equilibrium, because one condition fails. |
+| [WaitingGame](../VegasExamples/WaitingGame.lean), [GuessingGame](../VegasExamples/GuessingGame.lean) | With concurrent events the ledger loses results of sequential equilibria. |
+| [CoalitionPrediction](../VegasExamples/CoalitionPrediction.lean) | On the ledger two players together take from a third what the program secures for it. |
 
-[ConcurrentRevealOrderDistribution](../Vegas/Examples/ConcurrentRevealOrderDistribution.lean)
+[ConcurrentRevealOrderDistribution](../VegasExamples/ConcurrentRevealOrderDistribution.lean)
 shows that the order of two independent reveals can change the law of the result.

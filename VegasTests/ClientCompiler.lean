@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.Client.Payments
-public import Vegas.Examples.OddsEvens.RawEquilibrium
+public import VegasExamples.OddsEvens.RawEquilibrium
 
 @[expose] public section
 

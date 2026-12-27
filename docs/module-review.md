@@ -31,40 +31,40 @@ and the [architecture guide](module-architecture.md) for the main proof paths.
 | Modules | Why the distinction matters |
 | --- | --- |
 | [Stopped recovery](../Interaction/Trace/StoppedRecovery.lean) | `clientPolicy_runUntilHorizon` uses policy recovery from a supported execution to prove `firstTurn_client_event_config_distribution`. The separate terminal law starts at initialization and does not give this intermediate guarantee. |
-| [Ledger distance](../Interaction/Equilibrium/ImplementationDistance.lean) and [late-opening readout](../Vegas/Examples/LateOpeningLedger/ReadoutDistance.lean) | Transfer compactness to decoded client execution. In the late-opening game an unattainable typed readout has a nearest equilibrium law at positive distance for each strictly funded deposit. |
+| [Ledger distance](../Interaction/Equilibrium/ImplementationDistance.lean) and [late-opening readout](../VegasExamples/LateOpeningLedger/ReadoutDistance.lean) | Transfer compactness to decoded client execution. In the late-opening game an unattainable typed readout has a nearest equilibrium law at positive distance for each strictly funded deposit. |
 
 ## Standalone games and clients
 
 | Modules | Concrete check |
 | --- | --- |
-| [Monty Hall](../Vegas/Examples/MontyHall.lean) | Three doors, legal host choices and randomized tie breaking give a minimax switching value of 2/3. |
-| [Commit timing](../Vegas/Examples/CommitTimingInformationSource.lean) | The honest source admits a sequential equilibrium, and Alice's expected value is 1/2 for every honest behavioral profile. |
-| [Two-binding funding](../Vegas/Examples/TwoBindingFunding.lean) | At quarter coverage, the least deposits certified for coordination and Odds–Evens are 80 and 800 respectively. |
-| [Matching client](../Vegas/Examples/Coordination/MatchingClient.lean) and [mismatch incentives](../Vegas/Examples/Coordination/MismatchIncentive.lean) | Check when matching strictly improves the receiver's payoff and bound the probability of a contrary publication required by a preserving equilibrium after disclosure. |
-| [Protected publication](../Vegas/Examples/LateOpeningLedger/EquilibriumProtection.lean) | Under the strict forfeit inequality, every supported early execution of an equilibrium completes the sender's event at the protected opportunity. |
-| [Off-path audit](../Vegas/Examples/OffPathAudit/Implementation.lean) | The same game and law admit faithful implementation and exclude faithful implementation with entirely rational strategy rows. |
-| [Payments](../Vegas/Examples/ProgramPayments/Equilibrium.lean) and [ledger representation](../Vegas/Examples/ProgramPayments/Representation.lean) | Compare source and ledger Nash choices as the bonus changes. Two actual executions with equal graph configurations require different handles, so the configuration cannot determine the activation observation or opening. |
+| [Monty Hall](../VegasExamples/MontyHall.lean) | Three doors, legal host choices and randomized tie breaking give a minimax switching value of 2/3. |
+| [Commit timing](../VegasExamples/CommitTimingInformationSource.lean) | The honest source admits a sequential equilibrium, and Alice's expected value is 1/2 for every honest behavioral profile. |
+| [Two-binding funding](../VegasExamples/TwoBindingFunding.lean) | At quarter coverage, the least deposits certified for coordination and Odds–Evens are 80 and 800 respectively. |
+| [Matching client](../VegasExamples/Coordination/MatchingClient.lean) and [mismatch incentives](../VegasExamples/Coordination/MismatchIncentive.lean) | Check when matching strictly improves the receiver's payoff and bound the probability of a contrary publication required by a preserving equilibrium after disclosure. |
+| [Protected publication](../VegasExamples/LateOpeningLedger/EquilibriumProtection.lean) | Under the strict forfeit inequality, every supported early execution of an equilibrium completes the sender's event at the protected opportunity. |
+| [Off-path audit](../VegasExamples/OffPathAudit/Implementation.lean) | The same game and law admit faithful implementation and exclude faithful implementation with entirely rational strategy rows. |
+| [Payments](../VegasExamples/ProgramPayments/Equilibrium.lean) and [ledger representation](../VegasExamples/ProgramPayments/Representation.lean) | Compare source and ledger Nash choices as the bonus changes. Two actual executions with equal graph configurations require different handles, so the configuration cannot determine the activation observation or opening. |
 
 ### Odds–Evens
 
-* [Commitment observation](../Vegas/Examples/OddsEvens/CommitmentObservation.lean)
+* [Commitment observation](../VegasExamples/OddsEvens/CommitmentObservation.lean)
   checks the fair posterior at Odd's first ready activation.
-  [Honest commitment](../Vegas/Examples/OddsEvens/HonestCommitment.lean)
+  [Honest commitment](../VegasExamples/OddsEvens/HonestCommitment.lean)
   excludes premature opening evidence and identifies the policy at that turn.
-  [Commitment payoff](../Vegas/Examples/OddsEvens/CommitmentPayoff.lean)
+  [Commitment payoff](../VegasExamples/OddsEvens/CommitmentPayoff.lean)
   characterizes optimal fair play by equality of the opposing success masses.
-* [Settlement selection](../Vegas/Examples/OddsEvens/SettlementSelection.lean)
+* [Settlement selection](../VegasExamples/OddsEvens/SettlementSelection.lean)
   obtains a sequential equilibrium with the fair payoff law and no supported
   disqualifications or failed publications.
-* [Decision](../Vegas/Examples/OddsEvens/ExecutableClient.lean),
-  [input](../Vegas/Examples/OddsEvens/ClientInput.lean),
-  [opening](../Vegas/Examples/OddsEvens/ClientOpening.lean) and
-  [output](../Vegas/Examples/OddsEvens/ClientOutput.lean) implement an activation
+* [Decision](../VegasExamples/OddsEvens/ExecutableClient.lean),
+  [input](../VegasExamples/OddsEvens/ClientInput.lean),
+  [opening](../VegasExamples/OddsEvens/ClientOpening.lean) and
+  [output](../VegasExamples/OddsEvens/ClientOutput.lean) implement an activation
   driven by one coin. [Canonical slots](../Vegas/Ledger/Response/BoundedCanonicalSlot.lean)
   support its bounded binding encoder.
-* [Recall](../Vegas/Examples/OddsEvens/ClientRecall.lean) identifies the candidate
-  slots a publication can use. [Admissibility](../Vegas/Examples/OddsEvens/ClientAdmissibility.lean)
-  proves the responses fit the actual menu. [Execution](../Vegas/Examples/OddsEvens/ClientExecution.lean)
+* [Recall](../VegasExamples/OddsEvens/ClientRecall.lean) identifies the candidate
+  slots a publication can use. [Admissibility](../VegasExamples/OddsEvens/ClientAdmissibility.lean)
+  proves the responses fit the actual menu. [Execution](../VegasExamples/OddsEvens/ClientExecution.lean)
   checks equality of full prefix laws when either or both clients are installed,
   allowing arbitrary opponents.
 

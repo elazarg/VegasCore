@@ -166,7 +166,6 @@ class ModuleBoundaryTests(unittest.TestCase):
             "Vegas.EventGraph": ("Vegas.Source", "Vegas.Ledger", "Vegas.Compile"),
             "Vegas.Ledger": ("Vegas.Source", "Vegas.Compile", "Vegas.Game"),
             "Vegas.Compile": ("Vegas.Ledger", "Vegas.Game"),
-            "Vegas.Game": ("Vegas.Examples",),
         }
         for layer, dependencies in forbidden.items():
             for dependency in dependencies:
@@ -179,6 +178,24 @@ class ModuleBoundaryTests(unittest.TestCase):
                     })
                     expected = f"{layer} imports outside its layer contract: {dependency}.Example"
                     self.assertTrue(any(expected in error for error in CHECKER.check(root)))
+
+    def test_examples_stay_outside_the_core(self):
+        library = '[[lean_lib]]\nname = "VegasExamples"\n'
+        with tempfile.TemporaryDirectory() as directory:
+            root = self.fixture(directory, {
+                "Vegas": "", "VegasTests": "import VegasExamples",
+                "VegasExamples": "import Vegas", "Paper": "import VegasExamples",
+            }, library)
+            self.assertEqual(CHECKER.check(root), [])
+        for module, dependency, expected in (
+                ("Vegas", "VegasExamples", "core imports downstream module VegasExamples"),
+                ("VegasExamples", "Paper", "example imports downstream module Paper")):
+            with self.subTest(module=module), tempfile.TemporaryDirectory() as directory:
+                root = self.fixture(directory, {
+                    "Vegas": "", "VegasTests": "", "VegasExamples": "", "Paper": "",
+                    module: f"import {dependency}",
+                }, library)
+                self.assertTrue(any(expected in error for error in CHECKER.check(root)))
 
     def test_lower_layers_reject_the_chain_model_and_analysis(self):
         for layer in CHECKER.VEGAS_EXCLUDED_LIBRARIES:

@@ -4,7 +4,6 @@ module
 
 public import Vegas.Compile
 public import Vegas.EventGraph
-public import Vegas.Examples
 public import Vegas.Expr
 public import Vegas.Foundation.CheckedAlgebraicRow
 public import Vegas.Foundation.BinarySampling

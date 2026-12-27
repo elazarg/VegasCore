@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Source.Language.Purification
-public import Vegas.Examples.Auction.CommitRevealAuction
+public import VegasExamples.Auction.CommitRevealAuction
 
 @[expose] public section
 

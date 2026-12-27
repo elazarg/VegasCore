@@ -284,14 +284,14 @@ and actual deposits may depend on the entire input and the chosen source
 equilibrium. Such a budget works **if and only if** $B(D) \ge D$ at every
 $D\ge0$. In particular, the optimal uniform fraction is **1**, attained by
 the existing compiler. A single discount at a positive price level already
-breaks the guarantee. [Exact budget characterization](../Vegas/Examples/Coordination/CompilerBudget.lean).
+breaks the guarantee. [Exact budget characterization](../VegasExamples/Coordination/CompilerBudget.lean).
 
 For the lower bound, fix $0<t<1$. Alice receives 20 if Bob publishes opera,
 and $20t$ if he publishes the other venue, provided she publishes successfully.
 Bob retains his original venue preferences. The selected source equilibrium
 is fully mixed. Alice's mixture makes Bob indifferent, and Bob chooses opera
 with probability $t$, giving Alice $20t(2-t)$ in expectation.
-[Source games and funding certificates](../Vegas/Examples/Coordination/RareOpera.lean).
+[Source games and funding certificates](../VegasExamples/Coordination/RareOpera.lean).
 
 After a certified opera disclosure, Alice strictly prefers opening to disqualification
 even at the lowest surviving payoff $20t$. Bob observes the certificate and
@@ -302,7 +302,7 @@ payoffs by $D/80$ gives the same ratio at any prescribed $D>0$. Taking $t$
 arbitrarily small forces $B(D)\ge D$ at that particular price, without a
 continuity assumption on $B$. The positive gap used to prove opening holds
 for each member of the family.
-[Ledger lower bound](../Vegas/Examples/Coordination/RareOperaDeposit.lean) ·
+[Ledger lower bound](../VegasExamples/Coordination/RareOperaDeposit.lean) ·
 [Scaling of compiler inputs](../Vegas/Game/Client/Deposit.lean).
 
 ## Ledger observation scope
@@ -361,7 +361,7 @@ two-binding periodic ledger. Each may mix freely at its commitment and open
 its bit. Every fully supported Boolean law then occurs as the distribution of
 the second published bit at a source sequential equilibrium. Any countable
 language of ledger clients, with a fixed interpretation on this one ledger,
-misses at least one such selection. [Source and ledger readouts](../Vegas/Examples/ClientRepresentability.lean).
+misses at least one such selection. [Source and ledger readouts](../VegasExamples/ClientRepresentability.lean).
 
 There is also an explicit, computable example. Each commitment chooses true
 with probability $\sqrt{2}-1$. To compare a rational threshold $q$ in the unit
@@ -374,7 +374,7 @@ At a finite horizon, composing finite rational activation laws gives rational
 probability to every final bit, even when the ticket bound depends on the
 entire private recall. Thus **every** certified completion of this explicit
 source assessment fails the rational-row representation premise. The conflict
-is already present in the initialized public readout. [Rational execution](../Interaction/Game/RationalExecution.lean) · [Exact obstruction](../Vegas/Examples/ClientRepresentability.lean).
+is already present in the initialized public readout. [Rational execution](../Interaction/Game/RationalExecution.lean) · [Exact obstruction](../VegasExamples/ClientRepresentability.lean).
 
 Even a deterministic one-ticket source on a rational funded ledger can force
 irrational off-path transmission probabilities. Adaptive fair bits realize

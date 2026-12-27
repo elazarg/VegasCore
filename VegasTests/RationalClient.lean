@@ -2,9 +2,9 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Examples.ClientRepresentability
+public import VegasExamples.ClientRepresentability
 meta import Vegas.Foundation.RationalSampling
-meta import Vegas.Examples.ClientRepresentability
+meta import VegasExamples.ClientRepresentability
 
 @[expose] public section
 

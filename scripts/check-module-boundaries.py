@@ -27,8 +27,6 @@ VEGAS_LAYERS = {
                       "Vegas.Compile"),
     "Vegas.Game": ("Vegas.Foundation", "Vegas.Source", "Vegas.EventGraph", "Vegas.Ledger",
                    "Vegas.Compile", "Vegas.Game"),
-    "Vegas.Examples": ("Vegas.Foundation", "Vegas.Expr", "Vegas.Source", "Vegas.EventGraph",
-                       "Vegas.Ledger", "Vegas.Compile", "Vegas.Game", "Vegas.Examples"),
 }
 
 # Libraries outside Vegas that a layer may not import. The chain model enters at
@@ -242,16 +240,19 @@ def check(root: Path) -> list[str]:
                     ("GameTheory", "GameTheoryExtensions", "GameTheoryExtensionsTests", "Mathlib", "Batteries", "Init", "Std")):
                 failures.append(f"{module}: game-theory test imports downstream module {dependency}")
             if under(module, "Interaction") and any(under(dependency, prefix) for prefix in
-                    ("Vegas", "VegasTests", "InteractionTests", "Paper")):
+                    ("Vegas", "VegasExamples", "VegasTests", "InteractionTests", "Paper")):
                 failures.append(f"{module}: interaction carrier imports downstream module {dependency}")
             if under(module, "InteractionTests") and any(under(dependency, prefix) for prefix in
-                    ("Vegas", "VegasTests", "Paper")):
+                    ("Vegas", "VegasExamples", "VegasTests", "Paper")):
                 failures.append(f"{module}: runtime-independent test imports {dependency}")
             if not under(module, "InteractionTests") and under(dependency, "InteractionTests"):
                 failures.append(f"{module}: production or audit module imports interaction test {dependency}")
             if under(module, "Vegas") and any(under(dependency, prefix) for prefix in
-                    ("VegasTests", "Paper")):
+                    ("VegasExamples", "VegasTests", "Paper")):
                 failures.append(f"{module}: core imports downstream module {dependency}")
+            if under(module, "VegasExamples") and any(under(dependency, prefix) for prefix in
+                    ("VegasTests", "Paper")):
+                failures.append(f"{module}: example imports downstream module {dependency}")
             if under(module, "VegasTests") and under(dependency, "Paper"):
                 failures.append(f"{module}: test imports paper audit {dependency}")
 

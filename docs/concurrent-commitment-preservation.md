@@ -25,7 +25,7 @@ which no reveal failed. Then an intended profile is an ε-Nash equilibrium exact
 when its clients are one, for the same payoffs. The converse needs no payoff
 condition. A forfeit covering the utility spread, failure payouts and a low exit
 payoff all meet the condition;
-[Odds-Evens](../Vegas/Examples/OddsEvens/ConcurrentLedger.lean) meets it with its
+[Odds-Evens](../VegasExamples/OddsEvens/ConcurrentLedger.lean) meets it with its
 declared payouts alone.
 
 For every intended ε-Nash equilibrium and every supplied extension under the

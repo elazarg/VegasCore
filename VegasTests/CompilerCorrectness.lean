@@ -4,7 +4,7 @@ module
 
 public import Vegas.Game.Client.Correctness
 public import Vegas.Game.Program.ProtocolNash
-public import Vegas.Examples.ProgramPayments.Ledger
+public import VegasExamples.ProgramPayments.Ledger
 
 @[expose] public section
 
