@@ -2,8 +2,8 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.RevealBlockTraffic
-public import Vegas.Game.RevealServiceTimely
+public import Vegas.Pending.RevealBlockTraffic
+public import Vegas.Pending.PublicationTimeliness
 public import Vegas.Pending.DrainOutputs
 public import Vegas.Pending.ReactiveCompletion
 
@@ -15,31 +15,32 @@ noncomputable section
 
 namespace Vegas
 
-open SourceProgram GameTheory.Math.Probability Interaction EventGraphRuntime EventGraph
+open GameTheory.Math.Probability Interaction EventGraphRuntime EventGraph
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {setup : Setup (Player := Player) (L := L)}
-  {deps : setup.dataflowGraph.Dependencies} {duration : (serviceGraph setup deps).EventId → Nat}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph setup deps))}
+  {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
+  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+  {inputs : PMF graph.Inputs}
+
+local notation "app" => reactiveApplication timeouts leaks
 
 /-- Every submission of an honest owner for a block reveal names an accepted
 opening with a stored footprint. -/
 def HonestBlockSubmissions (who : Player) (start finish : Nat)
-    (execution : (serviceApplication setup deps duration leaks).Execution) : Prop :=
+    (execution : (app).Execution) : Prop :=
   ∀ owner, owner ≠ who → ∀ entry ∈ execution.logs owner,
-    ∀ event : (serviceGraph setup deps).EventId,
+    ∀ event : graph.EventId,
     start ≤ event.val → event.val < finish →
-    (submittedEvent? (serviceTimeouts setup deps duration)) leaks entry.action = some event →
+    submittedEvent? timeouts leaks entry.action = some event →
     OpeningVerdict true execution.application.config event
 
 /-- At the block start no response has submitted a block reveal, since none
 was seen ready. -/
 theorem honestBlockSubmissions_start (who : Player) (start finish : Nat)
-    (execution : (serviceApplication setup deps duration leaks).Execution)
-    (atTurn : ∀ owner, owner ≠ who → OwnSubmissionsAtTurn
-      (serviceTimeouts setup deps duration) leaks execution owner)
-    (untouched : ∀ event : (serviceGraph setup deps).EventId, start ≤ event.val →
-      event.val < finish → Untouched setup leaks event execution) :
+    (execution : (app).Execution)
+    (atTurn : ∀ owner, owner ≠ who → OwnSubmissionsAtTurn timeouts leaks execution owner)
+    (untouched : ∀ event : graph.EventId, start ≤ event.val →
+      event.val < finish → Untouched event execution) :
     HonestBlockSubmissions who start finish execution := by
   intro owner different entry member event early late submitted
   exact (untouched event early late owner entry member
@@ -50,29 +51,28 @@ theorem honestBlockSubmissions_start (who : Player) (start finish : Nat)
 keeps every honest owner's block submissions accepted, when honest clients open
 a reveal exactly when its opening is accepted. -/
 theorem honestBlockSubmissions_round {horizon remaining : Nat}
-    (scheduler : (serviceApplication setup deps duration leaks).Scheduler)
-    (bound : (serviceGraph setup deps).EventId → Nat) (turns : Nat)
-    (reference : (serviceGraph setup deps).BehavioralProfile)
+    (scheduler : (app).Scheduler)
+    (bound : graph.EventId → Nat) (turns : Nat)
+    (reference : graph.BehavioralProfile)
     (decides : OpensAcceptedPublications reference)
-    (who : Player) (deviation : (serviceApplication setup deps duration leaks).Policy)
-    (start finish : Nat) (shaped : BlockShaped (graph := serviceGraph setup deps) start finish)
-    (publications : ∀ event : (serviceGraph setup deps).EventId, start ≤ event.val →
-      event.val < finish → ((serviceGraph setup deps).outputLayout event).IsPublication)
-    (current next : (serviceApplication setup deps duration leaks).Execution)
-    (trace : ((serviceApplication setup deps duration leaks).protocol
-      (serviceInitialDistribution setup deps) horizon scheduler).Trace
+    (who : Player) (deviation : (app).Policy)
+    (start finish : Nat) (shaped : BlockShaped (graph := graph) start finish)
+    (publications : ∀ event : graph.EventId, start ≤ event.val →
+      event.val < finish → (graph.outputLayout event).IsPublication)
+    (current next : (app).Execution)
+    (trace : ((app).protocol
+      (inputs.map State.initial) horizon scheduler).Trace
         (some ⟨remaining + 1, none, current⟩))
     (inside : InBlock start finish current.application.config)
     (running : ¬ BlockDone finish current.application.config)
     (valid : HonestBlockSubmissions who start finish current)
-    (reached : next ∈ ((serviceApplication setup deps duration leaks).round scheduler
-      (Function.update (turnPolicy (serviceTimeouts setup deps duration) leaks bound turns
-        (firstTurnTiming setup turns deps) reference) who deviation) current).support) :
+    (reached : next ∈ ((app).round scheduler
+      (Function.update (turnPolicy timeouts leaks bound turns
+        firstTurnTiming reference) who deviation) current).support) :
     HonestBlockSubmissions who start finish next := by
-  let app := serviceApplication setup deps duration leaks
-  obtain ⟨command, selected, middle, moved, cases⟩ := round_cases setup leaks reached
-  have recallEq := app.environmentStep_recall current middle command moved
-  have keptMiddle := (keepsStore_step (serviceTimeouts setup deps duration) leaks).environmentStep
+  obtain ⟨command, selected, middle, moved, cases⟩ := round_cases timeouts leaks reached
+  have recallEq := (app).environmentStep_recall current middle command moved
+  have keptMiddle := (keepsStore_step timeouts leaks).environmentStep
     current middle command moved
   have middleValid : HonestBlockSubmissions who start finish middle := by
     intro owner different entry member event early late submitted
@@ -81,7 +81,7 @@ theorem honestBlockSubmissions_round {horizon remaining : Nat}
       submitted)
   rcases cases with ⟨_, rfl⟩ | ⟨actor, active, response, chosen, rfl⟩
   · exact middleValid
-  have kept := (keepsStore_step (serviceTimeouts setup deps duration) leaks).respond middle actor
+  have kept := (keepsStore_step timeouts leaks).respond middle actor
     response
   intro owner different entry member event early late submitted
   by_cases same : owner = actor
@@ -95,19 +95,19 @@ theorem honestBlockSubmissions_round {horizon remaining : Nat}
     have commandEq : command = .activate owner := by
       cases command <;> simp_all [ReactiveApplication.Command.actor?]
     subst commandEq
-    have appEq := activation_application setup leaks current middle owner moved
-    obtain ⟨middleTrace⟩ := app.raw_trace_environment (serviceInitialDistribution setup deps)
+    have appEq := activation_application timeouts leaks current middle owner moved
+    obtain ⟨middleTrace⟩ := (app).raw_trace_environment (inputs.map State.initial)
       horizon
       scheduler remaining current middle (.activate owner) trace selected moved
     rw [active] at middleTrace
-    have facts := legalFacts setup leaks horizon scheduler _ middleTrace
-    have follows : Function.update (turnPolicy (serviceTimeouts setup deps duration) leaks bound
-        turns (firstTurnTiming setup turns deps) reference) who deviation owner =
-        turnPolicy (serviceTimeouts setup deps duration) leaks bound turns
-          (firstTurnTiming setup turns deps) reference owner := Function.update_of_ne different _ _
+    have facts := legalFacts timeouts leaks inputs horizon scheduler _ middleTrace
+    have follows : Function.update (turnPolicy timeouts leaks bound
+        turns firstTurnTiming reference) who deviation owner =
+        turnPolicy timeouts leaks bound turns
+          firstTurnTiming reference owner := Function.update_of_ne different _ _
     rw [follows] at chosen
     have middlePublications : ∀ query, middle.application.config.cut.Ready query →
-        ((serviceGraph setup deps).outputLayout query).IsPublication := by
+        (graph.outputLayout query).IsPublication := by
       intro query ready
       rw [appEq] at ready
       have bounded := shaped _ inside running query ready
@@ -116,7 +116,7 @@ theorem honestBlockSubmissions_round {horizon remaining : Nat}
       middle owner facts.quiescent middlePublications response chosen event submitted
     exact OpeningVerdict.keep kept
       ⟨fun field read => middle.application.config.read_available ready read, accepted⟩
-  · rw [app.respond_recall_other middle actor owner same response] at member
+  · rw [(app).respond_recall_other middle actor owner same response] at member
     exact OpeningVerdict.keep kept (middleValid owner different entry member event early late
       submitted)
 

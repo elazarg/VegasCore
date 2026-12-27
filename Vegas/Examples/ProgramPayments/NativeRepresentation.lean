@@ -166,7 +166,7 @@ abbrev protocol := menu.protocol (Vegas.initialDistribution (setup 2)) 9 (servic
 theorem initial_distribution : Vegas.initialDistribution (setup 2) = PMF.pure initial := by
   unfold Vegas.initialDistribution serviceInitialDistribution
   rw [show (setup 2).initialDistribution = PMF.pure ProgramPayments.initial from rfl]
-  rw [PMF.pure_map]
+  rw [PMF.pure_map, PMF.pure_map]
   rfl
 
 def startTrace : protocol.Trace (some ⟨9, none, start⟩) :=

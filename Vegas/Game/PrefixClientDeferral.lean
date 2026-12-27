@@ -35,7 +35,7 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
     (CommitmentInterface.forfeiture setup.program)).behavioralSignature)
   (agrees : (setup.intendedRestriction
     (CommitmentInterface.forfeiture setup.program)).ExtendsProfile intended target)
-  (timing : TurnTiming setup turns deps)
+  (timing : TurnTiming (serviceGraph setup deps) turns)
 
 /-- The effective-opening clients of a source profile, deferring as `timing` prescribes. -/
 abbrev deferringClients (source : Profile (setup.informationModel

@@ -32,11 +32,8 @@ theorem first_sender_state (c : app.Control)
     c.execution.observe app even = firstSenderView ∧ c.execution.logs even = [] ∧
       c.execution.network.known even = [] ∧
       c.execution.application.candidates.lookup (even, .prepared 0) = .fresh := by
-  have initEq : initial = PeriodicService.initial compiled leaks
-      (setup.initialDistribution.map setup.eventInputs) :=
-    serviceInitialDistribution_eq_inputs (deps := setup.informationDependencies) setup
   obtain ⟨cycle, _, time, cursor⟩ := PeriodicService.active_callback (roster := Equiv.refl Bool)
-    c (initEq ▸ trace) even acting
+    c trace even acting
   rw [clock] at time
   subst cycle
   have length : c.execution.environmentRecall.length = 136 := cursor
@@ -71,11 +68,8 @@ theorem first_action_of_posted_certificate (bit : Bool) (c : app.Control)
     (published : bindingMessage bit ∈ c.execution.network.ledger) :
     ∃ first later, c.execution.logs even = first :: later ∧
       first.beforeView = firstSenderView ∧ first.action = ⟨some (certifiedBinding bit)⟩ := by
-  have initEq : initial = PeriodicService.initial compiled leaks
-      (setup.initialDistribution.map setup.eventInputs) :=
-    serviceInitialDistribution_eq_inputs (deps := setup.informationDependencies) setup
   obtain ⟨entry, recalled, sent, earlier⟩ := PeriodicService.ledger_emission_before_clock
-    (roster := Equiv.refl Bool) c (initEq ▸ trace) (bindingMessage bit) published
+    (roster := Equiv.refl Bool) c trace (bindingMessage bit) published
   change entry ∈ c.execution.logs even at recalled
   obtain ⟨origin, ⟨legal⟩, acting, recorded, before⟩ := recorded_response_origin
     initial horizon scheduler c trace even entry recalled
@@ -83,7 +77,7 @@ theorem first_action_of_posted_certificate (bit : Bool) (c : app.Control)
   change entry.beforeView = origin.execution.observe app even at viewed
   rw [viewed, clock] at earlier
   obtain ⟨cycle, odd, stamp, _⟩ := PeriodicService.active_callback (roster := Equiv.refl Bool)
-    origin (initEq ▸ legal) even acting
+    origin legal even acting
   change origin.execution.application.clock < 3 at earlier
   have one : origin.execution.application.clock = 1 := by omega
   obtain ⟨view, empty, known, fresh⟩ := first_sender_state origin legal acting one

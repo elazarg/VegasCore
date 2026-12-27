@@ -44,7 +44,7 @@ theorem foreign_binding_checkpoint_primary_traffic_factor
     let traffic := bindingTraffic timeouts leaks focal
     let observe := graph.playerObserve focal
     let honest := turnPolicy timeouts leaks bound turns
-      (EventGraphRuntime.firstTurnTiming graph turns) reference
+      firstTurnTiming reference
     let players := Function.update honest focal deviation
     let stop := fun final : (app).Execution => event ∈ final.application.config.cut.completed
     let phase := fun seed => (app).runUntilHorizon scheduler players stop horizon (execution seed)

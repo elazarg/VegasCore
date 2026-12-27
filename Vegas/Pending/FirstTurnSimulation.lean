@@ -38,7 +38,7 @@ theorem firstTurn_event_config_distribution_of_owner_follows
     (players : Player → (reactiveApplication timeouts leaks).Policy)
     (follows : ∀ owner, graph.sequentialize.actor? event = some owner →
       players owner = turnPolicy timeouts leaks bound turns
-        (EventGraphRuntime.firstTurnTiming graph.sequentialize turns) reference owner)
+        firstTurnTiming reference owner)
     (execution : (reactiveApplication timeouts leaks).Execution)
     (boundary : PrefixBoundary (inputs.map State.initial) scheduler players event.val execution)
     (bounded : execution.environmentRecall.length ≤ horizon) :
@@ -119,12 +119,12 @@ theorem firstTurn_event_config_distribution
     (execution : (reactiveApplication timeouts leaks).Execution)
     (boundary : PrefixBoundary (inputs.map State.initial) scheduler
       (turnPolicy timeouts leaks bound turns
-        (EventGraphRuntime.firstTurnTiming graph.sequentialize turns) reference) event.val
+        firstTurnTiming reference) event.val
         execution)
     (bounded : execution.environmentRecall.length ≤ horizon) :
     let players := turnPolicy timeouts leaks
       bound turns
-      (EventGraphRuntime.firstTurnTiming graph.sequentialize turns) reference
+      firstTurnTiming reference
     ((reactiveApplication timeouts leaks).runUntilHorizon scheduler players
       (fun final => event ∈ final.application.config.cut.completed) horizon execution).map
         (fun final => final.application.config) =
@@ -146,8 +146,8 @@ theorem firstTurn_config_distribution
     (timely : AsyncTimely timeouts delay bound)
     (realizable : RealizableProfile (graph := graph.sequentialize) inputs reference) :
     ((reactiveApplication timeouts leaks).roundsFrom (inputs.map State.initial) scheduler
-      (turnPolicy timeouts leaks bound turns (EventGraphRuntime.firstTurnTiming graph.sequentialize
-        turns) reference) horizon).map (fun execution => execution.application.config) =
+      (turnPolicy timeouts leaks bound turns firstTurnTiming reference) horizon).map
+        (fun execution => execution.application.config) =
       ((graph.sequentialize.canonicalGame inputs).play reference).map Subtype.val :=
   config_distribution_of_event_steps inputs reference contract.completes
     (firstTurn_event_config_distribution timeouts leaks scheduler delay bound inputs reference

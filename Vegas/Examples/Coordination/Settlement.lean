@@ -95,10 +95,6 @@ theorem publication_ne_failure_of_active (c : app.Control)
     (alice : c.execution.application.config.outputs (publicationEvent false) = some a)
     (bob : c.execution.application.config.outputs (publicationEvent true) = some b) :
     (if who then b else a) ≠ .failure := by
-  have initEq : initial = (setup.initialDistribution.map setup.eventInputs).map
-      (State.initial (graph := compiled)) :=
-    serviceInitialDistribution_eq_inputs (deps := setup.informationDependencies) setup
-  rw [initEq] at trace
   have exclude := (ExclusionEvidence.history_defaulted_iff rt leaks _ horizon scheduler
     trace who).mpr
   have noFailure : ¬ c.execution.application.PublicFailure (publicationEvent who) :=

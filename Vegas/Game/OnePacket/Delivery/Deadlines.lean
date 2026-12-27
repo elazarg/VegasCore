@@ -195,7 +195,6 @@ theorem Stands.withinDeadline
     exact different (congrArg Message.id (stands.input_unique
       (stands.emitted_at_turn member emitted').1 input named' named))
   have trace := stands.rawTrace
-  rw [initialDistribution, serviceInitialDistribution_eq_inputs setup] at trace inclusion
   exact EventGraphRuntime.FreshCall.withinDeadline timeouts leaks who event owned trace
     (inclusion control trace) earlier entry later message split call sole
     (EventGraphRuntime.settlesFreshCalls_history timeouts leaks inclusion who event

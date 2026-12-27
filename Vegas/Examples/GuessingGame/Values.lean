@@ -161,7 +161,8 @@ abbrev begin_ (bit : Bool) : (app leaks).Execution :=
 
 theorem bitOf_opened (bit : Bool) : bitOf (opened bit).config = bit := rfl
 
-theorem initial_eq : initial leaks = (uniformLaw Bool).map opened := PMF.map_comp _ _ _
+theorem initial_eq : initial leaks = (uniformLaw Bool).map opened :=
+  (congrArg _ (PMF.map_comp _ _ _)).trans (PMF.map_comp _ _ _)
 
 theorem result_opened (bit : Bool) (event : graph.EventId) :
     result (opened bit).config event = none := rfl

@@ -56,11 +56,7 @@ theorem initial_values_covered (bonus : Int) :
     ∀ state ∈ (initialDistribution (setup bonus)).support,
       (bounds bonus).CandidateValues state := by
   intro state supported
-  change state ∈ ((setup bonus).initialDistribution.map
-    (fun initial => EventGraphRuntime.State.initial (graph := (setup bonus).informationGraph)
-      ((setup bonus).eventInputs initial))).support
-    at supported
-  obtain ⟨initial, _, rfl⟩ := PMF.support_map .. ▸ supported
+  obtain ⟨initial, _, rfl⟩ := mem_serviceInitialDistribution.mp supported
   intro candidate raw opened
   rcases candidate with ⟨owner, slot⟩
   rw [EventGraphRuntime.State.initial_candidate] at opened

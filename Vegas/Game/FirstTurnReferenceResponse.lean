@@ -97,7 +97,7 @@ theorem firstTurn_client_eq_honestResponse
     let admission := CommitmentInterface.values setup.program
     let source := normalizeDisclosureProfile setup.program (setup.decodeBehavioralProfile admission
       (setup.intendedSourceProfile admission intended.strategy))
-    let timing := firstTurnTiming setup turns
+    let timing := firstTurnTiming
     (serviceTurnPolicy setup setup.informationDependencies timeouts.duration leaks bound turns
       timing source who).Consistent (current.logs who) →
     serviceClientPolicy setup setup.informationDependencies timeouts.duration leaks bound turns
@@ -196,7 +196,7 @@ private theorem firstTurnOnePacketProfile_eq_honestChoice_at_first
     let admission := CommitmentInterface.values setup.program
     let source := normalizeDisclosureProfile setup.program (setup.decodeBehavioralProfile admission
       (setup.intendedSourceProfile admission intended.strategy))
-    let timing := firstTurnTiming setup turns
+    let timing := firstTurnTiming
     (serviceTurnPolicy setup setup.informationDependencies timeouts.duration leaks bound turns
       timing source who).Consistent (current.logs who) →
     firstTurnOnePacketProfile (bounds := bounds) (horizon := horizon) (scheduler := scheduler)
@@ -251,7 +251,7 @@ theorem firstTurnOnePacket_eq_honestChoice_of_consistent_recall
     let source := normalizeDisclosureProfile setup.program (setup.decodeBehavioralProfile admission
       (setup.intendedSourceProfile admission intended.strategy))
     (serviceTurnPolicy setup setup.informationDependencies timeouts.duration leaks bound turns
-      (firstTurnTiming setup turns) source who).Consistent (current.logs who) →
+      firstTurnTiming source who).Consistent (current.logs who) →
     firstTurnOnePacketProfile (bounds := bounds) (horizon := horizon) (scheduler := scheduler)
       bound turns intended.strategy who ((model).infoOf who history.trace) =
       honestChoice setup timeouts leaks bounds initial horizon scheduler intended who

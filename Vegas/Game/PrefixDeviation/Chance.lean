@@ -4,11 +4,12 @@ module
 
 public import Vegas.EventGraph.RunKey
 public import GameTheory.Math.Probability.ConditionalObservation
-public import Vegas.Game.SampleReadout
+public import Vegas.Pending.SampleReadout
 public import Vegas.Game.PrefixDeviation.Boundary
 public import Vegas.Pending.FocalTraffic
-public import Vegas.Game.SourceServiceDeviationChoice
+public import Vegas.Pending.FocalPhase
 public import Vegas.Game.SourceStateKernel
+public import Vegas.Pending.ChanceContinuation
 
 @[expose] public section
 
@@ -81,14 +82,15 @@ private theorem native_chance_completionBoundary
     (ownerless : (serviceGraph setup deps).actor? event = none)
     (solitary : (serviceGraph setup deps).Solitary event)
     (before after : (serviceApplication setup deps duration leaks).Execution)
-    (boundary : CompletionBoundary setup leaks scheduler players event.val before)
+    (boundary : PrefixBoundary (serviceInitialDistribution setup deps) scheduler players event.val
+      before)
     (budget : before.environmentRecall.length ≤ horizon)
     (clear : before.application.config.defaulted = ∅)
     (reached : after ∈ ((serviceApplication setup deps duration leaks).runUntilHorizon scheduler
       players (fun current => event ∈ current.application.config.cut.completed) horizon
       before).support)
     (completed : event ∈ after.application.config.cut.completed) :
-    CompletionBoundary setup leaks scheduler players (event.val + 1) after ∧
+    PrefixBoundary (serviceInitialDistribution setup deps) scheduler players (event.val + 1) after ∧
       after.environmentRecall.length ≤ horizon ∧ after.application.config.defaulted = ∅ := by
   let G := serviceGraph setup deps
   let app := serviceApplication setup deps duration leaks
@@ -157,7 +159,7 @@ private theorem sample_traffic {name : VarId} {payload : L.Ty}
         (focalPlayers D.timeouts D.leaks D.focal D.deviation)
         (D.Done point.event) D.horizon run.execution).map D.traffic :=
     congrArg (PMF.map D.traffic) (runUntil_reference_focal D.scheduler D.bound D.turns
-      (firstTurnTiming setup D.turns D.deps) (effectiveOpening (D.graph.prefixProfile run.members))
+      firstTurnTiming (effectiveOpening (D.graph.prefixProfile run.members))
       D.focal D.deviation point.event (Or.inl ownerless) alone _ run.execution
       (fun _ => ready run supported))
   obtain ⟨channel, joint⟩ := exists_updated_observation_kernel_of_readout prior
@@ -271,7 +273,7 @@ theorem BoundedAt.sample [Finite Player] {name : VarId} {payload : L.Ty}
       Option.getD_some, ReactiveApplication.runUntilHorizon, show (fun x : L.Val payload => x) =
         id from rfl, PMF.map_id] using projected
   have trafficPick (final : D.app.Execution) :
-      sampledTrafficValue setup D.leaks event outputEq (D.traffic final) = pick final := by
+      sampledTrafficValue D.timeouts D.leaks event outputEq (D.traffic final) = pick final := by
     have publicField : (D.graph.layout (.inr event)).IsPublic := by
       change (D.graph.outputLayout event).IsPublic
       rw [outputEq]; trivial
@@ -280,7 +282,7 @@ theorem BoundedAt.sample [Finite Player] {name : VarId} {payload : L.Ty}
     exact congrArg (fun value : Option (D.graph.outputLayout event).Value =>
       (value.map (cast (congrArg EventField.Value outputEq))).getD (L.someValue payload)) stored
   obtain ⟨noise, joint⟩ := sample_traffic point ownerless alone prior informed ready
-    (sampledTrafficValue setup D.leaks event outputEq)
+    (sampledTrafficValue D.timeouts D.leaks event outputEq)
     (fun run supported => by simpa only [trafficPick] using sampled run supported)
   simp only [trafficPick] at joint
   let later : PMF (D.Run ((name, .publicData payload) :: Γ)) := prior.bind fun run =>
@@ -427,7 +429,6 @@ theorem BoundedAt.ended {rest : SourceProgram Player L Γ names}
     obtain ⟨trace⟩ := D.app.raw_trace_roundsFrom (serviceInitialDistribution setup D.deps)
       D.horizon D.scheduler (D.players run.members) run.execution.environmentRecall.length
       here.within run.execution here.boundary.supported
-    rw [serviceInitialDistribution_eq_inputs setup] at trace
     obtain ⟨inputs, _, facts⟩ := reactive_history_invariant D.timeouts D.leaks
       (setup.initialDistribution.map setup.eventInputs) D.horizon D.scheduler trace
     rw [Setup.graphConfigPayoff_terminal _ _ _ _ _ (terminal run supported)]

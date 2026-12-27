@@ -43,7 +43,7 @@ theorem asyncDeviation_readout_distribution
         (initialDistribution setup) scheduler
         (Function.update (serviceTurnPolicy setup setup.informationDependencies duration leaks
           bound turns
-          (firstTurnTiming setup turns) (normalizeDisclosureProfile setup.program original))
+          firstTurnTiming (normalizeDisclosureProfile setup.program original))
           who deviation) horizon).map (fun execution =>
             (sourceReadout setup ⟨duration⟩ leaks
               ((application setup ⟨duration⟩ leaks).finished execution)).map
@@ -85,7 +85,7 @@ theorem asyncClientDeviation_readout_distribution
         (initialDistribution setup) scheduler
         (Function.update (serviceClientPolicy setup setup.informationDependencies duration leaks
           bound turns
-          (firstTurnTiming setup turns) (normalizeDisclosureProfile setup.program original))
+          firstTurnTiming (normalizeDisclosureProfile setup.program original))
           who deviation) horizon).map (fun execution =>
             (sourceReadout setup ⟨duration⟩ leaks
               ((application setup ⟨duration⟩ leaks).finished execution)).map
@@ -93,7 +93,7 @@ theorem asyncClientDeviation_readout_distribution
         (setup.run (Function.update original who policy)).map
           (fun final => some (final.state, final.defaults)) := by
   rw [sourceServiceClientPolicy_deviation_roundsFrom scheduler bound turns
-    (firstTurnTiming setup turns) (normalizeDisclosureProfile setup.program original)
+    firstTurnTiming (normalizeDisclosureProfile setup.program original)
     who deviation horizon]
   exact asyncDeviation_readout_distribution setup leaks contract timely turns original who deviation
 
@@ -137,7 +137,7 @@ theorem asyncClientDeviation_prefix_and_readout_distributions_eq [Fintype Player
     let normalized := normalizeDisclosureProfile setup.program original
     let players := Function.update
       (serviceClientPolicy setup setup.informationDependencies timeouts.duration
-        leaks bound turns (firstTurnTiming setup turns) normalized) who deviation
+        leaks bound turns firstTurnTiming normalized) who deviation
     let boundary := physicalPrefix (graph := setup.dataflowGraph) timeouts leaks scheduler
       players (setup.initialDistribution.map setup.eventInputs) horizon
     ∃ policy : BehavioralPolicy who setup.program,
@@ -199,7 +199,7 @@ theorem asyncClientDeviation_path_and_readout_distributions_eq [Fintype Player]
     let normalized := normalizeDisclosureProfile setup.program original
     let players := Function.update
       (serviceClientPolicy setup setup.informationDependencies timeouts.duration
-        leaks bound turns (firstTurnTiming setup turns) normalized) who deviation
+        leaks bound turns firstTurnTiming normalized) who deviation
     ∃ policy : BehavioralPolicy who setup.program,
       (∀ count, count ≤ eventCount setup.program →
         boundaryPath (graph := setup.dataflowGraph) timeouts leaks scheduler players
@@ -256,7 +256,7 @@ theorem asyncClientDeviation_readout_range_eq
     (timely : AsyncTimely timeouts delay bound)
     (original : BehavioralProfile setup.program) (who : Player) :
     let clients := fun profile => serviceClientPolicy setup setup.informationDependencies
-      timeouts.duration leaks bound turns (firstTurnTiming setup turns)
+      timeouts.duration leaks bound turns firstTurnTiming
       (normalizeDisclosureProfile setup.program profile)
     let app := application setup timeouts leaks
     let target := fun (deviation : app.Policy) =>

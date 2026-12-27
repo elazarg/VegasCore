@@ -34,7 +34,7 @@ theorem sourceServiceClientPolicy_stopped_prefix_distribution
     let profile := normalizeDisclosureProfile setup.program original
     let app := application setup timeouts leaks
     let players := serviceClientPolicy setup setup.informationDependencies timeouts.duration leaks
-      bound turns (firstTurnTiming setup turns) profile
+      bound turns firstTurnTiming profile
     let rank := event.val + 1
     (setup.initialDistribution.bind fun seed => (app.runUntilHorizon scheduler players
       (fun final => event ∈ final.application.config.cut.completed) horizon
@@ -51,9 +51,7 @@ theorem sourceServiceClientPolicy_stopped_prefix_distribution
   have full := sourceServiceClientPolicy_canonicalGraph_config_distribution_eq
     (turns := turns) timeouts leaks
     scheduler delay bound original contract timely
-  have initEq := serviceInitialDistribution_eq_inputs setup (deps := setup.informationDependencies)
   unfold initialDistribution at contract full
-  rw [initEq] at contract full
   have native := stopped_prefix_of_config_distribution (graph := setup.dataflowGraph) timeouts leaks
     scheduler players horizon inputs contract.completes reference
     (full.trans (EventGraph.gameForm_play_map_val _ _ _ _)) event
@@ -77,7 +75,7 @@ theorem sourceServiceClientPolicy_stopped_prefix_readout_distribution
     let profile := normalizeDisclosureProfile setup.program original
     let app := application setup timeouts leaks
     let players := serviceClientPolicy setup setup.informationDependencies timeouts.duration leaks
-      bound turns (firstTurnTiming setup turns) profile
+      bound turns firstTurnTiming profile
     let rank := event.val + 1
     (setup.initialDistribution.bind fun seed => (app.runUntilHorizon scheduler players
       (fun final => event ∈ final.application.config.cut.completed) horizon

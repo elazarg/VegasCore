@@ -164,8 +164,7 @@ theorem Legal.handles {control : (app leaks).Control} (legal : Legal risk contro
     bounds.AcceptedHandles control.execution.application :=
   legal.elim fun trace => (bounds.executionHandles_raw_history deadlines leaks
     (setup.initialDistribution.map setup.eventInputs) horizon (scheduler risk leaks)
-    ((congrArg (fun law => ((menu leaks).protocol law horizon (scheduler risk leaks)).Trace
-      (some control)) (PMF.map_comp _ _ _).symm).mp trace)).1
+    trace).1
 
 /-- At its turn a player has no packet waiting. -/
 theorem Legal.clear {remaining : ℕ} {who : Player} {e : (app leaks).Execution}

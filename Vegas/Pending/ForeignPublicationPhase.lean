@@ -118,7 +118,7 @@ theorem foreign_safe_publication_checkpoint_successor_traffic_factor
     let traffic := bindingTraffic timeouts leaks focal
     let observe := graph.playerObserve focal
     let honest := turnPolicy timeouts leaks bound turns
-      (EventGraphRuntime.firstTurnTiming graph turns) reference
+      firstTurnTiming reference
     let players := Function.update honest focal deviation
     let stop := fun final : (app).Execution => event ∈ final.application.config.cut.completed
     let phase := fun seed => (app).runUntilHorizon scheduler players stop horizon (execution seed)
@@ -166,7 +166,7 @@ theorem foreign_safe_publication_checkpoint_successor_traffic_factor
       rw [leftAligned, rightAligned]
       exact values sends
     have coupled := foreign_publication_fixed_traffic_congr serial scheduler bound turns
-      (EventGraphRuntime.firstTurnTiming graph turns) reference focal owner deviation foreign
+      firstTurnTiming reference focal owner deviation foreign
       event solitary binding checks outputEq codeEq node (decode leftAction) (execution left)
       (execution right) stored (boundary left leftSupport leftActive)
       (boundary right rightSupport rightActive) (bounded left leftSupport)
@@ -202,7 +202,7 @@ theorem foreign_safe_publication_checkpoint_primary_traffic_factor
     let traffic := bindingTraffic timeouts leaks focal
     let observe := graph.playerObserve focal
     let honest := turnPolicy timeouts leaks bound turns
-      (EventGraphRuntime.firstTurnTiming graph turns) reference
+      firstTurnTiming reference
     let players := Function.update honest focal deviation
     let stop := fun final : (app).Execution => event ∈ final.application.config.cut.completed
     let phase := fun seed => (app).runUntilHorizon scheduler players stop horizon (execution seed)
@@ -270,7 +270,7 @@ theorem physicalPrefix_foreign_safe_publication_policyStep
         (cast (congrArg EventField.Action outputEq) action : Bool) = true →
           openingAccepted event config.store = true) :
     let players := Function.update (turnPolicy timeouts leaks bound turns
-      (EventGraphRuntime.firstTurnTiming G turns) reference) focal deviation
+      firstTurnTiming reference) focal deviation
     PhysicalPrefixPolicyStep scheduler players inputs horizon reference focal event := by
   intro players
   have owned := nodeView_resolve_actor outputEq codeEq

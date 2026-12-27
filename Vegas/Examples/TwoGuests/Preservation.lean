@@ -38,7 +38,7 @@ abbrev clients (deps : (setup 3).dataflowGraph.Dependencies)
     (intended : Profile (setup 3).intendedModel.behavioralSignature) :
     Player → (serviceApplication (setup 3) deps duration leaks).Policy :=
   turnPolicy (serviceTimeouts (setup 3) deps duration) leaks bound 0
-    (firstTurnTiming (setup 3) 0 deps)
+    firstTurnTiming
     (effectiveOpening (compilePrescribedProfile (setup 3).program deps
       ((setup 3).decodeBehavioralProfile (CommitmentInterface.forfeiture (setup 3).program)
         ((setup 3).intendedSourceProfile (CommitmentInterface.forfeiture (setup 3).program)
@@ -111,14 +111,10 @@ theorem preserved_by_roster (leaks : MessageNetwork.ObservationRule Player
     Preserved (setup 3).informationDependencies (fun event => event.val + 1) leaks rosterHorizon
       (rosterBuilder leaks network) (fun _ => 0) intended.strategy := by
   let inputs := (setup 3).initialDistribution.map (setup 3).eventInputs
-  have initial : serviceInitialDistribution (setup 3) (setup 3).informationDependencies =
-      rosterInitialDistribution (setup 3).dataflowGraph inputs :=
-    serviceInitialDistribution_eq_inputs (setup 3)
   refine preserved_of_contract (setup 3).informationDependencies
     (toInformationGraph_barrierOrdered (setup 3).program).revealRelaxedOrdered _ leaks
     (delay := fun event => event.val) ?_ ?_ equilibrium
-  · rw [initial]
-    exact readyRoster_owner_contract (setup 3).dataflowGraph leaks inputs network
+  · exact readyRoster_owner_contract (setup 3).dataflowGraph leaks inputs network
   · intro event _
     change event.val + 0 < event.val + 1
     omega

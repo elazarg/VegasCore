@@ -54,10 +54,6 @@ theorem silent_defaults (final : app.Execution)
   have trace := (raw).toRawTrace initial horizon wire path
   have done := contract.completes _ trace ⟨Nat.sub_self _, rfl⟩
   have remembered : final.InputRecall app := app.history_inputRecall initial horizon wire trace
-  have initEq : initial = (setup.initialDistribution.map setup.eventInputs).map
-      (State.initial (graph := compiled)) :=
-    serviceInitialDistribution_eq_inputs (deps := setup.informationDependencies) setup
-  rw [initEq] at trace
   have signed := signedCommitments_history rt leaks _ (by
     intro state mem
     obtain ⟨inputs, _, rfl⟩ := (PMF.mem_support_map_iff ..).mp mem

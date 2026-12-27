@@ -6,7 +6,7 @@ public import Vegas.Game.AsyncServiceSpec
 public import Vegas.Game.SourceServiceCanonicalSlots
 public import Vegas.Game.SourceServiceTurnPolicy
 public import Vegas.Source.DisclosureBehavioral
-public import Vegas.Game.SourceServiceRetainedPolicy
+public import Vegas.Pending.RetainedResponses
 public import Interaction.ReactiveRecovery
 
 @[expose] public section
@@ -43,152 +43,6 @@ variable {setup : Setup (Player := Player) (L := L)} {deps : setup.dataflowGraph
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph setup deps))}
   (bounds : MessageBounds (serviceGraph setup deps))
 
-/-- Encoding a canonical decision uses the local counted slot and its bound.
-The slot may be justified by a global budget or by an invariant of a smaller
-response menu. -/
-theorem sourceServiceCanonicalDecision_canonical_of_counted_slot
-    (bounds : MessageBounds (serviceGraph setup deps)) (covered : bounds.CoversBindingValues)
-    (initialCovered : ∀ state ∈ (serviceInitialDistribution setup deps).support,
-      bounds.CandidateValues state)
-    (who : Player)
-    {horizon remaining : Nat}
-    {scheduler : (serviceApplication setup deps duration leaks).Scheduler}
-    (execution : (serviceApplication setup deps duration leaks).Execution)
-    (trace : ((bounds.rawMenu (serviceTimeouts setup deps duration) leaks).protocol
-      (serviceInitialDistribution setup deps) horizon scheduler).Trace
-      (some ⟨remaining, some who, execution⟩))
-    (counted : execution.application.publicView.bindingCount who < bounds.candidateCount)
-    (selected : canonicalFreshSlot who
-      (execution.observe (serviceApplication setup deps duration leaks) who).application =
-        some (execution.application.publicView.bindingCount who))
-    (event : (serviceGraph setup deps).EventId)
-    (turn : execution.application.publicView.ownTurn? who = some event)
-    (timely : execution.application.publicView.WithinDeadline
-      (serviceTimeouts setup deps duration) event)
-    (unsent : (eventRecorded (serviceTimeouts setup deps duration)) leaks
-      (execution.logs who) event = false)
-    (choice : (serviceGraph setup deps).Action event) :
-    (canonicalServiceDecision (serviceTimeouts setup deps duration)) leaks who (execution.logs who)
-      (execution.observe (serviceApplication setup deps duration leaks) who) event choice ∈
-      bounds.canonicalActions (serviceTimeouts setup deps duration) leaks who
-        (execution.logs who)
-        (execution.observe (serviceApplication setup deps duration leaks) who) := by
-  classical
-  have rawTrace := (bounds.rawMenu (serviceTimeouts setup deps duration) leaks).toRawTrace
-    (serviceInitialDistribution setup deps) horizon scheduler trace
-  have facts := legalFacts setup leaks horizon scheduler _ rawTrace
-  have values := bounds.candidateValues_raw_history (serviceTimeouts setup deps duration) leaks
-    (serviceInitialDistribution setup deps) horizon scheduler initialCovered trace
-  have boundedTrace := trace
-  rw [serviceInitialDistribution_eq_inputs] at boundedTrace
-  have handles := bounds.executionHandles_raw_history (serviceTimeouts setup deps duration) leaks
-    (setup.initialDistribution.map setup.eventInputs) horizon scheduler boundedTrace
-  have readyView := (PublicView.ownTurn?_spec _ who event turn).1
-  have owned := (PublicView.ownTurn?_spec _ who event turn).2
-  by_cases inactive : who ∈ execution.application.config.defaulted
-  · rw [(canonicalServiceDecision_defaulted (serviceTimeouts setup deps duration)) leaks who
-      (execution.logs who) (execution.observe (serviceApplication setup deps duration leaks) who)
-      event choice inactive]
-    exact bounds.silence_canonical (serviceTimeouts setup deps duration) leaks who _ _
-  cases node : nodeView (serviceGraph setup deps) event with
-  | sample payload law outputEq codeEq =>
-      have ownerless := nodeView_sample_actor outputEq codeEq
-      rw [owned] at ownerless
-      cases ownerless
-  | bind actor payload outputEq codeEq =>
-      have actorEq : actor = who :=
-        Option.some.inj ((nodeView_bind_actor outputEq codeEq).symm.trans owned)
-      subst actorEq
-      obtain ⟨result, rfl⟩ : ∃ result : Option (PublicationResult (L.Val payload)),
-          choice = cast (congrArg EventGraph.EventField.Action outputEq.symm) result :=
-        ⟨cast (congrArg EventGraph.EventField.Action outputEq) choice, by simp⟩
-      cases result with
-      | none =>
-          rw [(canonicalServiceDecision_binding_none (serviceTimeouts setup deps duration)) leaks
-            actor _ _ event actor payload outputEq codeEq node]
-          exact bounds.silence_canonical (serviceTimeouts setup deps duration) leaks actor _ _
-      | some result =>
-          apply bounds.canonical_decision_retained (serviceTimeouts setup deps duration) leaks
-            actor _ _ event _ turn owned readyView timely unsent
-          · simp only [MessageBounds.canonicalChoices, node]
-            apply Finset.mem_image.mpr
-            refine ⟨some result, ?_, rfl⟩
-            cases result with
-            | failure => simp [MessageBounds.bindingChoices]
-            | success value =>
-                apply Finset.mem_union_right
-                apply Finset.mem_image.mpr
-                refine ⟨value, (bounds.typedValues_mem payload value).mpr ?_, rfl⟩
-                refine ⟨⟨payload, value⟩, ?_, Raw.as?_mk payload value⟩
-                have all := covered event
-                rw [outputEq] at all
-                exact all value
-          · rw [(canonicalServiceDecision_binding (serviceTimeouts setup deps duration)) leaks
-              actor
-              (execution.logs actor)
-              (execution.observe (serviceApplication setup deps duration leaks) actor) event payload
-              outputEq codeEq node inactive _ selected result]
-            rw [← (reactiveBinding_normal_of_fresh (serviceTimeouts setup deps duration)) leaks
-              actor
-              (execution.logs actor)
-              (execution.observe (serviceApplication setup deps duration leaks) actor) event payload
-              result _ (canonicalFreshSlot_spec actor _ _ selected)]
-            apply bounds.binding_normalized_available (serviceTimeouts setup deps duration) leaks
-              actor _ _ event payload result _ counted
-            intro value _
-            have all := covered event
-            rw [outputEq] at all
-            exact all value
-  | resolve actor payload binding checks outputEq codeEq =>
-      have actorEq : actor = who :=
-        Option.some.inj ((nodeView_resolve_actor outputEq codeEq).symm.trans owned)
-      subst actorEq
-      obtain ⟨disclose, rfl⟩ : ∃ disclose : Bool,
-          choice = cast (congrArg EventGraph.EventField.Action outputEq.symm) disclose :=
-        ⟨cast (congrArg EventGraph.EventField.Action outputEq) choice, by simp⟩
-      apply bounds.canonical_resolution_retained (serviceTimeouts setup deps duration) leaks
-        actor _ _ event actor payload binding checks outputEq codeEq node turn owned readyView
-          timely unsent disclose
-      exact sourceService_resolutionPacket_allowed bounds execution facts.binding values handles.1
-        actor event payload binding checks outputEq _
-
-
-/-- Every source action, including omission and opaque binding admission, has a
-bounded canonical response when the counted prepared slot is available. -/
-theorem sourceServiceCanonicalDecision_canonical_of_slots
-    (bounds : MessageBounds (serviceGraph setup deps)) (covered : bounds.CoversBindingValues)
-    (initialCovered : ∀ state ∈ (serviceInitialDistribution setup deps).support,
-      bounds.CandidateValues state)
-    (capacity : (serviceGraph setup deps).order.eventCount ≤ bounds.candidateCount)
-    (who : Player)
-    {horizon remaining : Nat}
-    {scheduler : (serviceApplication setup deps duration leaks).Scheduler}
-    (execution : (serviceApplication setup deps duration leaks).Execution)
-    (trace : ((bounds.rawMenu (serviceTimeouts setup deps duration) leaks).protocol
-      (serviceInitialDistribution setup deps) horizon scheduler).Trace
-      (some ⟨remaining, some who, execution⟩))
-    (atTurn : OwnSubmissionsAtTurn (serviceTimeouts setup deps duration) leaks execution who)
-    (valid : CanonicalSlotsUsed (serviceTimeouts setup deps duration) leaks execution who)
-    (event : (serviceGraph setup deps).EventId)
-    (ownerSolitary : (serviceGraph setup deps).OwnerSolitary event)
-    (turn : execution.application.publicView.ownTurn? who = some event)
-    (timely : execution.application.publicView.WithinDeadline
-      (serviceTimeouts setup deps duration) event)
-    (unsent : (eventRecorded (serviceTimeouts setup deps duration)) leaks
-      (execution.logs who) event = false)
-    (choice : (serviceGraph setup deps).Action event) :
-    (canonicalServiceDecision (serviceTimeouts setup deps duration)) leaks who (execution.logs who)
-      (execution.observe (serviceApplication setup deps duration leaks) who) event choice ∈
-      bounds.canonicalActions (serviceTimeouts setup deps duration) leaks who
-        (execution.logs who)
-        (execution.observe (serviceApplication setup deps duration leaks) who) := by
-  have rawTrace := (bounds.rawMenu (serviceTimeouts setup deps duration) leaks).toRawTrace
-    (serviceInitialDistribution setup deps) horizon scheduler trace
-  obtain ⟨counted, _, selected⟩ := canonicalSlot_resources_of_used bounds capacity rawTrace who
-    atTurn valid event ownerSolitary turn unsent
-  exact sourceServiceCanonicalDecision_canonical_of_counted_slot bounds covered initialCovered who
-    execution trace counted selected event turn timely unsent choice
-
 /-- Turn-counted clients of unrestricted source profiles use bounded canonical
 responses wherever their own previous responses follow the client. -/
 theorem sourceServiceTurnPolicy_canonical_of_slots
@@ -198,7 +52,8 @@ theorem sourceServiceTurnPolicy_canonical_of_slots
       bounds.CandidateValues state)
     (capacity : (serviceGraph setup deps).order.eventCount ≤ bounds.candidateCount)
     (bound : (serviceGraph setup deps).EventId → Nat) (turns : Nat)
-    (timing : TurnTiming setup turns deps) (profile : BehavioralProfile setup.program)
+    (timing : TurnTiming (serviceGraph setup deps) turns)
+      (profile : BehavioralProfile setup.program)
     (who : Player) {horizon remaining : Nat}
     {scheduler : (serviceApplication setup deps duration leaks).Scheduler}
     (execution : (serviceApplication setup deps duration leaks).Execution)
@@ -224,13 +79,14 @@ theorem sourceServiceTurnPolicy_canonical_of_slots
   | some material =>
       obtain ⟨event, choice, turn, unsent, fits, rfl⟩ :=
         sourceServiceTurnPolicy_submission supported sent
-      exact sourceServiceCanonicalDecision_canonical_of_slots bounds covered initialCovered
+      exact canonicalServiceDecision_of_slots bounds covered initialCovered
         capacity who execution trace atTurn valid event (serial event) turn fits.withinDeadline
         unsent choice
 
 abbrev ConsistentSlots (bound : (serviceGraph setup deps).EventId → Nat) (turns
   : Nat)
-    (timing : TurnTiming setup turns deps) (profile : BehavioralProfile setup.program)
+    (timing : TurnTiming (serviceGraph setup deps) turns)
+      (profile : BehavioralProfile setup.program)
     (execution : (serviceApplication setup deps duration leaks).Execution) : Prop :=
   ∀ who, (serviceTurnPolicy setup deps duration leaks bound turns timing profile who).Consistent
       (execution.logs who) →
@@ -241,7 +97,7 @@ abbrev ConsistentSlots (bound : (serviceGraph setup deps).EventId → Nat) (turn
 theorem consistentSlots_transition
     (serial : (serviceGraph setup deps).ActorSerial)
     (bound : (serviceGraph setup deps).EventId → Nat) (turns : Nat)
-    (timing : TurnTiming setup turns deps)
+    (timing : TurnTiming (serviceGraph setup deps) turns)
     (profile : BehavioralProfile setup.program)
     {horizon : Nat} {scheduler : (serviceApplication setup deps duration leaks).Scheduler}
     (before after : (serviceApplication setup deps duration leaks).ProtocolState)
@@ -280,7 +136,7 @@ theorem consistentSlots_transition
             obtain ⟨atTurn, slots⟩ := valid player consistent.1
             have rawTrace := (bounds.rawMenu (serviceTimeouts setup deps duration) leaks).toRawTrace
               (serviceInitialDistribution setup deps) horizon scheduler prior
-            refine ⟨?_, canonicalSlotsUsed_respond serial rawTrace
+            refine ⟨?_, canonicalSlotsUsed_respond _ _ serial rawTrace
               (serviceTurnPolicy_submitsCanonically bound turns timing profile player)
               consistent.2 atTurn slots⟩
             intro entry present event submitted
@@ -330,7 +186,7 @@ whatever bounded responses the other players gave. -/
 theorem sourceServiceTurnPolicy_consistent_slots
     (serial : (serviceGraph setup deps).ActorSerial)
     (bound : (serviceGraph setup deps).EventId → Nat) (turns : Nat)
-    (timing : TurnTiming setup turns deps)
+    (timing : TurnTiming (serviceGraph setup deps) turns)
     (profile : BehavioralProfile setup.program)
     {horizon : Nat} {scheduler : (serviceApplication setup deps duration leaks).Scheduler} :
     ∀ {state}
@@ -363,7 +219,8 @@ theorem sourceServiceClientPolicy_raw_admissible
       bounds.CandidateValues state)
     (capacity : (serviceGraph setup deps).order.eventCount ≤ bounds.candidateCount)
     (bound : (serviceGraph setup deps).EventId → Nat) (turns : Nat)
-    (timing : TurnTiming setup turns deps) (profile : BehavioralProfile setup.program)
+    (timing : TurnTiming (serviceGraph setup deps) turns)
+      (profile : BehavioralProfile setup.program)
     (horizon : Nat) (scheduler : (serviceApplication setup deps duration leaks).Scheduler)
     (who : Player) :
     (bounds.rawMenu (serviceTimeouts setup deps duration) leaks).Admissible
@@ -398,7 +255,6 @@ theorem sourceServiceClientPolicy_raw_admissible
       (bounds.silent_canonical (serviceTimeouts setup deps duration) leaks who _ _ response
           supported)
 
-
 end Menu
 
 namespace AsyncServiceSpec
@@ -410,7 +266,7 @@ variable [Fintype Player] (service : AsyncServiceSpec Player L)
 timing and every source profile, each player's client policy is admissible in
 the bounded raw response menu. -/
 theorem rawMenu_admits {turns : Nat}
-    (timing : TurnTiming service.setup turns service.setup.informationDependencies)
+    (timing : TurnTiming service.setup.informationGraph turns)
     (source : Profile (service.sourceModel admission).behavioralSignature) (who : Player) :
     service.rawMenu.Admissible
       (serviceInitialDistribution service.setup service.setup.informationDependencies)

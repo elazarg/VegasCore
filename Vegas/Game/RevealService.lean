@@ -92,8 +92,17 @@ abbrev serviceApplication :=
 /-- The prior over initial values, compiled to initial states of the service
 graph of a dependency choice. -/
 def serviceInitialDistribution : PMF (EventGraphRuntime.State (serviceGraph setup deps)) :=
-  setup.initialDistribution.map (fun initial => EventGraphRuntime.State.initial
-    (setup.eventInputs initial))
+  (setup.initialDistribution.map setup.eventInputs).map EventGraphRuntime.State.initial
+
+theorem mem_serviceInitialDistribution {setup : Setup (Player := Player) (L := L)}
+    {deps : setup.dataflowGraph.Dependencies}
+    {state : EventGraphRuntime.State (serviceGraph setup deps)} :
+    state ∈ (serviceInitialDistribution setup deps).support ↔
+      ∃ initial ∈ setup.initialDistribution.support,
+        EventGraphRuntime.State.initial (graph := serviceGraph setup deps)
+          (setup.eventInputs initial) = state := by
+  rw [serviceInitialDistribution, PMF.map_comp, PMF.mem_support_map_iff]
+  rfl
 
 /-- Each player selects an unrestricted native policy; the outcome is the
 configuration of the existing service application at the supplied horizon. -/
@@ -106,12 +115,11 @@ def serviceGame
     (serviceInitialDistribution setup deps) scheduler players horizon).map
       fun final => final.application.config
 
-
 /-- A finitely supported prior compiles to finitely many initial states. -/
 theorem serviceInitialDistribution_support_finite [setup.FiniteInitialSupport] :
     (serviceInitialDistribution setup deps).support.Finite := by
-  rw [serviceInitialDistribution, PMF.support_map]
-  exact setup.initialDistribution_support_finite.image _
+  simp only [serviceInitialDistribution, PMF.support_map]
+  exact (setup.initialDistribution_support_finite.image _).image _
 
 end Configured
 

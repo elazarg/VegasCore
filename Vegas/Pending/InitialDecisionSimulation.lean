@@ -38,7 +38,7 @@ theorem focal_initial_decision_config_distribution
     let app := reactiveApplication timeouts leaks
     let players := Function.update
       (turnPolicy timeouts leaks bound turns
-        (EventGraphRuntime.firstTurnTiming graph.sequentialize turns) reference)
+        firstTurnTiming reference)
       focal deviation
     ∃ policy : graph.sequentialize.BehavioralPolicy focal,
       (app.roundsFrom (inputs.map State.initial) scheduler players horizon).map
@@ -48,7 +48,7 @@ theorem focal_initial_decision_config_distribution
   classical
   intro app players
   let G := graph.sequentialize
-  let timing := EventGraphRuntime.firstTurnTiming G turns
+  let timing : TurnTiming G turns := firstTurnTiming
   let start := fun seed => ReactiveApplication.Execution.initial app (State.initial seed)
   let stop := fun final : app.Execution => event ∈ final.application.config.cut.completed
   let phase := fun seed => app.runUntilHorizon scheduler players stop horizon (start seed)

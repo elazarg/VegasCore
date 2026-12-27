@@ -66,8 +66,8 @@ theorem initializing : proto.Legal none (fun _ => none) := by
 theorem initial_step (joint : Player → Option app.Action) :
     app.transition (initialDistribution setup) horizon builder none joint =
       PMF.pure (idle horizon start) := by
-  change ((PMF.pure _).map _).map _ = _
-  erw [PMF.pure_map, PMF.pure_map]
+  change (((PMF.pure _).map _).map _).map _ = _
+  erw [PMF.pure_map, PMF.pure_map, PMF.pure_map]
   rfl
 
 def initialTrace : proto.Trace (idle horizon start) :=

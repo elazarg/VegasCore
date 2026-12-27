@@ -238,9 +238,8 @@ private theorem terminal_tail (q : Chance) (players : Player → app.Policy) (fi
     (supported : final ∈ (app.runRounds (scheduler q) players (first + rest) start).support) :
     final.application.config = middle.application.config := by
   rw [ReactiveApplication.runRounds_add, prefixLaw, PMF.pure_bind] at supported
-  exact runRounds_config_eq_of_terminal (setup := setup) (deps := setup.informationDependencies)
-    (duration := deadlines.duration) (leaks := leaks) (scheduler q) players rest
-    middle final complete supported
+  exact runRounds_config_eq_of_terminal (leaks := leaks) (scheduler q) players rest middle final
+    complete supported
 
 private theorem settled_complete (bit : Bool) (label : Fin 3) (answer : Answer) :
     (settledAnswer bit label false answer).config.cut.Terminal := by

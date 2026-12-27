@@ -65,5 +65,6 @@ public import Vegas.EventGraph.RecordedReplay
 public import Vegas.EventGraph.BindingPrefixObservation
 public import Vegas.EventGraph.BindingChain
 public import Vegas.EventGraph.StoredBindingProfile
+public import Vegas.EventGraph.RevealRuns
 
 @[expose] public section

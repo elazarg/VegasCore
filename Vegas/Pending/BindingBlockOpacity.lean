@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.BindingWindowTransport
+public import Vegas.Pending.BindingWindowTransport
 public import Vegas.EventGraph.BarrierBlocks
 
 @[expose] public section
@@ -18,104 +18,101 @@ noncomputable section
 
 namespace Vegas
 
-open SourceProgram Interaction EventGraphRuntime EventGraph GameTheory.Math.Probability
+open Interaction EventGraphRuntime EventGraph GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {setup : Setup (Player := Player) (L := L)}
-  {deps : setup.dataflowGraph.Dependencies}
-  {duration : (serviceGraph setup deps).EventId → Nat}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph setup deps))}
+  {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
+  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+  {inputs : PMF graph.Inputs}
+
+local notation "app" => reactiveApplication timeouts leaks
 
 /-- Private-binding opacity holds through every traffic-determined stop no later than
 completion of the whole binding block. -/
 theorem bindingBlock_stopped_traffic_congr
-    (relaxed : (serviceGraph setup deps).RevealRelaxedOrdered)
+    (relaxed : graph.RevealRelaxedOrdered)
     {horizon count leftRemaining rightRemaining turns : Nat}
-    (scheduler : (serviceApplication setup deps duration leaks).Scheduler)
-    (bound : (serviceGraph setup deps).EventId → Nat)
-    {start finish : Nat} (commits : CommitRun (serviceGraph setup deps) start finish)
-    (focal : Player) (deviation : (serviceApplication setup deps duration leaks).Policy)
-    (stop : (serviceApplication setup deps duration leaks).Execution → Prop)
+    (scheduler : (app).Scheduler)
+    (bound : graph.EventId → Nat)
+    {start finish : Nat} (commits : CommitRun graph start finish)
+    (focal : Player) (deviation : (app).Policy)
+    (stop : (app).Execution → Prop)
     [DecidablePred stop]
-    (completedStops : ∀ current : (serviceApplication setup deps duration leaks).Execution,
+    (completedStops : ∀ current : (app).Execution,
       BlockDone finish current.application.config → stop current)
-    (determinedStop : ∀ left right : (serviceApplication setup deps duration leaks).Execution,
-      (bindingTraffic (serviceTimeouts setup deps duration)) leaks focal left =
-        (bindingTraffic (serviceTimeouts setup deps duration)) leaks focal right →
+    (determinedStop : ∀ left right : (app).Execution,
+      bindingTraffic timeouts leaks focal left =
+        bindingTraffic timeouts leaks focal right →
       (stop left ↔ stop right))
-    (leftReference rightReference : (serviceGraph setup deps).BehavioralProfile)
-    (leftSubmits : (serviceGraph setup deps).SubmitsBindings leftReference)
-    (rightSubmits : (serviceGraph setup deps).SubmitsBindings rightReference)
-    (leftStart rightStart : (serviceApplication setup deps duration leaks).Execution)
-    (same : (bindingTraffic (serviceTimeouts setup deps duration)) leaks focal leftStart =
-      (bindingTraffic (serviceTimeouts setup deps duration)) leaks focal rightStart)
-    (leftTrace : ((serviceApplication setup deps duration leaks).protocol
-      (serviceInitialDistribution setup deps) horizon scheduler).Trace
+    (leftReference rightReference : graph.BehavioralProfile)
+    (leftSubmits : graph.SubmitsBindings leftReference)
+    (rightSubmits : graph.SubmitsBindings rightReference)
+    (leftStart rightStart : (app).Execution)
+    (same : bindingTraffic timeouts leaks focal leftStart =
+      bindingTraffic timeouts leaks focal rightStart)
+    (leftTrace : ((app).protocol
+      (inputs.map State.initial) horizon scheduler).Trace
         (some ⟨leftRemaining + count, none, leftStart⟩))
-    (rightTrace : ((serviceApplication setup deps duration leaks).protocol
-      (serviceInitialDistribution setup deps) horizon scheduler).Trace
+    (rightTrace : ((app).protocol
+      (inputs.map State.initial) horizon scheduler).Trace
         (some ⟨rightRemaining + count, none, rightStart⟩))
     (leftInside : InBlock start finish leftStart.application.config)
     (rightInside : InBlock start finish rightStart.application.config)
     (leftCanonical : ∀ actor, actor ≠ focal →
-      OwnSubmissionsAtTurn (serviceTimeouts setup deps duration) leaks leftStart actor ∧
-        CanonicalSlotsUsed (serviceTimeouts setup deps duration) leaks leftStart actor)
+      OwnSubmissionsAtTurn timeouts leaks leftStart actor ∧
+        CanonicalSlotsUsed timeouts leaks leftStart actor)
     (rightCanonical : ∀ actor, actor ≠ focal →
-      OwnSubmissionsAtTurn (serviceTimeouts setup deps duration) leaks rightStart actor ∧
-        CanonicalSlotsUsed (serviceTimeouts setup deps duration) leaks rightStart actor) :
-    let app := serviceApplication setup deps duration leaks
+      OwnSubmissionsAtTurn timeouts leaks rightStart actor ∧
+        CanonicalSlotsUsed timeouts leaks rightStart actor) :
     let players := fun reference => Function.update
-      (turnPolicy (serviceTimeouts setup deps duration) leaks bound turns
-        (firstTurnTiming setup turns deps) reference) focal deviation
-    (app.runUntil scheduler (players leftReference)
-        stop count leftStart).map
-        ((bindingTraffic (serviceTimeouts setup deps duration)) leaks focal) =
-      (app.runUntil scheduler (players rightReference)
-        stop count rightStart).map
-        ((bindingTraffic (serviceTimeouts setup deps duration)) leaks focal) := by
+      (turnPolicy timeouts leaks bound turns firstTurnTiming reference) focal deviation
+    ((app).runUntil scheduler (players leftReference) stop count leftStart).map
+        (bindingTraffic timeouts leaks focal) =
+      ((app).runUntil scheduler (players rightReference) stop count rightStart).map
+        (bindingTraffic timeouts leaks focal) := by
   classical
-  intro app players
+  intro players
   have shaped := commits.shaped relaxed
-  let invariant := fun (n : Nat) (current : app.Execution) =>
-    (∃ remaining, Nonempty ((app.protocol (serviceInitialDistribution setup deps) horizon
+  let invariant := fun (n : Nat) (current : (app).Execution) =>
+    (∃ remaining, Nonempty (((app).protocol (inputs.map State.initial) horizon
       scheduler).Trace
       (some ⟨remaining + n, none, current⟩))) ∧
     (¬ BlockDone finish current.application.config →
       InBlock start finish current.application.config) ∧
     ∀ actor, actor ≠ focal →
       OwnSubmissionsAtTurn
-        (serviceTimeouts setup deps duration) leaks current actor ∧
-          CanonicalSlotsUsed (serviceTimeouts setup deps duration) leaks current actor
-  have advance (reference : (serviceGraph setup deps).BehavioralProfile) (n : Nat)
-      (current : app.Execution) (valid : invariant (n + 1) current)
+        timeouts leaks current actor ∧
+          CanonicalSlotsUsed timeouts leaks current actor
+  have advance (reference : graph.BehavioralProfile) (n : Nat)
+      (current : (app).Execution) (valid : invariant (n + 1) current)
       (running : ¬ BlockDone finish current.application.config)
-      (next : app.Execution)
-      (reached : next ∈ (app.round scheduler (players reference) current).support) :
+      (next : (app).Execution)
+      (reached : next ∈ ((app).round scheduler (players reference) current).support) :
       invariant n next := by
     obtain ⟨⟨remaining, ⟨trace⟩⟩, inside, canonical⟩ := valid
-    have before : (app.protocol (serviceInitialDistribution setup deps) horizon scheduler).Trace
+    have before : ((app).protocol (inputs.map State.initial) horizon scheduler).Trace
         (some ⟨(remaining + n) + 1, none, current⟩) := by
       simpa only [Nat.add_assoc] using trace
-    obtain ⟨nextTrace⟩ := app.raw_trace_round (serviceInitialDistribution setup deps) horizon
+    obtain ⟨nextTrace⟩ := (app).raw_trace_round (inputs.map State.initial) horizon
       scheduler
       (players reference) (remaining + n) current next before reached
-    have path := reactive_round_graph_steps (serviceTimeouts setup deps duration) leaks scheduler
+    have path := reactive_round_graph_steps timeouts leaks scheduler
       (players reference) current next reached
     refine ⟨⟨remaining, ⟨nextTrace⟩⟩, ?_, ?_⟩
     · intro unfinished
       exact (inside running).path shaped path unfinished
     · intro actor foreign
       obtain ⟨own, slots⟩ := canonical actor foreign
-      exact canonicalSlots_round relaxed.actorSerial (by
+      exact canonicalSlots_round timeouts leaks relaxed.actorSerial (by
         simpa only [players, Function.update_of_ne foreign] using
-          (turnPolicy_submitsCanonically (serviceTimeouts setup deps duration) leaks bound turns
-            (firstTurnTiming setup turns deps) reference actor)) (by
+          (turnPolicy_submitsCanonically timeouts leaks bound turns
+            firstTurnTiming reference actor)) (by
         simpa only [players, Function.update_of_ne foreign] using
-          (sourceServiceTurnPolicy_submitsAtTurn_reference setup leaks bound turns
-            (firstTurnTiming setup turns deps) reference actor)) before own slots reached
+          (turnPolicy_submitsAtTurn timeouts leaks bound turns
+            firstTurnTiming reference actor)) before own slots reached
   apply ReactiveApplication.runUntil_map_congr_of_rounds app scheduler (players leftReference)
     (players rightReference) stop
-    ((bindingTraffic (serviceTimeouts setup deps duration)) leaks focal) invariant invariant
+    (bindingTraffic timeouts leaks focal) invariant invariant
   · intro n left right _leftValid _rightValid equal
     exact determinedStop left right equal
   · intro n left right leftValid rightValid equal notStopped
@@ -130,11 +127,10 @@ theorem bindingBlock_stopped_traffic_congr
       change ¬ ∀ event, event.val < finish → event ∈ right.application.config.cut.completed
       rw [← cut_eq_of_publicView_eq publics]
       exact running
-    have leftBefore : (app.protocol (serviceInitialDistribution setup deps) horizon scheduler).Trace
+    have leftBefore : ((app).protocol (inputs.map State.initial) horizon scheduler).Trace
         (some ⟨(leftRest + n) + 1, none, left⟩) := by
       simpa only [Nat.add_assoc] using leftCurrentTrace
-    have rightBefore : (app.protocol (serviceInitialDistribution setup deps) horizon
-      scheduler).Trace
+    have rightBefore : ((app).protocol (inputs.map State.initial) horizon scheduler).Trace
         (some ⟨(rightRest + n) + 1, none, right⟩) := by
       simpa only [Nat.add_assoc] using rightCurrentTrace
     have unfinished : ¬ BlockDone finish left.application.config := running

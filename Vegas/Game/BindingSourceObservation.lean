@@ -3,9 +3,11 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.EventGraph.BindingPrefixObservation
-public import Vegas.Game.SourceServiceCanonicalPolicy
+public import Vegas.Pending.TurnClient
+public import Vegas.Game.RevealService
 public import Vegas.Compile.EventGraphSourceResidual
 public import Vegas.Pending.ExclusionCompletion
+public import Vegas.Pending.BindingPrefixSampling
 
 @[expose] public section
 
@@ -28,51 +30,6 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {deps : setup.dataflowGraph.Dependencies}
   {duration : (serviceGraph setup deps).EventId → Nat}
   {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph setup deps))}
-
-theorem serviceReference_callback_of_binding_paths
-    (relaxed : (serviceGraph setup deps).RevealRelaxedOrdered)
-    (profile : (serviceGraph setup deps).BehavioralProfile)
-    {inputs : (serviceGraph setup deps).Inputs}
-    (origin ghost : (serviceGraph setup deps).Config) (start : Nat)
-    (originReach : origin.Reachable inputs) (ordered : origin.cut.IsPrefix start)
-    (current : (serviceApplication setup deps duration leaks).Execution)
-    (currentPath : Relation.ReflTransGen Config.Step origin current.application.config)
-    (ghostPath : Relation.ReflTransGen Config.Step origin ghost)
-    (who : Player) (event : (serviceGraph setup deps).EventId)
-    (owned : (serviceGraph setup deps).actor? event = some who)
-    (notPublication : ¬ ((serviceGraph setup deps).outputLayout event).IsPublication)
-    (currentReady : current.application.config.cut.Ready event)
-    (ghostReady : ghost.cut.Ready event) (ghostActive : who ∉ ghost.defaulted)
-    (bindings : ∀ prior : (serviceGraph setup deps).EventId,
-      start ≤ prior.val → prior.val < event.val →
-      ∃ owner payload, (serviceGraph setup deps).outputLayout prior = .binding owner payload)
-    (own : ∀ prior : (serviceGraph setup deps).EventId, prior.val < event.val →
-      (serviceGraph setup deps).actor? prior = some who →
-      completionOf current.application.config prior = completionOf ghost prior)
-    {horizon remaining : Nat} {acting : Option Player}
-    {scheduler : (serviceApplication setup deps duration leaks).Scheduler}
-    (trace : ((serviceApplication setup deps duration leaks).protocol
-      (serviceInitialDistribution setup deps) horizon scheduler).Trace
-        (some ⟨remaining, acting, current⟩)) :
-    referencePolicy (serviceTimeouts setup deps duration) leaks
-        ((serviceGraph setup deps).prefixProfile profile) who (current.logs who)
-        (current.observe (serviceApplication setup deps duration leaks) who) =
-      (actionDistribution ((serviceGraph setup deps).prefixProfile profile) ghost event).map
-        ((canonicalServiceDecision (serviceTimeouts setup deps duration)) leaks who
-          (current.logs who) (current.observe (serviceApplication setup deps duration leaks) who)
-          event) := by
-  have currentActive : who ∉ current.application.config.defaulted :=
-    current.application.active_of_ready_owned
-      (legalFacts setup leaks horizon scheduler _ trace).quiescent currentReady owned
-  have turn := current.application.ownTurn?_of_ready (relaxed.actorSerial event) currentReady owned
-  have law := prefixProfile_actionDistribution_of_binding_paths relaxed profile origin
-    current.application.config ghost start originReach ordered currentPath ghostPath who event
-    owned notPublication currentReady ghostReady currentActive ghostActive bindings own
-  rw [sourceServiceCanonicalPolicy_at_event_reference setup leaks
-    ((serviceGraph setup deps).prefixProfile profile) who current event turn owned,
-    dite_eq_right currentActive]
-  rw [actionDistribution_of_actor _ _ owned, dite_eq_right currentActive] at law
-  exact congrArg (PMF.map _) law
 
 /-- Visible source cells remain readable after the callback, even after later visible events. -/
 private theorem checkpoint_observation_at_path_end

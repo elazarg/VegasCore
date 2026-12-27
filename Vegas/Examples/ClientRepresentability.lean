@@ -102,7 +102,7 @@ theorem ledgerBitLaw_finiteRational {players : Player → app.Policy}
     (responses : ∀ who past view, FiniteRational (players who past view)) :
     FiniteRational (ledgerBitLaw players) := by
   have run := app.finish_finiteRational (initial := initial) horizon (scheduler := scheduler)
-    (players := players) (FiniteRational.map (FiniteRational.pure _) _)
+    (players := players) (FiniteRational.map (FiniteRational.map (FiniteRational.pure _) _) _)
     (fun _ _ => FiniteRational.pure _) ?_ (fun _ _ => FiniteRational.pure _) responses none
   · have read (state : app.ProtocolState) :
         (specification.game.observation state).map (fun out => publishedBit out.1) =

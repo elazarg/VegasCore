@@ -5,7 +5,7 @@ module
 public import GameTheory.Math.Probability.ConditionalObservation
 public import Vegas.EventGraph.PolicyCongruence
 public import Vegas.EventGraph.StoredBindingProfile
-public import Vegas.Game.NativeBindingTableSampling
+public import Vegas.Pending.BindingTableSampling
 public import Vegas.Game.PrefixDeviation.CommitmentStep
 
 @[expose] public section
@@ -185,7 +185,7 @@ private theorem Reached.of_untouched {left right : D.graph.BehavioralProfile}
     (changed : D.graph.EventId → Prop)
     (same : ∀ who event actor observation active, ¬ changed event →
       left who event actor observation active = right who event actor observation active)
-    (unseen : ∀ event, changed event → Untouched setup D.leaks event execution) :
+    (unseen : ∀ event, changed event → Untouched event execution) :
     D.Reached right execution := by
   have kernels : ∀ who event actor observation active, ¬ changed event →
       effectiveOpening left who event actor observation active =
@@ -198,10 +198,13 @@ private theorem Reached.of_untouched {left right : D.graph.BehavioralProfile}
         simpa only [effectiveOpening, node] using same who event actor observation active outside
     | resolve owner payload binding checks outputEq codeEq =>
         simp only [effectiveOpening, node]
-  have supported := roundsFrom_reference_support_of_untouched D.scheduler D.bound D.turns
+  have supported := roundsFrom_support_of_untouched D.scheduler D.bound D.turns
     (effectiveOpening left) (effectiveOpening right) changed kernels D.focal D.deviation _
-    execution unseen (by simpa only [prefixProfile_effectiveOpening] using reached.supported)
-  exact ⟨by simpa only [prefixProfile_effectiveOpening] using supported, reached.within⟩
+    execution unseen (by
+      rw [prefixProfile_effectiveOpening]
+      exact reached.supported)
+  rw [prefixProfile_effectiveOpening] at supported
+  exact ⟨supported, reached.within⟩
 
 /-- The run when the commitments begin. The other clients will commit what the table says. -/
 private abbrev Run.begin (run : D.Run Γ) (start finish : Nat)
@@ -276,11 +279,11 @@ private theorem Run.At.finish_eq (at_ : run.At point) (commits : CommitRun D.gra
     (fun node first last => commits.bindings node first (split ▸ last))
     (fun _ other => (at_.reached.slots other).1)
     (fun _ _ node first _ _ => at_.boundary.untouched node first)
-    (by simpa only [Nat.zero_add] using trace)
-  have drawn : setup.informationGraph.runPlan (setup.informationGraph.policyPlan
-      (setup.informationGraph.prefixProfile (Function.update run.members D.focal
-        (submittedFailurePolicy (graph := setup.informationGraph) D.focal)))
-        setup.informationGraph.canonicalScheduler) (finish - start) run.ghost =
+    (by rw [Nat.zero_add]; exact trace)
+  have drawn : D.graph.sequentialize.runPlan (D.graph.sequentialize.policyPlan
+      (D.graph.sequentialize.prefixProfile (Function.update run.members D.focal
+        (submittedFailurePolicy (graph := D.graph.sequentialize) D.focal)))
+        D.graph.sequentialize.canonicalScheduler) (finish - start) run.ghost =
       D.drawTable (finish - start) run.ghost := by
     refine runPlan_canonical_prefix_congr _ _ _ start run.ghost
       at_.position.reads.checkpoint.ordered (split.trans_le commits.bounded) ?_
@@ -289,12 +292,14 @@ private theorem Run.At.finish_eq (at_ : run.At point) (commits : CommitRun D.gra
     by_cases own : owner = D.focal
     · subst own
       simp only [Function.update_self]
+      rfl
     · simp only [Function.update_of_ne own]
       exact at_.future owner node actor _ _ first
   dsimp only at law
   rw [drawn, split] at law
-  simpa only [Run.finish, ReactiveApplication.runToHorizon,
-    ReactiveApplication.runUntil_false_eq_runRounds] using law
+  simp only [ReactiveApplication.runUntil_false_eq_runRounds] at law
+  simp only [Run.finish, ReactiveApplication.runToHorizon]
+  exact law
 
 /-- **The start of the run of commitments.** -/
 private theorem BoundedWithin.of_start (commits : CommitRun D.graph start finish)

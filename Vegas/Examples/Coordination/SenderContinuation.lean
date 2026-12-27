@@ -75,11 +75,7 @@ theorem certifiedSender_before_receiver (bit : Bool) (c : app.Control)
     (handle : c.execution.application.accepted (venueBinding even).field = some candidate)
     (unfinished : bindingEvent odd ∉ c.execution.application.config.cut.completed) :
     CertifiedSender bit c.execution := by
-  have initEq : initial = (setup.initialDistribution.map setup.eventInputs).map
-      (State.initial (graph := compiled)) :=
-    serviceInitialDistribution_eq_inputs (deps := setup.informationDependencies) setup
-  rw [initEq] at trace
-  have facts := EventGraphRuntime.legalFacts rt leaks _ horizon scheduler c trace
+  have facts := legalFacts _ leaks _ horizon scheduler c trace
   obtain ⟨entry, recalled, _, _, emit, _⟩ := facts.provenance.ledger (bindingMessage bit) posted
   refine ⟨List.mem_filterMap.mpr ⟨entry, recalled, emit⟩, handle, ?_, ?_⟩
   · exact facts.evidence.ledger (bindingMessage bit) posted ⟨candidate, ⟨.bool, bit⟩⟩
@@ -163,10 +159,6 @@ theorem disclosed_sender_publishes (bit : Bool)
   have start : CertifiedSender bit before := by
     apply certifiedSender_before_receiver bit _ prior
       (ledger ▸ List.mem_singleton_self _) associated
-    have initEq : initial = (setup.initialDistribution.map setup.eventInputs).map
-        (State.initial (graph := compiled)) :=
-      serviceInitialDistribution_eq_inputs (deps := setup.informationDependencies) setup
-    rw [initEq] at prior
     obtain ⟨_, _, valid⟩ := reactive_history_invariant rt leaks _ horizon scheduler prior
     exact ((valid.activated_iff (bindingEvent odd)).mp
       (by change (before.application.activatedAt (OddsEvensLedgerClient.eventId 1)).isSome = true

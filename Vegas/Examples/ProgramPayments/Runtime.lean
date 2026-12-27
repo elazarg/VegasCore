@@ -87,8 +87,7 @@ abbrev fuel (bonus : Int) := 2 * (service bonus).horizon + 1
 
 def clients (bonus : Int) (choice : Bool) : Profile (model bonus).behavioralSignature :=
   (service bonus).clientProfile (admission bonus) (service bonus).rawMenu
-    (firstTurnTiming (setup bonus) 1 (setup bonus).informationDependencies) (sourceProfile bonus
-      choice)
+    (firstTurnTiming (turns := 1)) (sourceProfile bonus choice)
 
 def runtimeGame (bonus : Int) : UtilityGame Player where
   form := (model bonus).toBehavioralGameForm (fuel bonus)
@@ -128,9 +127,7 @@ private theorem not_defaulted_of_readout_success (bonus : Int)
   let inputs : PMF ((setup bonus).informationGraph).Inputs :=
     (setup bonus).initialDistribution.map (setup bonus).eventInputs
   have initialized : inputs.map EventGraphRuntime.State.initial =
-      serviceInitialDistribution (setup bonus) (setup bonus).informationDependencies := by
-    rw [PMF.map_comp]
-    rfl
+      serviceInitialDistribution (setup bonus) (setup bonus).informationDependencies := rfl
   rw [← initialized] at trace
   have defaults := serviceSourceReadout_defaults (setup bonus) (setup bonus).informationDependencies
     (service bonus).duration (leaks bonus) control terminal read

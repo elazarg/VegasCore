@@ -30,8 +30,8 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player]
   (admission : CommitmentInterface service.setup.program)
 
 /-- The actual raw client's common terminal observation, including realized audit settlement. -/
-def clientSettlementDistribution {turns : Nat} (timing : TurnTiming service.setup turns
-  service.setup.informationDependencies)
+def clientSettlementDistribution {turns : Nat}
+    (timing : TurnTiming service.setup.informationGraph turns)
     (source : Profile (service.sourceModel admission).behavioralSignature)
     (sample : List (SettledEvidence service.setup service.setup.informationDependencies) →
       PMF (List (SettledEvidence service.setup service.setup.informationDependencies)))
@@ -67,7 +67,7 @@ def sourceSettlementDistribution
 /-- Every source profile's raw clients reproduce its joint law within the
 product deferral error. Neither rationality nor a payoff-range premise is needed. -/
 theorem clientSettlementDistribution_withinTV
-    {turns : Nat} (timing : TurnTiming service.setup turns service.setup.informationDependencies)
+    {turns : Nat} (timing : TurnTiming service.setup.informationGraph turns)
     (source : Profile (service.sourceModel admission).behavioralSignature)
     (sample : List (SettledEvidence service.setup service.setup.informationDependencies) →
       PMF (List (SettledEvidence service.setup service.setup.informationDependencies)))

@@ -57,7 +57,7 @@ theorem serviceTimely :
 /-- The compiled fair clients act at their first event opportunity. -/
 def clients : Player → (serviceApplication setup dependencies serviceDuration leaks).Policy :=
   turnPolicy (serviceTimeouts setup dependencies serviceDuration) leaks (fun _ => 2) 0
-    (firstTurnTiming setup 0 dependencies) (effectiveOpening graphClients)
+    firstTurnTiming (effectiveOpening graphClients)
 
 /-- The compiled periodic application preserves the fair Nash equilibrium for the declared
 payouts alone, with its full law. -/

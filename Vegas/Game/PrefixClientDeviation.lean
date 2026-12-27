@@ -90,10 +90,9 @@ private theorem start_at {initial : State L setup.context}
   boundary := by
     refine ⟨?_, EventOrder.Cut.empty_isPrefix _, fun _ _ _ _ member => by cases member⟩
     change _ ∈ (D.app.roundsFrom (serviceInitialDistribution setup D.deps) D.scheduler _ 0).support
-    simp only [ReactiveApplication.roundsFrom, ReactiveApplication.runRounds,
-      serviceInitialDistribution]
+    simp only [ReactiveApplication.roundsFrom, ReactiveApplication.runRounds]
     exact (PMF.mem_support_bind_iff _ _ _).mpr ⟨_,
-      (PMF.mem_support_map_iff _ _ _).mpr ⟨initial, supported, rfl⟩,
+      mem_serviceInitialDistribution.mpr ⟨initial, supported, rfl⟩,
       (PMF.mem_support_pure_iff _ _).mpr rfl⟩
   within := Nat.zero_le _
   key := rfl

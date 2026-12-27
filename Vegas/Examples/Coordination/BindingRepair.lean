@@ -90,16 +90,13 @@ theorem repair_secures_publication (who : Player) (bit : Bool) (n : Nat) (e : ap
   classical
   let c : app.Control := ⟨n, some who, e⟩
   have source := (raw).toRawTrace initial horizon scheduler atTurn
-  have initEq : initial = PeriodicService.initial compiled leaks
-      (setup.initialDistribution.map setup.eventInputs) :=
-    serviceInitialDistribution_eq_inputs (deps := setup.informationDependencies) setup
   have layout : compiled.outputLayout (bindingEvent who) = .binding who .bool := by
     cases who <;> rfl
   have code : cast (congrArg (EventCode compiled.layout) layout)
       (compiled.nodes (bindingEvent who)) = .bind (layout := compiled.layout) who BaseTy.bool := by
     cases who <;> rfl
   obtain ⟨serial, small, selected, secure⟩ :=
-    PeriodicService.fresh_binding_secures_value (roster := Equiv.refl Bool) c (initEq ▸ source)
+    PeriodicService.fresh_binding_secures_value (roster := Equiv.refl Bool) c source
       who rfl (bindingEvent who) .bool bit (sequentialize_solitary _ _) layout code
       active ready fits
   let bind := reactiveBinding rt leaks who (bindingEvent who) .bool (.success bit) serial
@@ -146,7 +143,7 @@ theorem repair_secures_publication (who : Player) (bit : Bool) (n : Nat) (e : ap
     apply (e.application.config.history_exact _).mp
     rw [kept] at member
     rcases List.mem_append.mp member with prior | just
-    · have facts := EventGraphRuntime.legalFacts rt leaks _ horizon scheduler c (initEq ▸ source)
+    · have facts := legalFacts _ leaks _ horizon scheduler c source
       exact (facts.stable who old prior).1.subset (prerequisite _ last.1)
     · cases List.mem_singleton.mp just
       exact prerequisite _ last.1
@@ -168,7 +165,7 @@ theorem repair_secures_publication (who : Player) (bit : Bool) (n : Nat) (e : ap
       have live : current.application.publicView.EventReady (publicationEvent who) := last.1
       have boundDone := (current.application.config.history_exact _).mp
         (prerequisite current.application.publicView live)
-      have sealed := (secure atResponse (initEq ▸ here) prior.1.1 boundDone).1
+      have sealed := (secure atResponse here prior.1.1 boundDone).1
       have known := recalled_binding_candidate initial horizon scheduler atResponse here who
         (bindingEvent who) .bool bit serial entry prior.1.1 fresh rfl
       refine ⟨⟨rfl, live, sealed, known, last.2⟩, ?_⟩
@@ -210,8 +207,8 @@ theorem repair_secures_publication (who : Player) (bit : Bool) (n : Nat) (e : ap
               show (current.logs who).filterMap _ = [boundMessage] from only]
             rfl
           rw [entries]
-          have facts := EventGraphRuntime.legalFacts rt leaks _ horizon scheduler atResponse
-            (initEq ▸ here)
+          have facts := legalFacts _ leaks _ horizon scheduler atResponse
+            here
           have logged : boundMessage ∈ app.outputs (current.logs who) :=
             List.mem_filterMap.mpr ⟨entry, prior.1.1, rfl⟩
           rw [← app.history_inputRecall initial horizon scheduler here who] at logged
@@ -251,7 +248,7 @@ theorem repair_secures_publication (who : Player) (bit : Bool) (n : Nat) (e : ap
     0 n _ final (by simpa only [Nat.zero_add] using legal) reached
   let terminal : app.Control := ⟨0, none, final⟩
   have last := (raw).toRawTrace initial horizon scheduler finalTrace
-  have installed := (secure terminal (initEq ▸ last) result.1.1
+  have installed := (secure terminal last result.1.1
     (Finset.eq_univ_iff_forall.mp (contract.completes terminal last ⟨rfl, rfl⟩) _)).1
   have known := recalled_binding_candidate initial horizon scheduler terminal last who
     (bindingEvent who) .bool bit serial entry result.1.1 fresh rfl

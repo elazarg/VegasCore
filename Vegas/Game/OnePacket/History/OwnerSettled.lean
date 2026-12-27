@@ -81,9 +81,6 @@ theorem invariant_of_trace
   have native := trace
   change (((reactiveApplication timeouts) leaks).protocol (initialDistribution setup)
     horizon scheduler).Trace (some control) at native
-  rw [initialDistribution, serviceInitialDistribution_eq_inputs
-    (deps := setup.informationDependencies) setup]
-    at native
   obtain ⟨inputs, _supported, valid⟩ := (reactive_history_invariant timeouts) leaks
     (setup.initialDistribution.map setup.eventInputs) horizon scheduler native
   exact ⟨inputs, valid⟩

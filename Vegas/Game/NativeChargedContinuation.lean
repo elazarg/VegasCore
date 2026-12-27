@@ -57,7 +57,6 @@ private theorem runToHorizon_terminal_path
   have terminal : final.application.config.cut.Terminal := contract.completes
     ⟨0, none, final⟩ finalTrace ⟨rfl, rfl⟩
   have actualTrace := finalTrace
-  rw [serviceInitialDistribution_eq_inputs setup] at actualTrace
   obtain ⟨input, _inputMember, valid⟩ := reactive_history_invariant
     (serviceTimeouts setup deps duration) leaks (setup.initialDistribution.map setup.eventInputs)
     horizon scheduler actualTrace

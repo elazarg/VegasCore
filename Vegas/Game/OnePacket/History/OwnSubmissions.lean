@@ -76,7 +76,7 @@ theorem submission_atTurn_or_unsent {horizon remaining : Nat} {who : Player}
     rw [transmits] at submitted
     exact submitted
   obtain ⟨inputRecall, serialRecall, _⟩ := (countRecall_history timeouts) leaks trace
-  have facts := legalFacts setup leaks horizon scheduler ⟨remaining, some who, execution⟩ trace
+  have facts := legalFacts _ leaks _ horizon scheduler ⟨remaining, some who, execution⟩ trace
   set envelope := (localEnvelope timeouts) leaks who (execution.logs who)
     (execution.observe app who) material with envelopeEq
   obtain ⟨tokenValid, correct, first⟩ := (countPermits_eq_true_iff _ _).mp permitted

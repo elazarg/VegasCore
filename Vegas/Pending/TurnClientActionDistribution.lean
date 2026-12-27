@@ -58,7 +58,7 @@ theorem turnPolicy_first_actionDistribution (reference : graph.BehavioralProfile
     (owned : graph.actor? event = some owner)
     (fresh : eventRecorded timeouts leaks (current.logs owner) event = false)
     (fits : current.application.publicView.InclusionFitsDeadline timeouts bound event) :
-    turnPolicy timeouts leaks bound turns (EventGraphRuntime.firstTurnTiming graph turns)
+    turnPolicy timeouts leaks bound turns firstTurnTiming
         reference owner
         (current.logs owner) (current.observe (app) owner) =
       (EventGraph.actionDistribution reference current.application.config event).map

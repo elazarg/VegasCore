@@ -50,7 +50,7 @@ theorem builder_timely : AsyncTimely deadlines (fun e => e.val) (fun _ => 0) :=
 
 def clients (guess : Bool) : Player → app.Policy :=
   serviceClientPolicy fairSetup fairSetup.informationDependencies deadlines.duration leaks
-    (fun _ => 0) 0 (firstTurnTiming fairSetup 0)
+    (fun _ => 0) 0 firstTurnTiming
     (normalizeDisclosureProfile program (instructions guess))
 
 /-- The signal is the presence of a fixed packet in the pending pool. -/

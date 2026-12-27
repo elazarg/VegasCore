@@ -57,7 +57,7 @@ private theorem expect_native_initialState
   have play : app.roundsFrom (serviceInitialDistribution setup deps) scheduler players horizon =
       setup.initialDistribution.bind run := by
     unfold ReactiveApplication.roundsFrom serviceInitialDistribution
-    rw [PMF.bind_map]
+    rw [PMF.bind_map, PMF.bind_map]
     rfl
   have reads (initial : State L setup.context) (drawn : initial ∈ setup.initialDistribution.support)
       (final : app.Execution) (reached : final ∈ (run initial).support) :
@@ -115,7 +115,7 @@ abbrev prefixClients (turns : Nat) (source : Profile (setup.informationModel
     (CommitmentInterface.forfeiture setup.program)).behavioralSignature) :
     Player → (serviceApplication setup deps duration leaks).Policy :=
   turnPolicy (serviceTimeouts setup deps duration) leaks bound turns
-    (firstTurnTiming setup turns deps)
+    firstTurnTiming
     (effectiveOpening (compilePrescribedProfile setup.program deps
       (setup.decodeBehavioralProfile (CommitmentInterface.forfeiture setup.program) source)))
 

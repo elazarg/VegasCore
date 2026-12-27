@@ -162,7 +162,7 @@ theorem decodedState_history_of_stepClosed
               (application setup timeouts leaks) state⟩).support at realized
           obtain ⟨state, supported, same⟩ := PMF.support_map .. ▸ realized
           cases Option.some.inj same
-          obtain ⟨initial, member, rfl⟩ := PMF.support_map .. ▸ supported
+          obtain ⟨initial, member, rfl⟩ := mem_serviceInitialDistribution.mp supported
           let residual := SourceResidual.initial setup profile initial
           refine ⟨0, ⟨residual⟩, fun point decoded => ?_⟩
           change sourceServicePrefix? setup 0

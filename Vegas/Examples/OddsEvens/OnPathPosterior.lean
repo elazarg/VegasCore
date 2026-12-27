@@ -171,8 +171,8 @@ private theorem fixed_stopped_at_inclusion (bit : Bool) (current included : app.
     (completed : eventId 0 ∈ included.application.config.cut.completed) :
     fixedFirstCommitmentRun bit = PMF.pure included := by
   have initial : startLaw = PMF.pure initialExecution.application := by
-    change (PMF.pure _).map _ = _
-    rw [PMF.pure_map]
+    change ((PMF.pure _).map _).map _ = _
+    rw [PMF.pure_map, PMF.pure_map]
     rfl
   have starts (count : Nat) :
       app.roundsFrom startLaw schedule (fixedPlayers bit) count =

@@ -120,7 +120,7 @@ def rawTrace : ((application setup timeouts leaks).protocol (initialDistribution
     ends.trace
 
 theorem facts : LegalFacts timeouts leaks control.execution :=
-  legalFacts setup leaks horizon scheduler control ends.rawTrace
+  legalFacts _ leaks _ horizon scheduler control ends.rawTrace
 
 theorem clean : (CountClean timeouts) leaks control.execution :=
   (bounds.onePacketMenu_countClean timeouts leaks scheduler).history (initialDistribution setup)

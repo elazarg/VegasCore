@@ -175,10 +175,6 @@ private theorem reached_config (plays : Player → app.Policy) (count : Nat)
     (e : app.Execution) (member : e ∈ (app.roundsFrom initial scheduler plays count).support) :
     ∃ inputs, e.application.config.Reachable inputs := by
   obtain ⟨trace⟩ := app.raw_trace_roundsFrom initial count scheduler plays count le_rfl e member
-  have initEq : initial = (setup.initialDistribution.map setup.eventInputs).map
-      (State.initial (graph := compiled)) :=
-    serviceInitialDistribution_eq_inputs (deps := setup.informationDependencies) setup
-  rw [initEq] at trace
   obtain ⟨inputs, _, inv⟩ := reactive_history_invariant rt leaks _ count scheduler trace
   exact ⟨inputs, inv.reachable⟩
 

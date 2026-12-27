@@ -3,13 +3,15 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.CompiledProfileRealizability
-public import Vegas.Game.SourceServiceFirstTurnOpportunity
+public import Vegas.Pending.FirstCallback
+public import Vegas.Game.RevealService
 public import Vegas.Game.SourceServiceTurnSubmissions
-public import Vegas.Game.SourceServiceCanonicalAcceptance
+public import Vegas.Pending.CanonicalAcceptance
 public import Vegas.Pending.FirstTurnClientSimulation
 public import Vegas.Game.SourceServiceSiteBridge
 public import Vegas.Compile.EventGraphCanonical
 public import Interaction.ReactiveMixtureRounds
+public import Vegas.Pending.SoleEventDistribution
 
 @[expose] public section
 
@@ -31,53 +33,6 @@ open SourceProgram EventGraphRuntime GameTheory.Math.Probability Interaction
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)} {deps : setup.dataflowGraph.Dependencies}
 
-/-- Fixing one owner's first source choice preserves its full canonical
-continuation against arbitrary other players, including automatic completion. -/
-theorem serviceReference_fixedAction_continuation
-    (timeouts : EventTimeouts (serviceGraph setup deps))
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph setup deps)))
-    {horizon turns : Nat} (scheduler : ((reactiveApplication timeouts) leaks).Scheduler)
-    (delay bound : (serviceGraph setup deps).EventId → Nat)
-    (client : (serviceGraph setup deps).BehavioralProfile) {Result : Type*} (continuation :
-      (serviceGraph setup deps).Config → PMF Result)
-    (drained : ∀ state : EventGraphRuntime.State (serviceGraph setup deps),
-      continuation state.drain.config = continuation state.config)
-    (contract : AsyncContract timeouts leaks
-      (serviceInitialDistribution setup deps) horizon scheduler delay bound)
-    (timely : AsyncTimely timeouts delay bound)
-    (owner : Player) (event : (serviceGraph setup deps).EventId)
-    (owned : (serviceGraph setup deps).actor? event = some owner) (solitary :
-      (serviceGraph setup deps).Solitary event)
-    (background : Player → ((reactiveApplication timeouts) leaks).Policy)
-    (follows : background owner = turnPolicy timeouts leaks
-      bound turns (firstTurnTiming setup turns deps) client owner)
-    (action : (serviceGraph setup deps).Action event)
-    (execution : ((reactiveApplication timeouts) leaks).Execution)
-    (ready : execution.application.config.cut.Ready event)
-    (supported : execution ∈ (((reactiveApplication timeouts) leaks).roundsFrom
-      (serviceInitialDistribution setup deps) scheduler background
-        execution.environmentRecall.length).support)
-    (untouched : Untouched setup leaks event execution)
-    (bounded : execution.environmentRecall.length ≤ horizon)
-    (effective : EffectiveAction execution.application.config event action) :
-    let players := turnPolicy timeouts leaks bound turns
-      (firstTurnTiming setup turns deps) client
-    let member := fun past view =>
-      if turnIndex timeouts leaks owner event past view = some 0 then
-        fixedOpportunity timeouts leaks bound owner event action past view
-      else players owner past view
-    ((((reactiveApplication timeouts) leaks).runUntilHorizon scheduler
-        (Function.update background owner member)
-        (fun final => event ∈ final.application.config.cut.completed) horizon execution).bind
-      fun stopped =>
-        continuation stopped.application.config) =
-      (execution.application.config.step event ready action).bind
-        fun after => continuation after := by
-  rw [serviceInitialDistribution_eq_inputs setup] at contract supported
-  exact EventGraphRuntime.firstTurn_fixedAction_continuation timeouts leaks scheduler delay bound
-    client continuation drained contract timely owner event owned solitary background follows action
-    execution ready supported untouched bounded effective
-
 /-- First-turn clients of a profile with authentic disclosures have exactly the terminal
 configuration distribution of the canonical compiled graph under the asynchronous service contract
 and its reaction and inclusion bounds. -/
@@ -93,13 +48,11 @@ theorem firstTurnGraphDistribution_of_async
     (authentic : ∀ who, (source who).AuthenticDisclosures setup.program) :
     ((application setup timeouts leaks).roundsFrom (initialDistribution setup) scheduler
       (serviceTurnPolicy setup setup.informationDependencies timeouts.duration leaks bound turns
-        (firstTurnTiming setup turns) source) horizon).map
+        firstTurnTiming source) horizon).map
         (fun execution => execution.application.config) =
     ((setup.informationGraph.canonicalGame (setup.initialDistribution.map setup.eventInputs)).play
       (compileEventProfile setup.program source)).map Subtype.val := by
-  have initEq := serviceInitialDistribution_eq_inputs setup (deps := setup.informationDependencies)
   unfold initialDistribution at contract ⊢
-  rw [initEq] at contract ⊢
   exact EventGraphRuntime.firstTurn_config_distribution timeouts leaks scheduler delay bound
     (setup.initialDistribution.map setup.eventInputs) (compileEventProfile setup.program source)
       contract
@@ -141,14 +94,12 @@ theorem sourceServiceClientPolicy_canonicalGraph_config_distribution_eq
     (timely : AsyncTimely timeouts delay bound) :
     ((application setup timeouts leaks).roundsFrom (initialDistribution setup) scheduler
       (serviceClientPolicy setup setup.informationDependencies timeouts.duration leaks bound turns
-        (firstTurnTiming setup turns) (normalizeDisclosureProfile setup.program original))
+        firstTurnTiming (normalizeDisclosureProfile setup.program original))
       horizon).map (fun execution => execution.application.config) =
     ((setup.informationGraph.canonicalGame (setup.initialDistribution.map setup.eventInputs)).play
       (compileEventProfile setup.program (normalizeDisclosureProfile setup.program original))).map
         Subtype.val := by
-  have initEq := serviceInitialDistribution_eq_inputs setup (deps := setup.informationDependencies)
   unfold initialDistribution at contract ⊢
-  rw [initEq] at contract ⊢
   exact firstTurn_client_config_distribution timeouts leaks scheduler delay bound
     (setup.initialDistribution.map setup.eventInputs) _ contract timely
     (compileEventProfile_realizable fun who =>
@@ -170,7 +121,7 @@ theorem sourceServiceClientPolicy_source_observation_distribution_eq
     (read : State L setup.program.terminalCtx × DefaultHistory Player → Outcome) :
     ((application setup timeouts leaks).roundsFrom (initialDistribution setup) scheduler
       (serviceClientPolicy setup setup.informationDependencies timeouts.duration leaks bound turns
-        (firstTurnTiming setup turns) (normalizeDisclosureProfile setup.program original))
+        firstTurnTiming (normalizeDisclosureProfile setup.program original))
       horizon).map (fun execution =>
         (sourceReadout setup timeouts leaks
           ((application setup timeouts leaks).finished execution)).map
@@ -207,7 +158,7 @@ theorem sourceServiceClientPolicy_graph_observation_distribution_eq
     (read : State L setup.program.terminalCtx × DefaultHistory Player → Outcome) :
     ((application setup timeouts leaks).roundsFrom (initialDistribution setup) scheduler
       (serviceClientPolicy setup setup.informationDependencies timeouts.duration leaks bound turns
-        (firstTurnTiming setup turns) (normalizeDisclosureProfile setup.program original))
+        firstTurnTiming (normalizeDisclosureProfile setup.program original))
       horizon).map (fun execution =>
         (sourceReadout setup timeouts leaks
           ((application setup timeouts leaks).finished execution)).map

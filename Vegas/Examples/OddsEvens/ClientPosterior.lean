@@ -72,8 +72,8 @@ theorem stored_of_ledger_certificate (control : app.Control)
     (certified :
       message.payload.evidence = some (⟨handle, ⟨.bool, bit⟩⟩ : OpeningFact compiled)) :
     evenBinding.get? control.execution.application.config.store = some (.success bit) := by
-  have facts := Vegas.legalFacts setup (deps := setup.informationDependencies)
-    OddsEvensService.leaks OddsEvensService.horizon OddsEvensService.scheduler control trace
+  have facts := legalFacts _ OddsEvensService.leaks _ OddsEvensService.horizon
+    OddsEvensService.scheduler control trace
   exact facts.stored_of_ledger_certificate evenBinding handle bit associated message published
     certified
 
@@ -325,7 +325,7 @@ theorem fixedFirstCommitmentRun_config (bit : Bool) (execution : app.Execution)
   let action : compiled.Action event := some (.success bit)
   let background := Function.update
     (turnPolicy timeouts OddsEvensService.leaks (fun _ => 2) 1
-      (EventGraphRuntime.firstTurnTiming compiled 1) initialReference) odd app.silentPolicy
+      firstTurnTiming initialReference) odd app.silentPolicy
   have prior : inputLaw.map EventGraphRuntime.State.initial = OddsEvensService.initial := by
     rw [OddsEvensService.initial, Vegas.initialDistribution, serviceInitialDistribution]
     simp only [inputLaw, initialInputs, setup, PMF.pure_map]
@@ -388,8 +388,7 @@ theorem fixedFirstCommitmentRun_config (bit : Bool) (execution : app.Execution)
     (boundary _).supported (by decide) ready.1 reached
   obtain ⟨trace⟩ := app.raw_trace_roundsFrom _ _ OddsEvensService.scheduler _
     execution.environmentRecall.length progress.2.1 execution progress.1
-  have quiet := (EventGraphRuntime.legalFacts timeouts OddsEvensService.leaks inputLaw
-    _ _ _ trace).quiescent
+  have quiet := (legalFacts _ OddsEvensService.leaks inputLaw _ _ _ trace).quiescent
   rw [saved] at equal
   simpa only [read, EventGraphRuntime.State.drainConfig_of_quiescent execution.application quiet]
     using equal.symm

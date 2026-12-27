@@ -3,7 +3,8 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Examples.Auction.BoundedAuctionService
-public import Vegas.Game.SourceServiceFacts
+public import Vegas.Pending.ExecutionFacts
+public import Vegas.Game.RevealService
 public import Vegas.Pending.ReactiveMonitoring
 public import Vegas.Pending.ReadyRosterService
 
@@ -37,20 +38,12 @@ theorem contract (prior : PMF (Player → Bid)) :
     AsyncContract rt leaks (Vegas.initialDistribution (setup prior)) steps builder
       (fun event => event.val) (fun _ => 0) := by
   let inputs := (setup prior).initialDistribution.map (setup prior).eventInputs
-  have initial : Vegas.initialDistribution (setup prior) =
-      rosterInitialDistribution (setup prior).dataflowGraph inputs :=
-    serviceInitialDistribution_eq_inputs (setup prior)
-  rw [initial]
   exact readyRoster_owner_contract (setup prior).dataflowGraph leaks inputs network
 
 instance finiteNature (prior : PMF (Player → Bid)) :
     ((reactiveApplication rt) leaks).FiniteNature (Vegas.initialDistribution
       (setup prior)) builder := by
   let inputs := (setup prior).initialDistribution.map (setup prior).eventInputs
-  have initial : Vegas.initialDistribution (setup prior) =
-      rosterInitialDistribution (setup prior).dataflowGraph inputs :=
-    serviceInitialDistribution_eq_inputs (setup prior)
-  rw [initial]
   let : Fact inputs.support.Finite := ⟨by
     rw [show inputs = (setup prior).initialDistribution.map (setup prior).eventInputs from rfl,
       PMF.support_map]

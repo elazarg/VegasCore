@@ -27,7 +27,7 @@ theorem idle_origin (q : Chance) (e : app.Execution)
   have path := (app.mem_roundsFrom_anchoredPolicy_of_trace initial horizon (scheduler q)
     fallback trace).2
   obtain ⟨s, init, run⟩ := (PMF.mem_support_bind_iff ..).1 path
-  obtain ⟨src, valid, rfl⟩ := (PMF.mem_support_map_iff ..).1 init
+  obtain ⟨src, valid, rfl⟩ := mem_serviceInitialDistribution.1 init
   obtain ⟨bit, label, rfl⟩ := (initialDistribution_support _).1 valid
   let start := initialExecution bit label
   let active := recorded start (.activate alice) start.application

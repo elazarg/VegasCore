@@ -248,7 +248,7 @@ theorem completion_invariant (q : Chance) :
 
 private theorem phase_initial (state : app.State) (supported : state ∈ initial.support) :
     CompletedPhase (ReactiveApplication.Execution.initial app state) := by
-  obtain ⟨source, _, rfl⟩ := PMF.support_map .. ▸ supported
+  obtain ⟨source, _, rfl⟩ := mem_serviceInitialDistribution.mp supported
   refine ⟨⟨setup.eventInputs source, State.initial_invariant _⟩, rfl, ?_, ?_, ?_, ?_⟩
   · intro entered activated
     change some 0 = some entered at activated

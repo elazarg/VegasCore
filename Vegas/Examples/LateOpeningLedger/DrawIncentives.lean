@@ -50,8 +50,8 @@ private theorem read_draw (d : Parameter) (e : app.Execution) (valid : storesDra
 
 private theorem initialized_draw :
     initial = prior.map (fun d => initialPhysical d.1 d.2) := by
-  change (prior.map (fun d => sourceInitial d.1 d.2)).map _ = _
-  rw [PMF.map_comp]
+  change ((prior.map (fun d => sourceInitial d.1 d.2)).map _).map _ = _
+  rw [PMF.map_comp, PMF.map_comp]
   rfl
 
 private theorem supported_draw (d : Parameter) : d ∈ prior.support := by

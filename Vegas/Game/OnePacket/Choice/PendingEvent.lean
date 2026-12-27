@@ -74,9 +74,6 @@ theorem firstActivation_inclusionFits
   have inputTrace := previousTrace
   change (((reactiveApplication timeouts) leaks).protocol
     (initialDistribution setup) horizon service).Trace _ at inputTrace
-  rw [initialDistribution, serviceInitialDistribution_eq_inputs
-    (deps := setup.informationDependencies) setup]
-    at inputTrace
   have valid := (reactive_history_invariant timeouts) leaks
     (setup.initialDistribution.map setup.eventInputs) horizon service inputTrace
   change ∃ draw ∈ (setup.initialDistribution.map setup.eventInputs).support,

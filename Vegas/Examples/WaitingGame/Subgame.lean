@@ -221,7 +221,7 @@ abbrev tree : ExecutionProtocol Player :=
 
 theorem mem_initial (state : (app leaks).State) (supported : state ∈ (initial leaks).support) :
     state = opened := by
-  obtain ⟨source, drawn, rfl⟩ := (PMF.mem_support_map_iff ..).mp supported
+  obtain ⟨source, drawn, rfl⟩ := mem_serviceInitialDistribution.mp supported
   obtain rfl := (PMF.mem_support_pure_iff _ _).mp drawn
   rfl
 
@@ -276,7 +276,7 @@ def drawnHistory : (tree leaks).History :=
   (tree leaks).initHistory.extend (joint := fun _ => none)
     (target := some ⟨horizon, none, ReactiveApplication.Execution.initial (app leaks) opened⟩)
     (legal_none rfl id)
-    ((PMF.mem_support_map_iff ..).mpr ⟨opened, (PMF.mem_support_map_iff ..).mpr
+    ((PMF.mem_support_map_iff ..).mpr ⟨opened, mem_serviceInitialDistribution.mpr
       ⟨start, (PMF.mem_support_pure_iff _ _).mpr rfl, rfl⟩, rfl⟩)
 
 theorem asked_reached (sample) (drawn : sample ∈ ((app leaks).observePending alice

@@ -12,13 +12,13 @@ noncomputable section
 
 namespace VegasTests.ServiceTiming
 
-open Vegas SourceProgram
+open Vegas SourceProgram EventGraphRuntime
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)} {deps : setup.dataflowGraph.Dependencies}
 
 /-- Two event deferrals of one fifth cost nine twenty-fifths instead of two fifths. -/
-example {turns : Nat} (timing : TurnTiming setup turns deps)
+example {turns : Nat} (timing : TurnTiming (serviceGraph setup deps) turns)
     (events : (serviceGraph setup deps).EventId ≃ Fin 2)
     (deferred : ∀ event, timing.deferral event = (1 : ℝ) / 5) :
     timing.deferralError = (9 : ℝ) / 25 ∧

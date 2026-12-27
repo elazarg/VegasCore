@@ -51,10 +51,7 @@ abbrev cashRosterService (exit : Int) : SourceServiceSpec Player simpleExpr wher
   values := Vegas.Examples.ProgramPaymentsRuntime.binding_values_covered 5
   initialValues := by
     intro state supported
-    change state ∈ ((cashSetup exit).initialDistribution.map
-      (fun initial => EventGraphRuntime.State.initial (graph := (cashSetup exit).informationGraph)
-        ((cashSetup exit).eventInputs initial))).support at supported
-    obtain ⟨initial, _, rfl⟩ := PMF.support_map .. ▸ supported
+    obtain ⟨initial, _, rfl⟩ := mem_serviceInitialDistribution.mp supported
     intro candidate raw opened
     rcases candidate with ⟨owner, slot⟩
     rw [EventGraphRuntime.State.initial_candidate] at opened
@@ -195,8 +192,7 @@ example (exit : Int) :
       exit).informationDependencies)
         (cashService exit).horizon (cashService exit).scheduler).runBehavioral
       ((cashService exit).clientProfile admission (cashService exit).rawMenu
-        (firstTurnTiming (cashSetup exit) 1 (cashSetup exit).informationDependencies)
-          (omissionSource exit))
+        (firstTurnTiming (turns := 1)) (omissionSource exit))
       (2 * (cashService exit).horizon + 1)).bind fun final =>
         ((cashService exit).paymentSettlement (auditSample exit) (fun _ => 0) final.state).map
           (fun receipts => receipts .alice)) = PMF.pure (exit : ℝ) := by

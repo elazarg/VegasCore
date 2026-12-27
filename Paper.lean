@@ -471,12 +471,12 @@ abbrev Vegas.Paper.concurrentReadout
     ((serviceApplication setup deps duration leaks).finished final)
 
 /-- The prefix clients of a profile, deciding at the turns that `timing` selects. -/
-abbrev Vegas.Paper.concurrentClients (timing : TurnTiming setup turns deps) :=
+abbrev Vegas.Paper.concurrentClients (timing : TurnTiming (serviceGraph setup deps) turns) :=
   turnPolicy (serviceTimeouts setup deps duration) leaks bound turns timing
     (effectiveOpening (compilePrescribedProfile setup.program deps
       (setup.decodeBehavioralProfile (CommitmentInterface.forfeiture setup.program) target)))
 
-local notation "firstTurn" => firstTurnTiming setup turns deps
+local notation "firstTurn" => firstTurnTiming (turns := turns)
 local notation "ledgerGame" => serviceGame setup deps duration leaks scheduler ledgerHorizon
 local notation "ledgerPayoff" => setup.graphConfigPayoff deps parameter utility
 
@@ -549,7 +549,7 @@ of the payoffs, and keep the joint law within the deferral in total variation. -
 theorem Vegas.Paper.concurrent_ledger_deferred
     (bounded : ∀ who, ∃ bound, ∀ outcome, |utility outcome who| ≤ bound)
     (unprofitable : setup.FailuresUnprofitable parameter utility)
-    (timing : TurnTiming setup turns deps) (low : Player → ℝ) (width : ℝ)
+    (timing : TurnTiming (serviceGraph setup deps) turns) (low : Player → ℝ) (width : ℝ)
     (within : ∀ who config,
       (ledgerPayoff) config who ∈ Set.Icc (low who) (low who + width)) (ε : ℝ) :
     let deferring := concurrentClients setup deps target duration leaks bound timing
@@ -930,7 +930,7 @@ theorem Vegas.Paper.sourceServiceClientPolicy_observation_distributions_eq
     (read : State L setup.program.terminalCtx × DefaultHistory Player → Outcome) :
     let ledger := application setup timeouts leaks
     let clients := serviceClientPolicy setup setup.informationDependencies timeouts.duration
-      leaks bound turns (firstTurnTiming setup turns)
+      leaks bound turns firstTurnTiming
       (setup.program.normalizeDisclosureProfile original)
     let ledgerRun := ledger.roundsFrom (initialDistribution setup) scheduler clients horizon
     let readout := fun execution => sourceReadout setup timeouts leaks (ledger.finished execution)
@@ -979,7 +979,7 @@ theorem Vegas.Paper.sourceService_deviation_preserves_state_and_defaults [Fintyp
     (who : Player) (deviation : (application setup timeouts leaks).Policy) :
     let players := Function.update
       (serviceClientPolicy setup setup.informationDependencies timeouts.duration
-        leaks bound turns (firstTurnTiming setup turns)
+        leaks bound turns firstTurnTiming
         (setup.program.normalizeDisclosureProfile original)) who deviation
     ∃ policy : BehavioralPolicy who setup.program,
       (∀ count, count ≤ eventCount setup.program →
@@ -1020,7 +1020,7 @@ theorem Vegas.Paper.unilateral_readout_range_eq
     (timely : AsyncTimely timeouts delay bound)
     (original : BehavioralProfile setup.program) (who : Player) :
     let clients := fun profile => serviceClientPolicy setup setup.informationDependencies
-      timeouts.duration leaks bound turns (firstTurnTiming setup turns)
+      timeouts.duration leaks bound turns firstTurnTiming
       (normalizeDisclosureProfile setup.program profile)
     let app := application setup timeouts leaks
     let target := fun (deviation : app.Policy) =>
@@ -1054,7 +1054,7 @@ theorem Vegas.Paper.twoPlayer_client_readout_distribution
     (source : BehavioralProfile setup.program) (who : Bool)
     (players : Bool → (application setup ⟨duration⟩ leaks).Policy)
     (usesClient : players who = serviceClientPolicy setup setup.informationDependencies duration
-      leaks bound turns (firstTurnTiming setup turns)
+      leaks bound turns firstTurnTiming
       (normalizeDisclosureProfile setup.program source) who) :
     ∃ matched : BehavioralProfile setup.program, matched who = source who ∧
       (((application setup ⟨duration⟩ leaks).roundsFrom (initialDistribution setup) scheduler
@@ -1169,7 +1169,7 @@ include authentic nonnegative
 
 /-- Deferral changes the Nash error by at most twice the law error times the payoff range. -/
 theorem Vegas.Paper.isεNash_rawClientProfile_approximate
-    {turns : Nat} (timing : TurnTiming service.setup turns service.setup.informationDependencies)
+    {turns : Nat} (timing : TurnTiming service.setup.informationGraph turns)
     (low : Player → ℝ) (range : ℝ)
     (within : service.SettlementRange parameter utility sample deposit low (fun _ => range))
     (ε : ℝ) (source : Profile (service.sourceModel admission).behavioralSignature) :
@@ -1194,7 +1194,7 @@ theorem Vegas.Paper.isεNash_firstTurnClientProfile_iff
     (ε : ℝ) (source : Profile (service.sourceModel admission).behavioralSignature) :
     ledgerNash service parameter utility sample deposit ε
       (service.clientProfile admission service.rawMenu
-        (firstTurnTiming service.setup turns service.setup.informationDependencies) source) ↔
+        (firstTurnTiming (turns := turns)) source) ↔
       sourceNash service admission parameter utility ε source := by
   exact service.isεNash_firstTurnClientProfile_iff admission parameter utility
     sample authentic deposit nonnegative turns ε source
@@ -1283,7 +1283,7 @@ omit nonnegative
 
 /-- Every profile retains its joint terminal observation law within the deferral error. -/
 theorem Vegas.Paper.clientSettlementDistribution_withinTV
-    {turns : Nat} (timing : TurnTiming service.setup turns service.setup.informationDependencies)
+    {turns : Nat} (timing : TurnTiming service.setup.informationGraph turns)
     (source : Profile (service.sourceModel admission).behavioralSignature)
     (terminalUtility : State L service.setup.program.terminalCtx × DefaultHistory Player →
       Player → ℝ) :
@@ -1303,7 +1303,7 @@ theorem Vegas.Paper.payment_firstTurnClientProfile_settlement_distribution_eq
     (turns : Nat) (source : Profile (service.sourceModel admission).behavioralSignature) :
     ((service.run service.rawMenu
       (service.clientProfile admission service.rawMenu
-        (firstTurnTiming service.setup turns service.setup.informationDependencies) source)).bind
+        (firstTurnTiming (turns := turns)) source)).bind
           fun final =>
         (service.paymentSettlement sample deposit final.state).map fun receipts =>
           ((serviceSourceReadout service.setup service.setup.informationDependencies
@@ -1370,7 +1370,7 @@ include wellFormed unprofitable in
 theorem Vegas.Paper.raw_menu_nash_iff (turns : Nat) (ε : ℝ) :
     ledgerNash service parameter utility sample deposit ε
         (service.clientProfile admission service.rawMenu
-          (firstTurnTiming service.setup turns service.setup.informationDependencies) source) ↔
+          (firstTurnTiming (turns := turns)) source) ↔
       intendedNash service parameter utility ε intended :=
   service.intended_firstTurnClientProfile_isεNash_iff admission wellFormed parameter utility
     unprofitable sample authentic deposit nonnegative intended source agrees turns ε
@@ -1400,7 +1400,7 @@ omit nonnegative in
 theorem Vegas.Paper.ledger_clients_distribution (turns : Nat) :
     ledgerJointDistribution service parameter utility sample deposit
         (service.clientProfile admission service.rawMenu
-          (firstTurnTiming service.setup turns service.setup.informationDependencies) source) =
+          (firstTurnTiming (turns := turns)) source) =
       intendedJointDistribution service parameter utility intended :=
   service.intended_firstTurnClientProfile_distribution admission parameter utility sample authentic
     deposit intended source agrees turns
@@ -1414,7 +1414,7 @@ include wellFormed unprofitable in
 /-- Clients that defer satisfy both directions up to twice the deferral times the width of the
 settled payoffs, and keep the joint law within the deferral in total variation. -/
 theorem Vegas.Paper.deferring_ledger_nash {turns : Nat}
-    (timing : TurnTiming service.setup turns service.setup.informationDependencies)
+    (timing : TurnTiming service.setup.informationGraph turns)
     (low : Player → ℝ) (width : ℝ)
     (within : service.SettlementRange parameter utility sample deposit low (fun _ => width))
     (ε : ℝ) :

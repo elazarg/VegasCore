@@ -128,7 +128,7 @@ theorem native_compileIntendedExtension_isεNash_of_charge
     let admission := CommitmentInterface.forfeiture setup.program
     let source := setup.decodeBehavioralProfile admission target
     let clients := turnPolicy (serviceTimeouts setup deps duration) leaks bound turns
-      (firstTurnTiming setup turns deps)
+      firstTurnTiming
       (effectiveOpening (compilePrescribedProfile setup.program deps source))
     IsεNash (serviceGame setup deps duration leaks scheduler horizon)
       (setup.graphConfigPayoff deps parameter charged) ε clients := by
@@ -141,7 +141,7 @@ theorem native_compileIntendedExtension_isεNash_of_charge
   let reference := setup.informationGraph.submitProfile
     (compileEventProfile setup.program repairedSource)
   let repairedClients := turnPolicy (serviceTimeouts setup deps duration) leaks bound turns
-    (firstTurnTiming setup turns deps)
+    firstTurnTiming
     (effectiveOpening ((serviceGraph setup deps).prefixProfile reference))
   let nativeGame := serviceGame setup deps duration leaks scheduler horizon
   let G := serviceGraph setup deps
@@ -162,7 +162,7 @@ theorem native_compileIntendedExtension_isεNash_of_charge
       (setup.disclosingSourceProfile_disclosing target who)
   have clientsEq : repairedClients = clients := by
     change turnPolicy (serviceTimeouts setup deps duration) leaks bound turns
-      (firstTurnTiming setup turns deps)
+      firstTurnTiming
       (effectiveOpening (compilePrescribedProfile setup.program deps repairedSource)) = clients
     dsimp only [repairedSource, repaired, admission, source, clients]
     rw [setup.decodeBehavioralProfile_submittedSourceProfile,

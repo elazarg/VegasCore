@@ -40,11 +40,13 @@ deviating player has seen, and what the event does to both.
 The concurrent proof has one statement of this step,
 [`BoundedAt`](../Vegas/Game/PrefixDeviation/Boundary.lean), with its hypotheses in
 one structure, `Vegas.ClientDeviation`. A random draw, a run of reveals and a run of
-commitments are its three cases. What remains is to let the proof in program order
-use as much of that step as possible. How much is not known yet.
+commitments are its three cases. What the ledger does to one event or one run of
+events is stated for any event graph, in `Vegas/Pending`, and both chains use it from
+there. What remains is that several facts about a single commitment or reveal have a
+proof of their own although they are the one-event case of the fact about a run.
 
 **Done when** the three cases are instances of one statement, both chains use the
-shared part, and the duplicated passages between them are gone.
+shared part, and no fact about one event is proved apart from the fact about a run.
 
 ## 3. Names and folders
 

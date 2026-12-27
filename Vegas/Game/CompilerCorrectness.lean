@@ -35,7 +35,7 @@ theorem firstTurnClientProfile_config_distribution (turns : Nat)
     (source : Profile (service.sourceModel admission).behavioralSignature) :
     (service.run service.rawMenu
       (service.clientProfile admission service.rawMenu
-        (firstTurnTiming service.setup turns service.setup.informationDependencies) source)).map
+        (firstTurnTiming (turns := turns)) source)).map
         (fun final => final.state.map (fun control => control.execution.application.config)) =
       ((service.setup.informationGraph.canonicalGame
           (service.setup.initialDistribution.map service.setup.eventInputs)).play
@@ -45,7 +45,7 @@ theorem firstTurnClientProfile_config_distribution (turns : Nat)
   let setup := service.setup
   let app := application setup ⟨service.duration⟩ service.leaks
   let original := setup.decodeBehavioralProfile admission source
-  let timing := firstTurnTiming setup turns setup.informationDependencies
+  let timing : TurnTiming service.setup.informationGraph turns := firstTurnTiming
   let clients := serviceClientPolicy setup setup.informationDependencies service.duration
     service.leaks service.bound turns timing (normalizeDisclosureProfile setup.program original)
   have states := service.rawMenu.run_restrict_eq_roundsFrom
@@ -68,7 +68,7 @@ theorem firstTurnClientProfile_outcome_distribution {Outcome : Type*}
     (observe : State L service.setup.program.terminalCtx × DefaultHistory Player → Outcome) :
     (service.run service.rawMenu
       (service.clientProfile admission service.rawMenu
-        (firstTurnTiming service.setup turns service.setup.informationDependencies) source)).map
+        (firstTurnTiming (turns := turns)) source)).map
         (fun final => (serviceSourceReadout service.setup service.setup.informationDependencies
           service.duration
           service.leaks final.state).map fun terminal =>
@@ -80,12 +80,12 @@ theorem firstTurnClientProfile_outcome_distribution {Outcome : Type*}
   let original := service.setup.decodeBehavioralProfile admission source
   let clients := serviceClientPolicy service.setup service.setup.informationDependencies
     service.duration service.leaks
-    service.bound turns (firstTurnTiming service.setup turns service.setup.informationDependencies)
+    service.bound turns firstTurnTiming
       (normalizeDisclosureProfile service.setup.program original)
   have states := service.rawMenu.run_restrict_eq_roundsFrom
     (serviceInitialDistribution service.setup service.setup.informationDependencies) service.horizon
     service.scheduler clients (service.rawMenu_admits admission
-      (firstTurnTiming service.setup turns service.setup.informationDependencies) source)
+      firstTurnTiming source)
   have projected := congrArg (PMF.map (fun final : app.ProtocolState =>
     (serviceSourceReadout service.setup service.setup.informationDependencies service.duration
       service.leaks final).map
@@ -103,7 +103,7 @@ theorem firstTurnClientProfile_graph_distribution {Outcome : Type*}
     (observe : State L service.setup.program.terminalCtx × DefaultHistory Player → Outcome) :
     (service.run service.rawMenu
       (service.clientProfile admission service.rawMenu
-        (firstTurnTiming service.setup turns service.setup.informationDependencies) source)).map
+        (firstTurnTiming (turns := turns)) source)).map
         (fun final => (serviceSourceReadout service.setup service.setup.informationDependencies
           service.duration
           service.leaks final.state).map fun terminal =>

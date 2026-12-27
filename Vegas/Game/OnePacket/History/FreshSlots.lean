@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.ServiceSettledEvidence
+public import Vegas.Pending.SettledFacts
 public import Vegas.Game.OnePacket.Choice.CanonicalPermits
 public import Vegas.Pending.ReactiveRuntime
 public import Vegas.Pending.ReactiveCanonicalDecision
@@ -209,7 +209,7 @@ theorem environment_lookup_prepared (execution next : (application setup timeout
     (command : (application setup timeouts leaks).Command)
     (reached : next ∈ (execution.environmentStep (application setup timeouts leaks)
       command).support)
-    (facts : SettledFacts setup leaks execution)
+    (facts : SettledFacts execution)
     (fresh : PreparedFresh execution.application execution.network.inputs)
     (owner : Player) (serial : Nat) :
     next.application.candidates.lookup (owner, .prepared serial) =
@@ -226,7 +226,7 @@ theorem environment_lookup_prepared (execution next : (application setup timeout
 
 /-- Prepared freshness, with the settled facts it rests on. -/
 def FreshFacts (execution : (application setup timeouts leaks).Execution) : Prop :=
-  SettledFacts setup leaks execution ∧
+  SettledFacts execution ∧
     PreparedFresh execution.application execution.network.inputs
 
 theorem freshFacts_serviceInvariant (scheduler : (application setup timeouts leaks).Scheduler) :
@@ -247,7 +247,7 @@ theorem freshFacts_serviceInvariant (scheduler : (application setup timeouts lea
     intro owner serial
     rw [environment_lookup_prepared (timeouts := timeouts) execution next command reached valid.1
       valid.2 owner serial,
-      (environmentStep_shape setup leaks execution next command reached).1]
+      (environmentStep_shape execution next command reached).1]
     exact valid.2 owner serial
 
 /-- **Prepared freshness at every history.** At every legal history of the

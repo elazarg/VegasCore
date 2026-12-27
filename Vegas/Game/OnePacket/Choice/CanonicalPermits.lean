@@ -2,7 +2,8 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.SourceServiceFacts
+public import Vegas.Pending.ExecutionFacts
+public import Vegas.Game.RevealService
 public import Vegas.Pending.ReactiveGuardedResponse
 public import Vegas.Pending.ReactiveOnePacketMenu
 public import Vegas.Pending.ReactiveOpeningWindow
@@ -422,9 +423,6 @@ theorem onePacket_canonicalFreshSlot_exists {control : (application setup timeou
   have rawTrace := (bounds.onePacketMenu timeouts leaks).toRawTrace
     (initialDistribution setup) horizon
     scheduler trace
-  rw [initialDistribution, serviceInitialDistribution_eq_inputs
-    (deps := setup.informationDependencies) setup]
-    at rawTrace
   have recalled := (candidateRecall_history timeouts) leaks
     (setup.initialDistribution.map setup.eventInputs)
     horizon scheduler rawTrace

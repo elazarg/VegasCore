@@ -32,7 +32,7 @@ private theorem fixed_silent_client_quiet
     (if turnIndex timeouts leaks owner event past view = some 0 then
       fixedOpportunity timeouts leaks bound owner event action past view
     else turnPolicy timeouts leaks bound turns
-      (EventGraphRuntime.firstTurnTiming graph turns) client owner past view) =
+      firstTurnTiming client owner past view) =
       PMF.pure ⟨none⟩ := by
   by_cases first :
       turnIndex timeouts leaks owner event past view = some 0
@@ -64,7 +64,7 @@ theorem firstTurn_fixed_silent_continuation
       graph.Solitary event)
     (background : Player → ((reactiveApplication timeouts) leaks).Policy)
     (follows : background owner = turnPolicy timeouts leaks
-      bound turns (EventGraphRuntime.firstTurnTiming graph turns) client owner)
+      bound turns firstTurnTiming client owner)
     (action : graph.Action event) (silent : SilentAction event action)
     (execution : ((reactiveApplication timeouts) leaks).Execution)
     (ready : execution.application.config.cut.Ready event)
@@ -75,7 +75,7 @@ theorem firstTurn_fixed_silent_continuation
       ¬ entry.beforeView.application.publicView.EventReady event)
     (bounded : execution.environmentRecall.length ≤ horizon) :
     let players := turnPolicy timeouts leaks bound turns
-      (EventGraphRuntime.firstTurnTiming graph turns) client
+      firstTurnTiming client
     let member := fun past view =>
       if turnIndex timeouts leaks owner event past view = some 0 then
         fixedOpportunity timeouts leaks bound owner event action past view
@@ -90,7 +90,7 @@ theorem firstTurn_fixed_silent_continuation
   classical
   let app := (reactiveApplication timeouts) leaks
   let players := turnPolicy timeouts leaks bound turns
-    (EventGraphRuntime.firstTurnTiming graph turns) client
+    firstTurnTiming client
   let member := fun past view =>
     if turnIndex timeouts leaks owner event past view = some 0 then
       fixedOpportunity timeouts leaks bound owner event action past view
@@ -98,7 +98,7 @@ theorem firstTurn_fixed_silent_continuation
   have atTurn : SubmitsAtTurn timeouts leaks (background owner) owner := by
     rw [follows]
     exact turnPolicy_submitsAtTurn timeouts leaks bound turns
-      (EventGraphRuntime.firstTurnTiming graph turns)
+      firstTurnTiming
       client owner
   have truthful : OwnSubmissionsAtTurn timeouts leaks execution owner :=
     SubmitsAtTurn.roundsFrom timeouts leaks atTurn (inputs.map State.initial)

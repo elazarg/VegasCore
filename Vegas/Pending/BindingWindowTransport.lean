@@ -2,7 +2,8 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.AsyncDeviationForeign
+public import Vegas.Pending.ForeignPublicationTraffic
+public import Vegas.Pending.ForeignBindingTraffic
 public import Interaction.ReactiveResponseAccounting
 public import Interaction.ReactiveEnvironmentStep
 public import Vegas.EventGraph.RevealRelaxation
@@ -25,25 +26,26 @@ noncomputable section
 
 namespace Vegas
 
-open SourceProgram GameTheory.Math.Probability Interaction EventGraphRuntime EventGraph
+open GameTheory.Math.Probability Interaction EventGraphRuntime EventGraph
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {setup : Setup (Player := Player) (L := L)}
-  {deps : setup.dataflowGraph.Dependencies}
-  {duration : (serviceGraph setup deps).EventId → Nat}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph setup deps))}
+  {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
+  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+  {inputs : PMF graph.Inputs}
+
+local notation "app" => reactiveApplication timeouts leaks
 
 theorem binding_ready_handler_congr
-    (relaxed : (serviceGraph setup deps).RevealRelaxedOrdered)
-    {event : (serviceGraph setup deps).EventId} {owner : Player} {payload : L.Ty}
-    (outputEq : (serviceGraph setup deps).outputLayout event = .binding owner payload)
-    (left right : EventGraphRuntime.State (serviceGraph setup deps)) (focal : Player)
+    (relaxed : graph.RevealRelaxedOrdered)
+    {event : graph.EventId} {owner : Player} {payload : L.Ty}
+    (outputEq : graph.outputLayout event = .binding owner payload)
+    (left right : State graph) (focal : Player)
     (views : left.playerView focal = right.playerView focal)
     (leftReady : left.config.cut.Ready event)
-    (message : Message Player (Payload (serviceGraph setup deps))) :
-    (handle (serviceTimeouts setup deps duration) left message).map
+    (message : Message Player (Payload graph)) :
+    (handle timeouts left message).map
         (fun state => state.playerView focal) =
-      (handle (serviceTimeouts setup deps duration) right message).map
+      (handle timeouts right message).map
         (fun state => state.playerView focal) := by
   classical
   have cuts := cut_eq_of_publicView_eq (congrArg PlayerView.publicView views)
@@ -54,7 +56,7 @@ theorem binding_ready_handler_congr
       exact handle_commitment_playerView_congr _ left right focal id named candidate views
   | opening named candidate raw =>
       by_cases namedReady : left.config.cut.Ready named
-      · have notPublication : ¬ ((serviceGraph setup deps).outputLayout named).IsPublication := by
+      · have notPublication : ¬ (graph.outputLayout named).IsPublication := by
           by_cases same : event = named
           · subst named
             rw [outputEq]
@@ -67,7 +69,7 @@ theorem binding_ready_handler_congr
         have rightReady : right.config.cut.Ready named := by
           rw [← cuts]
           exact namedReady
-        cases namedNode : nodeView (serviceGraph setup deps) named with
+        cases namedNode : nodeView graph named with
         | bind who ty outputEq codeEq =>
             simp [handle, namedReady, rightReady, namedNode]
         | sample ty law outputEq codeEq =>
@@ -80,17 +82,16 @@ theorem binding_ready_handler_congr
         simp [handle, namedReady, rightNot]
 
 theorem environmentStep_pure_of_readyBinding
-    (relaxed : (serviceGraph setup deps).RevealRelaxedOrdered)
-    {event : (serviceGraph setup deps).EventId} {owner : Player} {payload : L.Ty}
-    (outputEq : (serviceGraph setup deps).outputLayout event = .binding owner payload)
-    (execution : (serviceApplication setup deps duration leaks).Execution)
+    (relaxed : graph.RevealRelaxedOrdered)
+    {event : graph.EventId} {owner : Player} {payload : L.Ty}
+    (outputEq : graph.outputLayout event = .binding owner payload)
+    (execution : (app).Execution)
     (ready : execution.application.config.cut.Ready event)
-    (command : (serviceApplication setup deps duration leaks).Command)
-    (inactive : command.actor? (serviceApplication setup deps duration leaks) = none) :
-    ∃ next, execution.environmentStep (serviceApplication setup deps duration leaks) command =
+    (command : (app).Command)
+    (inactive : command.actor? (app) = none) :
+    ∃ next, execution.environmentStep (app) command =
       PMF.pure next := by
   classical
-  let app := serviceApplication setup deps duration leaks
   cases command with
   | activate actor => cases inactive
   | «include» id =>
@@ -100,14 +101,14 @@ theorem environmentStep_pure_of_readyBinding
       simp only [ReactiveApplication.Execution.environmentStep, PMF.pure_map]
       exact ⟨_, rfl⟩
   | application op =>
-    have pureNative : ∃ state, environmentStep (serviceTimeouts setup deps duration)
+    have pureNative : ∃ state, environmentStep timeouts
         execution.application op = PMF.pure state := by
       cases op with
       | advanceClock => exact ⟨_, rfl⟩
       | expire named => exact ⟨_, rfl⟩
       | executeSample named =>
           by_cases namedReady : execution.application.config.cut.Ready named
-          · cases namedNode : nodeView (serviceGraph setup deps) named with
+          · cases namedNode : nodeView graph named with
             | sample ty law namedOutput namedCode =>
                 have different : event ≠ named := by
                   intro same
@@ -129,53 +130,51 @@ theorem environmentStep_pure_of_readyBinding
     obtain ⟨state, pureNative⟩ := pureNative
     refine ⟨{ execution with application := state.drain, environmentRecall :=
       execution.environmentRecall ++ [⟨execution.observeEnvironment app, .application op⟩] }, ?_⟩
-    have servicePure : (serviceApplication setup deps duration leaks).environment
+    have servicePure : (app).environment
         execution.application op = PMF.pure state.drain := by
-      change (environmentStep (serviceTimeouts setup deps duration) execution.application op).map
+      change (environmentStep timeouts execution.application op).map
         State.drain = _
       rw [pureNative, PMF.pure_map]
     simp only [ReactiveApplication.Execution.environmentStep, servicePure, PMF.pure_map]
-    rfl
 
 theorem reference_first_turn_action_mixture
-    (bound : (serviceGraph setup deps).EventId → Nat) (turns : Nat)
-    (reference : (serviceGraph setup deps).BehavioralProfile)
-    (owner : Player) (event : (serviceGraph setup deps).EventId)
-    (execution : (serviceApplication setup deps duration leaks).Execution)
-    (owned : (serviceGraph setup deps).actor? event = some owner)
+    (bound : graph.EventId → Nat) (turns : Nat)
+    (reference : graph.BehavioralProfile)
+    (owner : Player) (event : graph.EventId)
+    (execution : (app).Execution)
+    (owned : graph.actor? event = some owner)
     (selected : execution.application.publicView.ownTurn? owner = some event)
     (active : owner ∉ execution.application.config.defaulted)
     (first : ownerTurns owner event execution = 0) :
-    turnPolicy (serviceTimeouts setup deps duration) leaks bound turns
-        (firstTurnTiming setup turns deps) reference owner (execution.logs owner)
-          (execution.observe (serviceApplication setup deps duration leaks) owner) =
+    turnPolicy timeouts leaks bound turns
+        firstTurnTiming reference owner (execution.logs owner)
+          (execution.observe (app) owner) =
       (reference owner event owned
-        ((serviceGraph setup deps).playerObserve owner execution.application.config) active).bind
-          (fun action => decidedTurnPolicy setup leaks bound owner event action
+        (graph.playerObserve owner execution.application.config) active).bind
+          (fun action => decidedTurnPolicy timeouts leaks bound owner event action
             (execution.logs owner)
-              (execution.observe (serviceApplication setup deps duration leaks) owner)) := by
-  have turn : turnIndex (serviceTimeouts setup deps duration)
+              (execution.observe (app) owner)) := by
+  have turn : turnIndex timeouts
     leaks owner event (execution.logs owner)
-      (execution.observe (serviceApplication setup deps duration leaks) owner) = some 0 := by
+      (execution.observe (app) owner) = some 0 := by
     rw [serviceTurn_of_turn execution selected, first]
-  rw [sourceServiceTurnPolicy_firstTurn_reference owned turn]
-  have decided (action : (serviceGraph setup deps).Action event) :=
+  rw [turnPolicy_first owned turn]
+  have decided (action : graph.Action event) :=
     decidedTurnPolicy_open (bound := bound) action execution selected first
   simp_rw [decided]
-  unfold EventGraphRuntime.referenceOpportunity
-  by_cases recorded : (eventRecorded (serviceTimeouts setup deps duration)) leaks
+  unfold referenceOpportunity
+  by_cases recorded : eventRecorded timeouts leaks
       (execution.logs owner) event = true
   · simp only [recorded, ite_true, ReactiveApplication.silentPolicy_apply]
     simp only [fixedOpportunity, recorded, ite_true, ReactiveApplication.silentPolicy_apply,
       PMF.bind_const]
-  · have unrecorded : (eventRecorded (serviceTimeouts setup deps duration)) leaks
+  · have unrecorded : eventRecorded timeouts leaks
         (execution.logs owner) event = false := Bool.eq_false_iff.mpr recorded
     simp only [unrecorded, Bool.false_eq_true, ite_false]
-    by_cases fits : (execution.observe (serviceApplication setup deps duration leaks)
-        owner).application.publicView.InclusionFitsDeadline
-          (serviceTimeouts setup deps duration) bound event
+    by_cases fits : (execution.observe (app) owner).application.publicView.InclusionFitsDeadline
+          timeouts bound event
     · simp only [fits, ite_true]
-      rw [sourceServiceCanonicalPolicy_at_event_reference setup leaks reference owner execution
+      rw [referencePolicy_at_turn reference owner execution
         event selected owned, dite_eq_right active]
       simp only [PMF.bind_map, Function.comp_def, fixedOpportunity, unrecorded,
         Bool.false_eq_true, ite_false, fits, ite_true]
@@ -186,21 +185,20 @@ theorem reference_first_turn_action_mixture
 
 /-- Native focal traffic and each owner's public counters during a private-binding window. -/
 private def bindingWindowReadout (focal : Player)
-    (execution : (serviceApplication setup deps duration leaks).Execution) :=
-  ((bindingTraffic (serviceTimeouts setup deps duration)) leaks focal execution,
-    fun owner : Player => fun event : (serviceGraph setup deps).EventId =>
-      (ownerTurns owner event execution,
-        (eventRecorded (serviceTimeouts setup deps duration)) leaks (execution.logs owner) event))
+    (execution : (app).Execution) :=
+  (bindingTraffic timeouts leaks focal execution,
+    fun owner : Player => fun event : graph.EventId =>
+      (ownerTurns owner event execution, eventRecorded timeouts leaks (execution.logs owner) event))
 
 private theorem bindingWindowReadout_activation (focal actor : Player)
-    {left right : (serviceApplication setup deps duration leaks).Execution}
+    {left right : (app).Execution}
     (same : bindingWindowReadout (leaks := leaks) focal left =
       bindingWindowReadout (leaks := leaks) focal right)
     (sample : Finset (MessageId Player)) :
     bindingWindowReadout (leaks := leaks) focal
-        (left.sampledActivation (serviceApplication setup deps duration leaks) actor sample) =
+        (left.sampledActivation (app) actor sample) =
       bindingWindowReadout (leaks := leaks) focal
-        (right.sampledActivation (serviceApplication setup deps duration leaks) actor sample) :=
+        (right.sampledActivation (app) actor sample) :=
   by
     apply Prod.ext (bindingTraffic_activation _ leaks left right focal actor
       (congrArg Prod.fst same) sample)
@@ -210,27 +208,25 @@ private theorem bindingWindowReadout_activation (focal actor : Player)
 
 private theorem bindingWindowReadout_response
     (focal actor : Player)
-    {left right : (serviceApplication setup deps duration leaks).Execution}
+    {left right : (app).Execution}
     (same : bindingWindowReadout (leaks := leaks) focal left =
       bindingWindowReadout (leaks := leaks) focal right)
-    (leftResponse rightResponse : (serviceApplication setup deps duration leaks).Action)
-    (submitted : (submittedEvent? (serviceTimeouts setup deps duration)) leaks leftResponse =
-      (submittedEvent? (serviceTimeouts setup deps duration)) leaks rightResponse)
-    (traffic : (bindingTraffic (serviceTimeouts setup deps duration)) leaks focal
-        (left.respond (serviceApplication setup deps duration leaks) actor leftResponse) =
-      (bindingTraffic (serviceTimeouts setup deps duration)) leaks focal
-        (right.respond (serviceApplication setup deps duration leaks) actor rightResponse)) :
+    (leftResponse rightResponse : (app).Action)
+    (submitted : submittedEvent? timeouts leaks leftResponse =
+      submittedEvent? timeouts leaks rightResponse)
+    (traffic : bindingTraffic timeouts leaks focal
+        (left.respond (app) actor leftResponse) =
+      bindingTraffic timeouts leaks focal
+        (right.respond (app) actor rightResponse)) :
     bindingWindowReadout (leaks := leaks) focal
-        (left.respond (serviceApplication setup deps duration leaks) actor leftResponse) =
+        (left.respond (app) actor leftResponse) =
       bindingWindowReadout (leaks := leaks) focal
-        (right.respond (serviceApplication setup deps duration leaks) actor rightResponse) := by
-  let app := serviceApplication setup deps duration leaks
+        (right.respond (app) actor rightResponse) := by
   refine Prod.ext traffic ?_
   funext owner event
   have counters : (ownerTurns owner event left,
-      (eventRecorded (serviceTimeouts setup deps duration)) leaks (left.logs owner) event) =
-    (ownerTurns owner event right,
-      (eventRecorded (serviceTimeouts setup deps duration)) leaks (right.logs owner) event) :=
+      eventRecorded timeouts leaks (left.logs owner) event) =
+    (ownerTurns owner event right, eventRecorded timeouts leaks (right.logs owner) event) :=
     congrFun (congrFun (congrArg Prod.snd same) owner) event
   by_cases isActor : owner = actor
   · subst owner
@@ -251,92 +247,88 @@ private theorem bindingWindowReadout_response
       congr 1
       simp only [List.countP_singleton]
       rw [publics]
-    · have sameRecorded : (eventRecorded (serviceTimeouts setup deps duration)) leaks
+    · have sameRecorded : eventRecorded timeouts leaks
           (left.logs actor) event =
-        (eventRecorded (serviceTimeouts setup deps duration)) leaks (right.logs actor) event :=
+        eventRecorded timeouts leaks (right.logs actor) event :=
         congrArg Prod.snd counters
-      change (eventRecorded (serviceTimeouts setup deps duration)) leaks
+      change eventRecorded timeouts leaks
           ((left.respond app actor leftResponse).logs actor) event =
-        (eventRecorded (serviceTimeouts setup deps duration)) leaks
+        eventRecorded timeouts leaks
           ((right.respond app actor rightResponse).logs actor) event
-      unfold EventGraphRuntime.eventRecorded
+      unfold eventRecorded
       rw [leftRecalled, rightRecalled, List.any_append, List.any_append]
-      unfold EventGraphRuntime.eventRecorded at sameRecorded
+      unfold eventRecorded at sameRecorded
       rw [sameRecorded]
       simp only [List.any_cons, List.any_nil, Bool.or_false, submitted]
   · change (ownerTurns owner event (left.respond app actor leftResponse),
-        (eventRecorded (serviceTimeouts setup deps duration)) leaks
+        eventRecorded timeouts leaks
           ((left.respond app actor leftResponse).logs owner) event) =
       (ownerTurns owner event (right.respond app actor rightResponse),
-        (eventRecorded (serviceTimeouts setup deps duration)) leaks
+        eventRecorded timeouts leaks
           ((right.respond app actor rightResponse).logs owner) event)
     unfold ownerTurns
-    rw [app.respond_recall_other left actor owner isActor leftResponse,
-      app.respond_recall_other right actor owner isActor rightResponse]
+    rw [(app).respond_recall_other left actor owner isActor leftResponse,
+      (app).respond_recall_other right actor owner isActor rightResponse]
     exact counters
 
 private theorem reference_binding_first_invoke_congr
     {horizon leftRemaining rightRemaining turns : Nat}
-    {scheduler : (serviceApplication setup deps duration leaks).Scheduler}
-    {bound : (serviceGraph setup deps).EventId → Nat}
-    {event : (serviceGraph setup deps).EventId} {owner focal : Player} {payload : L.Ty}
-    (ownerSolitary : (serviceGraph setup deps).OwnerSolitary event)
+    {scheduler : (app).Scheduler}
+    {bound : graph.EventId → Nat}
+    {event : graph.EventId} {owner focal : Player} {payload : L.Ty}
+    (ownerSolitary : graph.OwnerSolitary event)
     (foreign : owner ≠ focal)
-    (outputEq : (serviceGraph setup deps).outputLayout event = .binding owner payload)
-    (codeEq : cast (congrArg (EventCode (serviceGraph setup deps).layout) outputEq)
-      ((serviceGraph setup deps).nodes event) = .bind owner payload)
-    (node : nodeView (serviceGraph setup deps) event = .bind owner payload outputEq codeEq)
-    (leftReference rightReference : (serviceGraph setup deps).BehavioralProfile)
-    (leftSubmits : (serviceGraph setup deps).SubmitsBindings leftReference)
-    (rightSubmits : (serviceGraph setup deps).SubmitsBindings rightReference)
-    {left right : (serviceApplication setup deps duration leaks).Execution}
+    (outputEq : graph.outputLayout event = .binding owner payload)
+    (codeEq : cast (congrArg (EventCode graph.layout) outputEq)
+      (graph.nodes event) = .bind owner payload)
+    (node : nodeView graph event = .bind owner payload outputEq codeEq)
+    (leftReference rightReference : graph.BehavioralProfile)
+    (leftSubmits : graph.SubmitsBindings leftReference)
+    (rightSubmits : graph.SubmitsBindings rightReference)
+    {left right : (app).Execution}
     (same : bindingWindowReadout (leaks := leaks) focal left =
       bindingWindowReadout (leaks := leaks) focal right)
-    (leftTrace : ((serviceApplication setup deps duration leaks).protocol
-      (serviceInitialDistribution setup deps) horizon scheduler).Trace
+    (leftTrace : ((app).protocol
+      (inputs.map State.initial) horizon scheduler).Trace
         (some ⟨leftRemaining + 1, none, left⟩))
-    (rightTrace : ((serviceApplication setup deps duration leaks).protocol
-      (serviceInitialDistribution setup deps) horizon scheduler).Trace
+    (rightTrace : ((app).protocol
+      (inputs.map State.initial) horizon scheduler).Trace
         (some ⟨rightRemaining + 1, none, right⟩))
     (leftReady : left.application.config.cut.Ready event)
     (rightReady : right.application.config.cut.Ready event)
-    (leftOwn : OwnSubmissionsAtTurn (serviceTimeouts setup deps duration) leaks left owner)
-    (leftSlots : CanonicalSlotsUsed (serviceTimeouts setup deps duration) leaks left owner)
-    (rightOwn : OwnSubmissionsAtTurn (serviceTimeouts setup deps duration) leaks right owner)
-    (rightSlots : CanonicalSlotsUsed (serviceTimeouts setup deps duration) leaks right owner)
-    (selected : (.activate owner : (serviceApplication setup deps duration leaks).Command) ∈
-      (scheduler left.environmentRecall
-        (left.observeEnvironment (serviceApplication setup deps duration leaks))).support)
+    (leftOwn : OwnSubmissionsAtTurn timeouts leaks left owner)
+    (leftSlots : CanonicalSlotsUsed timeouts leaks left owner)
+    (rightOwn : OwnSubmissionsAtTurn timeouts leaks right owner)
+    (rightSlots : CanonicalSlotsUsed timeouts leaks right owner)
+    (selected : (.activate owner : (app).Command) ∈
+      (scheduler left.environmentRecall (left.observeEnvironment (app))).support)
     (sample : Finset (MessageId Player))
-    (sampled : sample ∈ ((serviceApplication setup deps duration leaks).observePending owner
-      (left.observationContext _)).support)
+    (sampled : sample ∈ ((app).observePending owner (left.observationContext _)).support)
     (first : ownerTurns owner event left = 0) :
-    let app := serviceApplication setup deps duration leaks
     let leftActive := left.sampledActivation app owner sample
     let rightActive := right.sampledActivation app owner sample
-    let clients := fun reference => turnPolicy (serviceTimeouts setup deps duration) leaks bound
-      turns (firstTurnTiming setup turns deps) reference
+    let clients := fun reference => turnPolicy timeouts leaks bound
+      turns firstTurnTiming reference
     ((clients leftReference owner (leftActive.logs owner) (leftActive.observe app owner)).map
         (leftActive.respond app owner)).map (bindingWindowReadout (leaks := leaks) focal) =
       ((clients rightReference owner (rightActive.logs owner) (rightActive.observe app owner)).map
         (rightActive.respond app owner)).map (bindingWindowReadout (leaks := leaks) focal) := by
-  intro app leftActive rightActive clients
-  have owned : (serviceGraph setup deps).actor? event = some owner :=
+  intro leftActive rightActive clients
+  have owned : graph.actor? event = some owner :=
     nodeView_bind_actor outputEq codeEq
   have leftActiveOwner : owner ∉ left.application.config.defaulted :=
     left.application.active_of_ready_owned
-      (legalFacts setup leaks horizon scheduler _ leftTrace).quiescent leftReady owned
+      (legalFacts timeouts leaks inputs horizon scheduler _ leftTrace).quiescent leftReady owned
   have rightActiveOwner : owner ∉ right.application.config.defaulted :=
     right.application.active_of_ready_owned
-      (legalFacts setup leaks horizon scheduler _ rightTrace).quiescent rightReady owned
+      (legalFacts timeouts leaks inputs horizon scheduler _ rightTrace).quiescent rightReady owned
   have leftTurn : leftActive.application.publicView.ownTurn? owner = some event :=
     leftActive.application.ownTurn?_of_ready ownerSolitary leftReady owned
   have rightTurn : rightActive.application.publicView.ownTurn? owner = some event :=
     rightActive.application.ownTurn?_of_ready ownerSolitary rightReady owned
   have counters : (ownerTurns owner event left,
-      (eventRecorded (serviceTimeouts setup deps duration)) leaks (left.logs owner) event) =
-    (ownerTurns owner event right,
-      (eventRecorded (serviceTimeouts setup deps duration)) leaks (right.logs owner) event) :=
+      eventRecorded timeouts leaks (left.logs owner) event) =
+    (ownerTurns owner event right, eventRecorded timeouts leaks (right.logs owner) event) :=
     congrFun (congrFun (congrArg Prod.snd same) owner) event
   have sameTurns : ownerTurns owner event left = ownerTurns owner event right :=
     congrArg Prod.fst counters
@@ -347,12 +339,12 @@ private theorem reference_binding_first_invoke_congr
     reference_first_turn_action_mixture bound turns rightReference owner event rightActive owned
       rightTurn rightActiveOwner rightFirst]
   simp only [PMF.map_bind]
-  let leftKernel : PMF ((serviceGraph setup deps).Action event) :=
+  let leftKernel : PMF (graph.Action event) :=
     leftReference owner event owned
-      ((serviceGraph setup deps).playerObserve owner left.application.config) leftActiveOwner
-  let rightKernel : PMF ((serviceGraph setup deps).Action event) :=
+      (graph.playerObserve owner left.application.config) leftActiveOwner
+  let rightKernel : PMF (graph.Action event) :=
     rightReference owner event owned
-      ((serviceGraph setup deps).playerObserve owner right.application.config) rightActiveOwner
+      (graph.playerObserve owner right.application.config) rightActiveOwner
   apply bind_eq_of_map_eq leftKernel rightKernel (fun _ => ()) (fun _ => ())
     ((PMF.map_const leftKernel ()).trans (PMF.map_const rightKernel ()).symm) _ _
   intro leftAction leftSupported rightAction rightSupported _
@@ -362,16 +354,16 @@ private theorem reference_binding_first_invoke_congr
     cast (congrArg EventField.Action outputEq) rightAction
   have leftSubmitted : leftChoice.isSome := EventField.submitted_cast outputEq leftAction
     (leftSubmits owner event owned
-      ((serviceGraph setup deps).playerObserve owner left.application.config)
+      (graph.playerObserve owner left.application.config)
         leftActiveOwner leftAction leftSupported)
   have rightSubmitted : rightChoice.isSome := EventField.submitted_cast outputEq rightAction
     (rightSubmits owner event owned
-      ((serviceGraph setup deps).playerObserve owner right.application.config)
+      (graph.playerObserve owner right.application.config)
         rightActiveOwner rightAction rightSupported)
   have focalReadout : foreignReadout (leaks := leaks) focal owner event left =
       foreignReadout (leaks := leaks) focal owner event right := by
-    have traffic : (bindingTraffic (serviceTimeouts setup deps duration)) leaks focal left =
-        (bindingTraffic (serviceTimeouts setup deps duration)) leaks focal right :=
+    have traffic : bindingTraffic timeouts leaks focal left =
+        bindingTraffic timeouts leaks focal right :=
       congrArg Prod.fst same
     exact Prod.ext traffic counters
   obtain ⟨leftResponse, rightResponse, leftPure, rightPure, submitted, traffic⟩ :=
@@ -385,36 +377,35 @@ private theorem reference_binding_first_invoke_congr
       traffic)
 
 private theorem bindingWindowReadout_environment_readyBinding
-    (relaxed : (serviceGraph setup deps).RevealRelaxedOrdered)
-    (focal : Player) {event : (serviceGraph setup deps).EventId}
+    (relaxed : graph.RevealRelaxedOrdered)
+    (focal : Player) {event : graph.EventId}
     {owner : Player} {payload : L.Ty}
-    (outputEq : (serviceGraph setup deps).outputLayout event = .binding owner payload)
-    {left right : (serviceApplication setup deps duration leaks).Execution}
+    (outputEq : graph.outputLayout event = .binding owner payload)
+    {left right : (app).Execution}
     (same : bindingWindowReadout (leaks := leaks) focal left =
       bindingWindowReadout (leaks := leaks) focal right)
     (leftReady : left.application.config.cut.Ready event)
     (rightReady : right.application.config.cut.Ready event)
-    (command : (serviceApplication setup deps duration leaks).Command)
-    (inactive : command.actor? (serviceApplication setup deps duration leaks) = none) :
-    (left.environmentStep (serviceApplication setup deps duration leaks) command).map
+    (command : (app).Command)
+    (inactive : command.actor? (app) = none) :
+    (left.environmentStep (app) command).map
         (bindingWindowReadout (leaks := leaks) focal) =
-      (right.environmentStep (serviceApplication setup deps duration leaks) command).map
+      (right.environmentStep (app) command).map
         (bindingWindowReadout (leaks := leaks) focal) := by
-  let app := serviceApplication setup deps duration leaks
   obtain ⟨first, firstPure⟩ := environmentStep_pure_of_readyBinding relaxed outputEq left
     leftReady command inactive
   obtain ⟨second, secondPure⟩ := environmentStep_pure_of_readyBinding relaxed outputEq right
     rightReady command inactive
   have focalLaw : (left.environmentStep app command).map
-        ((bindingTraffic (serviceTimeouts setup deps duration)) leaks focal) =
+        (bindingTraffic timeouts leaks focal) =
       (right.environmentStep app command).map
-        ((bindingTraffic (serviceTimeouts setup deps duration)) leaks focal) := by
+        (bindingTraffic timeouts leaks focal) := by
     cases command with
     | activate actor => cases inactive
     | «include» id =>
-        have included : (bindingTraffic (serviceTimeouts setup deps duration)) leaks focal
+        have included : bindingTraffic timeouts leaks focal
             (left.includePending app id) =
-          (bindingTraffic (serviceTimeouts setup deps duration)) leaks focal
+          bindingTraffic timeouts leaks focal
             (right.includePending app id) := by
           apply include_bindingTraffic_of_handled (congrArg Prod.fst same) id
           intro message _
@@ -435,40 +426,33 @@ private theorem bindingWindowReadout_environment_readyBinding
         simp only [ReactiveApplication.Execution.environmentStep, PMF.pure_map]
         exact congrArg PMF.pure (bindingTraffic_record (leaks := leaks) focal
           (congrArg Prod.fst same) .wait)
-  have firstLogs := app.environmentStep_recall left first command
+  have firstLogs := (app).environmentStep_recall left first command
     (show first ∈ (left.environmentStep app command).support by rw [firstPure]; simp)
-  have secondLogs := app.environmentStep_recall right second command
+  have secondLogs := (app).environmentStep_recall right second command
     (show second ∈ (right.environmentStep app command).support by rw [secondPure]; simp)
   rw [firstPure, secondPure, PMF.pure_map, PMF.pure_map] at focalLaw ⊢
   apply congrArg PMF.pure
-  have traffic : (bindingTraffic (serviceTimeouts setup deps duration)) leaks focal first =
-      (bindingTraffic (serviceTimeouts setup deps duration)) leaks focal second := by
-    have member : (bindingTraffic (serviceTimeouts setup deps duration)) leaks focal first ∈
-        (PMF.pure ((bindingTraffic (serviceTimeouts setup deps duration)) leaks focal
-          second)).support := focalLaw ▸ (by simp)
+  have traffic : bindingTraffic timeouts leaks focal first =
+      bindingTraffic timeouts leaks focal second := by
+    have member : bindingTraffic timeouts leaks focal first ∈
+        (PMF.pure (bindingTraffic timeouts leaks focal second)).support := focalLaw ▸ (by simp)
     simpa using member
   refine Prod.ext traffic ?_
   funext actor named
-  change (ownerTurns actor named first,
-      (eventRecorded (serviceTimeouts setup deps duration)) leaks (first.logs actor) named) =
-    (ownerTurns actor named second,
-      (eventRecorded (serviceTimeouts setup deps duration)) leaks (second.logs actor) named)
+  change (ownerTurns actor named first, eventRecorded timeouts leaks (first.logs actor) named) =
+    (ownerTurns actor named second, eventRecorded timeouts leaks (second.logs actor) named)
   unfold ownerTurns
   rw [firstLogs, secondLogs]
   exact congrFun (congrFun (congrArg Prod.snd same) actor) named
 
 private theorem bindingWindowReadout_invoke_focal (focal : Player)
-    (policy : (serviceApplication setup deps duration leaks).Policy)
-    {left right : (serviceApplication setup deps duration leaks).Execution}
+    (policy : (app).Policy)
+    {left right : (app).Execution}
     (same : bindingWindowReadout (leaks := leaks) focal left =
       bindingWindowReadout (leaks := leaks) focal right) :
-    ((policy (left.logs focal)
-        (left.observe (serviceApplication setup deps duration leaks) focal)).map
-      (left.respond (serviceApplication setup deps duration leaks) focal)).map
+    ((policy (left.logs focal) (left.observe (app) focal)).map (left.respond (app) focal)).map
         (bindingWindowReadout (leaks := leaks) focal) =
-    ((policy (right.logs focal)
-        (right.observe (serviceApplication setup deps duration leaks) focal)).map
-      (right.respond (serviceApplication setup deps duration leaks) focal)).map
+    ((policy (right.logs focal) (right.observe (app) focal)).map (right.respond (app) focal)).map
         (bindingWindowReadout (leaks := leaks) focal) := by
   have traffic := congrArg Prod.fst same
   have recalled : left.logs focal = right.logs focal :=
@@ -480,32 +464,32 @@ private theorem bindingWindowReadout_invoke_focal (focal : Player)
     (bindingTraffic_owner_response _ leaks left right focal traffic response)
 
 private theorem bindingWindowReadout_silent (focal actor : Player)
-    {left right : (serviceApplication setup deps duration leaks).Execution}
+    {left right : (app).Execution}
     (same : bindingWindowReadout (leaks := leaks) focal left =
       bindingWindowReadout (leaks := leaks) focal right) :
     bindingWindowReadout (leaks := leaks) focal
-        (left.respond (serviceApplication setup deps duration leaks) actor ⟨none⟩) =
+        (left.respond (app) actor ⟨none⟩) =
       bindingWindowReadout (leaks := leaks) focal
-        (right.respond (serviceApplication setup deps duration leaks) actor ⟨none⟩) :=
+        (right.respond (app) actor ⟨none⟩) :=
   bindingWindowReadout_response focal actor same ⟨none⟩ ⟨none⟩ rfl
     (bindingTraffic_silent _ leaks left right focal actor (congrArg Prod.fst same) ⟨none⟩ rfl)
 
 theorem reference_client_no_turn
-    (bound : (serviceGraph setup deps).EventId → Nat) (turns : Nat)
-    (reference : (serviceGraph setup deps).BehavioralProfile) (who : Player)
-    (past : List (serviceApplication setup deps duration leaks).PlayerEntry)
-    (view : (serviceApplication setup deps duration leaks).PlayerView)
+    (bound : graph.EventId → Nat) (turns : Nat)
+    (reference : graph.BehavioralProfile) (who : Player)
+    (past : List (app).PlayerEntry)
+    (view : (app).PlayerView)
     (serving : view.application.publicView.ownTurn? who = none) :
-    turnPolicy (serviceTimeouts setup deps duration) leaks bound turns
-        (firstTurnTiming setup turns deps) reference who past view = PMF.pure ⟨none⟩ := by
-  simp only [EventGraphRuntime.turnPolicy, serving, ReactiveApplication.silentPolicy_apply]
+    turnPolicy timeouts leaks bound turns
+        firstTurnTiming reference who past view = PMF.pure ⟨none⟩ := by
+  simp only [turnPolicy, serving, ReactiveApplication.silentPolicy_apply]
 theorem ready_not_public_of_binding_ready
-    (relaxed : (serviceGraph setup deps).RevealRelaxedOrdered)
-    {event named : (serviceGraph setup deps).EventId} {owner : Player} {payload : L.Ty}
-    (outputEq : (serviceGraph setup deps).outputLayout event = .binding owner payload)
-    (cut : (serviceGraph setup deps).order.Cut)
+    (relaxed : graph.RevealRelaxedOrdered)
+    {event named : graph.EventId} {owner : Player} {payload : L.Ty}
+    (outputEq : graph.outputLayout event = .binding owner payload)
+    (cut : graph.order.Cut)
     (ready : cut.Ready event) (namedReady : cut.Ready named) :
-    ¬ ((serviceGraph setup deps).outputLayout named).IsPublic := by
+    ¬ (graph.outputLayout named).IsPublic := by
   by_cases same : event = named
   · subst named
     rw [outputEq]
@@ -517,51 +501,49 @@ theorem ready_not_public_of_binding_ready
 
 /-- A private-binding window cannot convey the honest players' binding values through traffic. -/
 private theorem bindingWindow_round_readout
-    (relaxed : (serviceGraph setup deps).RevealRelaxedOrdered)
+    (relaxed : graph.RevealRelaxedOrdered)
     {horizon leftRemaining rightRemaining turns : Nat}
-    (scheduler : (serviceApplication setup deps duration leaks).Scheduler)
-    (bound : (serviceGraph setup deps).EventId → Nat)
-    {event : (serviceGraph setup deps).EventId} {owner : Player} {payload : L.Ty}
-    (outputEq : (serviceGraph setup deps).outputLayout event = .binding owner payload)
-    (leftReference rightReference : (serviceGraph setup deps).BehavioralProfile)
-    (leftSubmits : (serviceGraph setup deps).SubmitsBindings leftReference)
-    (rightSubmits : (serviceGraph setup deps).SubmitsBindings rightReference)
-    (focal : Player) (deviation : (serviceApplication setup deps duration leaks).Policy)
-    {left right : (serviceApplication setup deps duration leaks).Execution}
+    (scheduler : (app).Scheduler)
+    (bound : graph.EventId → Nat)
+    {event : graph.EventId} {owner : Player} {payload : L.Ty}
+    (outputEq : graph.outputLayout event = .binding owner payload)
+    (leftReference rightReference : graph.BehavioralProfile)
+    (leftSubmits : graph.SubmitsBindings leftReference)
+    (rightSubmits : graph.SubmitsBindings rightReference)
+    (focal : Player) (deviation : (app).Policy)
+    {left right : (app).Execution}
     (same : bindingWindowReadout (leaks := leaks) focal left =
       bindingWindowReadout (leaks := leaks) focal right)
-    (leftTrace : ((serviceApplication setup deps duration leaks).protocol
-      (serviceInitialDistribution setup deps) horizon scheduler).Trace
+    (leftTrace : ((app).protocol
+      (inputs.map State.initial) horizon scheduler).Trace
         (some ⟨leftRemaining + 1, none, left⟩))
-    (rightTrace : ((serviceApplication setup deps duration leaks).protocol
-      (serviceInitialDistribution setup deps) horizon scheduler).Trace
+    (rightTrace : ((app).protocol
+      (inputs.map State.initial) horizon scheduler).Trace
         (some ⟨rightRemaining + 1, none, right⟩))
     (leftReady : left.application.config.cut.Ready event)
     (rightReady : right.application.config.cut.Ready event)
     (leftCanonical : ∀ actor, actor ≠ focal →
       OwnSubmissionsAtTurn
-        (serviceTimeouts setup deps duration) leaks left actor ∧
-          CanonicalSlotsUsed (serviceTimeouts setup deps duration) leaks left actor)
+        timeouts leaks left actor ∧
+          CanonicalSlotsUsed timeouts leaks left actor)
     (rightCanonical : ∀ actor, actor ≠ focal →
       OwnSubmissionsAtTurn
-        (serviceTimeouts setup deps duration) leaks right actor ∧
-          CanonicalSlotsUsed (serviceTimeouts setup deps duration) leaks right actor) :
-    let app := serviceApplication setup deps duration leaks
+        timeouts leaks right actor ∧
+          CanonicalSlotsUsed timeouts leaks right actor) :
     let players := fun reference => Function.update
-      (turnPolicy (serviceTimeouts setup deps duration) leaks bound turns
-        (firstTurnTiming setup turns deps) reference) focal deviation
-    (app.round scheduler (players leftReference) left).map
+      (turnPolicy timeouts leaks bound turns firstTurnTiming reference) focal deviation
+    ((app).round scheduler (players leftReference) left).map
         (bindingWindowReadout (leaks := leaks) focal) =
-      (app.round scheduler (players rightReference) right).map
+      ((app).round scheduler (players rightReference) right).map
         (bindingWindowReadout (leaks := leaks) focal) := by
-  intro app players
+  intro players
   have traffic := congrArg Prod.fst same
   have environments : left.environmentRecall = right.environmentRecall :=
     congrArg (fun value => value.2.2.1) traffic
   have observed := observeEnvironment_eq_of_bindingTraffic focal traffic
   have publics : left.application.publicView = right.application.publicView :=
     congrArg (fun value => value.2.2.2.2.2) traffic
-  apply app.round_map_congr scheduler (players leftReference) (players rightReference) left right
+  apply (app).round_map_congr scheduler (players leftReference) (players rightReference) left right
     (bindingWindowReadout (leaks := leaks) focal) environments observed
   · intro actor selected sample sampled
     let leftActive := left.sampledActivation app actor sample
@@ -591,7 +573,7 @@ private theorem bindingWindow_round_readout
           have facts := left.application.publicView.ownTurn?_spec actor named serving
           have namedReady : left.application.config.cut.Ready named :=
             (left.application.publicView_eventReady named).mp facts.1
-          have owned : (serviceGraph setup deps).actor? named = some actor := facts.2
+          have owned : graph.actor? named = some actor := facts.2
           have rightNamedReady : right.application.config.cut.Ready named := by
             rw [← cut_eq_of_publicView_eq publics]
             exact namedReady
@@ -601,7 +583,7 @@ private theorem bindingWindow_round_readout
             serving
           have rightServing : rightActive.application.publicView.ownTurn? actor = some named :=
             (congrArg (fun view => view.ownTurn? actor) activePublics).symm.trans leftServing
-          cases namedNode : nodeView (serviceGraph setup deps) named with
+          cases namedNode : nodeView graph named with
           | sample ty law namedOutput namedCode =>
               exact (notPublic (by rw [namedOutput]; trivial)).elim
           | resolve who ty binding checks namedOutput namedCode =>
@@ -628,16 +610,16 @@ private theorem bindingWindow_round_readout
                 have rightNotFirst : ownerTurns actor named right ≠ 0 := by
                   rw [← sameTurns]
                   exact first
-                have leftLater : turnIndex (serviceTimeouts setup deps duration) leaks actor named
+                have leftLater : turnIndex timeouts leaks actor named
                     (leftActive.logs actor) (leftActive.observe app actor) ≠ some 0 := by
                   rw [serviceTurn_of_turn leftActive leftServing]
                   exact fun equal => first (Option.some.inj equal)
-                have rightLater : turnIndex (serviceTimeouts setup deps duration) leaks actor named
+                have rightLater : turnIndex timeouts leaks actor named
                     (rightActive.logs actor) (rightActive.observe app actor) ≠ some 0 := by
                   rw [serviceTurn_of_turn rightActive rightServing]
                   exact fun equal => rightNotFirst (Option.some.inj equal)
-                rw [sourceServiceTurnPolicy_laterTurn_reference owned leftServing leftLater,
-                  sourceServiceTurnPolicy_laterTurn_reference owned rightServing rightLater]
+                rw [turnPolicy_later owned leftServing leftLater,
+                  turnPolicy_later owned rightServing rightLater]
                 simp only [PMF.pure_map]
                 exact congrArg PMF.pure (bindingWindowReadout_silent focal actor activated)
   · intro command _ inactive
@@ -650,23 +632,24 @@ namespace Vegas.EventGraphRuntime
 
 open Interaction GameTheory.Protocol GameTheory.Math.Probability
 
-variable {Player : Type} [DecidableEq Player]
-  {L : IExpr} [IExpr.ResultTypes L] {graph : Vegas.EventGraph Player L}
-  (timeouts : EventTimeouts graph)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
+  {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
+  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+  {inputs : PMF graph.Inputs}
+
+local notation "app" => reactiveApplication timeouts leaks
 
 private theorem eventRecorded_eq_inputs
-    (initial : PMF ((reactiveApplication timeouts) leaks).State) (horizon : Nat)
-    (scheduler : ((reactiveApplication timeouts) leaks).Scheduler)
-    {control : ((reactiveApplication timeouts) leaks).Control}
-    (trace : (((reactiveApplication timeouts) leaks).protocol initial horizon scheduler).Trace
+    (initial : PMF (app).State) (horizon : Nat)
+    (scheduler : (app).Scheduler)
+    {control : (app).Control}
+    (trace : ((app).protocol initial horizon scheduler).Trace
       (some control)) (owner : Player) (event : graph.EventId) :
-    (eventRecorded timeouts) leaks (control.execution.logs owner) event =
+    eventRecorded timeouts leaks (control.execution.logs owner) event =
       (control.execution.network.inputs.filter (fun message => message.sender = owner)).any
         (fun message => decide (message.payload.call.event? graph = some event)) := by
   classical
-  let app := (reactiveApplication timeouts) leaks
-  have recalled := app.history_inputRecall initial horizon scheduler trace
+  have recalled := (app).history_inputRecall initial horizon scheduler trace
   change control.execution.InputRecall app at recalled
   rw [recalled owner]
   apply Bool.eq_iff_iff.mpr
@@ -693,31 +676,31 @@ open GameTheory.Protocol GameTheory.Math.Probability
 variable {Principal : Type} [DecidableEq Principal] (app : ReactiveApplication Principal)
 
 private theorem public_response_count_eq_activations
-    (localPublic : app.LocalObservation → app.PublicObservation)
-    (agrees : ∀ state who, localPublic (app.observePlayer state who) = app.observePublic state)
-    (test : app.PublicObservation → Bool) (owner : Principal)
-    (initial : PMF app.State) (horizon : Nat) (scheduler : app.Scheduler)
-    {control : app.Control}
-    (trace : (app.protocol initial horizon scheduler).Trace (some control))
+    (localPublic : (app).LocalObservation → (app).PublicObservation)
+    (agrees : ∀ state who, localPublic ((app).observePlayer state who) = (app).observePublic state)
+    (test : (app).PublicObservation → Bool) (owner : Principal)
+    (initial : PMF (app).State) (horizon : Nat) (scheduler : (app).Scheduler)
+    {control : (app).Control}
+    (trace : ((app).protocol initial horizon scheduler).Trace (some control))
     (boundary : control.actor = none) :
     (control.execution.logs owner).countP
         (fun entry => test (localPublic entry.beforeView.application)) =
       control.execution.environmentRecall.countP (fun entry => match entry.command with
         | .activate actor => if actor = owner then test entry.beforeView.application else false
         | _ => false) := by
-  let responses := fun execution : app.Execution => (execution.logs owner).countP
+  let responses := fun execution : (app).Execution => (execution.logs owner).countP
     (fun entry => test (localPublic entry.beforeView.application))
-  let activations := fun execution : app.Execution => execution.environmentRecall.countP
+  let activations := fun execution : (app).Execution => execution.environmentRecall.countP
     (fun entry => match entry.command with
       | .activate actor => if actor = owner then test entry.beforeView.application else false
       | _ => false)
-  let pending := fun current : app.Control => if current.actor = some owner then
-    if test (app.observePublic current.execution.application) then 1 else 0 else 0
-  let property := fun state : app.ProtocolState => state.elim True
+  let pending := fun current : (app).Control => if current.actor = some owner then
+    if test ((app).observePublic current.execution.application) then 1 else 0 else 0
+  let property := fun state : (app).ProtocolState => state.elim True
     (fun current => responses current.execution + pending current = activations current.execution)
-  have responseCount (execution : app.Execution) (actor : Principal) (response : app.Action) :
+  have responseCount (execution : (app).Execution) (actor : Principal) (response : (app).Action) :
       responses (execution.respond app actor response) = responses execution +
-        if actor = owner then (if test (app.observePublic execution.application) then 1 else 0)
+        if actor = owner then (if test ((app).observePublic execution.application) then 1 else 0)
           else 0 := by
     by_cases same : actor = owner
     · subst actor
@@ -725,15 +708,15 @@ private theorem public_response_count_eq_activations
         simp only [responses, Execution.respond, ite_true, List.countP_append,
           List.countP_singleton, agrees, Execution.observe]
     · have other : owner ≠ actor := Ne.symm same
-      simp only [responses, app.respond_recall_other execution actor owner other response,
+      simp only [responses, (app).respond_recall_other execution actor owner other response,
         same, ite_false, Nat.add_zero]
-  have accounting : ∀ {state} (_history : (app.protocol initial horizon scheduler).Trace state),
+  have accounting : ∀ {state} (_history : ((app).protocol initial horizon scheduler).Trace state),
       property state := by
     intro state history
     induction history with
     | start => trivial
     | @extend source target prior joint legal reached ih =>
-        change target ∈ (app.transition initial horizon scheduler source joint).support at reached
+        change target ∈ ((app).transition initial horizon scheduler source joint).support at reached
         cases source with
         | none =>
             obtain ⟨state, _, rfl⟩ := PMF.support_map .. ▸ reached
@@ -746,7 +729,7 @@ private theorem public_response_count_eq_activations
                 cases (PMF.mem_support_pure_iff _ _).mp reached
                 change responses (execution.respond app actor ((joint actor).getD ⟨none⟩)) + _ = _
                 rw [responseCount]
-                simpa only [property, Option.elim_some, pending, app.respond_environmentRecall,
+                simpa only [property, Option.elim_some, pending, (app).respond_environmentRecall,
                   activations, Option.some.injEq, reduceCtorEq, ite_false, Nat.add_zero] using ih
             | none =>
                 cases remaining with
@@ -760,7 +743,7 @@ private theorem public_response_count_eq_activations
                         Nat.add_zero] using ih
                     change responses next + pending ⟨remaining, command.actor? app, next⟩ =
                       activations next
-                    apply app.environmentStep_cases execution next command supported
+                    apply (app).environmentStep_cases execution next command supported
                     · simpa only [responses, activations, pending, Command.actor?, reduceCtorEq,
                         ite_false, Nat.add_zero, List.countP_append, List.countP_singleton,
                         Bool.false_eq_true] using counted
@@ -770,7 +753,7 @@ private theorem public_response_count_eq_activations
                           Option.some.injEq, same, ite_true, List.countP_append,
                           List.countP_singleton, Execution.observeEnvironment] using congrArg
                             (fun value => value +
-                              if test (app.observePublic execution.application) then 1 else 0)
+                              if test ((app).observePublic execution.application) then 1 else 0)
                             counted
                       · simpa only [responses, activations, pending, Command.actor?,
                           Option.some.injEq, same, ite_false, List.countP_append,
@@ -797,30 +780,29 @@ end Interaction.ReactiveApplication
 
 namespace Vegas
 
-open SourceProgram Interaction EventGraphRuntime GameTheory.Math.Probability
+open Interaction EventGraphRuntime GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {setup : Setup (Player := Player) (L := L)}
-  {deps : setup.dataflowGraph.Dependencies}
-  {duration : (serviceGraph setup deps).EventId → Nat}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph setup deps))}
+  {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
+  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+  {inputs : PMF graph.Inputs}
+
+local notation "app" => reactiveApplication timeouts leaks
 
 private theorem bindingWindowReadout_congr_of_traffic
     {horizon leftRemaining rightRemaining : Nat}
-    {scheduler : (serviceApplication setup deps duration leaks).Scheduler}
+    {scheduler : (app).Scheduler}
     (focal : Player)
-    {left right : (serviceApplication setup deps duration leaks).Execution}
-    (leftTrace : ((serviceApplication setup deps duration leaks).protocol
-      (serviceInitialDistribution setup deps) horizon scheduler).Trace
+    {left right : (app).Execution}
+    (leftTrace : ((app).protocol
+      (inputs.map State.initial) horizon scheduler).Trace
         (some ⟨leftRemaining, none, left⟩))
-    (rightTrace : ((serviceApplication setup deps duration leaks).protocol
-      (serviceInitialDistribution setup deps) horizon scheduler).Trace
+    (rightTrace : ((app).protocol
+      (inputs.map State.initial) horizon scheduler).Trace
         (some ⟨rightRemaining, none, right⟩))
-    (same : (bindingTraffic (serviceTimeouts setup deps duration)) leaks focal left =
-      (bindingTraffic (serviceTimeouts setup deps duration)) leaks focal right) :
+    (same : bindingTraffic timeouts leaks focal left = bindingTraffic timeouts leaks focal right) :
     bindingWindowReadout (leaks := leaks) focal left =
       bindingWindowReadout (leaks := leaks) focal right := by
-  let app := serviceApplication setup deps duration leaks
   have environments : left.environmentRecall = right.environmentRecall :=
     congrArg (fun value => value.2.2.1) same
   have networks : left.network = right.network := congrArg Prod.fst same
@@ -828,77 +810,75 @@ private theorem bindingWindowReadout_congr_of_traffic
   funext owner event
   apply Prod.ext
   · change ownerTurns owner event left = ownerTurns owner event right
-    let query : app.PublicObservation → Bool := fun view =>
-      decide (PublicView.ownTurn? (graph := serviceGraph setup deps) view owner = some event)
+    let query : (app).PublicObservation → Bool := fun view =>
+      decide (PublicView.ownTurn? (graph := graph) view owner = some event)
     have leftTurns : ownerTurns owner event left = _ :=
-      app.public_response_count_eq_activations
-        (fun view : EventGraphRuntime.PlayerView (serviceGraph setup deps) => view.publicView)
+      (app).public_response_count_eq_activations
+        (fun view : PlayerView graph => view.publicView)
         (by intro state who; rfl) query owner
-        (serviceInitialDistribution setup deps) horizon scheduler leftTrace rfl
+        (inputs.map State.initial) horizon scheduler leftTrace rfl
     have rightTurns : ownerTurns owner event right = _ :=
-      app.public_response_count_eq_activations
-        (fun view : EventGraphRuntime.PlayerView (serviceGraph setup deps) => view.publicView)
+      (app).public_response_count_eq_activations
+        (fun view : PlayerView graph => view.publicView)
         (by intro state who; rfl) query owner
-        (serviceInitialDistribution setup deps) horizon scheduler rightTrace rfl
+        (inputs.map State.initial) horizon scheduler rightTrace rfl
     rw [leftTurns, rightTurns, environments]
-  · change (eventRecorded (serviceTimeouts setup deps duration)) leaks (left.logs owner) event =
-      (eventRecorded (serviceTimeouts setup deps duration)) leaks (right.logs owner) event
-    rw [eventRecorded_eq_inputs (serviceTimeouts setup deps duration) leaks
-      (serviceInitialDistribution setup deps) horizon scheduler leftTrace owner event,
-      eventRecorded_eq_inputs (serviceTimeouts setup deps duration) leaks
-        (serviceInitialDistribution setup deps) horizon scheduler rightTrace owner event, networks]
+  · change eventRecorded timeouts leaks (left.logs owner) event =
+      eventRecorded timeouts leaks (right.logs owner) event
+    rw [eventRecorded_eq_inputs
+      (inputs.map State.initial) horizon scheduler leftTrace owner event,
+      eventRecorded_eq_inputs
+        (inputs.map State.initial) horizon scheduler rightTrace owner event, networks]
 
 end Vegas
 
 namespace Vegas
 
-open SourceProgram Interaction EventGraphRuntime EventGraph GameTheory.Math.Probability
+open Interaction EventGraphRuntime EventGraph GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {setup : Setup (Player := Player) (L := L)}
-  {deps : setup.dataflowGraph.Dependencies}
-  {duration : (serviceGraph setup deps).EventId → Nat}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph setup deps))}
+  {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
+  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+  {inputs : PMF graph.Inputs}
+
+local notation "app" => reactiveApplication timeouts leaks
 
 theorem bindingWindow_round_opacity
-    (relaxed : (serviceGraph setup deps).RevealRelaxedOrdered)
+    (relaxed : graph.RevealRelaxedOrdered)
     {horizon leftRemaining rightRemaining turns : Nat}
-    (scheduler : (serviceApplication setup deps duration leaks).Scheduler)
-    (bound : (serviceGraph setup deps).EventId → Nat)
-    {event : (serviceGraph setup deps).EventId} {owner : Player} {payload : L.Ty}
-    (outputEq : (serviceGraph setup deps).outputLayout event = .binding owner payload)
-    (leftReference rightReference : (serviceGraph setup deps).BehavioralProfile)
-    (leftSubmits : (serviceGraph setup deps).SubmitsBindings leftReference)
-    (rightSubmits : (serviceGraph setup deps).SubmitsBindings rightReference)
-    (focal : Player) (deviation : (serviceApplication setup deps duration leaks).Policy)
-    {left right : (serviceApplication setup deps duration leaks).Execution}
-    (same : (bindingTraffic (serviceTimeouts setup deps duration)) leaks focal left =
-      (bindingTraffic (serviceTimeouts setup deps duration)) leaks focal right)
-    (leftTrace : ((serviceApplication setup deps duration leaks).protocol
-      (serviceInitialDistribution setup deps) horizon scheduler).Trace
+    (scheduler : (app).Scheduler)
+    (bound : graph.EventId → Nat)
+    {event : graph.EventId} {owner : Player} {payload : L.Ty}
+    (outputEq : graph.outputLayout event = .binding owner payload)
+    (leftReference rightReference : graph.BehavioralProfile)
+    (leftSubmits : graph.SubmitsBindings leftReference)
+    (rightSubmits : graph.SubmitsBindings rightReference)
+    (focal : Player) (deviation : (app).Policy)
+    {left right : (app).Execution}
+    (same : bindingTraffic timeouts leaks focal left = bindingTraffic timeouts leaks focal right)
+    (leftTrace : ((app).protocol
+      (inputs.map State.initial) horizon scheduler).Trace
         (some ⟨leftRemaining + 1, none, left⟩))
-    (rightTrace : ((serviceApplication setup deps duration leaks).protocol
-      (serviceInitialDistribution setup deps) horizon scheduler).Trace
+    (rightTrace : ((app).protocol
+      (inputs.map State.initial) horizon scheduler).Trace
         (some ⟨rightRemaining + 1, none, right⟩))
     (leftReady : left.application.config.cut.Ready event)
     (rightReady : right.application.config.cut.Ready event)
     (leftCanonical : ∀ actor, actor ≠ focal →
       OwnSubmissionsAtTurn
-        (serviceTimeouts setup deps duration) leaks left actor ∧
-          CanonicalSlotsUsed (serviceTimeouts setup deps duration) leaks left actor)
+        timeouts leaks left actor ∧
+          CanonicalSlotsUsed timeouts leaks left actor)
     (rightCanonical : ∀ actor, actor ≠ focal →
       OwnSubmissionsAtTurn
-        (serviceTimeouts setup deps duration) leaks right actor ∧
-          CanonicalSlotsUsed (serviceTimeouts setup deps duration) leaks right actor) :
-    let app := serviceApplication setup deps duration leaks
+        timeouts leaks right actor ∧
+          CanonicalSlotsUsed timeouts leaks right actor) :
     let players := fun reference => Function.update
-      (turnPolicy (serviceTimeouts setup deps duration) leaks bound turns
-        (firstTurnTiming setup turns deps) reference) focal deviation
-    (app.round scheduler (players leftReference) left).map
-        ((bindingTraffic (serviceTimeouts setup deps duration)) leaks focal) =
-      (app.round scheduler (players rightReference) right).map
-        ((bindingTraffic (serviceTimeouts setup deps duration)) leaks focal) := by
-  intro app players
+      (turnPolicy timeouts leaks bound turns firstTurnTiming reference) focal deviation
+    ((app).round scheduler (players leftReference) left).map
+        (bindingTraffic timeouts leaks focal) =
+      ((app).round scheduler (players rightReference) right).map
+        (bindingTraffic timeouts leaks focal) := by
+  intro players
   have recovered := bindingWindowReadout_congr_of_traffic focal leftTrace rightTrace same
   have law := bindingWindow_round_readout (turns := turns) relaxed scheduler bound outputEq
     leftReference rightReference leftSubmits rightSubmits focal deviation recovered leftTrace

@@ -165,10 +165,10 @@ private theorem firstTurn_fixed_accepted_runUntil_bind_runPlan
       then fixedOpportunity timeouts leaks bound owner event action (execution.logs owner)
         (execution.observe ((reactiveApplication timeouts) leaks) owner)
       else turnPolicy timeouts leaks bound turns
-        (EventGraphRuntime.firstTurnTiming graph turns) client owner (execution.logs owner)
+        firstTurnTiming client owner (execution.logs owner)
           (execution.observe ((reactiveApplication timeouts) leaks) owner)).support) :
     let players := turnPolicy timeouts leaks bound turns
-      (EventGraphRuntime.firstTurnTiming graph turns) client
+      firstTurnTiming client
     let member := fun past view =>
       if turnIndex timeouts leaks owner event past view = some 0 then
         fixedOpportunity timeouts leaks bound owner event action past view
@@ -184,7 +184,7 @@ private theorem firstTurn_fixed_accepted_runUntil_bind_runPlan
   classical
   let app := (reactiveApplication timeouts) leaks
   let players := turnPolicy timeouts leaks bound turns
-    (EventGraphRuntime.firstTurnTiming graph turns) client
+    firstTurnTiming client
   let member := fun past view =>
     if turnIndex timeouts leaks owner event past view = some 0 then
       fixedOpportunity timeouts leaks bound owner event action past view
@@ -205,7 +205,7 @@ private theorem firstTurn_fixed_accepted_runUntil_bind_runPlan
     intro past view response supported recorded
     rw [Function.update_self] at supported
     exact fixedAction_noRepeatedEvent timeouts leaks bound turns
-      (EventGraphRuntime.firstTurnTiming _ turns) client
+      firstTurnTiming client
       owner event action past view response supported recorded
   have accepted := FreshCall.accepted_continuation timeouts leaks continuation drained scheduler
     (Function.update background owner member) bound contract.inclusion contract.completes
@@ -240,7 +240,7 @@ private theorem firstTurn_fixed_transmitting_runUntil_bind_runPlan
       graph.Solitary event)
     (background : Player → ((reactiveApplication timeouts) leaks).Policy)
     (follows : background owner = turnPolicy timeouts leaks
-      bound turns (EventGraphRuntime.firstTurnTiming graph turns) client owner)
+      bound turns firstTurnTiming client owner)
     (action : graph.Action event)
     (execution : ((reactiveApplication timeouts) leaks).Execution)
     (ready : execution.application.config.cut.Ready event)
@@ -253,7 +253,7 @@ private theorem firstTurn_fixed_transmitting_runUntil_bind_runPlan
     (effective : EffectiveAction execution.application.config event action)
     (loud : ¬ SilentAction event action) :
     let players := turnPolicy timeouts leaks bound turns
-      (EventGraphRuntime.firstTurnTiming graph turns) client
+      firstTurnTiming client
     let member := fun past view =>
       if turnIndex timeouts leaks owner event past view = some 0 then
         fixedOpportunity timeouts leaks bound owner event action past view
@@ -268,7 +268,7 @@ private theorem firstTurn_fixed_transmitting_runUntil_bind_runPlan
   classical
   let app := (reactiveApplication timeouts) leaks
   let players := turnPolicy timeouts leaks bound turns
-    (EventGraphRuntime.firstTurnTiming graph turns) client
+    firstTurnTiming client
   let member := fun past view =>
     if turnIndex timeouts leaks owner event past view = some 0 then
       fixedOpportunity timeouts leaks bound owner event action past view
@@ -276,7 +276,7 @@ private theorem firstTurn_fixed_transmitting_runUntil_bind_runPlan
   have atTurn : SubmitsAtTurn timeouts leaks (background owner) owner := by
     rw [follows]
     exact turnPolicy_submitsAtTurn timeouts leaks bound turns
-      (EventGraphRuntime.firstTurnTiming graph turns)
+      firstTurnTiming
       client owner
   have truthful : OwnSubmissionsAtTurn timeouts leaks execution owner :=
     SubmitsAtTurn.roundsFrom timeouts leaks atTurn (inputs.map State.initial)
@@ -324,7 +324,7 @@ theorem firstTurn_fixedAction_continuation
       graph.Solitary event)
     (background : Player → ((reactiveApplication timeouts) leaks).Policy)
     (follows : background owner = turnPolicy timeouts leaks
-      bound turns (EventGraphRuntime.firstTurnTiming graph turns) client owner)
+      bound turns firstTurnTiming client owner)
     (action : graph.Action event)
     (execution : ((reactiveApplication timeouts) leaks).Execution)
     (ready : execution.application.config.cut.Ready event)
@@ -336,7 +336,7 @@ theorem firstTurn_fixedAction_continuation
     (bounded : execution.environmentRecall.length ≤ horizon)
     (effective : EffectiveAction execution.application.config event action) :
     let players := turnPolicy timeouts leaks bound turns
-      (EventGraphRuntime.firstTurnTiming graph turns) client
+      firstTurnTiming client
     let member := fun past view =>
       if turnIndex timeouts leaks owner event past view = some 0 then
         fixedOpportunity timeouts leaks bound owner event action past view

@@ -180,7 +180,7 @@ theorem supplied_history {state : (app leaks).ProtocolState}
     (trace : ((app leaks).protocol (initial leaks) horizon (scheduler leaks)).Trace state)
     (c : (app leaks).Control) (same : state = some c) : Supplied c := by
   refine supplied.history (initial leaks) horizon (fun start_ supported => ?_) trace c same
-  obtain ⟨_, drawn, rfl⟩ := (PMF.mem_support_map_iff ..).mp supported
+  obtain ⟨_, drawn, rfl⟩ := mem_serviceInitialDistribution.mp supported
   obtain rfl := (PMF.mem_support_pure_iff _ _).mp drawn
   exact supplied_start
 

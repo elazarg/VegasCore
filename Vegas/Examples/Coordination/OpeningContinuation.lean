@@ -76,11 +76,8 @@ theorem OpenedAtLast.no_prior (who : Player) (handle : Handle compiled) (bit : B
   have call := TimelyCall.of_opening (timeouts := rt) (leaks := leaks) sent authored last.1 fits
     handle .bool bit (venueBinding who) (venueChecks who) (publicationLayout who)
     (publicationCode who) packet tag origin.owned origin.associated origin.known
-  have initEq : initial = PeriodicService.initial compiled leaks
-      (setup.initialDistribution.map setup.eventInputs) :=
-    serviceInitialDistribution_eq_inputs (deps := setup.informationDependencies) setup
   have settled := PeriodicService.accepted_call_at_owner_callback (roster := Equiv.refl Bool)
-    c (initEq ▸ trace) who acting (publicationEvent who) (sequentialize_solitary _ _)
+    c trace who acting (publicationEvent who) (sequentialize_solitary _ _)
     (by cases who <;> rfl) entry member msg call
   exact ((c.execution.application.publicView_eventReady _).mp ready).1 settled.2
 
@@ -94,12 +91,9 @@ theorem active_of_last_responses (c : app.Control)
     (opened : OpenedAtLast who handle bit c.execution) :
     who ∉ c.execution.application.config.defaulted := by
   intro inactive
-  have initEq : initial = PeriodicService.initial compiled leaks
-      (setup.initialDistribution.map setup.eventInputs) :=
-    serviceInitialDistribution_eq_inputs (deps := setup.informationDependencies) setup
   obtain ⟨event, owned, failed, entry, member, ready, entered, stamp, time⟩ :=
     PeriodicService.expiry_response_of_default (roster := Equiv.refl Bool) venue_checks_succeed
-      c (initEq ▸ trace) who inactive
+      c trace who inactive
   have events : event = bindingEvent who ∨ event = publicationEvent who := by
     cases who <;> fin_cases event <;> first | exact Or.inl rfl | exact Or.inr rfl | cases owned
   rcases events with rfl | rfl
@@ -127,12 +121,8 @@ theorem publication_of_last_responses (c : app.Control)
   have done := Finset.eq_univ_iff_forall.mp (contract.completes c trace terminal)
     (publicationEvent who)
   have available := (c.execution.application.config.output_available _).mpr done
-  have initEq : initial = (setup.initialDistribution.map setup.eventInputs).map
-      (State.initial (graph := compiled)) :=
-    serviceInitialDistribution_eq_inputs (deps := setup.informationDependencies) setup
-  rw [initEq] at trace
   obtain ⟨_, _, valid⟩ := reactive_history_invariant rt leaks _ horizon scheduler trace
-  have facts := EventGraphRuntime.legalFacts rt leaks _ horizon scheduler c trace
+  have facts := legalFacts _ leaks _ horizon scheduler c trace
   obtain ⟨output, stored⟩ := Option.isSome_iff_exists.mp available
   let kind := publicationLayout who
   generalize eq : cast (congrArg EventField.Value kind) output = value

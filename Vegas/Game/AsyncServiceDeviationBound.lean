@@ -91,7 +91,7 @@ theorem firstTurn_deviation_bound {Parameter : Type}
           service.scheduler (Function.update (serviceTurnPolicy service.setup
             service.setup.informationDependencies
             service.duration service.leaks service.bound turns
-            (firstTurnTiming service.setup turns service.setup.informationDependencies) clients)
+            firstTurnTiming clients)
               who alternative)
           service.horizon).map (serviceApplication service.setup
             service.setup.informationDependencies service.duration
@@ -123,8 +123,7 @@ theorem firstTurn_deviation_bound {Parameter : Type}
     service.setup.informationDependencies) service.scheduler
     (Function.update (serviceTurnPolicy service.setup service.setup.informationDependencies
       service.duration service.leaks
-      service.bound turns (firstTurnTiming service.setup turns
-        service.setup.informationDependencies) clients) who
+      service.bound turns firstTurnTiming clients) who
       alternative) service.horizon).map app.finished)
   obtain ⟨policy, law⟩ := asyncDeviation_readout_distribution service.setup service.leaks
     service.contract service.timely turns decoded who alternative
@@ -227,7 +226,7 @@ theorem isεNash_clientProfile {Parameter : Type}
     (deposit : Player → ℝ) (nonnegative : ∀ who, 0 ≤ deposit who)
     (menu : (serviceApplication service.setup service.setup.informationDependencies service.duration
       service.leaks).ResponseMenu)
-    {turns : Nat} (timing : TurnTiming service.setup turns service.setup.informationDependencies)
+    {turns : Nat} (timing : TurnTiming service.setup.informationGraph turns)
     (covered : ∀ (source : Profile (service.sourceModel admission).behavioralSignature) who,
       menu.Admissible (serviceInitialDistribution service.setup
         service.setup.informationDependencies)
@@ -284,7 +283,7 @@ theorem isεNash_clientProfile_approximate {Parameter : Type}
     (deposit : Player → ℝ) (nonnegative : ∀ who, 0 ≤ deposit who)
     (menu : (serviceApplication service.setup service.setup.informationDependencies service.duration
       service.leaks).ResponseMenu)
-    {turns : Nat} (timing : TurnTiming service.setup turns service.setup.informationDependencies)
+    {turns : Nat} (timing : TurnTiming service.setup.informationGraph turns)
     (covered : ∀ (source : Profile (service.sourceModel admission).behavioralSignature) who,
       menu.Admissible (serviceInitialDistribution service.setup
         service.setup.informationDependencies)

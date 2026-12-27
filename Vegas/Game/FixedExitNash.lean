@@ -67,7 +67,7 @@ def firstTurnOnePacketProfile
   let admission := CommitmentInterface.values setup.program
   let source := setup.intendedSourceProfile admission intended
   let players := serviceClientPolicy setup setup.informationDependencies timeouts.duration
-    leaks bound turns (firstTurnTiming setup turns setup.informationDependencies)
+    leaks bound turns firstTurnTiming
     (normalizeDisclosureProfile setup.program (setup.decodeBehavioralProfile admission source))
   fun who => (OnePacket).restrictPolicy Initial horizon scheduler who (players who)
 
@@ -78,7 +78,7 @@ theorem client_response_onePacket_of_raw_history
     (initialCovered : ∀ state ∈ (Initial).support, bounds.CandidateValues state)
     (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
     {bound : setup.informationGraph.EventId → Nat} {turns : Nat}
-    (timing : TurnTiming setup turns setup.informationDependencies)
+    (timing : TurnTiming (serviceGraph setup setup.informationDependencies) turns)
     (profile : BehavioralProfile setup.program) (who : Player)
     (control : (application setup timeouts leaks).Control)
     (rawTrace : ((bounds.rawMenu timeouts leaks).protocol Initial horizon scheduler).Trace
@@ -114,13 +114,13 @@ theorem client_response_onePacket_of_raw_history
           simpa only [← active] using rawTrace
         have physical := (bounds.rawMenu timeouts leaks).toRawTrace Initial horizon scheduler
           rawTrace
-        have fresh := canonicalSlot_fresh_of_used physical who atTurn slots event (serial event)
+        have fresh := canonicalSlot_fresh_of_used _ _ physical who atTurn slots event (serial event)
           turn unsent
         have selected :=
           canonicalFreshSlot_canonical who (control.execution.application.playerView who) fresh
         have counted := (bindingCount_le_bindingEventCount control.execution.application
           who).trans_lt (capacity who)
-        have canonical := sourceServiceCanonicalDecision_canonical_of_counted_slot bounds covered
+        have canonical := canonicalServiceDecision_of_counted_slot bounds covered
           initialCovered who control.execution actorTrace counted selected event turn
           fits.withinDeadline unsent choice
         exact bounds.canonical_mem_onePacket timeouts leaks who _ _ _ canonical
@@ -141,7 +141,7 @@ theorem onePacketMenu_admits_client
     (initialCovered : ∀ state ∈ (Initial).support, bounds.CandidateValues state)
     (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
     {bound : setup.informationGraph.EventId → Nat} {turns : Nat}
-    (timing : TurnTiming setup turns setup.informationDependencies)
+    (timing : TurnTiming (serviceGraph setup setup.informationDependencies) turns)
     (profile : BehavioralProfile setup.program) (who : Player) :
     (OnePacket).Admissible Initial horizon scheduler who
       (serviceClientPolicy setup setup.informationDependencies timeouts.duration leaks bound
@@ -157,7 +157,7 @@ theorem rawMenu_admits_client_of_bindingCount
     (initialCovered : ∀ state ∈ (Initial).support, bounds.CandidateValues state)
     (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
     {bound : setup.informationGraph.EventId → Nat} {turns : Nat}
-    (timing : TurnTiming setup turns setup.informationDependencies)
+    (timing : TurnTiming (serviceGraph setup setup.informationDependencies) turns)
     (profile : BehavioralProfile setup.program) (who : Player) :
     (bounds.rawMenu timeouts leaks).Admissible Initial horizon scheduler who
       (serviceClientPolicy setup setup.informationDependencies timeouts.duration leaks bound

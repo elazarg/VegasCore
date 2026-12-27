@@ -34,12 +34,12 @@ theorem firstTurn_client_event_config_distribution
     (execution : (reactiveApplication timeouts leaks).Execution)
     (boundary : PrefixBoundary (inputs.map State.initial) scheduler
       (clientPolicy timeouts leaks bound turns
-        (EventGraphRuntime.firstTurnTiming graph.sequentialize turns) reference) event.val
+        firstTurnTiming reference) event.val
         execution)
     (bounded : execution.environmentRecall.length ≤ horizon) :
     let players := clientPolicy timeouts leaks
       bound turns
-      (EventGraphRuntime.firstTurnTiming graph.sequentialize turns) reference
+      firstTurnTiming reference
     ((reactiveApplication timeouts leaks).runUntilHorizon scheduler players
       (fun final => event ∈ final.application.config.cut.completed) horizon execution).map
         (fun final => final.application.config) =
@@ -69,7 +69,7 @@ theorem firstTurn_client_config_distribution
     (realizable : RealizableProfile (graph := graph.sequentialize) inputs reference) :
     ((reactiveApplication timeouts leaks).roundsFrom (inputs.map State.initial) scheduler
       (clientPolicy timeouts leaks bound turns
-        (EventGraphRuntime.firstTurnTiming graph.sequentialize turns) reference) horizon).map
+        firstTurnTiming reference) horizon).map
         (fun execution => execution.application.config) =
       ((graph.sequentialize.canonicalGame inputs).play reference).map Subtype.val := by
   rw [clientPolicy_roundsFrom]

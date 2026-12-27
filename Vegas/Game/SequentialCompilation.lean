@@ -65,9 +65,7 @@ theorem LedgerSpec.finiteSource
       parameter utility excludedPayoff) (omits : Bool) :
     Finite (setup.offeredProtocol omits).History := by
   have imageFinite := spec.finiteNature.initial_finite
-  change ((setup.initialDistribution.map fun draw => EventGraphRuntime.State.initial
-    (graph := setup.informationGraph) (setup.eventInputs draw)).support).Finite at imageFinite
-  rw [PMF.support_map] at imageFinite
+  rw [initialDistribution, serviceInitialDistribution, PMF.map_comp, PMF.support_map] at imageFinite
   have : setup.FiniteInitialSupport := ⟨imageFinite.of_finite_image (by
     intro x _ y _ same
     exact eventInputs_injective (congrArg

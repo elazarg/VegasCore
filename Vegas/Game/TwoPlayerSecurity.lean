@@ -31,7 +31,7 @@ theorem twoPlayer_client_readout_distribution
     (source : BehavioralProfile setup.program) (who : Bool)
     (players : Bool → (application setup ⟨duration⟩ leaks).Policy)
     (usesClient : players who = serviceClientPolicy setup setup.informationDependencies duration
-      leaks bound turns (firstTurnTiming setup turns)
+      leaks bound turns firstTurnTiming
       (normalizeDisclosureProfile setup.program source) who) :
     ∃ matched : BehavioralProfile setup.program, matched who = source who ∧
       (((application setup ⟨duration⟩ leaks).roundsFrom (initialDistribution setup) scheduler
@@ -39,7 +39,7 @@ theorem twoPlayer_client_readout_distribution
           ((application setup ⟨duration⟩ leaks).finished e)).map fun z => (z.state, z.defaults)) =
         (setup.run matched).map (fun z => some (z.state, z.defaults)) := by
   let clients := serviceClientPolicy setup setup.informationDependencies duration leaks bound turns
-    (firstTurnTiming setup turns) (normalizeDisclosureProfile setup.program source)
+    firstTurnTiming (normalizeDisclosureProfile setup.program source)
   have unchanged : Function.update clients (!who) (players (!who)) = players := by
     funext other
     by_cases same : other = !who
@@ -72,7 +72,7 @@ theorem AsyncServiceSpec.twoPlayer_nash_value
       ∀ i, expect (service.physicalGame.play players) (utility · i) = value i := by
   intro read utility equilibrium
   let clients := serviceClientPolicy service.setup service.setup.informationDependencies
-    service.duration service.leaks service.bound turns (firstTurnTiming service.setup turns)
+    service.duration service.leaks service.bound turns firstTurnTiming
     (normalizeDisclosureProfile service.setup.program source)
   have integrable (profile : Profile service.physicalGame.sig) (i : Bool) :
       UtilityIntegrable utility i (service.physicalGame.play profile) :=

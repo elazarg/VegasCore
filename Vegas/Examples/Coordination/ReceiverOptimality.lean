@@ -76,13 +76,10 @@ theorem ReceiverWindow.optimal
     app.finish initial horizon scheduler q j.1.state
   have admissible := (raw).decodeProfile_admissible initial horizon scheduler a.strategy
   have data := (raw).information_control initial horizon scheduler odd site past view seen
-  have initEq : initial = PeriodicService.initial compiled leaks
-      (setup.initialDistribution.map setup.eventInputs) :=
-    serviceInitialDistribution_eq_inputs (deps := setup.informationDependencies) setup
   obtain ⟨n, e, atH, logs, obs⟩ := data h
   have trace := (raw).toRawTrace initial horizon scheduler (atH ▸ h.1.trace)
   obtain ⟨serial, size, selected⟩ := PeriodicService.fresh_slot_le_half_clock
-    (roster := Equiv.refl Bool) _ (initEq ▸ trace) odd rfl
+    (roster := Equiv.refl Bool) _ trace odd rfl
   change reactiveFreshSlot (e.observe app odd).application = some serial at selected
   rw [obs] at selected
   have cap : (e.observe app odd).application.publicView.clock / 2 < 2 := obs ▸ window.capacity
@@ -116,7 +113,7 @@ theorem ReceiverWindow.optimal
         rintro rfl
         rw [← log] at contains
         have earlier := PeriodicService.recalled_clock_lt_at_callback (roster := Equiv.refl Bool)
-          _ (initEq ▸ (raw).toRawTrace initial horizon scheduler legal) odd rfl _ contains
+          _ ((raw).toRawTrace initial horizon scheduler legal) odd rfl _ contains
         exact (Nat.lt_irrefl _) earlier
       simp only [q, Function.update_self, repair, matchVenue, ite_eq_right different]) out rest
     have sender : q even = p even := Function.update_of_ne (by decide : even ≠ odd) ..

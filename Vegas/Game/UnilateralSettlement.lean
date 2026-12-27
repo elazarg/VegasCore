@@ -30,7 +30,7 @@ theorem asyncClientDeviation_settlement {Player : Type} [DecidableEq Player]
     (alternative : (application setup timeouts leaks).Policy) :
     let app := application setup timeouts leaks
     let clients := serviceClientPolicy setup setup.informationDependencies timeouts.duration leaks
-      bound turns (firstTurnTiming setup turns) (normalizeDisclosureProfile setup.program original)
+      bound turns firstTurnTiming (normalizeDisclosureProfile setup.program original)
     ∃ policy : BehavioralPolicy who setup.program,
       (app.roundsFrom (initialDistribution setup) scheduler (Function.update clients who
         alternative) horizon).map (fun e => exclusionBase setup timeouts parameter utility exit

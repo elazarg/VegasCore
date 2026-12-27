@@ -2,7 +2,6 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.RevealService
 public import Vegas.Pending.ReactiveSettledStability
 public import Vegas.Pending.ReactiveGraphSteps
 public import Interaction.ReactiveReceipts
@@ -24,8 +23,6 @@ noncomputable section
 
 namespace Vegas
 
-open SourceProgram
-
 open GameTheory.Math.Probability Interaction EventGraphRuntime EventGraph
 
 variable {Player : Type} [DecidableEq Player]
@@ -33,35 +30,34 @@ variable {Player : Type} [DecidableEq Player]
 
 section Facts
 
-variable (setup : Setup (Player := Player) (L := L))
-  {deps : setup.dataflowGraph.Dependencies}
-  {duration : (serviceGraph setup deps).EventId → Nat}
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph setup deps)))
+variable {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
+  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+  {inputs : PMF graph.Inputs}
+
+local notation "app" => reactiveApplication timeouts leaks
 
 /-- An envelope the network has carried as an input. -/
-def Emitted (execution : (serviceApplication setup deps duration leaks).Execution)
-    (message : Message Player (WitnessedPacket (serviceGraph setup deps))) : Prop :=
+def Emitted (execution : (app).Execution)
+    (message : Message Player (WitnessedPacket graph)) : Prop :=
   message ∈ execution.network.inputs
 
 /-- One scheduler command keeps the inputs and the next serials. It either keeps
 the ledger and receipts and lets the network only learn, or includes one pending
 envelope with its receipt. -/
 theorem environmentStep_shape
-    (execution next : (serviceApplication setup deps duration leaks).Execution)
-    (command : (serviceApplication setup deps duration leaks).Command)
+    (execution next : (app).Execution)
+    (command : (app).Command)
     (reached : next ∈
-        (execution.environmentStep (serviceApplication setup deps duration leaks)
+        (execution.environmentStep (app)
         command).support) : next.network.inputs = execution.network.inputs ∧
     next.network.nextSerial = execution.network.nextSerial ∧
     ((next.receipts = execution.receipts ∧ next.network.ledger = execution.network.ledger ∧ ∀ safe :
-        Message Player (WitnessedPacket (serviceGraph setup deps)) → Prop,
+        Message Player (WitnessedPacket graph) → Prop,
         execution.network.Satisfies safe → next.network.Satisfies safe) ∨ ∃ id message,
         execution.network.lookup id = some message ∧ next.network =
         (execution.network.includePending id).2 ∧ next.receipts = execution.receipts ++
-        [(id, ((serviceApplication setup deps duration leaks).handle execution.application
-        message).isSome)] ∧ next.application =
-        ((serviceApplication setup deps duration leaks).handle execution.application
-            message).getD execution.application) := by
+        [(id, ((app).handle execution.application message).isSome)] ∧ next.application =
+        ((app).handle execution.application message).getD execution.application) := by
   unfold ReactiveApplication.Execution.environmentStep at reached
   rw [PMF.support_map] at reached
   obtain ⟨updated, supported, rfl⟩ := reached
@@ -80,13 +76,10 @@ theorem environmentStep_shape
   | «include» id =>
       cases (PMF.mem_support_pure_iff _ _).mp supported
       change
-          (execution.includePending (serviceApplication setup deps duration leaks)
-              id).network.inputs = _ ∧
-          (execution.includePending (serviceApplication setup deps duration leaks)
-              id).network.nextSerial = _ ∧
-          (((execution.includePending (serviceApplication setup deps duration leaks) id).receipts =
-              _ ∧ (execution.includePending (serviceApplication setup deps duration leaks)
-              id).network.ledger = _ ∧ _) ∨ _)
+          (execution.includePending (app) id).network.inputs = _ ∧
+          (execution.includePending (app) id).network.nextSerial = _ ∧
+          (((execution.includePending (app) id).receipts =
+              _ ∧ (execution.includePending (app) id).network.ledger = _ ∧ _) ∨ _)
       unfold ReactiveApplication.Execution.includePending MessageNetwork.includePending
       cases found : execution.network.lookup id with
       | none => exact ⟨rfl, rfl, Or.inl ⟨rfl, rfl, fun _ valid => valid⟩⟩
@@ -96,51 +89,49 @@ theorem environmentStep_shape
 
 /-- The facts every legal history keeps, for every scheduler and arbitrary
 responses, that tie the receipts and tokens to the traffic. -/
-structure SettledFacts (execution : (serviceApplication setup deps duration leaks).Execution) :
+structure SettledFacts (execution : (app).Execution) :
     Prop where
   serials : execution.network.SerialsBeforeNext
   unique : execution.network.UniqueIds
-  receipts : execution.ReceiptsSound (serviceApplication setup deps duration leaks) (fun _ => True)
+  receipts : execution.ReceiptsSound (app) (fun _ => True)
   /-- Every envelope the network holds was an input. -/
-  carried : execution.network.Satisfies (Emitted setup leaks execution)
+  carried : execution.network.Satisfies (Emitted execution)
   /-- Every allocated identifier was emitted. -/
   allocated : ∀ who serial, serial < execution.network.nextSerial who →
-    ∃ message, Emitted setup leaks execution message ∧ message.id = (who, serial)
+    ∃ message, Emitted execution message ∧ message.id = (who, serial)
   /-- A readiness token names an event whose prerequisites have completed. -/
-  issued : ∀ message, Emitted setup leaks execution message → ∀ token,
+  issued : ∀ message, Emitted execution message → ∀ token,
     message.payload.token = some token →
-    ∀ predecessor ∈ (serviceGraph setup deps).order.predecessors token.event,
+    ∀ predecessor ∈ graph.order.predecessors token.event,
       predecessor ∈ execution.application.config.cut.completed
   /-- An accepting receipt names a ledger envelope with a valid token, whose
   event has completed and whose sender is that event's actor. -/
   accepted : ∀ id, (id, true) ∈ execution.receipts →
     ∃ message ∈ execution.network.ledger, message.id = id ∧
       message.payload.tokenValid = true ∧
-      ∃ event, message.payload.call.event? (serviceGraph setup deps) = some event ∧
+      ∃ event, message.payload.call.event? graph = some event ∧
         event ∈ execution.application.config.cut.completed ∧
-        (serviceGraph setup deps).actor? event = some message.sender
+        graph.actor? event = some message.sender
   /-- The contract accepts at most one identifier per event. -/
   single : ∀ first ∈ execution.network.ledger, ∀ second ∈ execution.network.ledger,
     (first.id, true) ∈ execution.receipts → (second.id, true) ∈ execution.receipts →
-    ∀ event, first.payload.call.event? (serviceGraph setup deps) = some event →
-      second.payload.call.event? (serviceGraph setup deps) = some event → first.id = second.id
+    ∀ event, first.payload.call.event? graph = some event →
+      second.payload.call.event? graph = some event → first.id = second.id
   /-- Once a later identifier of an author is accepted, the event of each of the
   author's earlier identifiers with a valid token for an event the author acts
   at has completed. -/
-  ordered : ∀ earlier later, Emitted setup leaks execution earlier →
-    Emitted setup leaks execution later → earlier.sender = later.sender →
+  ordered : ∀ earlier later, Emitted execution earlier →
+    Emitted execution later → earlier.sender = later.sender →
     earlier.id.2 < later.id.2 → (later.id, true) ∈ execution.receipts →
     earlier.payload.tokenValid = true →
-    ∀ event, earlier.payload.call.event? (serviceGraph setup deps) = some event →
-      (serviceGraph setup deps).actor? event = some earlier.sender →
+    ∀ event, earlier.payload.call.event? graph = some event →
+      graph.actor? event = some earlier.sender →
       event ∈ execution.application.config.cut.completed
-
-variable {setup leaks}
 
 /-- A receipt names an identifier on the ledger. -/
 theorem SettledFacts.receipt_published
-    {execution : (serviceApplication setup deps duration leaks).Execution}
-    (facts : SettledFacts setup leaks execution) {id : MessageId Player} {accepted : Bool}
+    {execution : (app).Execution}
+    (facts : SettledFacts execution) {id : MessageId Player} {accepted : Bool}
     (receipt : (id, accepted) ∈ execution.receipts) :
     id ∈ execution.network.ledger.map Message.id := by
   have sound := facts.receipts
@@ -158,20 +149,19 @@ theorem SettledFacts.receipt_published
 
 /-- An emitted envelope's serial is below its author's next serial. -/
 theorem SettledFacts.emitted_serial
-    {execution : (serviceApplication setup deps duration leaks).Execution}
-    (facts : SettledFacts setup leaks execution)
-    {message : Message Player (WitnessedPacket (serviceGraph setup deps))}
-    (emitted : Emitted setup leaks execution message) :
+    {execution : (app).Execution}
+    (facts : SettledFacts execution)
+    {message : Message Player (WitnessedPacket graph)}
+    (emitted : Emitted execution message) :
     message.id.2 < execution.network.nextSerial message.id.1 := by
   exact facts.serials.inputs message emitted
 
-theorem settledFacts_initial (state : (serviceApplication setup deps duration leaks).State) :
-    SettledFacts setup leaks
-        (ReactiveApplication.Execution.initial (serviceApplication setup deps duration leaks)
-      state) where
+theorem settledFacts_initial (state : (app).State) :
+    SettledFacts
+        (ReactiveApplication.Execution.initial (app) state) where
   serials := MessageNetwork.SerialsBeforeNext.empty
   unique := MessageNetwork.UniqueIds.empty
-  receipts := (serviceApplication setup deps duration leaks).receiptsSound_initial _ state
+  receipts := (app).receiptsSound_initial _ state
   carried := MessageNetwork.Satisfies.empty
   allocated := by
     intro who serial lower
@@ -190,34 +180,32 @@ theorem settledFacts_initial (state : (serviceApplication setup deps duration le
     simp [Emitted, ReactiveApplication.Execution.initial, MessageNetwork.empty] at emitted
 
 /-- A response only appends inputs. -/
-theorem respond_emitted_mono (execution : (serviceApplication setup deps duration leaks).Execution)
-    (who : Player) (action : (serviceApplication setup deps duration leaks).Action)
-    {message : Message Player (WitnessedPacket (serviceGraph setup deps))}
-    (emitted : Emitted setup leaks execution message) :
-    Emitted setup leaks
-        (execution.respond (serviceApplication setup deps duration leaks) who action) message := by
+theorem respond_emitted_mono (execution : (app).Execution)
+    (who : Player) (action : (app).Action)
+    {message : Message Player (WitnessedPacket graph)}
+    (emitted : Emitted execution message) :
+    Emitted
+        (execution.respond (app) who action) message := by
   rcases action with ⟨transmission⟩
   cases transmission with
   | none => exact emitted
   | some material =>
       unfold Emitted at emitted ⊢
-      simp only [ReactiveApplication.Execution.respond, MessageNetwork.submit,
-        List.mem_append]
+      simp only [ReactiveApplication.Execution.respond, MessageNetwork.submit, List.mem_append]
       exact Or.inl emitted
 
 /-- A response emits fresh at most the responder's next identifier; any other new
 input is an envelope the network already carried. -/
-theorem respond_emitted {execution : (serviceApplication setup deps duration leaks).Execution}
-    (_facts : SettledFacts setup leaks execution) (who : Player)
-    (action : (serviceApplication setup deps duration leaks).Action)
-    (message : Message Player (WitnessedPacket (serviceGraph setup deps)))
-    (emitted : Emitted setup leaks
-        (execution.respond (serviceApplication setup deps duration leaks) who action) message) :
-    Emitted setup leaks execution message ∨
+theorem respond_emitted {execution : (app).Execution}
+    (_facts : SettledFacts execution) (who : Player)
+    (action : (app).Action)
+    (message : Message Player (WitnessedPacket graph))
+    (emitted : Emitted (execution.respond (app) who action) message) :
+    Emitted execution message ∨
       ∃ material, action.transmission = some material ∧
         message = ⟨(who, execution.network.nextSerial who),
-          (serviceApplication setup deps duration leaks).packet
-          ((serviceApplication setup deps duration leaks).submit
+          (app).packet
+          ((app).submit
             execution.application who material) who (execution.network.known who) material⟩ := by
   rcases action with ⟨transmission⟩
   cases transmission with
@@ -232,14 +220,13 @@ theorem respond_emitted {execution : (serviceApplication setup deps duration lea
 
 /-- A response advances only the responder's next serial, and only by a fresh
 submission. -/
-theorem respond_nextSerial (execution : (serviceApplication setup deps duration leaks).Execution)
-    (who : Player) (action : (serviceApplication setup deps duration leaks).Action)
+theorem respond_nextSerial (execution : (app).Execution)
+    (who : Player) (action : (app).Action)
     (observer : Player) :
-    (execution.respond (serviceApplication setup deps duration leaks) who action).network.nextSerial
+    (execution.respond (app) who action).network.nextSerial
     observer = execution.network.nextSerial observer ∨
     ((∃ material, action.transmission = some material) ∧ observer = who ∧
-        (execution.respond (serviceApplication setup deps duration leaks) who
-        action).network.nextSerial observer =
+        (execution.respond (app) who action).network.nextSerial observer =
           execution.network.nextSerial who + 1) := by
   rcases action with ⟨transmission⟩
   cases transmission with
@@ -255,14 +242,14 @@ theorem respond_nextSerial (execution : (serviceApplication setup deps duration 
 
 /-- The token a submission's emission carries names an event whose
 prerequisites have completed. -/
-theorem packet_token_issued (state : (serviceApplication setup deps duration leaks).State)
-    (who : Player) (known : List (Message Player (WitnessedPacket (serviceGraph setup deps))))
-    (material : (serviceApplication setup deps duration leaks).Submission)
-    (token : ReadinessToken (serviceGraph setup deps))
+theorem packet_token_issued (state : (app).State)
+    (who : Player) (known : List (Message Player (WitnessedPacket graph)))
+    (material : (app).Submission)
+    (token : ReadinessToken graph)
     (carried :
-        ((serviceApplication setup deps duration leaks).packet
-        ((serviceApplication setup deps duration leaks).submit state who material) who known
-        material).token = some token) : ∀ predecessor ∈ (serviceGraph setup deps).order.predecessors
+        ((app).packet
+        ((app).submit state who material) who known
+        material).token = some token) : ∀ predecessor ∈ graph.order.predecessors
     token.event,
       predecessor ∈ state.config.cut.completed := by
   rw [reactiveApplication_packet_token] at carried
@@ -272,30 +259,28 @@ theorem packet_token_issued (state : (serviceApplication setup deps duration lea
   intro predecessor member
   exact (state.config.history_exact predecessor).mp (settled predecessor member)
 
-theorem settledFacts_respond (execution : (serviceApplication setup deps duration leaks).Execution)
-    (facts : SettledFacts setup leaks execution) (who : Player)
-    (action : (serviceApplication setup deps duration leaks).Action) :
-    SettledFacts setup leaks
-        (execution.respond (serviceApplication setup deps duration leaks) who action) := by
-  let app := serviceApplication setup deps duration leaks
+theorem settledFacts_respond (execution : (app).Execution)
+    (facts : SettledFacts execution) (who : Player)
+    (action : (app).Action) :
+    SettledFacts
+        (execution.respond (app) who action) := by
   have configEq :=
-      ((reactive_respond_application (serviceTimeouts setup deps duration)) leaks execution who
-          action).1
-  have receiptsEq := app.respond_receipts execution who action
-  have ledgerEq := app.respond_ledger execution who action
-  have identity := (app.messageIdentityInvariant (fun _ _ => PMF.pure .wait)).respond execution
+      (reactive_respond_application timeouts leaks execution who action).1
+  have receiptsEq := (app).respond_receipts execution who action
+  have ledgerEq := (app).respond_ledger execution who action
+  have identity := ((app).messageIdentityInvariant (fun _ _ => PMF.pure .wait)).respond execution
     who action ⟨facts.serials, facts.unique⟩
-  have fresh : ∀ material (token : ReadinessToken (serviceGraph setup deps)),
-      (app.packet (app.submit execution.application who material) who
+  have fresh : ∀ material (token : ReadinessToken graph),
+      ((app).packet ((app).submit execution.application who material) who
         (execution.network.known who) material).token = some token →
-      ∀ predecessor ∈ (serviceGraph setup deps).order.predecessors token.event,
+      ∀ predecessor ∈ graph.order.predecessors token.event,
         predecessor ∈ execution.application.config.cut.completed :=
     fun material token carried =>
       packet_token_issued execution.application who _ material token carried
   refine
     { serials := identity.1
       unique := identity.2
-      receipts := app.receiptsSound_respond _ execution who action facts.receipts
+      receipts := (app).receiptsSound_respond _ execution who action facts.receipts
       carried := ?_
       allocated := ?_
       issued := ?_
@@ -322,7 +307,7 @@ theorem settledFacts_respond (execution : (serviceApplication setup deps duratio
         exact ⟨message, respond_emitted_mono execution observer action emitted, identified⟩
       · subst equal
         refine ⟨⟨(observer, execution.network.nextSerial observer),
-          app.packet (app.submit execution.application observer material) observer
+          (app).packet ((app).submit execution.application observer material) observer
             (execution.network.known observer) material⟩, ?_, rfl⟩
         rcases action with ⟨transmission⟩
         cases submitted
@@ -360,8 +345,8 @@ theorem settledFacts_respond (execution : (serviceApplication setup deps duratio
 
 /-- An included envelope carries its lookup identifier and lands on the ledger. -/
 theorem includePending_found
-    (network : MessageNetwork Player (WitnessedPacket (serviceGraph setup deps)))
-    (id : MessageId Player) (message : Message Player (WitnessedPacket (serviceGraph setup deps)))
+    (network : MessageNetwork Player (WitnessedPacket graph))
+    (id : MessageId Player) (message : Message Player (WitnessedPacket graph))
     (found : network.lookup id = some message) : message.id = id ∧ message ∈ network.pending ∧
       (network.includePending id).2.ledger = network.ledger ++ [message] := by
   refine ⟨?_, List.mem_of_find?_eq_some found, ?_⟩
@@ -371,44 +356,41 @@ theorem includePending_found
 
 /-- What an accepting inclusion establishes: the envelope's token is valid, its
 event was ready and has completed, and its sender is the event's actor. -/
-theorem accepted_inclusion (state next : (serviceApplication setup deps duration leaks).State)
-    (message : Message Player (WitnessedPacket (serviceGraph setup deps)))
-    (handled : (serviceApplication setup deps duration leaks).handle state message = some next) :
+theorem accepted_inclusion (state next : (app).State)
+    (message : Message Player (WitnessedPacket graph))
+    (handled : (app).handle state message = some next) :
     message.payload.tokenValid = true ∧
-      ∃ event, message.payload.call.event? (serviceGraph setup deps) = some event ∧
+      ∃ event, message.payload.call.event? graph = some event ∧
         state.config.cut.Ready event ∧ event ∈ next.config.cut.completed ∧
-        (serviceGraph setup deps).actor? event = some message.sender := by
+        graph.actor? event = some message.sender := by
   obtain ⟨valid, native, call, drained⟩ := reactiveApplication_handle_eq_some
-    (serviceTimeouts setup deps duration) leaks state next message handled
+    timeouts leaks state next message handled
   obtain ⟨event, named, ready, action, member⟩ :=
-    handle_config_mem_step (serviceTimeouts setup deps duration) state native _ call
+    handle_config_mem_step timeouts state native _ call
   refine ⟨valid, event, named, ready, ?_, handle_sender_actor
-    (serviceTimeouts setup deps duration) state native _ call event named⟩
+    timeouts state native _ call event named⟩
   rw [← drained]
   apply native.drainFuel_completed_subset native.config.remaining
   rw [state.config.step_cut event ready action native.config member]
   exact Finset.mem_insert_self _ _
 
 theorem settledFacts_environment
-    (serial : (serviceGraph setup deps).ActorSerial)
-    (execution next : (serviceApplication setup deps duration leaks).Execution)
-    (command : (serviceApplication setup deps duration leaks).Command)
-    (facts : SettledFacts setup leaks execution)
-    (reached : next ∈
-        (execution.environmentStep (serviceApplication setup deps duration leaks)
-        command).support) :
-    SettledFacts setup leaks next := by
-  let app := serviceApplication setup deps duration leaks
+    (serial : graph.ActorSerial)
+    (execution next : (app).Execution)
+    (command : (app).Command)
+    (facts : SettledFacts execution)
+    (reached : next ∈ (execution.environmentStep (app) command).support) :
+    SettledFacts next := by
   obtain ⟨inputsEq, serialEq, effect⟩ :=
-    environmentStep_shape setup leaks execution next command reached
-  have path := (reactiveApplication_graphSteps (serviceTimeouts setup deps duration)
+    environmentStep_shape execution next command reached
+  have path := (reactiveApplication_graphSteps timeouts
     leaks).environmentStep execution next command reached
-  have identity := (app.messageIdentityInvariant (fun _ _ => PMF.pure command)).environment
+  have identity := ((app).messageIdentityInvariant (fun _ _ => PMF.pure command)).environment
     execution next command ⟨facts.serials, facts.unique⟩ (by simp) reached
-  have sound := app.receiptsSound_environmentStep _ execution next command facts.receipts
+  have sound := (app).receiptsSound_environmentStep _ execution next command facts.receipts
     (fun _ _ _ => trivial) reached
-  have emittedEq : ∀ message, Emitted setup leaks next message ↔
-      Emitted setup leaks execution message := by
+  have emittedEq : ∀ message, Emitted next message ↔
+      Emitted execution message := by
     intro message
     unfold Emitted
     rw [inputsEq]
@@ -473,10 +455,8 @@ theorem settledFacts_environment
       -- Every accepted ledger envelope is an old accepted one or the newly accepted one.
       have classify : ∀ candidate ∈ next.network.ledger,
           (candidate.id, true) ∈ next.receipts →
-          (candidate ∈ execution.network.ledger ∧
-              (candidate.id, true) ∈ execution.receipts) ∨
-            (candidate = message ∧
-              (app.handle execution.application message).isSome = true) := by
+          (candidate ∈ execution.network.ledger ∧ (candidate.id, true) ∈ execution.receipts) ∨
+            (candidate = message ∧ ((app).handle execution.application message).isSome = true) := by
         intro candidate onLedger accepted
         rw [networkEq, ledgerEq] at onLedger
         rw [receiptsEq] at accepted
@@ -500,11 +480,11 @@ theorem settledFacts_environment
           · exact List.mem_singleton.mp new
       intro first firstMember second secondMember firstAccepted secondAccepted event
         firstNamed secondNamed
-      have readyFresh : ∀ (other : Message Player (WitnessedPacket (serviceGraph setup deps))),
+      have readyFresh : ∀ (other : Message Player (WitnessedPacket graph)),
           other ∈ execution.network.ledger → (other.id, true) ∈ execution.receipts →
-          other.payload.call.event? (serviceGraph setup deps) = some event →
-          (app.handle execution.application message).isSome = true →
-          message.payload.call.event? (serviceGraph setup deps) = some event → False := by
+          other.payload.call.event? graph = some event →
+          ((app).handle execution.application message).isSome = true →
+          message.payload.call.event? graph = some event → False := by
         intro other otherMember otherAccepted otherNamed isSome messageNamed
         obtain ⟨after, handled⟩ := Option.isSome_iff_exists.mp isSome
         obtain ⟨_, readyEvent, named, ready, _, _⟩ :=
@@ -568,23 +548,23 @@ theorem settledFacts_environment
           exact completed
 
 theorem settledFacts_serviceInvariant
-    (serial : (serviceGraph setup deps).ActorSerial)
-    (scheduler : (serviceApplication setup deps duration leaks).Scheduler) :
-    (serviceApplication setup deps duration leaks).ServiceInvariant scheduler
-    (SettledFacts setup leaks) where
+    (serial : graph.ActorSerial)
+    (scheduler : (app).Scheduler) :
+    (app).ServiceInvariant scheduler
+    (SettledFacts) where
   respond execution who action facts := settledFacts_respond execution facts who action
   environment execution next command facts _ reached :=
     settledFacts_environment serial execution next command facts reached
 
 /-- The settled facts hold at every legal history, for every scheduler and
 arbitrary responses. -/
-theorem settledFacts_history (serial : (serviceGraph setup deps).ActorSerial)
-    (initial : PMF (serviceApplication setup deps duration leaks).State)
-    (horizon : Nat) (scheduler : (serviceApplication setup deps duration leaks).Scheduler)
-    {control : (serviceApplication setup deps duration leaks).Control}
+theorem settledFacts_history (serial : graph.ActorSerial)
+    (initial : PMF (app).State)
+    (horizon : Nat) (scheduler : (app).Scheduler)
+    {control : (app).Control}
     (trace :
-        ((serviceApplication setup deps duration leaks).protocol initial horizon scheduler).Trace
-        (some control)) : SettledFacts setup leaks control.execution :=
+        ((app).protocol initial horizon scheduler).Trace
+        (some control)) : SettledFacts control.execution :=
     (settledFacts_serviceInvariant serial scheduler).history initial horizon
     (fun state _ => settledFacts_initial state) trace
 

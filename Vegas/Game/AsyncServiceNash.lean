@@ -173,7 +173,7 @@ private theorem clientProfile_value_close {Parameter : Type}
     (deposit : Player → ℝ) (menu : (serviceApplication service.setup
       service.setup.informationDependencies service.duration
       service.leaks).ResponseMenu)
-    {turns : Nat} (timing : TurnTiming service.setup turns service.setup.informationDependencies)
+    {turns : Nat} (timing : TurnTiming service.setup.informationGraph turns)
     (covered : ∀ (source : Profile (service.sourceModel admission).behavioralSignature) who,
       menu.Admissible (serviceInitialDistribution service.setup
         service.setup.informationDependencies)
@@ -279,7 +279,7 @@ private theorem clientProfile_value_close {Parameter : Type}
     service.setup.informationDependencies) service.scheduler
       (serviceTurnPolicy service.setup service.setup.informationDependencies service.duration
         service.leaks service.bound
-        turns (firstTurnTiming service.setup turns service.setup.informationDependencies)
+        turns firstTurnTiming
           normalized) service.horizon).bind
         (fun execution => (settle (app.finished execution)).map fun payoffs =>
           (readPair (app.finished execution), payoffs)) = sourceJoint := by
@@ -366,7 +366,7 @@ theorem isεBestResponse_of_clientProfile {Parameter : Type}
     (deposit : Player → ℝ) (menu : (serviceApplication service.setup
       service.setup.informationDependencies service.duration
       service.leaks).ResponseMenu)
-    {turns : Nat} (timing : TurnTiming service.setup turns service.setup.informationDependencies)
+    {turns : Nat} (timing : TurnTiming service.setup.informationGraph turns)
     (covered : ∀ (source : Profile (service.sourceModel admission).behavioralSignature) who,
       menu.Admissible (serviceInitialDistribution service.setup
         service.setup.informationDependencies)
@@ -480,7 +480,7 @@ theorem isεBestResponse_clientProfile_of_firstTurn_bounds_readout {Parameter : 
     (deposit : Player → ℝ) (menu : (serviceApplication service.setup
       service.setup.informationDependencies service.duration
       service.leaks).ResponseMenu)
-    {turns : Nat} (timing : TurnTiming service.setup turns service.setup.informationDependencies)
+    {turns : Nat} (timing : TurnTiming service.setup.informationGraph turns)
     (covered : ∀ (source : Profile (service.sourceModel admission).behavioralSignature) who,
       menu.Admissible (serviceInitialDistribution service.setup
         service.setup.informationDependencies)
@@ -519,7 +519,7 @@ theorem isεBestResponse_clientProfile_of_firstTurn_bounds_readout {Parameter : 
           service.leaks).roundsFrom (serviceInitialDistribution service.setup
             service.setup.informationDependencies)
             service.scheduler (deviatedTurnProfile service.bound turns
-              (firstTurnTiming service.setup turns service.setup.informationDependencies) clients
+              firstTurnTiming clients
                 who alternative)
             service.horizon).map (serviceApplication service.setup
               service.setup.informationDependencies service.duration
@@ -608,8 +608,7 @@ theorem isεBestResponse_clientProfile_of_firstTurn_bounds_readout {Parameter : 
       service.horizon service.bound
     timing (compileEventProfile service.setup.program clients) who alternative PMF.pure
   simp only [PMF.bind_pure] at coupled
-  let limit := deviatedTurnProfile service.bound turns (firstTurnTiming service.setup turns
-    service.setup.informationDependencies)
+  let limit := deviatedTurnProfile service.bound turns firstTurnTiming
     clients who alternative
   have deviationGap : expect (app.roundsFrom (serviceInitialDistribution service.setup
     service.setup.informationDependencies)
@@ -715,7 +714,7 @@ theorem isεBestResponse_clientProfile_of_firstTurn_bounds {Parameter : Type}
     (deposit : Player → ℝ) (menu : (serviceApplication service.setup
       service.setup.informationDependencies service.duration
       service.leaks).ResponseMenu)
-    {turns : Nat} (timing : TurnTiming service.setup turns service.setup.informationDependencies)
+    {turns : Nat} (timing : TurnTiming service.setup.informationGraph turns)
     (covered : ∀ (source : Profile (service.sourceModel admission).behavioralSignature) who,
       menu.Admissible (serviceInitialDistribution service.setup
         service.setup.informationDependencies)
@@ -755,7 +754,7 @@ theorem isεBestResponse_clientProfile_of_firstTurn_bounds {Parameter : Type}
           service.leaks).roundsFrom (serviceInitialDistribution service.setup
             service.setup.informationDependencies)
             service.scheduler (deviatedTurnProfile service.bound turns
-              (firstTurnTiming service.setup turns service.setup.informationDependencies) clients
+              firstTurnTiming clients
                 who alternative)
             service.horizon).map (serviceApplication service.setup
               service.setup.informationDependencies service.duration

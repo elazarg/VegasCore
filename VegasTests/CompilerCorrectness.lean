@@ -60,7 +60,7 @@ example (bonus : Int) (binding : Option (PublicationResult Bool)) (disclose : Bo
       bonus).informationDependencies)
       (service bonus).horizon (service bonus).scheduler).runBehavioral
       ((service bonus).clientProfile (fullAdmission bonus) (service bonus).rawMenu
-        (firstTurnTiming (setup bonus) 1 (setup bonus).informationDependencies) source)
+        (firstTurnTiming (turns := 1)) source)
       (2 * (service bonus).horizon + 1) |>.map
         (fun history => (serviceSourceReadout (setup bonus) (setup bonus).informationDependencies
           (service bonus).duration (leaks bonus) history.state).map fun output =>

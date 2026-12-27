@@ -57,7 +57,7 @@ theorem disclosure_transmits_form {control : (application setup timeouts leaks).
         (cast (congrArg EventGraph.EventField.Action outputEq.symm) true)
         (control.execution.observe (application setup timeouts leaks) who).application =
           some (.opening event handle ⟨payload, value⟩) := by
-  have facts := legalFacts setup leaks horizon scheduler control trace
+  have facts := legalFacts _ leaks _ horizon scheduler control trace
   have active := (canonicalServiceDecision_active timeouts) leaks who
     (control.execution.logs who) (control.execution.observe (application setup timeouts leaks) who)
     event _ material sends
@@ -99,7 +99,7 @@ theorem resolved_fact_holds {control : (application setup timeouts leaks).Contro
         (control.execution.observe (application setup timeouts leaks) who)) = some fact) :
     control.execution.application.candidates.lookup fact.handle = .openable fact.raw := by
   classical
-  have facts := legalFacts setup leaks horizon scheduler control trace
+  have facts := legalFacts _ leaks _ horizon scheduler control trace
   cases request with
   | none => cases resolved
   | owned owned =>
@@ -232,7 +232,7 @@ theorem onePacket_opening_eq_disclosure {control : (application setup timeouts l
       (some control) :=
     (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup) horizon scheduler
       trace
-  have facts := legalFacts setup leaks horizon scheduler control rawTrace
+  have facts := legalFacts _ leaks _ horizon scheduler control rawTrace
   have recalled := (countRecall_history timeouts) leaks rawTrace
   have clean := (bounds.onePacketMenu_countClean timeouts leaks scheduler).history
     (initialDistribution setup) horizon (fun state _ => (countClean_initial timeouts) leaks state)

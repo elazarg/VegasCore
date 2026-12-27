@@ -26,7 +26,7 @@ local notation "coins" => sourceBitProfile (uniformLaw Bool) (uniformLaw Bool)
 
 def fairOpeningClients : Bool → app.Policy :=
   serviceClientPolicy setup setup.informationDependencies (rt).duration leaks
-    (fun _ => 2) horizon (firstTurnTiming setup horizon)
+    (fun _ => 2) horizon firstTurnTiming
     (normalizeDisclosureProfile program coins)
 
 theorem fairOpening_admissible (who : Bool) :
@@ -38,7 +38,7 @@ theorem fairOpening_admissible (who : Bool) :
       first | trivial | simpa only [layout] using values
   exact rawMenu_admits_client_of_bindingCount (timeouts := (rt)) (leaks := leaks)
     (bound := fun _ => 2) covered (candidateValues_initial (setup := setup) inputValues)
-    candidateCapacity (firstTurnTiming setup horizon) _ who
+    candidateCapacity firstTurnTiming _ who
 
 private theorem fairOpening_payments (who : Bool) (alternative : app.Policy) :
     ∃ profile : BehavioralProfile program, profile who = (coins) who ∧

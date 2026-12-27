@@ -56,7 +56,7 @@ theorem isεNash_rawClientProfile_approximate {Parameter : Type}
       PMF (List (SettledEvidence service.setup service.setup.informationDependencies)))
     (authentic : ∀ actual observed, observed ∈ (sample actual).support → observed ⊆ actual)
     (deposit : Player → ℝ) (nonnegative : ∀ who, 0 ≤ deposit who)
-    {turns : Nat} (timing : TurnTiming service.setup turns service.setup.informationDependencies)
+    {turns : Nat} (timing : TurnTiming service.setup.informationGraph turns)
     (low : Player → ℝ) (range : ℝ)
     (within : service.SettlementRange parameter utility sample deposit low (fun _ => range))
     (ε : ℝ) (source : Profile (service.sourceModel admission).behavioralSignature) :
@@ -112,7 +112,7 @@ theorem firstTurnClientProfile_settlement_distribution {Parameter : Type}
         service.leaks sample) deposit
     ((service.run service.rawMenu
       (service.clientProfile admission service.rawMenu
-        (firstTurnTiming service.setup turns service.setup.informationDependencies) source)).bind
+        (firstTurnTiming (turns := turns)) source)).bind
           fun final =>
         (settle final.state).map fun payoffs =>
           ((serviceSourceReadout service.setup service.setup.informationDependencies
@@ -126,14 +126,13 @@ theorem firstTurnClientProfile_settlement_distribution {Parameter : Type}
   have close := sourceServiceClients_clientPolicy_settlement_distributionError
     (fun event => (service.setup.dataflowGraph.sequentialize_solitary event).ownerSolitary)
     service.contract
-    (firstTurnTiming service.setup turns service.setup.informationDependencies)
+    firstTurnTiming
     (service.setup.decodeBehavioralProfile admission
       source)
     (firstTurn_readout_distribution service.setup service.leaks service.contract service.timely
       turns _ (fun _ => BehavioralPolicy.normalizeDisclosures_authentic _ _))
     service.rawMenu
-    (service.rawMenu_admits admission (firstTurnTiming service.setup turns
-      service.setup.informationDependencies) source)
+    (service.rawMenu_admits admission (firstTurnTiming (turns := turns)) source)
     sample authentic (fun result => utility
       (parameter (initialState service.setup.program result.1),
         ⟨sourcePublicEnv result.1, result.2⟩)) deposit
@@ -160,7 +159,7 @@ theorem firstTurnClientProfile_value {Parameter : Type}
       (serviceSourceAudit service.setup service.setup.informationDependencies service.duration
         service.leaks sample) deposit
     expect (service.run service.rawMenu (service.clientProfile admission service.rawMenu
-      (firstTurnTiming service.setup turns service.setup.informationDependencies) source))
+      (firstTurnTiming (turns := turns)) source))
       (fun history => payoff history.state who) =
       expect ((service.sourceModel admission).runBehavioral source
         (instructionCount service.setup.program + 1)) (fun history =>
@@ -179,7 +178,7 @@ theorem firstTurnClientProfile_value {Parameter : Type}
       authentic deposit turns source)
   have law : (service.run service.rawMenu
       (service.clientProfile admission service.rawMenu
-          (firstTurnTiming service.setup turns service.setup.informationDependencies) source)).bind
+          (firstTurnTiming (turns := turns)) source)).bind
       (fun final => TerminalAudit.settlement base auditView audit deposit final.state) =
     (service.setup.run (service.setup.decodeBehavioralProfile admission source)).map
       (fun final => utility (service.setup.parameterOutcome parameter final)) := by
@@ -224,8 +223,7 @@ theorem isεNash_firstTurnClientProfile_iff {Parameter : Type}
         service.leaks sample) deposit
     IsεNash (service.gameForm service.rawMenu)
         (fun history who => payoff history.state who) ε
-        (service.clientProfile admission service.rawMenu (firstTurnTiming service.setup turns
-          service.setup.informationDependencies)
+        (service.clientProfile admission service.rawMenu (firstTurnTiming (turns := turns))
           source) ↔
       IsεNash ((service.sourceModel admission).toBehavioralGameForm
         (instructionCount service.setup.program + 1))
@@ -233,7 +231,7 @@ theorem isεNash_firstTurnClientProfile_iff {Parameter : Type}
           (fun state => utility (service.setup.parameterOutcome parameter state) who))
         ε source := by
   intro base payoff
-  let timing := firstTurnTiming service.setup turns service.setup.informationDependencies
+  let timing : TurnTiming service.setup.informationGraph turns := firstTurnTiming
   let sourceForm := (service.sourceModel admission).toBehavioralGameForm
     (instructionCount service.setup.program + 1)
   let nativeForm := service.gameForm service.rawMenu

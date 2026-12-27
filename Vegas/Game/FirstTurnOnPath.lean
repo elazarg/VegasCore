@@ -120,7 +120,7 @@ theorem OnePacketAssessmentFidelity.firstTurn_run
   let admission := CommitmentInterface.values setup.program
   let source := normalizeDisclosureProfile setup.program (setup.decodeBehavioralProfile admission
     (setup.intendedSourceProfile admission intended.strategy))
-  let timing := firstTurnTiming setup turns
+  let timing : TurnTiming setup.informationGraph turns := firstTurnTiming
   let players := serviceClientPolicy setup setup.informationDependencies timeouts.duration leaks
     spec.bound turns timing source
   let policy := serviceTurnPolicy setup setup.informationDependencies timeouts.duration leaks

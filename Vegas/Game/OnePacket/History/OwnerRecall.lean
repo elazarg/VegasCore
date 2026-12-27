@@ -162,7 +162,7 @@ theorem environment_lookup_initial (execution next : (application setup timeouts
     (command : (application setup timeouts leaks).Command)
     (reached : next ∈ (execution.environmentStep (application setup timeouts leaks)
       command).support)
-    (facts : SettledFacts setup leaks execution)
+    (facts : SettledFacts execution)
     (clean : (CountClean timeouts) leaks execution)
     (player : Player) (input : setup.informationGraph.InputId) :
     next.application.candidates.lookup (player, .initial input) =

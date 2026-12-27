@@ -114,8 +114,8 @@ theorem markedControl_reachable :
   let p : Player → app.Policy := fun i _ _ => PMF.pure ⟨some (mark i)⟩
   apply raw.trace_roundsFrom (initialDistribution setup) horizon builder p
     (fun i => fixedBit_allowed i true) 4 (by decide) markedRoot
-  change markedRoot ∈ (((PMF.pure _).map _).bind _).support
-  rw [PMF.pure_map, PMF.pure_bind]
+  change markedRoot ∈ ((((PMF.pure _).map _).map _).bind _).support
+  rw [PMF.pure_map, PMF.pure_map, PMF.pure_bind]
   change markedRoot ∈ (app.runRounds builder _ 4 start).support
   rw [marked_root_run]
   simp

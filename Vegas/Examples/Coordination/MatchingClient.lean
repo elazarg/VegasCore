@@ -20,7 +20,7 @@ local notation "base" => exclusionBase setup rt (fun _ => ()) utility (fun _ => 
 
 def fixedVenueClients (bit : Bool) : Player → app.Policy :=
   serviceClientPolicy setup setup.informationDependencies (rt).duration leaks (fun _ => 2)
-    horizon (firstTurnTiming setup horizon) (normalizeDisclosureProfile program
+    horizon firstTurnTiming (normalizeDisclosureProfile program
       (sourceBitProfile (PMF.pure bit) (PMF.pure bit)))
 
 theorem fixedVenue_admissible (bit who : Bool) :
@@ -31,7 +31,7 @@ theorem fixedVenue_admissible (bit who : Bool) :
     cases layout : compiled.outputLayout e <;> first | trivial | simpa only [layout] using all
   exact rawMenu_admits_client_of_bindingCount (timeouts := (rt)) (leaks := leaks)
     (bound := fun _ => 2) covered (candidateValues_initial (setup := setup) inputValues)
-    candidateCapacity (firstTurnTiming setup horizon) _ who
+    candidateCapacity firstTurnTiming _ who
 
 /-- From initialization either player can secure its selected publication and
 avoid default against any physical opponent, including early certified traffic. -/

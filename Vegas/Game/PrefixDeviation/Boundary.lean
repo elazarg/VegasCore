@@ -6,7 +6,7 @@ public import GameTheory.Math.Probability.ExpectationConditioning
 public import Vegas.Game.GraphCharge
 public import Vegas.Game.IntendedPrefixContinuation
 public import Vegas.Game.NativeChargedContinuation
-public import Vegas.Game.RevealPhaseBoundary
+public import Vegas.Pending.RevealPhaseBoundary
 public import Vegas.Game.RevealService
 public import Vegas.Game.SourceServiceCanonicalSlots
 public import Vegas.Game.SourceServiceCompletion
@@ -93,7 +93,7 @@ abbrev reference : setup.informationGraph.BehavioralProfile :=
 /-- Clients that follow the profile `members` of the graph, except the deviating one. -/
 abbrev players (members : D.graph.BehavioralProfile) : Player → D.app.Policy :=
   Function.update (turnPolicy D.timeouts D.leaks D.bound D.turns
-    (firstTurnTiming setup D.turns D.deps) (effectiveOpening (D.graph.prefixProfile members)))
+    firstTurnTiming (effectiveOpening (D.graph.prefixProfile members)))
       D.focal D.deviation
 
 /-- Everything the deviating client has seen, and everything public. -/
@@ -120,7 +120,7 @@ abbrev play (policy : setup.informationGraph.BehavioralPolicy D.focal) (count : 
 theorem players_of_ne (members : D.graph.BehavioralProfile) {owner : Player}
     (other : owner ≠ D.focal) :
     D.players members owner = turnPolicy D.timeouts D.leaks D.bound D.turns
-      (firstTurnTiming setup D.turns D.deps) (effectiveOpening (D.graph.prefixProfile members))
+      firstTurnTiming (effectiveOpening (D.graph.prefixProfile members))
         owner :=
   Function.update_of_ne other _ _
 
@@ -161,7 +161,6 @@ theorem reachable (reached : D.Reached members execution) :
     ∃ initial : State L setup.context, Config.Reachable (graph := D.graph)
       (setup.eventInputs initial) execution.application.config := by
   obtain ⟨trace⟩ := reached.trace
-  rw [serviceInitialDistribution_eq_inputs setup] at trace
   obtain ⟨inputs, selected, valid⟩ := reactive_history_invariant D.timeouts D.leaks
     (setup.initialDistribution.map setup.eventInputs) D.horizon D.scheduler trace
   obtain ⟨initial, _, same⟩ := (PMF.mem_support_map_iff _ _ _).mp selected
@@ -171,15 +170,15 @@ theorem reachable (reached : D.Reached members execution) :
 theorem slots (reached : D.Reached members execution) {owner : Player} (other : owner ≠ D.focal) :
     OwnSubmissionsAtTurn D.timeouts D.leaks execution owner ∧
       CanonicalSlotsUsed D.timeouts D.leaks execution owner :=
-  canonicalSlots_roundsFrom_reference D.relaxed.actorSerial D.scheduler (D.players members) owner
-    (firstTurnTiming setup D.turns D.deps) (effectiveOpening (D.graph.prefixProfile members))
+  canonicalSlots_roundsFrom _ _ _ D.relaxed.actorSerial D.scheduler (D.players members) owner
+    firstTurnTiming (effectiveOpening (D.graph.prefixProfile members))
     (D.players_of_ne members other) _ execution reached.supported
 
 theorem calls (reached : D.Reached members execution) {owner : Player} (other : owner ≠ D.focal) :
-    OwnFreshCalls setup D.leaks D.bound execution owner ∧
-      OneCallPerEvent setup D.leaks execution owner :=
-  sourceServiceTurnPolicy_freshCalls_reference D.scheduler (D.players members) owner
-    (firstTurnTiming setup D.turns D.deps) (effectiveOpening (D.graph.prefixProfile members))
+    OwnFreshCalls D.bound execution owner ∧
+      OneCallPerEvent execution owner :=
+  turnPolicy_freshCalls D.scheduler (D.players members) owner
+    firstTurnTiming (effectiveOpening (D.graph.prefixProfile members))
     (D.players_of_ne members other) _ execution reached.supported
 
 /-- Once the deviating client is disqualified, it gets no more than the charge leaves it. -/
@@ -320,7 +319,8 @@ structure Run.At (run : D.Run Γ) (point : ProgramPoint setup D.profile rest ran
   future : ∀ owner node actor observation active, rank ≤ node.val →
     run.members owner node actor observation active =
       D.reference owner node actor observation active
-  boundary : CompletionBoundary setup D.leaks D.scheduler (D.players run.members) rank
+  boundary : PrefixBoundary (serviceInitialDistribution setup D.deps) D.scheduler
+    (D.players run.members) rank
     run.execution
   within : run.execution.environmentRecall.length ≤ D.horizon
   key : runKey run.execution.application.config = runKey (D.graph.fromSequentialConfig run.ghost)

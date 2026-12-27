@@ -64,7 +64,7 @@ theorem intended_clientProfile_isεNash_of_firstTurn_bounds_readout {Parameter :
     (deposit : Player → ℝ) (menu : (serviceApplication service.setup
       service.setup.informationDependencies service.duration
       service.leaks).ResponseMenu)
-    {turns : Nat} (timing : TurnTiming service.setup turns service.setup.informationDependencies)
+    {turns : Nat} (timing : TurnTiming service.setup.informationGraph turns)
     (covered : ∀ (source : Profile (service.sourceModel (CommitmentInterface.values
       service.setup.program)).behavioralSignature) who,
       menu.Admissible (serviceInitialDistribution service.setup
@@ -122,7 +122,7 @@ theorem intended_clientProfile_isεNash_of_firstTurn_bounds_readout {Parameter :
           service.leaks).roundsFrom (serviceInitialDistribution service.setup
             service.setup.informationDependencies)
             service.scheduler (deviatedTurnProfile service.bound turns
-              (firstTurnTiming service.setup turns service.setup.informationDependencies) clients
+              firstTurnTiming clients
                 who alternative)
             service.horizon).map (serviceApplication service.setup
               service.setup.informationDependencies service.duration
@@ -217,7 +217,7 @@ theorem intended_clientProfile_isεNash_of_firstTurn_bounds {Parameter : Type}
     (deposit : Player → ℝ) (menu : (serviceApplication service.setup
       service.setup.informationDependencies service.duration
       service.leaks).ResponseMenu)
-    {turns : Nat} (timing : TurnTiming service.setup turns service.setup.informationDependencies)
+    {turns : Nat} (timing : TurnTiming service.setup.informationGraph turns)
     (covered : ∀ (source : Profile (service.sourceModel (CommitmentInterface.values
       service.setup.program)).behavioralSignature) who,
       menu.Admissible (serviceInitialDistribution service.setup
@@ -276,7 +276,7 @@ theorem intended_clientProfile_isεNash_of_firstTurn_bounds {Parameter : Type}
           service.leaks).roundsFrom (serviceInitialDistribution service.setup
             service.setup.informationDependencies)
             service.scheduler (deviatedTurnProfile service.bound turns
-              (firstTurnTiming service.setup turns service.setup.informationDependencies) clients
+              firstTurnTiming clients
                 who alternative)
             service.horizon).map (serviceApplication service.setup
               service.setup.informationDependencies service.duration

@@ -33,7 +33,7 @@ def physicalClients (turns : Nat)
     (source : Profile (service.sourceModel admission).behavioralSignature) :
     Profile service.physicalGame.sig :=
   serviceClientPolicy service.setup service.setup.informationDependencies service.duration
-    service.leaks service.bound turns (firstTurnTiming service.setup turns)
+    service.leaks service.bound turns firstTurnTiming
     (normalizeDisclosureProfile service.setup.program
       (service.setup.decodeBehavioralProfile admission source))
 
@@ -64,7 +64,7 @@ theorem isεNash_physicalClients_iff {Parameter : Type}
   let value := fun (h : src.sig.Outcome) who => (service.setup.protocolReadout h.state).elim 0
     (fun state => utility (service.setup.parameterOutcome parameter state) who)
   let clients := service.physicalClients admission turns
-  let timing := firstTurnTiming service.setup turns service.setup.informationDependencies
+  let timing : TurnTiming service.setup.informationGraph turns := firstTurnTiming
   have : Finite src.sig.Outcome := service.setup.finite_history
     (sourceService_finiteBindingTypes service.setup service.bounds service.values) admission
   have honest (p : Profile src.sig) (who : Player) :

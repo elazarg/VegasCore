@@ -47,10 +47,6 @@ theorem active_of_publication (c : app.Control)
     (published : c.execution.application.config.outputs (publicationEvent who) =
       some (cast (congrArg EventField.Value (publicationLayout who).symm) (.success bit))) :
     who ∉ c.execution.application.config.defaulted := by
-  have initEq : initial = (setup.initialDistribution.map setup.eventInputs).map
-      (State.initial (graph := compiled)) :=
-    serviceInitialDistribution_eq_inputs (deps := setup.informationDependencies) setup
-  rw [initEq] at trace
   apply active_of_paired_publication (timeouts := OddsEvensService.timeouts) (leaks := leaks)
     c trace who (bindingEvent who) (publicationEvent who) _ .bool (venueBinding who) rfl
     (venueChecks who) (publicationLayout who) (publicationCode who) bit
@@ -74,10 +70,6 @@ theorem timely_publication (c : app.Control)
     c.execution.application.config.outputs (publicationEvent who) =
       some (cast (congrArg EventField.Value (publicationLayout who).symm) (.success bit)) := by
   have done := contract.completes c trace finished
-  have initEq : initial = PeriodicService.initial compiled leaks
-      (setup.initialDistribution.map setup.eventInputs) :=
-    serviceInitialDistribution_eq_inputs (deps := setup.informationDependencies) setup
-  rw [initEq] at trace
   have owned : compiled.actor? (publicationEvent who) = some who := by cases who <;> rfl
   have applied := PeriodicService.accepted_call_of_completed (roster := Equiv.refl Bool) c
     trace who (publicationEvent who) (sequentialize_solitary _ _) owned entry recorded message call
@@ -107,10 +99,6 @@ theorem final_opening_of_survival (c : app.Control)
       c.execution.application.accepted (venueBinding who).field = some candidate ∧
       (venueBinding who).get? c.execution.application.config.store = some (.success bit) := by
   have done := contract.completes c trace terminal
-  have initEq : initial = PeriodicService.initial compiled leaks
-      (setup.initialDistribution.map setup.eventInputs) :=
-    serviceInitialDistribution_eq_inputs (deps := setup.informationDependencies) setup
-  rw [initEq] at trace
   obtain ⟨msg, emitted, named, token, applied⟩ :=
     PeriodicService.last_callback_of_active_completion (roster := Equiv.refl Bool) c trace who
       (publicationEvent who) (by cases who <;> rfl) entry recorded ready entered stamp last
@@ -149,12 +137,7 @@ theorem survives_iff_final_opening (c : app.Control)
     obtain rfl := Option.some.inj (installed.symm.trans kept)
     have authentic := recalled_opening_fact initial horizon scheduler c trace who entry recorded
       ⟨other, ⟨.bool, bit⟩⟩ owned known
-    have initEq : initial = (setup.initialDistribution.map setup.eventInputs).map
-        (State.initial (graph := compiled)) :=
-      serviceInitialDistribution_eq_inputs (deps := setup.informationDependencies) setup
-    rw [initEq] at trace
-    have facts := EventGraphRuntime.legalFacts OddsEvensService.timeouts leaks _ horizon scheduler
-      c trace
+    have facts := legalFacts _ leaks _ horizon scheduler c trace
     have fixed := facts.binding.opening_stored (venueBinding who) other bit installed authentic
     obtain rfl := PublicationResult.success.inj (Option.some.inj (stored.symm.trans fixed))
     obtain ⟨event, named, token⟩ := (WitnessedPacket.tokenValid_iff _).mp valid

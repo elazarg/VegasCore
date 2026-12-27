@@ -70,7 +70,7 @@ private theorem raw_sole_publisher (who : Bool) :
       sourceReadout setup rt leaks h.1.state = some (aloneConfig who) := by
   let p := openAlone who
   let clients := serviceClientPolicy setup setup.informationDependencies (rt).duration leaks
-    (fun _ => 2) horizon (firstTurnTiming setup horizon) (normalizeDisclosureProfile program p)
+    (fun _ => 2) horizon firstTurnTiming (normalizeDisclosureProfile program p)
   have admissible (i) : (raw).Admissible initial horizon wire i (clients i) := by
     have covered : OddsEvens.bounds.CoversBindingValues := by
       intro event
@@ -79,7 +79,7 @@ private theorem raw_sole_publisher (who : Bool) :
         first | trivial | simpa only [layout] using values
     exact rawMenu_admits_client_of_bindingCount (timeouts := (rt)) (leaks := leaks)
       (bound := fun _ => 2) covered (candidateValues_initial (setup := setup) inputValues)
-      candidateCapacity (firstTurnTiming setup horizon) _ i
+      candidateCapacity firstTurnTiming _ i
   have graph := sourceReadout_distribution_of_config_distribution setup rt leaks _
     (sourceServiceClientPolicy_canonicalGraph_config_distribution_eq (turns := horizon)
       rt leaks wire (fun _ => 3) (fun _ => 2) p contract specification.timely)

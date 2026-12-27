@@ -85,7 +85,7 @@ theorem follow_start (placed : (D).place h = some (x, d)) (before : h.state = no
     change (application setup timeouts leaks).transition (initialDistribution setup) horizon
       scheduler h.state (E).noop = _
     rw [before]
-    exact PMF.map_comp _ _ _
+    exact (congrArg _ (PMF.map_comp _ _ _)).trans (PMF.map_comp _ _ _)
   have draw : (setup.offeredProtocol omits).step first.state ⟨_, drawing⟩ =
       setup.initialDistribution.map
         fun initial => some (ProtocolState.entry setup.program (Config.initial initial)) := rfl

@@ -599,7 +599,7 @@ theorem foreign_binding_fixed_traffic_congr
     (admitted : leftChoice.isSome = rightChoice.isSome)
     (left right : (app).Execution) :
     let honest := turnPolicy timeouts leaks bound turns
-      (EventGraphRuntime.firstTurnTiming graph turns) reference
+      firstTurnTiming reference
     let players := Function.update honest focal deviation
     PrefixBoundary (inputs.map State.initial) scheduler players event.val left →
     PrefixBoundary (inputs.map State.initial) scheduler players event.val right →
@@ -626,7 +626,7 @@ theorem foreign_binding_fixed_traffic_congr
       ownerTurns owner event current = 0 ∧
       eventRecorded timeouts leaks (current.logs owner) event = false := by
     obtain ⟨own, slots⟩ := canonicalSlots_roundsFrom timeouts leaks inputs serial scheduler
-      players owner (EventGraphRuntime.firstTurnTiming graph turns) reference follows
+      players owner firstTurnTiming reference follows
       current.environmentRecall.length current boundary.supported
     have never : ∀ entry ∈ current.logs owner,
         entry.beforeView.application.publicView.ownTurn? owner ≠ some event := by
@@ -678,9 +678,9 @@ theorem foreign_firstTurn_fixedRun
     (ready : execution.application.config.cut.Ready event) :
     let players := Function.update
       (turnPolicy timeouts leaks bound turns
-        (EventGraphRuntime.firstTurnTiming graph turns) reference) focal deviation
+        firstTurnTiming reference) focal deviation
     let baseline := turnPolicy timeouts leaks bound turns
-      (EventGraphRuntime.firstTurnTiming graph turns) reference
+      firstTurnTiming reference
     let member := fun past view =>
       if turnIndex timeouts leaks owner event past
         view = some 0 then
@@ -759,7 +759,7 @@ theorem foreign_firstTurn_mixture
     (owned : graph.actor? event = some owner) (foreign : owner ≠ focal)
     (solitary : graph.Solitary event) (execution : (app).Execution) :
     let honest := turnPolicy timeouts leaks bound turns
-      (EventGraphRuntime.firstTurnTiming graph turns) reference
+      firstTurnTiming reference
     let players := Function.update honest focal deviation
     PrefixBoundary (inputs.map State.initial) scheduler players event.val execution →
       execution.environmentRecall.length ≤ horizon →

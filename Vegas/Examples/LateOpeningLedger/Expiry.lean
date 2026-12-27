@@ -31,8 +31,8 @@ theorem latePlayers_admissible (q : Chance) (bit : Bool) (slot : Fin 2) (who : P
 
 theorem initialPhysical_supported (bit : Bool) (label : Fin 3) :
     initialPhysical bit label ∈ initial.support := by
-  apply PMF.mem_support_map_iff _ _ _ |>.mpr
-  exact ⟨sourceInitial bit label, (initialDistribution_support _).mpr ⟨_, _, rfl⟩, rfl⟩
+  exact mem_serviceInitialDistribution.mpr ⟨sourceInitial bit label,
+    (initialDistribution_support _).mpr ⟨_, _, rfl⟩, rfl⟩
 
 theorem initialized_lottery (q : Chance) (bit : Bool) (label : Fin 3) (slot : Fin 2) :
     app.runRounds (scheduler q) (latePlayers bit slot) 9 (initialExecution bit label) =

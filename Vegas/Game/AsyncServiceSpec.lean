@@ -8,6 +8,7 @@ public import Vegas.Game.SourceServiceTurnPolicy
 public import Vegas.Pending.ReactiveBoundedValues
 public import Vegas.Pending.ReactiveCompiledMenu
 public import Vegas.Source.DisclosureBehavioral
+public import Vegas.Pending.ReactiveAsyncContract
 
 @[expose] public section
 
@@ -122,7 +123,7 @@ policy, completed by silence after its own off-policy responses
 (`Vegas.serviceClientPolicy`). -/
 def clientProfile
     (menu : (application service.setup ⟨service.duration⟩ service.leaks).ResponseMenu)
-    {turns : Nat} (timing : TurnTiming service.setup turns service.setup.informationDependencies)
+    {turns : Nat} (timing : TurnTiming service.setup.informationGraph turns)
     (source : Profile (service.sourceModel admission).behavioralSignature) :
     Profile (menu.information (initialDistribution service.setup) service.horizon
       service.scheduler).behavioralSignature := fun who =>
@@ -135,8 +136,7 @@ def clientProfile
           source)) who)
 
 /-- A physical service client depends only on its owner’s source strategy. -/
-theorem clientPolicy_congr {turns : Nat} (timing : TurnTiming service.setup turns
-    service.setup.informationDependencies)
+theorem clientPolicy_congr {turns : Nat} (timing : TurnTiming service.setup.informationGraph turns)
     (profile other : BehavioralProfile service.setup.program) (who : Player)
     (same : profile who = other who) :
     serviceClientPolicy service.setup service.setup.informationDependencies service.duration
@@ -153,7 +153,7 @@ theorem clientPolicy_congr {turns : Nat} (timing : TurnTiming service.setup turn
 /-- Each player's client depends only on its own source policy. -/
 theorem clientProfile_congr
     (menu : (application service.setup ⟨service.duration⟩ service.leaks).ResponseMenu)
-    {turns : Nat} (timing : TurnTiming service.setup turns service.setup.informationDependencies)
+    {turns : Nat} (timing : TurnTiming service.setup.informationGraph turns)
     (source other : Profile (service.sourceModel admission).behavioralSignature) (who : Player)
     (same : source who = other who) :
     service.clientProfile admission menu timing source who = service.clientProfile admission menu
@@ -173,7 +173,7 @@ theorem clientProfile_congr
 the clients. -/
 theorem clientProfile_update
     (menu : (application service.setup ⟨service.duration⟩ service.leaks).ResponseMenu)
-    {turns : Nat} (timing : TurnTiming service.setup turns service.setup.informationDependencies)
+    {turns : Nat} (timing : TurnTiming service.setup.informationGraph turns)
     (source : Profile (service.sourceModel admission).behavioralSignature) (who : Player)
     (alternative : (service.sourceModel admission).BehavioralPolicy who) :
     Profile.update (service.clientProfile admission menu timing source) who

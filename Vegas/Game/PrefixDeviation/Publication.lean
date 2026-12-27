@@ -4,8 +4,9 @@ module
 
 public import Vegas.EventGraph.PolicyPatch
 public import Vegas.Game.PrefixDeviation.Boundary
-public import Vegas.Game.PublicationSurvival
+public import Vegas.Pending.PublicationSurvival
 public import Vegas.Game.ServiceObservation
+public import GameTheoryExtensions.Math.Probability.ObservedChoice
 
 @[expose] public section
 
@@ -209,7 +210,9 @@ private abbrev Run.survives (run : D.Run Γ) : Bool :=
 
 private theorem Run.At.phaseBoundary {run : D.Run Γ}
     {point : ProgramPoint setup D.profile rest rank} (at_ : run.At point) :
-    PhaseBoundary D.scheduler (D.players run.members) D.horizon rank run.execution where
+    PhaseBoundary (timeouts := D.timeouts) (leaks := D.leaks)
+      (setup.initialDistribution.map setup.eventInputs) D.scheduler (D.players run.members)
+      D.horizon rank run.execution where
   supported := at_.boundary.supported
   bounded := at_.within
   earlier := fun event lower => (at_.boundary.ordered.2 event).mpr lower

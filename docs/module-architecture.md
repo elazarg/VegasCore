@@ -179,10 +179,10 @@ public barrier after a private binding and the end of a run of publications.
 The honest-play and unilateral-deviation proofs use the same intervals.
 [Run keys](../Vegas/EventGraph/RunKey.lean) retain the completed cut, store and
 per-event records. The player view is independent of the order of these records
-after normalization. At a [phase boundary](../Vegas/Game/RevealPhaseBoundary.lean),
-the [submission invariant](../Vegas/Game/RevealSubmissions.lean) and the
+after normalization. At a [phase boundary](../Vegas/Pending/RevealPhaseBoundary.lean),
+the [submission invariant](../Vegas/Pending/RevealSubmissions.lean) and the
 unfinished interval supply the starting conditions for the
-[traffic comparison](../Vegas/Game/RevealRunCoupling.lean).
+[traffic comparison](../Vegas/Pending/RevealRunCoupling.lean).
 
 ## When can a ledger round change a continuation law?
 
@@ -212,13 +212,13 @@ separates full and erased keys at the same deadline. These criteria concern
 one round with arbitrary scheduling. An individual scheduler can refrain
 from expiring a due event.
 
-The [first-turn deadline theorem](../Vegas/Game/SourceServiceFirstTurnDeadline.lean)
+The [first-turn deadline theorem](../Vegas/Pending/FirstTurnDeadline.lean)
 uses the asynchronous service contract to rule out expiry. The owner must
 have no other simultaneously ready event. At earlier configurations where
 the event is ready and its owner active, each supported action must produce
 an effective submission. This allows randomized decisions.
-[Fixed binding clients](../Vegas/Game/BindingBlockCompletion.lean) submit a
-binding. [Publication clients](../Vegas/Game/RevealServiceTimely.lean) can
+[Fixed binding clients](../Vegas/Pending/BindingBlockCompletion.lean) submit a
+binding. [Publication clients](../Vegas/Pending/PublicationTimeliness.lean) can
 remain silent at a failed binding. Effective opening also permits silence at
 a rejected opening. The [acceptance test](../Vegas/Pending/AcceptedPublications.lean)
 uses the owner's observation. Its verdict persists as the store grows.

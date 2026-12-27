@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.RevealService
+public import Vegas.Pending.ReactiveRuntime
 
 @[expose] public section
 
@@ -12,10 +12,11 @@ noncomputable section
 
 namespace Vegas
 
-open SourceProgram EventGraph Interaction EventGraphRuntime
+open EventGraph Interaction EventGraphRuntime
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
+/-- The value of a random draw in the store, or a fallback value. -/
 def sampledValue {compiled : Vegas.EventGraph Player L}
     (event : compiled.EventId) {payload : L.Ty}
     (outputEq : compiled.outputLayout event = .publicData payload)
@@ -23,17 +24,16 @@ def sampledValue {compiled : Vegas.EventGraph Player L}
   ((config.outputs event).map (cast (congrArg EventField.Value outputEq))).getD
     (L.someValue payload)
 
-def sampledTrafficValue
-    (setup : Setup (Player := Player) (L := L)) {deps : setup.dataflowGraph.Dependencies}
-    {duration : (serviceGraph setup deps).EventId → Nat}
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph setup deps)))
-    (event : (serviceGraph setup deps).EventId) {payload : L.Ty}
-    (outputEq : (serviceGraph setup deps).outputLayout event = .publicData payload)
-    (traffic : MessageNetwork Player (serviceApplication setup deps duration leaks).Payload ×
+/-- The value of a random draw as the traffic of one player shows it. -/
+def sampledTrafficValue {graph : Vegas.EventGraph Player L} (timeouts : EventTimeouts graph)
+    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+    (event : graph.EventId) {payload : L.Ty}
+    (outputEq : graph.outputLayout event = .publicData payload)
+    (traffic : MessageNetwork Player (reactiveApplication timeouts leaks).Payload ×
       List (MessageId Player × Bool) ×
-      List (serviceApplication setup deps duration leaks).EnvironmentEntry ×
-      List (serviceApplication setup deps duration leaks).PlayerEntry ×
-      PlayerView (serviceGraph setup deps) × PublicView (serviceGraph setup deps)) :
+      List (reactiveApplication timeouts leaks).EnvironmentEntry ×
+      List (reactiveApplication timeouts leaks).PlayerEntry ×
+      PlayerView graph × PublicView graph) :
     L.Val payload :=
   ((traffic.2.2.2.2.2.observation.store (.inr event)).map
     (cast (congrArg EventField.Value outputEq))).getD (L.someValue payload)

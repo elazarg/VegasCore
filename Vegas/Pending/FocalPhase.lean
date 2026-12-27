@@ -2,16 +2,14 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Source.ObservationRecall
-public import Vegas.Compile.EventGraphStep
-public import Vegas.Game.RevealService
 public import Vegas.Pending.ReactiveGraphSteps
 public import Vegas.Pending.ExclusionCompletion
 public import GameTheoryExtensions.Math.Probability.ObservedChoice
 public import Interaction.ReactiveRawRoundTrace
 public import Vegas.Pending.FocalTraffic
-public import Vegas.Game.SourceServiceTurnPolicy
-public import Vegas.Game.SourceServiceCompletion
+public import Vegas.Pending.TurnClient
+public import Vegas.Pending.UntouchedEvents
+public import Vegas.Pending.TerminalRuns
 public import Interaction.ReactiveMixtureRounds
 
 @[expose] public section
@@ -22,24 +20,22 @@ noncomputable section
 
 namespace Vegas
 
-open SourceProgram
-
-variable {Player : Type} [DecidableEq Player] {L : IExpr}
+variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 open GameTheory.Math.Probability Interaction EventGraphRuntime
 
-variable [IExpr.ResultTypes L]
-  {setup : Setup (Player := Player) (L := L)} {deps : setup.dataflowGraph.Dependencies}
-  {duration : (serviceGraph setup deps).EventId → Nat}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph setup deps))}
+variable {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
+  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+  {inputs : PMF graph.Inputs}
+
+local notation "app" => reactiveApplication timeouts leaks
 
 /-- While an event is ready alone, no player but its actor has a turn. -/
-theorem ownTurn?_none_of_alone {event : (serviceGraph setup deps).EventId}
-    (alone : ∀ (cut : (serviceGraph setup deps).order.Cut) other, cut.Ready event →
-      cut.Ready other → other = event)
-    (state : EventGraphRuntime.State (serviceGraph setup deps))
+theorem ownTurn?_none_of_alone {event : graph.EventId}
+    (alone : ∀ (cut : graph.order.Cut) other, cut.Ready event → cut.Ready other → other = event)
+    (state : State graph)
     (ready : state.config.cut.Ready event) (player : Player)
-    (other : (serviceGraph setup deps).actor? event ≠ some player) :
+    (other : graph.actor? event ≠ some player) :
     state.publicView.ownTurn? player = none := by
   cases turn : state.publicView.ownTurn? player with
   | none => rfl
@@ -51,17 +47,16 @@ theorem ownTurn?_none_of_alone {event : (serviceGraph setup deps).EventId}
 
 /-- Readiness at a pending event is preserved until that event completes. -/
 theorem round_ready_of_pending
-    {scheduler : (serviceApplication setup deps duration leaks).Scheduler}
-    {players : Player → (serviceApplication setup deps duration leaks).Policy}
-    {event : (serviceGraph setup deps).EventId}
-    (alone : ∀ (cut : (serviceGraph setup deps).order.Cut) other, cut.Ready event →
-      cut.Ready other → other = event)
-    {before after : (serviceApplication setup deps duration leaks).Execution}
+    {scheduler : (app).Scheduler}
+    {players : Player → (app).Policy}
+    {event : graph.EventId}
+    (alone : ∀ (cut : graph.order.Cut) other, cut.Ready event → cut.Ready other → other = event)
+    {before after : (app).Execution}
     (ready : before.application.config.cut.Ready event)
-    (reached : after ∈ ((serviceApplication setup deps duration leaks).round scheduler
+    (reached : after ∈ ((app).round scheduler
       players before).support) (pending : event ∉ after.application.config.cut.completed) :
     after.application.config.cut.Ready event := by
-  rw [reactive_round_config_eq_of_pending (serviceTimeouts setup deps duration) leaks scheduler
+  rw [reactive_round_config_eq_of_pending timeouts leaks scheduler
     players event before after (fun other otherReady => alone _ other ready otherReady)
     pending reached]
   exact ready
@@ -69,29 +64,25 @@ theorem round_ready_of_pending
 /-- Until the sole ready event of the deviator or of chance completes, the
 reference clients of the other players remain silent. -/
 theorem runUntil_reference_focal
-    (scheduler : (serviceApplication setup deps duration leaks).Scheduler)
-    (bound : (serviceGraph setup deps).EventId → Nat) (turns : Nat)
-    (timing : TurnTiming setup turns deps)
-    (reference : (serviceGraph setup deps).BehavioralProfile) (who : Player)
-    (deviation : (serviceApplication setup deps duration leaks).Policy)
-    (event : (serviceGraph setup deps).EventId)
-    (focal : (serviceGraph setup deps).actor? event = none ∨ (serviceGraph setup deps).actor?
-        event = some who)
-    (alone : ∀ (cut : (serviceGraph setup deps).order.Cut) other, cut.Ready event → cut.Ready
+    (scheduler : (app).Scheduler)
+    (bound : graph.EventId → Nat) (turns : Nat)
+    (timing : TurnTiming graph turns)
+    (reference : graph.BehavioralProfile) (who : Player)
+    (deviation : (app).Policy)
+    (event : graph.EventId)
+    (focal : graph.actor? event = none ∨ graph.actor? event = some who)
+    (alone : ∀ (cut : graph.order.Cut) other, cut.Ready event → cut.Ready
         other → other = event) (count : Nat)
-    (execution : (serviceApplication setup deps duration leaks).Execution)
+    (execution : (app).Execution)
     (holds : event ∉ execution.application.config.cut.completed →
       execution.application.config.cut.Ready event) :
-    (serviceApplication setup deps duration leaks).runUntil scheduler
-    (Function.update
-      (turnPolicy (serviceTimeouts setup deps duration) leaks bound turns timing reference) who
-        deviation)
+    (app).runUntil scheduler
+    (Function.update (turnPolicy timeouts leaks bound turns timing reference) who deviation)
     (fun final => event ∈ final.application.config.cut.completed) count execution =
-    (serviceApplication setup deps duration leaks).runUntil scheduler
-    (focalPlayers (serviceTimeouts setup deps duration) leaks who deviation)
+    (app).runUntil scheduler
+    (focalPlayers timeouts leaks who deviation)
         (fun final => event ∈ final.application.config.cut.completed) count execution := by
-  let app := serviceApplication setup deps duration leaks
-  apply app.runUntil_congr_of_agree scheduler _ _ _
+  apply (app).runUntil_congr_of_agree scheduler _ _ _
     (fun current => event ∉ current.application.config.cut.completed →
       current.application.config.cut.Ready event)
   · intro current currentHolds running command _ middle moved player active
@@ -106,7 +97,7 @@ theorem runUntil_reference_focal
         | application => cases active
         | wait => cases active
       subst activateIs
-      have sameApp := activation_application setup leaks current middle player moved
+      have sameApp := activation_application timeouts leaks current middle player moved
       have idle : (middle.observe app player).application.publicView.ownTurn? player = none := by
         change middle.application.publicView.ownTurn? player = none
         rw [sameApp]
@@ -116,7 +107,7 @@ theorem runUntil_reference_focal
           exact fun impossible => by cases impossible
         · rw [owned]
           exact fun equal => same (Option.some.inj equal).symm
-      simp only [EventGraphRuntime.turnPolicy, idle]
+      simp only [turnPolicy, idle]
   · intro current currentHolds running next reached
     exact round_ready_of_pending alone (currentHolds running) reached
   · exact holds

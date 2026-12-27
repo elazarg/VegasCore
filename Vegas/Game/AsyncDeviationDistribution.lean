@@ -6,9 +6,11 @@ public import Vegas.Compile.EventGraphDeviation
 public import Vegas.Compile.EventGraphSourcePath
 public import Vegas.Pending.BoundaryPath
 public import Vegas.Compile.OpeningSafety
-public import Vegas.Game.SourceServiceFacts
+public import Vegas.Pending.ExecutionFacts
+public import Vegas.Game.RevealService
 public import Vegas.Game.SourceServiceSiteBridge
 public import Vegas.Pending.EffectiveOpeningSimulation
+public import Vegas.Game.SourceServiceTurnPolicy
 
 @[expose] public section
 
@@ -44,7 +46,7 @@ clients and the terminal source readout of their physical execution. -/
 theorem sourceServiceClient_deviation_config_and_readout :
     let players := Function.update
       (serviceClientPolicy setup setup.informationDependencies timeouts.duration
-        leaks bound turns (firstTurnTiming setup turns) profile) who deviation
+        leaks bound turns firstTurnTiming profile) who deviation
     ∃ policy : BehavioralPolicy who setup.program,
       (((application setup timeouts leaks).roundsFrom (initialDistribution setup) scheduler
         players horizon).map (fun final => final.application.config) =
@@ -59,7 +61,7 @@ theorem sourceServiceClient_deviation_config_and_readout :
   intro players
   dsimp only [players]
   rw [sourceServiceClientPolicy_deviation_roundsFrom scheduler bound turns
-    (firstTurnTiming setup turns) profile who deviation horizon]
+    firstTurnTiming profile who deviation horizon]
   let inputs : PMF setup.informationGraph.Inputs := setup.initialDistribution.map setup.eventInputs
   let reference : setup.informationGraph.BehavioralProfile :=
     compileEventProfile setup.program profile
@@ -70,18 +72,12 @@ theorem sourceServiceClient_deviation_config_and_readout :
       compileEventProfile_supported_opening_succeeds input present config reachable
         event ready (effective owner foreign) (outputEq := outputEq) codeEq action chosen disclose
     simp [openingAccepted, node, success]
-  have initialized :
-      initialDistribution setup = inputs.map (EventGraphRuntime.State.initial
-        (graph := setup.informationGraph)) :=
-    serviceInitialDistribution_eq_inputs setup (deps := setup.informationDependencies)
   have inputContract : AsyncContract timeouts leaks (inputs.map EventGraphRuntime.State.initial)
       horizon scheduler delay bound := by
-    rw [← initialized]
     exact contract
   obtain ⟨replacement, _, raw⟩ := safePublication_deviation_config_distribution
     (graph := setup.dataflowGraph) (turns := turns) timeouts leaks scheduler delay bound
     inputs reference inputContract timely who deviation safe
-  rw [← initialized] at raw
   let translated := backtranslateEventPolicy setup.program who replacement
   let updated := Function.update reference who replacement
   let compiled := compileEventProfile setup.program (Function.update profile who translated)
@@ -106,7 +102,7 @@ against the recovered clients of the other players. -/
 theorem sourceService_deviation_prefix_and_readout_distributions_eq [Fintype Player] :
     let players := Function.update
       (serviceClientPolicy setup setup.informationDependencies timeouts.duration
-        leaks bound turns (firstTurnTiming setup turns) profile) who deviation
+        leaks bound turns firstTurnTiming profile) who deviation
     let boundary := physicalPrefix (graph := setup.dataflowGraph) timeouts leaks scheduler
       players (setup.initialDistribution.map setup.eventInputs) horizon
     ∃ policy : BehavioralPolicy who setup.program,
@@ -127,13 +123,9 @@ theorem sourceService_deviation_prefix_and_readout_distributions_eq [Fintype Pla
     sourceServiceClient_deviation_config_and_readout setup timeouts leaks horizon scheduler delay
       bound turns contract timely profile who effective deviation
   let inputs := setup.initialDistribution.map setup.eventInputs
-  have initialized := serviceInitialDistribution_eq_inputs setup
-    (deps := setup.informationDependencies)
-  change ((application setup timeouts leaks).roundsFrom (initialDistribution setup) scheduler
-    players horizon).map _ = _ at graphLaw
+  change ((reactiveApplication timeouts leaks).roundsFrom ((setup.initialDistribution.map
+    setup.eventInputs).map State.initial) scheduler players horizon).map _ = _ at graphLaw
   have completes := contract.completes
-  unfold initialDistribution at completes graphLaw
-  rw [initialized] at completes graphLaw
   refine ⟨policy, ?_, terminal⟩
   intro rank bounded
   let decode := sourceServicePrefix? setup rank
@@ -151,7 +143,7 @@ every bounded list of successive decoded protocol states and the terminal source
 theorem sourceService_deviation_path_and_readout [Fintype Player] {Obs : Type*} :
     let players := Function.update
       (serviceClientPolicy setup setup.informationDependencies timeouts.duration
-        leaks bound turns (firstTurnTiming setup turns) profile) who deviation
+        leaks bound turns firstTurnTiming profile) who deviation
     ∃ policy : BehavioralPolicy who setup.program,
       (∀ count, count ≤ eventCount setup.program →
         ∀ read : Nat → Option (ProtocolState setup.program) → Obs,
@@ -171,13 +163,9 @@ theorem sourceService_deviation_path_and_readout [Fintype Player] {Obs : Type*} 
   obtain ⟨policy, graphLaw, terminal⟩ :=
     sourceServiceClient_deviation_config_and_readout setup timeouts leaks horizon scheduler delay
       bound turns contract timely profile who effective deviation
-  have initialized := serviceInitialDistribution_eq_inputs setup
-    (deps := setup.informationDependencies)
-  change ((application setup timeouts leaks).roundsFrom (initialDistribution setup) scheduler
-    players horizon).map _ = _ at graphLaw
+  change ((reactiveApplication timeouts leaks).roundsFrom ((setup.initialDistribution.map
+    setup.eventInputs).map State.initial) scheduler players horizon).map _ = _ at graphLaw
   have completes := contract.completes
-  unfold initialDistribution at completes graphLaw
-  rw [initialized] at completes graphLaw
   refine ⟨policy, ?_, terminal⟩
   intro count bounded read
   rw [boundaryPath_eq_map _ _ _ _ _ _ _ bounded _ completes, graphLaw, PMF.bind_map, PMF.map_bind]
@@ -196,7 +184,7 @@ theorem sourceService_deviation_readout_distribution_eq :
       ((application setup timeouts leaks).roundsFrom (initialDistribution setup) scheduler
         (Function.update (serviceTurnPolicy setup setup.informationDependencies timeouts.duration
           leaks bound turns
-          (firstTurnTiming setup turns) profile) who deviation) horizon).map
+          firstTurnTiming profile) who deviation) horizon).map
           (fun final => sourceReadout setup timeouts leaks
             ((application setup timeouts leaks).finished final)) =
         (setup.run (Function.update profile who policy)).map some := by
@@ -204,7 +192,7 @@ theorem sourceService_deviation_readout_distribution_eq :
     sourceServiceClient_deviation_config_and_readout setup timeouts leaks horizon scheduler delay
       bound turns contract timely profile who effective deviation
   rw [sourceServiceClientPolicy_deviation_roundsFrom scheduler bound turns
-    (firstTurnTiming setup turns) profile who deviation horizon] at terminal
+    firstTurnTiming profile who deviation horizon] at terminal
   exact ⟨policy, terminal⟩
 
 end Vegas

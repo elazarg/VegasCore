@@ -157,7 +157,7 @@ theorem exists_history_initial
       state⟩ : (application setup timeouts leaks).Control)).support at realized
   obtain ⟨state, supported, same⟩ := PMF.support_map .. ▸ realized
   cases Option.some.inj same
-  obtain ⟨initial, initialSupported, rfl⟩ := PMF.support_map .. ▸ supported
+  obtain ⟨initial, initialSupported, rfl⟩ := mem_serviceInitialDistribution.mp supported
   refine exists_history_of_step (history := setup.intendedProtocol.initHistory)
     (setup.intendedProtocol.noop_isLegal (fun impossible => impossible)
       fun _ impossible => impossible) ?_

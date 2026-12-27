@@ -23,8 +23,8 @@ private def initialState : EventGraphRuntime.State compiled :=
   State.initial (setup.eventInputs (Env.empty (CellVal simpleExpr)))
 
 private theorem startLaw_eq : startLaw = PMF.pure initialState := by
-  change (PMF.pure _).map _ = _
-  rw [PMF.pure_map]
+  change ((PMF.pure _).map _).map _ = _
+  rw [PMF.pure_map, PMF.pure_map]
   rfl
 
 private theorem initial_quiescent (clock : Nat) (event : compiled.EventId) :

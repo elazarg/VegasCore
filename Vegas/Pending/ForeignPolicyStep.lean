@@ -120,7 +120,7 @@ theorem physicalPrefix_foreign_binding_policyStep
       ((G).nodes event) = .bind owner payload)
     (node : nodeView (G) event = .bind owner payload outputEq codeEq) :
     let players := Function.update (turnPolicy timeouts leaks bound turns
-      (EventGraphRuntime.firstTurnTiming G turns) reference) focal deviation
+      firstTurnTiming reference) focal deviation
     PhysicalPrefixPolicyStep scheduler players inputs horizon reference focal event := by
   intro players
   apply foreign_physicalPrefix_policyStep scheduler players inputs horizon reference

@@ -69,7 +69,7 @@ include wellFormed unprofitable authentic nonnegative agrees in
 theorem intended_firstTurnClientProfile_isεNash_iff (turns : Nat) (ε : ℝ) :
     IsεNash (service.gameForm service.rawMenu) (fun history who => payoff history.state who) ε
         (service.clientProfile admission service.rawMenu
-          (firstTurnTiming service.setup turns service.setup.informationDependencies) source) ↔
+          (firstTurnTiming (turns := turns)) source) ↔
       service.IntendedNash parameter utility intended ε :=
   (service.isεNash_firstTurnClientProfile_iff admission parameter utility sample authentic
     deposit nonnegative turns ε source).trans
@@ -114,7 +114,7 @@ include wellFormed unprofitable authentic nonnegative agrees in
 /-- Deferring clients have the intended Nash error, in both directions, up to twice the
 deferral error times the width of the settled payoffs. -/
 theorem intended_rawClientProfile_isεNash_approximate {turns : Nat}
-    (timing : TurnTiming service.setup turns service.setup.informationDependencies)
+    (timing : TurnTiming service.setup.informationGraph turns)
     (low : Player → ℝ) (width : ℝ)
     (within : service.SettlementRange parameter utility sample deposit low (fun _ => width))
     (ε : ℝ) :
@@ -165,7 +165,7 @@ omit [Fintype Player] in
 /-- Deferring clients keep the intended joint law of typed cells, public defaults and settled
 payoffs within the deferral error. No equilibrium or payoff condition is needed. -/
 theorem intended_rawClientProfile_withinTV [Fintype Player] {turns : Nat}
-    (timing : TurnTiming service.setup turns service.setup.informationDependencies) :
+    (timing : TurnTiming service.setup.informationGraph turns) :
     PMF.WithinTV timing.deferralError
       ((service.run service.rawMenu (service.clientProfile admission service.rawMenu timing
         source)).bind
@@ -196,7 +196,7 @@ omit [Fintype Player] in
 settled payoffs. No equilibrium or payoff condition is needed. -/
 theorem intended_firstTurnClientProfile_distribution [Fintype Player] (turns : Nat) :
     (service.run service.rawMenu (service.clientProfile admission service.rawMenu
-        (firstTurnTiming service.setup turns service.setup.informationDependencies) source)).bind
+        (firstTurnTiming (turns := turns)) source)).bind
         (fun final => (TerminalAudit.settlement base auditView audit deposit final.state).map
           fun payoffs =>
             ((serviceSourceReadout service.setup service.setup.informationDependencies
@@ -208,8 +208,7 @@ theorem intended_firstTurnClientProfile_distribution [Fintype Player] (turns : N
           fun who => (service.setup.protocolReadout final.state).elim 0
             (fun state => utility (service.setup.parameterOutcome parameter state) who))) := by
   have close := service.intended_rawClientProfile_withinTV admission parameter utility sample
-    authentic deposit intended source agrees
-    (firstTurnTiming service.setup turns service.setup.informationDependencies)
+    authentic deposit intended source agrees (firstTurnTiming (turns := turns))
   rw [firstTurnTiming_deferralError] at close
   exact close.eq_of_zero
 

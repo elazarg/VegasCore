@@ -34,7 +34,7 @@ theorem firstTurn_mixture
     (owned : graph.actor? event = some owner)
     (background : Player → (app).Policy)
     (follows : background owner = turnPolicy timeouts leaks
-      bound turns (EventGraphRuntime.firstTurnTiming graph turns) client owner)
+      bound turns firstTurnTiming client owner)
     (execution : (app).Execution)
     (unique : ∀ other, execution.application.config.cut.Ready other → other = event)
     (supported : execution ∈ ((app).roundsFrom initial scheduler background
@@ -51,7 +51,7 @@ theorem firstTurn_mixture
         law.map (fun action => (canonicalServiceDecision timeouts) leaks owner (current.logs owner)
           (current.observe (app) owner) event action)) :
     let players := turnPolicy timeouts leaks bound turns
-      (EventGraphRuntime.firstTurnTiming graph turns) client
+      firstTurnTiming client
     ((app).runUntilHorizon scheduler background
       (fun final => event ∈ final.application.config.cut.completed) horizon execution) =
       law.bind (fun action => (app).runUntilHorizon scheduler
@@ -62,7 +62,7 @@ theorem firstTurn_mixture
         (fun final => event ∈ final.application.config.cut.completed) horizon execution) := by
   classical
   let players := turnPolicy timeouts leaks bound turns
-    (EventGraphRuntime.firstTurnTiming graph turns) client
+    firstTurnTiming client
   let first := fun past view =>
     turnIndex timeouts leaks owner event past view = some 0
   let member := fun (action : graph.Action event) past view =>
@@ -99,7 +99,7 @@ theorem firstTurn_mixture
     have sameConfig : middle.application.config = execution.application.config :=
       (congrArg State.config sameApplication).trans (valid unfinished)
     change turnPolicy timeouts leaks bound turns
-        (EventGraphRuntime.firstTurnTiming graph turns) client owner (middle.logs owner)
+        firstTurnTiming client owner (middle.logs owner)
           (middle.observe (app) owner) = _
     rw [turnPolicy_first owned firstNow]
     simp only [member, first, firstNow, ↓reduceIte]

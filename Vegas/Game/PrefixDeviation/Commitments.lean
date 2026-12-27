@@ -6,8 +6,8 @@ public import Vegas.Compile.PrescribedProfile
 public import Vegas.EventGraph.BindingChain
 public import Vegas.EventGraph.PrefixDeviation
 public import Vegas.EventGraph.RunKey
-public import Vegas.Game.BindingBlockCompletion
-public import Vegas.Game.BindingBlockOpacity
+public import Vegas.Pending.BindingBlockCompletion
+public import Vegas.Pending.BindingBlockOpacity
 public import Vegas.Game.PrefixDeviation.Boundary
 public import Vegas.Pending.FocalTraffic
 
@@ -131,14 +131,15 @@ structure CommittingRun.At (run : D.CommittingRun Γ)
         ∀ observation active, run.members owner node
           (EventCode.actor_eq_of_binding (D.graph.nodes node) binding) observation active =
             PMF.pure (cast (congrArg EventField.Action binding.symm) (some result))
-  began : CompletionBoundary setup D.leaks D.scheduler (D.players run.members) start run.anchor
+  began : PrefixBoundary (serviceInitialDistribution setup D.deps) D.scheduler
+    (D.players run.members) start run.anchor
   advanced : ∃ used, run.anchor.environmentRecall.length + used ≤ D.horizon ∧
     run.execution ∈
       (D.app.runRounds D.scheduler (D.players run.members) used run.anchor).support
   clear : run.execution.application.config.defaulted = ∅
   inside : InBlock start finish run.execution.application.config
   untouched : ∀ node : D.graph.EventId, finish ≤ node.val →
-    Untouched setup D.leaks node run.execution
+    Untouched node run.execution
   replay : ∃ native : D.graph.Config,
     Relation.ReflTransGen Config.Step run.anchor.application.config native ∧
       runKey native = runKey (D.graph.fromSequentialConfig run.ghost)
@@ -326,8 +327,8 @@ theorem runUntil_traffic_congr (commits : CommitRun D.graph start finish)
     (effectiveOpening (D.graph.prefixProfile right.members))
     (EventGraph.SubmitsBindings.prefix atLeft.submits).effectiveOpening
     (EventGraph.SubmitsBindings.prefix atRight.submits).effectiveOpening
-    left.execution right.execution same (by simpa only [Nat.zero_add] using leftTrace)
-    (by simpa only [Nat.zero_add, recalled] using rightTrace) atLeft.inside atRight.inside
+    left.execution right.execution same (by rw [Nat.zero_add]; exact leftTrace)
+    (by rw [Nat.zero_add, recalled]; exact rightTrace) atLeft.inside atRight.inside
     (fun _ other => atLeft.reached.slots other) (fun _ other => atRight.reached.slots other)
 
 end CommittingRun

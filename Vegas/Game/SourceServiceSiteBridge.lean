@@ -2,10 +2,11 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.SourceServiceAsyncStep
+public import Vegas.Game.RevealService
 public import Vegas.Game.SourceServiceContinuation
 public import Vegas.Compile.EventGraphCanonical
 public import Vegas.Source.DisclosureBehavioral
+public import Vegas.Game.RevealServicePayoffs
 
 @[expose] public section
 
@@ -59,8 +60,8 @@ theorem sourceReadout_distribution_of_config_distribution
     change serviceSourceReadout setup setup.informationDependencies timeouts.duration leaks (some
       ⟨0, none, final⟩) = _
     rw [serviceSourceReadout_eq_decode]
-  have mapped := congrArg (PMF.map read) law
-  simp only [PMF.map_comp, Function.comp_def] at mapped
+  have mapped := (PMF.map_comp _ _ _).symm.trans
+    ((congrArg (PMF.map read) law).trans (PMF.map_comp _ _ _))
   refine (map_congr_on_support _ fun final _ => native final).trans (mapped.trans ?_)
   let graphLaw := (setup.informationGraph.canonicalGame (setup.initialDistribution.map
     setup.eventInputs)).play reference

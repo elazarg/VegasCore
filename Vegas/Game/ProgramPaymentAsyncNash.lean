@@ -128,7 +128,7 @@ theorem payment_firstTurnClientProfile_isεNash_iff {Parameter : Type}
       (fun history who => service.paymentExpectedUtility parameter valuation sample deposit
         history.state who) ε
       (service.clientProfile admission service.rawMenu
-        (firstTurnTiming service.setup turns service.setup.informationDependencies) source) ↔
+        (firstTurnTiming (turns := turns)) source) ↔
     IsεNash ((service.sourceModel admission).toBehavioralGameForm
         (instructionCount service.setup.program + 1))
       (fun final who => (service.setup.protocolReadout final.state).elim 0
@@ -152,7 +152,7 @@ theorem payment_firstTurnClientProfile_settlement_distribution_eq
     (source : Profile (service.sourceModel admission).behavioralSignature) :
     ((service.run service.rawMenu
       (service.clientProfile admission service.rawMenu
-        (firstTurnTiming service.setup turns service.setup.informationDependencies) source)).bind
+        (firstTurnTiming (turns := turns)) source)).bind
           fun final =>
         (service.paymentSettlement sample deposit final.state).map fun receipts =>
           ((serviceSourceReadout service.setup service.setup.informationDependencies

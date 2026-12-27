@@ -7,6 +7,7 @@ public import Vegas.Game.SourceServiceOwnerSettled
 public import Vegas.Game.SourceServiceAudit
 public import Interaction.ReactiveRestrictedContinuation
 public import Interaction.ReactiveRecovery
+public import Vegas.Source.DisclosureBehavioral
 
 @[expose] public section
 
@@ -48,7 +49,8 @@ theorem sourceServiceTurnPolicy_charge_zero
     {delay bound : (serviceGraph setup deps).EventId → Nat}
     (contract : AsyncContract (serviceTimeouts setup deps duration) leaks
         (serviceInitialDistribution setup deps) horizon scheduler delay bound)
-    (timing : TurnTiming setup turns deps) (profile : BehavioralProfile setup.program)
+    (timing : TurnTiming (serviceGraph setup deps) turns)
+      (profile : BehavioralProfile setup.program)
     (sample : List (SettledEvidence setup deps) → PMF (List (SettledEvidence setup deps)))
     (authentic : ∀ actual observed, observed ∈ (sample actual).support → observed ⊆ actual)
     (count : Nat) (within : count ≤ horizon)
@@ -105,7 +107,7 @@ theorem sourceServiceFirstTurn_settlement_distribution_readout
     ((serviceApplication setup deps duration leaks).roundsFrom
       (serviceInitialDistribution setup deps)
         scheduler (serviceTurnPolicy setup deps duration leaks bound turns
-          (firstTurnTiming setup turns deps) profile) horizon).bind (fun execution =>
+          firstTurnTiming profile) horizon).bind (fun execution =>
         (TerminalAudit.settlement (readoutBaseUtility reader utility)
           ((serviceAuditObservation (serviceTimeouts setup deps duration)) leaks)
           (serviceSourceAudit setup deps duration leaks sample) deposit
@@ -115,7 +117,7 @@ theorem sourceServiceFirstTurn_settlement_distribution_readout
       (setup.run profile).map (fun state => (some state, utility state)) := by
   let app := serviceApplication setup deps duration leaks
   have clean : ∀ execution ∈ (app.roundsFrom (serviceInitialDistribution setup deps) scheduler
-      (serviceTurnPolicy setup deps duration leaks bound turns (firstTurnTiming setup turns deps)
+      (serviceTurnPolicy setup deps duration leaks bound turns firstTurnTiming
         profile) horizon).support,
       (TerminalAudit.settlement (readoutBaseUtility reader utility)
           ((serviceAuditObservation (serviceTimeouts setup deps duration)) leaks)
@@ -127,13 +129,14 @@ theorem sourceServiceFirstTurn_settlement_distribution_readout
     intro execution reached
     rw [TerminalAudit.settlement_clean (readoutBaseUtility reader utility) _ _
       deposit (app.finished execution)
-      (sourceServiceTurnPolicy_charge_zero serial contract (firstTurnTiming setup turns deps)
+      (sourceServiceTurnPolicy_charge_zero serial contract firstTurnTiming
         profile
         sample authentic horizon le_rfl execution reached), PMF.pure_map]
   unfold FirstTurnReadoutAgreement at terminal
-  have joint := congrArg (PMF.map (fun state : Option (Config Player L setup.program.terminalCtx) =>
-    (state, fun who => state.elim 0 (fun final => utility final who)))) terminal
-  simp only [PMF.map_comp, Function.comp_def, Option.elim_some] at joint
+  have joint := (PMF.map_comp _ _ _).symm.trans ((congrArg (PMF.map
+    (fun state : Option (Config Player L setup.program.terminalCtx) =>
+      (state, fun who => state.elim 0 (fun final => utility final who)))) terminal).trans
+    (PMF.map_comp _ _ _))
   exact (bind_congr_on_support _ clean).trans ((PMF.bind_pure_comp _ _).trans joint)
 
 /-! ## The settlement law of the turn-counted policy -/
@@ -153,7 +156,8 @@ theorem sourceServiceTurnPolicy_execution_settlement_distributionError_readout
       Option (Config Player L setup.program.terminalCtx))
     (contract : AsyncContract (serviceTimeouts setup deps duration) leaks
       (serviceInitialDistribution setup deps) horizon scheduler delay bound)
-    (timing : TurnTiming setup turns deps) (profile : BehavioralProfile setup.program)
+    (timing : TurnTiming (serviceGraph setup deps) turns)
+      (profile : BehavioralProfile setup.program)
     (terminal : FirstTurnReadoutAgreement setup deps duration leaks reader horizon scheduler bound
       turns
       profile)
@@ -199,7 +203,8 @@ theorem sourceServiceClients_clientPolicy_settlement_distributionError_readout
       Option (Config Player L setup.program.terminalCtx))
     (contract : AsyncContract (serviceTimeouts setup deps duration) leaks
       (serviceInitialDistribution setup deps) horizon scheduler delay bound)
-    (timing : TurnTiming setup turns deps) (original : BehavioralProfile setup.program)
+    (timing : TurnTiming (serviceGraph setup deps) turns)
+      (original : BehavioralProfile setup.program)
     (terminal : FirstTurnReadoutAgreement setup deps duration leaks reader horizon scheduler bound
       turns
       (normalizeDisclosureProfile setup.program original))
@@ -279,7 +284,8 @@ theorem sourceServiceClients_clientPolicy_settlement_distributionError
     (serial : (serviceGraph setup deps).ActorSerial)
     (contract : AsyncContract (serviceTimeouts setup deps duration) leaks
       (serviceInitialDistribution setup deps) horizon scheduler delay bound)
-    (timing : TurnTiming setup turns deps) (original : BehavioralProfile setup.program)
+    (timing : TurnTiming (serviceGraph setup deps) turns)
+      (original : BehavioralProfile setup.program)
     (terminal : FirstTurnSourceAgreement setup deps duration leaks horizon scheduler bound turns
       (normalizeDisclosureProfile setup.program original))
     (menu : (serviceApplication setup deps duration leaks).ResponseMenu)

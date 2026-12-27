@@ -295,7 +295,8 @@ end
 
 /-! ## Equilibria -/
 
-theorem initial_eq : initial leaks = PMF.pure opened := PMF.pure_map _ _
+theorem initial_eq : initial leaks = PMF.pure opened :=
+  (congrArg _ (PMF.pure_map _ _)).trans (PMF.pure_map _ _)
 
 theorem roundsFrom_begin (players : Player → (app leaks).Policy) :
     (app leaks).roundsFrom (initial leaks) (scheduler leaks) players horizon =

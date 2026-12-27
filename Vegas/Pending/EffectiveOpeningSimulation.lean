@@ -52,7 +52,7 @@ theorem safePublication_deviation_config_distribution {horizon turns : Nat}
     (focal : Player) (deviation : (app).Policy)
     (safe : SafeForeignPublications inputs reference focal) :
     let players := Function.update (turnPolicy timeouts leaks bound turns
-      (EventGraphRuntime.firstTurnTiming G turns) reference) focal deviation
+      firstTurnTiming reference) focal deviation
     let boundary := physicalPrefix timeouts leaks scheduler players inputs horizon
     ∃ policy : (G).BehavioralPolicy focal,
       (∀ rank, rank ≤ (G).order.eventCount →
@@ -71,7 +71,7 @@ theorem safePublication_deviation_config_distribution {horizon turns : Nat}
   intro event
   have own (controlled : (G).actor? event = none ∨ (G).actor? event = some focal) :=
     physicalPrefix_policyStep_of_focal_or_chance timeouts leaks scheduler bound turns
-      (EventGraphRuntime.firstTurnTiming G turns) reference focal deviation inputs horizon
+      firstTurnTiming reference focal deviation inputs horizon
       contract.completes event controlled
   cases node : nodeView (G) event with
   | sample payload law outputEq codeEq =>

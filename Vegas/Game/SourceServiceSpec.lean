@@ -5,7 +5,7 @@ module
 public import Vegas.Game.RevealService
 public import Vegas.Pending.ReactiveCompiledMenu
 public import Vegas.Pending.ServiceRosterAsync
-public import Vegas.Game.SourceServiceFacts
+public import Vegas.Pending.ExecutionFacts
 public import Vegas.Game.AsyncServiceSpec
 public import Vegas.Game.RevealServicePayoffs
 public import Vegas.Pending.ReactiveBoundedValues
@@ -87,10 +87,6 @@ def toAsync : AsyncServiceSpec Player L where
   bound := fun _ => 0
   contract := by
     let inputs := service.setup.initialDistribution.map service.setup.eventInputs
-    have initial : initialDistribution service.setup =
-        rosterInitialDistribution service.setup.dataflowGraph inputs :=
-      serviceInitialDistribution_eq_inputs service.setup
-    rw [initial]
     exact rosterScheduler_asyncContract service.setup.dataflowGraph inputs service.leaks
       service.rosters service.network service.opportunities
   timely := rosterScheduler_asyncTimely service.setup.dataflowGraph

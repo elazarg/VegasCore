@@ -76,7 +76,7 @@ private theorem idle_from_recall (q : Chance) (e : app.Execution)
   change e ∈ (initial.bind fun s => app.runRounds (scheduler q) p 3
     (ReactiveApplication.Execution.initial app s)).support at reached
   obtain ⟨s, init, reached⟩ := (PMF.mem_support_bind_iff ..).1 reached
-  obtain ⟨src, valid, rfl⟩ := (PMF.mem_support_map_iff ..).1 init
+  obtain ⟨src, valid, rfl⟩ := mem_serviceInitialDistribution.1 init
   obtain ⟨b, l, rfl⟩ := (initialDistribution_support _).1 valid
   have quiet : p alice [] ((initialExecution b l).observe app alice) = PMF.pure ⟨none⟩ := by
     unfold p ReactiveApplication.anchoredPolicy

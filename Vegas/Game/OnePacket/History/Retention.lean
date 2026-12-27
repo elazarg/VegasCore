@@ -214,7 +214,7 @@ theorem canonicalFreshSlot_le_bindingEvents
   have clean := (bounds.onePacketMenu_countClean timeouts leaks scheduler).history
     (initialDistribution setup) horizon (fun state _ => (countClean_initial timeouts) leaks state)
       trace
-  have facts := legalFacts setup leaks horizon scheduler control rawTrace
+  have facts := legalFacts _ leaks _ horizon scheduler control rawTrace
   rw [canonicalFreshSlot_eq_publicFreshSlot (preparedFresh_history (timeouts := timeouts) horizon
     scheduler rawTrace)]
     at selected

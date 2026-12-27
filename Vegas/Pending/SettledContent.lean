@@ -2,7 +2,6 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.RevealService
 public import Vegas.Pending.ReactiveEventStability
 public import Vegas.Pending.ReactiveGraphSteps
 public import Vegas.Pending.ReactiveServiceConformance
@@ -26,8 +25,6 @@ noncomputable section
 
 namespace Vegas
 
-open SourceProgram
-
 open GameTheory.Math.Probability GameTheory.Protocol Interaction EventGraphRuntime EventGraph
 
 variable {Player : Type} [DecidableEq Player]
@@ -35,14 +32,16 @@ variable {Player : Type} [DecidableEq Player]
 
 section Content
 
-variable (setup : Setup (Player := Player) (L := L)) {deps : setup.dataflowGraph.Dependencies}
-  {duration : (serviceGraph setup deps).EventId → Nat}
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph setup deps)))
+variable {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
+  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+  {inputs : PMF graph.Inputs}
+
+local notation "app" => reactiveApplication timeouts leaks
 
 /-- The content a packet will settle with if accepted at this state is what the
 record accepts. -/
-def PendingContent (state : EventGraphRuntime.State (serviceGraph setup deps))
-    (message : Message Player (WitnessedPacket (serviceGraph setup deps))) : Prop :=
+def PendingContent (state : State graph)
+    (message : Message Player (WitnessedPacket graph)) : Prop :=
   match message.payload.call with
   | .commitment _ candidate =>
       message.payload.evidence = none ∧
@@ -52,48 +51,45 @@ def PendingContent (state : EventGraphRuntime.State (serviceGraph setup deps))
 
 /-- A retained packet is on track, or accepted with the content the record
 accepts. -/
-def SettledGood (execution : (serviceApplication setup deps duration leaks).Execution)
-    (message : Message Player (WitnessedPacket (serviceGraph setup deps))) : Prop :=
-  ∃ event, message.payload.call.event? (serviceGraph setup deps) = some event ∧
+def SettledGood (execution : (app).Execution)
+    (message : Message Player (WitnessedPacket graph)) : Prop :=
+  ∃ event, message.payload.call.event? graph = some event ∧
     ((execution.application.config.cut.Ready event ∧ (message.id, true) ∉ execution.receipts ∧
-        PendingContent setup execution.application message) ∨
+        PendingContent execution.application message) ∨
       ((message.id, true) ∈ execution.receipts ∧
         event ∈ execution.application.config.cut.completed ∧
-        ((settledRecord (serviceTimeouts setup deps duration)) leaks execution).SettledContent
+        (settledRecord timeouts leaks execution).SettledContent
         message))
 
-variable {setup leaks}
-
 /-- A conforming packet's content is what the record accepts. -/
-theorem pendingContent_of_fresh (state : EventGraphRuntime.State (serviceGraph setup deps))
-    (message : Message Player (WitnessedPacket (serviceGraph setup deps)))
-    (fresh : (freshServiceEnvelope (serviceTimeouts setup deps duration)) state.publicView
-      message) :
-    PendingContent setup state message := by
+theorem pendingContent_of_fresh (state : State graph)
+    (message : Message Player (WitnessedPacket graph))
+    (fresh : (freshServiceEnvelope timeouts) state.publicView message) :
+    PendingContent state message := by
   rcases message with ⟨id, ⟨call, evidence, token⟩⟩
   cases call with
   | commitment event candidate =>
       obtain ⟨_, canonical, empty, _⟩ :=
-          ((freshServiceEnvelope_binding_iff (serviceTimeouts setup deps duration))
+          ((freshServiceEnvelope_binding_iff timeouts)
             state.publicView id
               event candidate evidence token).mp fresh
       exact ⟨empty, canonical⟩
   | opening event candidate raw =>
-      unfold EventGraphRuntime.freshServiceEnvelope at fresh
+      unfold freshServiceEnvelope at fresh
       exact fresh.2.2.1
   | malformed raw => exact fresh.elim
 
 /-- Accepting a packet whose pending content the record accepts settles that
 content. -/
-theorem settledContent_of_pending (before after : EventGraphRuntime.State (serviceGraph setup deps))
+theorem settledContent_of_pending (before after : State graph)
     (receipts : List (MessageId Player × Bool))
-    (message : Message Player (WitnessedPacket (serviceGraph setup deps)))
-    (event : (serviceGraph setup deps).EventId)
-    (named : message.payload.call.event? (serviceGraph setup deps) = some event)
-    (ready : before.config.cut.Ready event) (action : (serviceGraph setup deps).Action event)
+    (message : Message Player (WitnessedPacket graph))
+    (event : graph.EventId)
+    (named : message.payload.call.event? graph = some event)
+    (ready : before.config.cut.Ready event) (action : graph.Action event)
     (member : after.config ∈ (before.config.step event ready action).support)
-    (pending : PendingContent setup before message) :
-    (⟨after.publicView, receipts⟩ : SettledRecord (serviceGraph setup deps)).SettledContent
+    (pending : PendingContent before message) :
+    (⟨after.publicView, receipts⟩ : SettledRecord graph).SettledContent
     message := by
   obtain ⟨value, _chosen, history⟩ := before.config.step_completion event ready action
     after.config member
@@ -119,10 +115,10 @@ theorem settledContent_of_pending (before after : EventGraphRuntime.State (servi
   | opening actual candidate raw => exact pending
 
 /-- A good packet is permitted by the settled record. -/
-theorem SettledGood.permits {execution : (serviceApplication setup deps duration leaks).Execution}
-    {message : Message Player (WitnessedPacket (serviceGraph setup deps))}
-    (good : SettledGood setup leaks execution message) :
-    ((settledRecord (serviceTimeouts setup deps duration)) leaks execution).permits message =
+theorem SettledGood.permits {execution : (app).Execution}
+    {message : Message Player (WitnessedPacket graph)}
+    (good : SettledGood execution message) :
+    (settledRecord timeouts leaks execution).permits message =
     true := by
   obtain ⟨event, named, ⟨ready, _, _⟩ | ⟨accepted, _, content⟩⟩ := good
   · exact SettledRecord.permits_of_unsettled _ message event named fun inside =>
@@ -130,10 +126,10 @@ theorem SettledGood.permits {execution : (serviceApplication setup deps duration
   · exact SettledRecord.permits_of_accepted _ message event named accepted content
 
 /-- Pending content reads only the public observation. -/
-theorem pendingContent_congr {first second : EventGraphRuntime.State (serviceGraph setup deps)}
+theorem pendingContent_congr {first second : State graph}
     (same : second.publicView.observation = first.publicView.observation)
-    {message : Message Player (WitnessedPacket (serviceGraph setup deps))}
-    (pending : PendingContent setup first message) : PendingContent setup second message := by
+    {message : Message Player (WitnessedPacket graph)}
+    (pending : PendingContent first message) : PendingContent second message := by
   unfold PendingContent at pending ⊢
   cases call : message.payload.call with
   | commitment event candidate =>
@@ -147,15 +143,15 @@ theorem pendingContent_congr {first second : EventGraphRuntime.State (serviceGra
 packet's event of the packet's author, completes: the author's binding count is
 unchanged and authentic opening certificates are immutable. -/
 theorem pendingContent_of_other_step
-    {before after : EventGraphRuntime.State (serviceGraph setup deps)}
-    {message : Message Player (WitnessedPacket (serviceGraph setup deps))}
-    {event other : (serviceGraph setup deps).EventId}
-    (ownerSolitary : (serviceGraph setup deps).OwnerSolitary event)
-    (owned : (serviceGraph setup deps).actor? event = some message.sender)
+    {before after : State graph}
+    {message : Message Player (WitnessedPacket graph)}
+    {event other : graph.EventId}
+    (ownerSolitary : graph.OwnerSolitary event)
+    (owned : graph.actor? event = some message.sender)
     (ready : before.config.cut.Ready event) (otherReady : before.config.cut.Ready other)
-    (different : other ≠ event) {action : (serviceGraph setup deps).Action other}
+    (different : other ≠ event) {action : graph.Action other}
     (member : after.config ∈ (before.config.step other otherReady action).support)
-    (pending : PendingContent setup before message) : PendingContent setup after message := by
+    (pending : PendingContent before message) : PendingContent after message := by
   obtain ⟨value, _chosen, historyEq⟩ := before.config.step_completion other otherReady action
     after.config member
   have orderEq : after.publicView.observation.completionOrder =
@@ -168,11 +164,11 @@ theorem pendingContent_of_other_step
   | commitment actual candidate =>
       simp only [call] at pending ⊢
       refine ⟨pending.1, pending.2.trans ?_⟩
-      have foreign : bindingOwnedBy (serviceGraph setup deps) message.sender other = false := by
+      have foreign : bindingOwnedBy graph message.sender other = false := by
         unfold bindingOwnedBy
-        cases kind : (serviceGraph setup deps).outputLayout other with
+        cases kind : graph.outputLayout other with
         | binding owner payload =>
-            have actorIs := (serviceGraph setup deps).actor?_of_outputLayout_binding kind
+            have actorIs := graph.actor?_of_outputLayout_binding kind
             simp only [decide_eq_false_iff_not]
             intro same
             rw [same] at actorIs
@@ -190,20 +186,20 @@ theorem pendingContent_of_other_step
 /-- Pending content persists along any graph path that leaves its owner's
 ready event unfinished. -/
 theorem pendingContent_of_path
-    {before after : EventGraphRuntime.State (serviceGraph setup deps)}
-    {message : Message Player (WitnessedPacket (serviceGraph setup deps))}
-    {event : (serviceGraph setup deps).EventId}
-    (ownerSolitary : (serviceGraph setup deps).OwnerSolitary event)
-    (owned : (serviceGraph setup deps).actor? event = some message.sender)
+    {before after : State graph}
+    {message : Message Player (WitnessedPacket graph)}
+    {event : graph.EventId}
+    (ownerSolitary : graph.OwnerSolitary event)
+    (owned : graph.actor? event = some message.sender)
     (ready : before.config.cut.Ready event)
     (path : Relation.ReflTransGen EventGraph.Config.Step before.config after.config)
     (unfinished : event ∉ after.config.cut.completed)
-    (pending : PendingContent setup before message) : PendingContent setup after message := by
-  have keep : ∀ {start finish : (serviceGraph setup deps).Config},
+    (pending : PendingContent before message) : PendingContent after message := by
+  have keep : ∀ {start finish : graph.Config},
       Relation.ReflTransGen EventGraph.Config.Step start finish →
       start.cut.Ready event → event ∉ finish.cut.completed →
-      PendingContent setup { before with config := start } message →
-      PendingContent setup { before with config := finish } message := by
+      PendingContent { before with config := start } message →
+      PendingContent { before with config := finish } message := by
     intro start finish steps
     induction steps using Relation.ReflTransGen.head_induction_on with
     | refl => exact fun _ _ content => content
@@ -231,17 +227,17 @@ theorem pendingContent_of_path
 
 /-- A submission names the event its emitted packet addresses. -/
 theorem submittedEvent_of_issued
-    {entry : (serviceApplication setup deps duration leaks).PlayerEntry}
-    {material : (serviceApplication setup deps duration leaks).Submission}
+    {entry : (app).PlayerEntry}
+    {material : (app).Submission}
     (transmission : entry.action.transmission = some material)
-    {state : EventGraphRuntime.State (serviceGraph setup deps)} {who : Player}
-    {known : List (Message Player (WitnessedPacket (serviceGraph setup deps)))}
-    {message : Message Player (WitnessedPacket (serviceGraph setup deps))}
-    (packet : (serviceApplication setup deps duration leaks).packet state who known material =
-        message.payload) : (submittedEvent? (serviceTimeouts setup deps duration)) leaks
+    {state : State graph} {who : Player}
+    {known : List (Message Player (WitnessedPacket graph))}
+    {message : Message Player (WitnessedPacket graph)}
+    (packet : (app).packet state who known material =
+        message.payload) : submittedEvent? timeouts leaks
           entry.action =
-      message.payload.call.event? (serviceGraph setup deps) := by
-  unfold EventGraphRuntime.submittedEvent?
+      message.payload.call.event? graph := by
+  unfold submittedEvent?
   rw [transmission, ← packet]
   rfl
 
@@ -249,23 +245,21 @@ end Content
 
 section Retained
 
-variable (setup : Setup (Player := Player) (L := L)) {deps : setup.dataflowGraph.Dependencies}
-  {duration : (serviceGraph setup deps).EventId → Nat}
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (serviceGraph setup deps)))
+variable {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
+  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+  {inputs : PMF graph.Inputs}
 
-variable {setup leaks}
+local notation "app" => reactiveApplication timeouts leaks
 
 /-- A response keeps a packet good: it changes no contract state or receipt. -/
-theorem SettledGood.respond {execution : (serviceApplication setup deps duration leaks).Execution}
-    {message : Message Player (WitnessedPacket (serviceGraph setup deps))}
-    (good : SettledGood setup leaks execution message) (who : Player)
-    (action : (serviceApplication setup deps duration leaks).Action) :
-    SettledGood setup leaks
-        (execution.respond (serviceApplication setup deps duration leaks) who action) message := by
-  obtain ⟨configEq, publicEq⟩ := (reactive_respond_application (serviceTimeouts setup deps
-    duration))
-      leaks execution who action
-  have receiptsEq := (serviceApplication setup deps duration leaks).respond_receipts execution
+theorem SettledGood.respond {execution : (app).Execution}
+    {message : Message Player (WitnessedPacket graph)}
+    (good : SettledGood execution message) (who : Player)
+    (action : (app).Action) :
+    SettledGood
+        (execution.respond (app) who action) message := by
+  obtain ⟨configEq, publicEq⟩ := reactive_respond_application timeouts leaks execution who action
+  have receiptsEq := (app).respond_receipts execution
       who action
   obtain ⟨event, named, ⟨ready, unaccepted, pending⟩ | ⟨accepted, completed, content⟩⟩ := good
   · refine ⟨event, named, Or.inl ⟨configEq ▸ ready, receiptsEq ▸ unaccepted, ?_⟩⟩
