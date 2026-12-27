@@ -196,7 +196,6 @@ theorem clients_withinTV {turns : Nat} (timing : TurnTiming ledger.setup.informa
       (ledger.unrestrictedGame.play (ledger.clients admission timing source))
       (ledger.unrestrictedGame.play (ledger.unrestrictedClients admission turns source)) := by
   dsimp only [unrestrictedGame, unrestrictedClients, clients]
-  rw [compiledClient_roundsFrom, compiledClient_roundsFrom]
   have close := turnPolicy_roundsFrom_bind_within (leaks := ledger.leaks)
     (initialDistribution ledger.setup) ledger.builder ledger.horizon ledger.bound timing
     (compileEventProfile ledger.setup.program (normalizeDisclosureProfile ledger.setup.program
@@ -215,7 +214,6 @@ theorem clients_update_withinTV {turns : Nat}
       (ledger.unrestrictedGame.play
         (Profile.update (ledger.unrestrictedClients admission turns source) who alternative)) := by
   dsimp only [unrestrictedGame, unrestrictedClients, clients, Profile.update]
-  rw [compiledClient_deviation_roundsFrom, compiledClient_deviation_roundsFrom]
   have close := turnPolicy_update_roundsFrom_bind_within (leaks := ledger.leaks)
     (initialDistribution ledger.setup) ledger.builder ledger.horizon ledger.bound timing
     (compileEventProfile ledger.setup.program (normalizeDisclosureProfile ledger.setup.program
@@ -245,7 +243,6 @@ theorem clients_charge_eq_zero {turns : Nat}
         ledger.leaks sample) state who = 0 := by
   obtain ⟨execution, ran, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp reached
   dsimp only [clients] at ran
-  rw [compiledClient_roundsFrom] at ran
   change TerminalAudit.charge _ _ (some (⟨0, none, execution⟩ : ledger.app.Control)) who = 0
   have serial : ledger.setup.informationGraph.ActorSerial := fun event =>
     (ledger.setup.dataflowGraph.sequentialize_solitary event).ownerSolitary

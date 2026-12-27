@@ -25,49 +25,7 @@ open SourceProgram GameTheory.Math.Probability Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
-/-- Every raw ledger unilateral deviation against compiled first-turn clients
-has the typed-state and disqualification law of a behavioral source deviation. -/
-theorem asyncDeviation_readout_distribution
-    (setup : Setup (Player := Player) (L := L))
-    {duration : setup.informationGraph.EventId → Nat}
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
-    {horizon : Nat} {builder : (application setup ⟨duration⟩ leaks).Builder}
-    {delay bound : setup.informationGraph.EventId → Nat}
-    (timely : TimelyBuilder ⟨duration⟩ leaks (initialDistribution setup) horizon builder delay
-      bound)
-    (meets : MeetsDeadlines ⟨duration⟩ delay bound) (turns : Nat)
-    (original : BehavioralProfile setup.program)
-    (who : Player) (deviation : (application setup ⟨duration⟩ leaks).Policy) :
-    ∃ policy : BehavioralPolicy who setup.program,
-      ((application setup ⟨duration⟩ leaks).roundsFrom
-        (initialDistribution setup) builder
-        (Function.update (compiledTurnPolicy setup setup.informationDependencies duration leaks
-          bound turns
-          firstTurnTiming (normalizeDisclosureProfile setup.program original))
-          who deviation) horizon).map (fun execution =>
-            (sourceReadout setup ⟨duration⟩ leaks
-              ((application setup ⟨duration⟩ leaks).finished execution)).map
-                (fun final => (final.state, final.disqualifications))) =
-        (setup.run (Function.update original who policy)).map
-          (fun final => some (final.state, final.disqualifications)) := by
-  obtain ⟨policy, onLedger⟩ := deviation_readout_distribution_eq setup ⟨duration⟩
-    leaks
-    horizon builder delay bound turns timely meets
-    (normalizeDisclosureProfile setup.program original)
-    who
-    (fun player _ => BehavioralPolicy.normalizeDisclosures_effective
-      setup.program (original player))
-    deviation
-  refine ⟨policy, ?_⟩
-  have projected := congrArg (PMF.map (Option.map
-      (fun final => (final.state, final.disqualifications))))
-    onLedger
-  have normalized := congrArg (PMF.map some)
-    (setup.run_update_normalizeDisclosures_eq original who policy)
-  simp only [PMF.map_comp, Function.comp_def, Option.map_some] at projected normalized
-  exact projected.trans normalized
-
-/-- Against the recovered clients of an arbitrary original profile, a ledger unilateral
+/-- Against the clients of an arbitrary original profile, a ledger unilateral
 deviation has the same typed-state and disqualification law as a source deviation against
 the original opponents. -/
 theorem asyncClientDeviation_readout_distribution
@@ -93,10 +51,18 @@ theorem asyncClientDeviation_readout_distribution
                 (fun final => (final.state, final.disqualifications))) =
         (setup.run (Function.update original who policy)).map
           (fun final => some (final.state, final.disqualifications)) := by
-  rw [compiledClient_deviation_roundsFrom builder bound turns
-    firstTurnTiming (normalizeDisclosureProfile setup.program original)
-    who deviation horizon]
-  exact asyncDeviation_readout_distribution setup leaks timely meets turns original who deviation
+  obtain ⟨policy, -, onLedger⟩ := compiledClient_deviation_config_and_readout setup ⟨duration⟩
+    leaks horizon builder delay bound turns timely meets
+    (normalizeDisclosureProfile setup.program original) who
+    (fun player _ => BehavioralPolicy.normalizeDisclosures_effective
+      setup.program (original player)) deviation
+  refine ⟨policy, ?_⟩
+  have projected := congrArg (PMF.map (Option.map
+      (fun final => (final.state, final.disqualifications)))) onLedger
+  have normalized := congrArg (PMF.map some)
+    (setup.run_update_normalizeDisclosures_eq original who policy)
+  simp only [PMF.map_comp, Function.comp_def, Option.map_some] at projected normalized
+  exact projected.trans normalized
 
 omit [DecidableEq Player] [IExpr.ResultTypes L] in
 /-- A law that matches typed cells and disqualifications transfers their supported
@@ -287,7 +253,7 @@ theorem asyncClientDeviation_readout_range_eq
       · subst other
         simp
       · rw [Function.update_of_ne same]
-        unfold clients compiledClient Ledger.clientPolicy
+        unfold clients compiledClient
           Ledger.turnPolicy
           Ledger.turnFamily Ledger.referenceOpportunity
           Ledger.referencePolicy compileEventProfile

@@ -15,8 +15,8 @@ public import Vegas.Game.Replay.Points
 A response of the one-packet game carries the token of its event, which is issued only when all
 earlier events are complete. So until a player fails, every packet of it was sent at its turn
 (`Vegas.onePacket_ownSubmissionsAtTurn`). The menu offers no second packet for an event
-(`Vegas.onePacket_recorded_not_offered`). So a player without a pending event has only one choice,
-which is silence (`Vegas.onePacket_choice_subsingleton_of_no_pending`).
+(`Vegas.onePacket_recorded_not_offered`). So a player without a pending event can only be silent
+(`Vegas.onePacket_response_eq_silence_of_no_pending`).
 -/
 
 noncomputable section
@@ -377,27 +377,6 @@ theorem onePacket_response_eq_silence_of_no_pending
   cases response
   cases silent
   rfl
-
-/-- Every legal response law is identical at an idle input of a player who has not failed. -/
-theorem onePacket_choice_subsingleton_of_no_pending
-    {horizon : Nat} {builder : (application setup timeouts leaks).Builder}
-    {remaining : Nat} {owner : Player} {execution : (application setup timeouts leaks).Execution}
-    (trace : (onePacketProtocol setup timeouts leaks bounds horizon builder).Trace
-      (some ⟨remaining, some owner, execution⟩))
-    (active : owner ∉ execution.application.config.disqualified)
-    (noPending : pendingEvent setup timeouts leaks owner (some (execution.logs owner,
-      execution.observe (application setup timeouts leaks) owner)) = none) :
-    Subsingleton ((onePacketModel setup timeouts leaks bounds (initialDistribution setup) horizon
-      builder).Choice owner (some (execution.logs owner,
-        execution.observe (application setup timeouts leaks) owner))) := by
-  constructor
-  intro first second
-  apply Subtype.ext
-  obtain ⟨left, leftOffered, leftValue⟩ := first.2
-  obtain ⟨right, rightOffered, rightValue⟩ := second.2
-  rw [leftValue, rightValue,
-    onePacket_response_eq_silence_of_no_pending trace active noPending left leftOffered,
-    onePacket_response_eq_silence_of_no_pending trace active noPending right rightOffered]
 
 end Choices
 

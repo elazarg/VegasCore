@@ -7,7 +7,7 @@ public import Vegas.Ledger.Event.FirstActivation
 public import Vegas.Game.Ledger.Basic
 public import Vegas.Game.Ledger.CanonicalSlots
 public import Vegas.Ledger.Event.CanonicalAcceptance
-public import Vegas.Ledger.ProgramOrder.FirstTurnClient
+public import Vegas.Ledger.ProgramOrder.FirstTurn
 public import Vegas.Game.Ledger.Continuation
 public import Vegas.Compile.Correctness.Canonical
 public import Interaction.Trace.MixtureRounds
@@ -52,7 +52,7 @@ theorem compiledClient_canonicalGraph_config_distribution_eq
       (compileEventProfile setup.program (normalizeDisclosureProfile setup.program original))).map
         Subtype.val := by
   unfold initialDistribution at timely ⊢
-  exact firstTurn_client_config_distribution timeouts leaks builder delay bound
+  exact firstTurn_config_distribution timeouts leaks builder delay bound
     (setup.initialDistribution.map setup.eventInputs) _ timely meets
     (compileEventProfile_realizable fun who =>
       BehavioralPolicy.normalizeDisclosures_authentic setup.program (original who))

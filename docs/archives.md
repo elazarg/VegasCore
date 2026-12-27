@@ -104,6 +104,15 @@ theorem that every ledger policy corresponds to a policy of the program. The old
 also allowed an arbitrary way of reading the final state. Commit
 `51a321a4132a228de872da9c4d46be960259d305` is the last one with it.
 
+Commit `97eda0e3f8a00e1a46c8a37c431deb9f7882f8d1` is the last one with the earlier definitions of a client. They were
+replaced by [one definition with holes](client-language.md).
+
+| Module | What it had |
+| --- | --- |
+| [FirstTurnClient](https://github.com/elazarg/VegasCore/blob/97eda0e3f8a00e1a46c8a37c431deb9f7882f8d1/Vegas/Ledger/ProgramOrder/FirstTurnClient.lean), [StoppedRecovery](https://github.com/elazarg/VegasCore/blob/97eda0e3f8a00e1a46c8a37c431deb9f7882f8d1/Interaction/Trace/StoppedRecovery.lean) and the policy clientPolicy in [Turn](https://github.com/elazarg/VegasCore/blob/97eda0e3f8a00e1a46c8a37c431deb9f7882f8d1/Vegas/Ledger/Client/Turn.lean) | A client that also falls silent after a mistake of its own. The proof that the clause never changes a run from the start, for stopped runs as well. |
+| [HonestResponse](https://github.com/elazarg/VegasCore/blob/97eda0e3f8a00e1a46c8a37c431deb9f7882f8d1/Vegas/Game/OnePacket/Choice/HonestResponse.lean), [Honest](https://github.com/elazarg/VegasCore/blob/97eda0e3f8a00e1a46c8a37c431deb9f7882f8d1/Vegas/Game/OnePacket/Delivery/Honest.lean) | The response of a player that acts at its first chance, defined separately in the one-packet game (honestChoice), and the profile of such players. |
+| [ReferenceResponse](https://github.com/elazarg/VegasCore/blob/97eda0e3f8a00e1a46c8a37c431deb9f7882f8d1/Vegas/Game/Nash/ReferenceResponse.lean) | The proof that this response and the client of the Nash theorem agree at every first chance. |
+
 ## Standalone proof developments
 
 The concurrent reveal closure and deviation simulation have a self-contained

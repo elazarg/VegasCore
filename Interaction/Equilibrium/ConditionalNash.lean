@@ -91,7 +91,8 @@ theorem nash_on_private_draw [app.FiniteNature initial builder] {Draw : Type*} [
       expect (menu.run initial horizon builder
         (fun i => menu.restrictPolicy initial horizon builder i (f i))) (fun h => u h.state who) =
         expect prior (conditional f) := by
-    have law := menu.run_restrict_eq_roundsFrom initial horizon builder f a
+    have law := menu.run_restrict_eq_roundsFrom initial horizon builder f
+      fun i => (a i).admitsPlay
     have values := congrArg (fun μ : PMF app.ProtocolState => expect μ (u · who)) law
     simp only [expect_map, Function.comp_def] at values
     refine values.trans ?_

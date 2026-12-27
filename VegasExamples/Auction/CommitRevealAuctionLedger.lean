@@ -57,7 +57,7 @@ theorem clients_bob (report other : Int) :
       clients timeouts leaks bound turns other .bob := by
   have same : valueBindingProfile (profile report) .bob =
       valueBindingProfile (profile other) .bob := rfl
-  unfold clients compiledClient Ledger.clientPolicy Ledger.turnPolicy Ledger.turnFamily
+  unfold clients compiledClient Ledger.turnPolicy Ledger.turnFamily
     Ledger.referenceOpportunity Ledger.referencePolicy compileEventProfile
   simp only [normalizeDisclosureProfile, normalizeDisclosureProfileFrom, same]
 

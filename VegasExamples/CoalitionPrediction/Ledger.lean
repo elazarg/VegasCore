@@ -80,7 +80,7 @@ private theorem client_fixed (bit : Bool) : coalition client = fixed bit client 
     apply Prod.ext
     · funext impossible; exact ((by decide : receiver ≠ client) impossible).elim
     · rfl
-  unfold clients compiledClient Ledger.clientPolicy Ledger.turnPolicy
+  unfold clients compiledClient Ledger.turnPolicy
     Ledger.turnFamily Ledger.referenceOpportunity
     Ledger.referencePolicy compileEventProfile normalizeDisclosureProfile
     normalizeDisclosureProfileFrom

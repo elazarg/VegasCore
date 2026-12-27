@@ -7,7 +7,6 @@ public import Vegas.Ledger.ProgramOrder.CompletionDistribution
 public import Vegas.Ledger.ProgramOrder.Deviation
 public import Vegas.Ledger.ProgramOrder.EventDistribution
 public import Vegas.Ledger.ProgramOrder.FirstTurn
-public import Vegas.Ledger.ProgramOrder.FirstTurnClient
 public import Vegas.Ledger.ProgramOrder.ForeignEvent
 public import Vegas.Ledger.ProgramOrder.Prefix
 public import Vegas.Ledger.ProgramOrder.PrefixPolicy

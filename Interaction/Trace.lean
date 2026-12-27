@@ -12,7 +12,6 @@ public import Interaction.Trace.LegalContinuation
 public import Interaction.Trace.PrefixInvariant
 public import Interaction.Trace.Stopping
 public import Interaction.Trace.MixtureRounds
-public import Interaction.Trace.StoppedRecovery
 
 /-! # Histories and runs
 

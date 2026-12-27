@@ -54,12 +54,12 @@ private theorem alone_run (who : Bool) :
   all_goals rw [PMF.pure_map, PMF.pure_bind]; rfl
 
 private theorem terminal_run (m : app.ResponseMenu) (players : Player → app.Policy)
-    (admitted : ∀ who, m.Admissible initial horizon wire who (players who))
+    (admitted : ∀ who, m.AdmitsPlay initial horizon wire who (players who))
     (e : app.Execution) (seen : e ∈ (app.roundsFrom initial wire players horizon).support) :
     ∃ h : (m.protocol initial horizon wire).TerminalHistory, h.1.state = app.finished e := by
   have traceAt (n : Nat) (hn : n ≤ horizon)
       (mem : e ∈ (app.roundsFrom initial wire players n).support) :=
-    m.trace_roundsFrom_of_admissible initial horizon wire players admitted n hn e mem
+    m.trace_roundsFrom_of_admitsPlay initial horizon wire players admitted n hn e mem
   obtain ⟨trace⟩ := traceAt horizon le_rfl seen
   rw [Nat.sub_self] at trace
   exact ⟨⟨⟨_, trace⟩, rfl, rfl⟩, rfl⟩
@@ -71,13 +71,13 @@ private theorem raw_sole_publisher (who : Bool) :
   let p := openAlone who
   let clients := compiledClient setup setup.informationDependencies (rt).duration leaks
     (fun _ => 2) horizon firstTurnTiming (normalizeDisclosureProfile program p)
-  have admissible (i) : (raw).Admissible initial horizon wire i (clients i) := by
+  have admissible (i) : (raw).AdmitsPlay initial horizon wire i (clients i) := by
     have covered : OddsEvens.bounds.CoversBindingValues := by
       intro event
       have values := outputValues event
       cases layout : compiled.outputLayout event <;>
         first | trivial | simpa only [layout] using values
-    exact rawMenu_admits_client_of_bindingCount (timeouts := (rt)) (leaks := leaks)
+    exact rawMenu_admits_compiledClient_of_bindingCount (timeouts := (rt)) (leaks := leaks)
       (bound := fun _ => 2) covered (candidateValues_initial (setup := setup) inputValues)
       candidateCapacity firstTurnTiming _ i
   have graph := sourceReadout_distribution_of_config_distribution setup rt leaks _
@@ -114,8 +114,8 @@ private theorem silent_low (u : Unit × PublicOutcome program → Bool → ℝ) 
     ∃ h : ((one).protocol initial horizon wire).TerminalHistory,
       disqualificationBase setup rt (fun _ => ()) u (fun _ => 0) leaks h.1.state who = 0 := by
   obtain ⟨e, visited⟩ := (app.roundsFrom initial wire silentPlayers horizon).support_nonempty
-  have permitted (i) : (one).Admissible initial horizon wire i (silentPlayers i) := by
-    intro control _ _ action chosen
+  have permitted (i) : (one).AdmitsPlay initial horizon wire i (silentPlayers i) := by
+    intro control _ _ _ action chosen
     obtain rfl := (PMF.mem_support_pure_iff _ _).mp chosen
     exact bounds.silence_onePacket rt leaks i _ _
   obtain ⟨h, state⟩ := terminal_run (one) silentPlayers permitted e visited

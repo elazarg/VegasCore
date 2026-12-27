@@ -96,8 +96,8 @@ theorem delivery_sequentialEquilibrium [Finite (setup.offeredProtocol omits).His
       (funext fun who => delivery_pays parameter utility disqualifiedPayoff completes placed over)
 
 /-- **Sequential equilibria of a program in which players may omit actions are played with one
-packet per event**, with the decisions and beliefs of the program. A player that omits an action
-leaves with its exit payoff, in the program and on the ledger. -/
+packet per event**, by clients of the strategies and with the decisions and beliefs of the program.
+A player that omits an action leaves with its exit payoff, in the program and on the ledger. -/
 theorem offered_onePacket_sequentialEquilibrium_preserved
     [Finite (setup.offeredProtocol true).History] (independent : setup.IndependentInputs)
     (irrelevant : setup.FailedInputsIrrelevant parameter utility)
@@ -114,6 +114,9 @@ theorem offered_onePacket_sequentialEquilibrium_preserved
       (setup.offered_bounded true).wellFoundedHistories
       (programPayoff parameter utility disqualifiedPayoff)) :
     ∃ onLedger : (N).BehavioralAssessment,
+      (∃ late unplanned, onLedger.strategy =
+        (delivery (.exits independent finite wellFormed) timeouts leaks bounds horizon
+          builder).client assessment.strategy late unplanned) ∧
       AssessmentFidelity (.exits independent finite wellFormed) timeouts leaks bounds horizon
         builder (Menu) assessment onLedger ∧
       onLedger.IsSequentialEquilibriumFor
@@ -135,10 +138,11 @@ theorem offered_onePacket_sequentialEquilibrium_preserved
       utility
     disqualifiedPayoff laws completes (fun _ => irrelevant) nofun equilibrium
   obtain ⟨_, regular, -⟩ := equilibrium.2
-  exact ⟨onLedger, delivery_fidelity covers capacity laws follows fun who site =>
-    (regular 0).1 who site, optimal, same⟩
+  exact ⟨onLedger, ⟨_, _, follows.eq_client⟩, delivery_fidelity covers capacity laws follows
+    fun who site => (regular 0).1 who site, optimal, same⟩
 
-/-- **Sequential equilibria of a program are played with one packet per event.** -/
+/-- **Sequential equilibria of a program are played with one packet per event**, by clients of the
+strategies. -/
 theorem intended_onePacket_sequentialEquilibrium_preserved [Finite setup.intendedProtocol.History]
     (wellFormed : setup.WellFormed)
     {delay bound : setup.informationGraph.EventId → Nat}

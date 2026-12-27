@@ -29,14 +29,14 @@ def fairOpeningClients : Bool → app.Policy :=
     (fun _ => 2) horizon firstTurnTiming
     (normalizeDisclosureProfile program coins)
 
-theorem fairOpening_admissible (who : Bool) :
-    (raw).Admissible initial horizon wire who (fairOpeningClients who) := by
+theorem fairOpening_admitted (who : Bool) :
+    (raw).AdmitsPlay initial horizon wire who (fairOpeningClients who) := by
   have covered : OddsEvens.bounds.CoversBindingValues := by
     intro event
     have values := outputValues event
     cases layout : compiled.outputLayout event <;>
       first | trivial | simpa only [layout] using values
-  exact rawMenu_admits_client_of_bindingCount (timeouts := (rt)) (leaks := leaks)
+  exact rawMenu_admits_compiledClient_of_bindingCount (timeouts := (rt)) (leaks := leaks)
     (bound := fun _ => 2) covered (candidateValues_initial (setup := setup) inputValues)
     candidateCapacity firstTurnTiming _ who
 
@@ -98,12 +98,12 @@ theorem unilateral_security (profile : (who : Bool) → (ledgerModel).Behavioral
   intro replacement updated law
   let opponent := ((raw).decodeProfile initial horizon wire profile) (!who)
   let players := Function.update fairOpeningClients (!who) opponent
-  have allowed (p : Bool) : (raw).Admissible initial horizon wire p (players p) := by
+  have allowed (p : Bool) : (raw).AdmitsPlay initial horizon wire p (players p) := by
     by_cases same : p = !who
     · subst p
       simpa only [players, Function.update_self] using
-        (raw).decodeProfile_admissible initial horizon wire profile (!who)
-    · simpa only [players, Function.update_of_ne same] using fairOpening_admissible p
+        ((raw).decodeProfile_admissible initial horizon wire profile (!who)).admitsPlay
+    · simpa only [players, Function.update_of_ne same] using fairOpening_admitted p
   have agrees : (fun p => (raw).restrictPolicy initial horizon wire p (players p)) = updated := by
     funext p
     by_cases same : p = who

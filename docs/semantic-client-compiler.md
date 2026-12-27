@@ -3,7 +3,8 @@
 The [semantic compiler](../Vegas/Game/Client/Compiler.lean) accepts a
 source setup, a certified ledger specification, and a supplied intended
 equilibrium. It returns an assessment of the **bounded raw response-menu game**
-and ledger clients realizing that assessment. The SE certificate quantifies
+and ledger clients realizing that assessment. What a client is, and what the
+compiler has to choose for it, is explained in [clients with holes](client-language.md). The SE certificate quantifies
 over behavioral deviations within that finite menu. Arbitrary ledger
 `app.Policy` deviations that leave the menu are outside this result.
 
@@ -26,15 +27,16 @@ Start with the designer's chosen intended sequential equilibrium. In the
 one-packet game, each player can send one permitted packet for an event or
 remain silent. Under the source, builder and exit assumptions, the selected
 equilibrium extends to this game with its typed outcome and payoff law. The
-first-turn clients and this assessment give the same distribution on complete
+assessment consists of clients of the selected strategies. They and the
+clients of the Nash theorem give the same distribution on complete
 play from initialization.
 
 The audit enters in the second step. Whenever its detection probability
 times the deposit covers the possible gain from forbidden traffic, every
 one-packet sequential equilibrium extends to the bounded raw game. The
 extension has zero audit charges on its supported histories. After normalizing
-alternative packet representations, those histories have the same law as the
-first-turn clients for the selected equilibrium. At unreached decisions Lean
+alternative packet representations, those histories have the same law as under the
+clients of the Nash theorem for the selected equilibrium. At unreached decisions Lean
 supplies a sequentially rational continuation and consistent beliefs.
 
 The exact statements are `Vegas.Paper.intended_onePacket_preservation`,
@@ -107,13 +109,10 @@ bound or sufficiency proof.
 `ClientCompilation.refinement` records one ledger one-packet assessment and
 its exact extension to the selected raw assessment. Its
 [`OnePacketAssessmentFidelity`](../Vegas/Game/OnePacket/AssessmentFidelity.lean)
-certificate compares the two assessments at the turns for a source decision
+certificate says that the ledger strategies are clients of the supplied intended
+strategies. It compares the beliefs at the turns for a source decision
 (`Vegas.ProgramTurn`): the player is asked to act, has not yet submitted for the open
-event, and its projected view is the source view. At every first turn, one whose
-event has no earlier activation, the ledger choice law equals the canonical realization
-`honestChoice` of the supplied intended strategy. This is pointwise agreement,
-including at sites of zero equilibrium probability. At a later activation the
-player may keep silent again. If it speaks, it follows the same law.
+event, and its projected view is the source view.
 
 At every turn for a source decision the actual partial replay law of the ledger
 posterior equals the supplied intended posterior on complete source histories. This
@@ -141,7 +140,9 @@ corresponding sites, and complete continuation histories when the normalized
 raw starting history equals its embedded one-packet history. This full history
 correspondence is stronger than equality of the decoded source view.
 [Ledger fidelity](../Vegas/Game/Client/AssessmentFidelity.lean) states this for
-the clients themselves (`Vegas.ClientCompilation.keeps_decisions_and_beliefs`).
+the raw ledger: the compiled strategies are clients
+(`Vegas.ClientCompilation.strategy_eq_client`) and keep the decisions and beliefs
+(`Vegas.ClientCompilation.keeps_decisions_and_beliefs`).
 Every decision of the program has a first turn on the raw ledger. At every turn for
 the decision the client's belief is the program's belief, and the client draws
 whether to speak now. If so, what it says (`Vegas.spoken`) has the law of the

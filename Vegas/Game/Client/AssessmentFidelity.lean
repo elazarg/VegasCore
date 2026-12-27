@@ -3,16 +3,17 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.Client.Compiler
+public import Vegas.Game.OnePacket.Raw.Client
 public import Vegas.Game.OnePacket.Raw.Fidelity
 
 @[expose] public section
 
 /-! # What a client of the ledger keeps from the program
 
-A client compiled from an equilibrium of a program in which nobody may omit an action keeps its
-decisions and beliefs on the raw ledger, on and off the path
-(`Vegas.ClientCompilation.keeps_decisions_and_beliefs`). From a clean ledger boundary the results
-and settled payoffs are those of the program
+An equilibrium of a program in which nobody may omit an action compiles to clients of its strategies
+(`Vegas.ClientCompilation.strategy_eq_client`). They keep its decisions and beliefs on the raw
+ledger, on and off the path (`Vegas.ClientCompilation.keeps_decisions_and_beliefs`). From a clean
+ledger boundary the results and settled payoffs are those of the program
 (`Vegas.ClientCompilation.clients_continuation_at_sourceBoundary`).
 
 So the ledger adds to a client only what the program has no answer for: how a packet looks, when to
@@ -45,6 +46,12 @@ local notation "raw" => bounds.rawMenu timeouts leaks
 local notation "one" => bounds.onePacketMenu timeouts leaks
 
 namespace ClientCompilation
+
+/-- **What the compiler builds are clients** of the strategies of the program. -/
+theorem strategy_eq_client :
+    ∃ holes : ClientHoles (.whole spec.wellFormed) timeouts leaks bounds horizon builder,
+      compiled.assessment.strategy = rawClient holes intended.strategy :=
+  exists_rawClient_of_extends compiled.refinement.extension compiled.refinement.fidelity.strategy
 
 /-- **A client keeps the decisions and beliefs of the program**, at every turn for one of its
 decisions, on and off the path. -/

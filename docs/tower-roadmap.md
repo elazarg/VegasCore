@@ -347,15 +347,14 @@ If a payoff depends on what a failed player knew, then a program can have decisi
 equilibrium of the one-packet game keeps (`Vegas.Examples.DroppedOpening.not_preserved`). So a client
 that is compiled decision by decision needs the second condition of item 3.
 
-*Next for clients:* [a language of clients with holes](client-language.md). It says what each action of
-the program becomes at each step, and it names the choices that the compiler cannot compute. The client of the
-one-packet game is defined (`GameTheory.Protocol.InformationModel.Delivery.client`). The profiles that the
-delivery theorem constructs are such clients
-(`GameTheory.Protocol.InformationModel.Delivery.Follows.eq_client`), and so is the policy of the Nash
-theorems in program order (`Vegas.compiledTurnPolicy_eq_client`). With a fixed payoff for failures, every filling
-of the holes gives a Nash equilibrium of the one-packet game (`Vegas.LedgerSetup.isεNash_client`), and under a
-funded count audit also of the bounded raw ledger (`Vegas.LedgerSetup.isεNash_rawClient`). The other
-theorems are not yet stated with this client, and the old definitions are still in use.
+*One definition of a client.* All of these are [clients with holes](client-language.md). The definition says what each action of
+the program becomes at each step, and it names the choices that the compiler cannot compute. It is a function of the
+strategy and of the holes, for the one-packet game
+(`GameTheory.Protocol.InformationModel.Delivery.client`) and for the bounded raw ledger (`Vegas.rawClient`). The
+sequential equilibria of the ledger consist of such clients (`Vegas.ClientCompilation.strategy_eq_client`), with a
+filling that the proof chooses. For Nash equilibrium every filling works, if failures have a fixed payoff
+(`Vegas.LedgerSetup.isεNash_client`, `Vegas.LedgerSetup.isεNash_rawClient`). The client of the Nash theorem is the
+one that gives up after a missed chance (`Vegas.restrict_compiledClient_eq_client`).
 
 ## Beside the route
 

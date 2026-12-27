@@ -73,8 +73,8 @@ theorem fair_unaudited_nash :
       uniformAssessment_equilibrium outputValues candidateCapacity
   have histories := fidelity.firstTurn_run specification horizon (2 * horizon + 1)
   have onLedger := unauditedLedger.run_restrict (one) players
-    (onePacketMenu_admits_client coversBindings (candidateValues_initial (setup := setup)
-      inputValues) candidateCapacity _ _)
+    (fun who => (onePacketMenu_admits_compiledClient outputValues candidateCapacity _ _
+      who).admitsPlay)
   have mapped := congrArg (PMF.map (readoutDisqualification setup rt leaks OddsEvens.bounds
     initial horizon wire (fun _ => ()) sourceUtility (fun _ => 0))) histories
   let reference := firstTurnOnePacketProfile (timeouts := rt) (leaks := leaks)

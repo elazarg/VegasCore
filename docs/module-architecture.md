@@ -121,8 +121,8 @@ graph that respects the reads of the program. `Vegas.application`, `Vegas.timeou
 
 ## Path of the Nash theorems
 
-*In program order.* First-turn clients give the
-[law of the graph](../Vegas/Ledger/ProgramOrder/FirstTurnClient.lean). A
+*In program order.* The clients decide at their first turn for each event, and they give the
+[law of the graph](../Vegas/Ledger/ProgramOrder/FirstTurn.lean). A
 [deviating client](../Vegas/Ledger/ProgramOrder/Deviation.lean) has a policy in the graph
 with the same law, provided the others open only values that will be accepted. The proof
 goes event by event. An event of [another player](../Vegas/Ledger/ProgramOrder/ForeignEvent.lean)
@@ -170,7 +170,8 @@ Both paths use the same theorem on what a player
 4. [SequentialEquilibrium](../Vegas/Game/Client/SequentialEquilibrium.lean) puts the steps
    together.
 
-The result keeps more than the outcome. At each decision of the program the
+The result keeps more than the outcome. The strategies on the ledger are
+[clients](client-language.md) of those of the program. At each decision of the program a
 [client](../Vegas/Game/Client/AssessmentFidelity.lean) decides with the same probabilities and
 holds the same beliefs. The [client compiler](semantic-client-compiler.md) selects such an
 assessment for every equilibrium of the program.

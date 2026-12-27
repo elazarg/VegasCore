@@ -38,11 +38,11 @@ The prescribed clients submit fresh packets only for the event at which it is th
 with such a client, under every builder.
 -/
 
-theorem compiledTurnPolicy_submitsAtTurn (bound : (compiledGraph setup deps).EventId → Nat)
+theorem compiledClient_submitsAtTurn (bound : (compiledGraph setup deps).EventId → Nat)
     (turns : Nat) (timing : TurnTiming (compiledGraph setup deps) turns)
     (profile : BehavioralProfile setup.program) (who : Player) :
     SubmitsAtTurn _ leaks
-        (compiledTurnPolicy setup deps duration leaks bound turns timing profile who)
+        (compiledClient setup deps duration leaks bound turns timing profile who)
       who :=
   turnPolicy_submitsAtTurn _ leaks bound turns timing _ who
 
@@ -51,14 +51,14 @@ section CompiledClients
 variable {setup leaks}
 
 /-- A fresh transmission from a compiled source client is its timely, unrecorded own turn. -/
-theorem compiledTurnPolicy_submission {bound : (compiledGraph setup deps).EventId → Nat}
+theorem compiledClient_submission {bound : (compiledGraph setup deps).EventId → Nat}
     {turns : Nat} {timing : TurnTiming (compiledGraph setup deps) turns}
       {profile : BehavioralProfile setup.program}
     {who : Player} {past : List (ledgerApplication setup deps duration leaks).PlayerEntry}
     {view : (ledgerApplication setup deps duration leaks).PlayerView}
     {response : (ledgerApplication setup deps duration leaks).Action}
     (chosen : response ∈
-        (compiledTurnPolicy setup deps duration leaks bound turns timing profile who past
+        (compiledClient setup deps duration leaks bound turns timing profile who past
         view).support) {material : (ledgerApplication setup deps duration leaks).Submission}
     (submits : response.transmission = some material) : ∃ event action,
     view.application.publicView.ownTurn? who = some event ∧
@@ -72,12 +72,12 @@ theorem compiledTurnPolicy_submission {bound : (compiledGraph setup deps).EventI
     chosen submits
 
 /-- Compiled source clients use the canonical decision at each unrecorded own turn. -/
-theorem compiledTurnPolicy_submitsCanonically (bound : (compiledGraph setup deps).EventId → Nat)
+theorem compiledClient_submitsCanonically (bound : (compiledGraph setup deps).EventId → Nat)
     (turns : Nat) (timing : TurnTiming (compiledGraph setup deps) turns)
       (profile : BehavioralProfile setup.program)
     (who : Player) :
     Ledger.SubmitsCanonically (ledgerTimeouts setup deps duration) leaks
-      (compiledTurnPolicy setup deps duration leaks bound turns timing profile who)
+      (compiledClient setup deps duration leaks bound turns timing profile who)
       who :=
   turnPolicy_submitsCanonically (ledgerTimeouts setup deps duration) leaks bound turns timing
     (compileEventProfile setup.program profile) who

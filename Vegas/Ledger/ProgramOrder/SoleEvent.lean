@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Ledger.Outcome.Head
-public import Vegas.Ledger.ProgramOrder.FirstTurnClient
+public import Vegas.Ledger.ProgramOrder.FirstTurn
 public import Vegas.Ledger.Event.Untouched
 
 @[expose] public section

@@ -3,22 +3,17 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Interaction.Menu.DecisionPredecessor
-public import Vegas.Game.OnePacket.Choice.HonestResponse
+public import Vegas.Game.OnePacket.Choice.Response
 public import Vegas.Ledger.Response.OwnerOpportunity
 
 @[expose] public section
 
-/-! # First and later opportunities
+/-! # First turns
 
 The pending event of a decision is the player's event that is open, if the player has not
 submitted for it (`Vegas.pendingEvent`). The decision is a *first activation* if the player never
-had a turn at this event before (`Vegas.FirstActivation`), and a *late delivery* if it had
-(`Vegas.LateDelivery`). Every decision with a pending event is one of the two
-(`Vegas.firstActivation_or_lateDelivery`). At a first activation, the packet can still be included
-before the deadline (`Vegas.firstActivation_inclusionFits`).
-
-At a state that decodes, as-if-honest play is the intended strategy at the player's view of the
-decoded point (`Vegas.asIfHonestProfile_observe`).
+had a turn at this event before (`Vegas.FirstActivation`). At a first activation, the packet can
+still be included before the deadline (`Vegas.firstActivation_inclusionFits`).
 -/
 
 noncomputable section
@@ -100,26 +95,6 @@ variable (setup : Setup (Player := Player) (L := L))
   (timeouts : EventTimeouts setup.informationGraph)
   (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
 
-section AsIfHonest
-
-/-- **As-if-honest play at a decoded state.** At an execution whose
-configuration decodes at its completed prefix to a source point, as-if-honest
-play of `who`, whatever its recall, is the intended strategy at `who`'s view of
-that point. -/
-theorem asIfHonestProfile_observe (assessment : setup.intendedModel.BehavioralAssessment)
-    (who : Player) (execution : (application setup timeouts leaks).Execution) (rank : Nat)
-    (ordered : execution.application.config.cut.IsPrefix rank)
-    (point : ProtocolState setup.program)
-    (decoded : orderedPrefix? setup rank execution.application.config = some point)
-    (past : List (application setup timeouts leaks).PlayerEntry) :
-    asIfHonestProfile setup timeouts leaks assessment who
-        (some (past, execution.observe (application setup timeouts leaks) who)) =
-      (assessment.strategy who (setup.protocolObserve who (some point))).map Subtype.val := by
-  unfold asIfHonestProfile
-  rw [projectView_observe setup timeouts leaks who execution rank ordered point decoded past]
-
-end AsIfHonest
-
 section Classification
 
 /-- The pending event of a decision input: the owner's turn event, provided its
@@ -136,13 +111,6 @@ def FirstActivation (who : Player) (info : (application setup timeouts leaks).In
   ∃ past view event, info = some (past, view) ∧ pendingEvent setup timeouts leaks who info = some
     event ∧
     ∀ entry ∈ past, ¬ ActivatedAt setup timeouts leaks who event entry
-
-/-- **Late delivery.** A decision input with a pending event that was the
-owner's turn at some recalled view, at which it did not submit for it. -/
-def LateDelivery (who : Player) (info : (application setup timeouts leaks).Info) : Prop :=
-  ∃ past view event, info = some (past, view) ∧ pendingEvent setup timeouts leaks who info = some
-    event ∧
-    ∃ entry ∈ past, ActivatedAt setup timeouts leaks who event entry
 
 variable {setup timeouts leaks}
 
@@ -168,19 +136,6 @@ theorem pendingEvent_of_spec {who : Player} {past : List (application setup time
     (unsent : eventRecorded timeouts leaks past event = false) :
     pendingEvent setup timeouts leaks who (some (past, view)) = some event := by
   simp only [pendingEvent, Option.filter_eq_some_iff, turn, unsent, Bool.not_false, and_self]
-
-/-- Every decision input with a pending event is a first activation or a late
-delivery. -/
-theorem firstActivation_or_lateDelivery {who : Player}
-    {past : List (application setup timeouts leaks).PlayerEntry}
-    {view : (application setup timeouts leaks).PlayerView} {event : setup.informationGraph.EventId}
-    (pending : pendingEvent setup timeouts leaks who (some (past, view)) = some event) :
-    FirstActivation setup timeouts leaks who (some (past, view)) ∨
-      LateDelivery setup timeouts leaks who (some (past, view)) := by
-  by_cases earlier : ∃ entry ∈ past, ActivatedAt setup timeouts leaks who event entry
-  · exact Or.inr ⟨past, view, event, rfl, pending, earlier⟩
-  · push Not at earlier
-    exact Or.inl ⟨past, view, event, rfl, pending, earlier⟩
 
 end Classification
 

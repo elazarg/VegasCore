@@ -6,9 +6,7 @@ public import Vegas.Ledger.Response.CanonicalDecision
 public import Vegas.Ledger.Response.SubmissionRecall
 public import Vegas.EventGraph.Scheduler.Basic
 public import Interaction.Policy.Mixture
-public import Interaction.Policy.Recovery
 public import Interaction.Policy.ScheduledOpening
-public import Interaction.Trace.StoppedRecovery
 
 @[expose] public section
 
@@ -142,16 +140,6 @@ def turnPolicy (bound : graph.EventId → Nat) (turns : Nat)
         ((app).policyMixture (timing event who owned)
           (turnFamily timeouts leaks bound reference who event turns)).policy past view
       else (app).silentPolicy past view
-
-/-- **A reference's client policy.** The turn-counted policy, completed by
-silence at every history where the player's own recorded responses do not all
-follow it. -/
-def clientPolicy (bound : graph.EventId → Nat)
-    (turns : Nat) (timing : Ledger.TurnTiming graph turns)
-    (reference : graph.BehavioralProfile)
-    (who : Player) : (app).Policy :=
-  (turnPolicy timeouts leaks bound turns timing reference who).recover
-    (app).silentPolicy
 
 variable {timeouts leaks}
 
@@ -332,56 +320,6 @@ theorem referencePolicy_at_turn (reference : graph.BehavioralProfile)
   rw [turn]
   simp only [dite_eq_left owned]
   rfl
-
-end
-
-section
-
-/-! ## On-path laws for recovered graph clients -/
-
-open Interaction GameTheory.Math.Probability
-
-variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {graph : EventGraph Player L} (timeouts : EventTimeouts graph)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-
-local notation "app" => reactiveApplication timeouts leaks
-
-/-- From any initial state distribution, recovery preserves the complete ledger run law. -/
-theorem clientPolicy_roundsFrom (initial : PMF (State graph)) (builder : (app).Builder)
-    (bound : graph.EventId → Nat) (turns : Nat) (timing : Ledger.TurnTiming graph turns)
-    (reference : graph.BehavioralProfile) (count : Nat) :
-    (app).roundsFrom initial builder (clientPolicy timeouts leaks bound turns timing reference)
-      count = (app).roundsFrom initial builder (turnPolicy timeouts leaks bound turns timing
-        reference) count := by
-  unfold ReactiveApplication.roundsFrom
-  congr 1
-  funext state
-  have completed := ReactiveApplication.Policy.recoverWhere_runRounds
-    (turnPolicy timeouts leaks bound turns timing reference) (fun _ => True)
-    (fun _ => (app).silentPolicy) builder count
-    (ReactiveApplication.Execution.initial (app) state) (fun _ _ => .nil)
-  simp only [ite_true] at completed
-  exact completed
-
-/-- At every reached execution, the recovered clients preserve the full law stopped at
-any predicate up to the horizon. -/
-theorem clientPolicy_runUntilHorizon (initial : PMF (State graph)) (builder : (app).Builder)
-    (bound : graph.EventId → Nat) (turns : Nat) (timing : Ledger.TurnTiming graph turns)
-    (reference : graph.BehavioralProfile) (stop : (app).Execution → Prop) [DecidablePred stop]
-    (horizon : Nat) (execution : (app).Execution)
-    (reached : execution ∈ ((app).roundsFrom initial builder
-      (clientPolicy timeouts leaks bound turns timing reference)
-      execution.environmentRecall.length).support) :
-    (app).runUntilHorizon builder (clientPolicy timeouts leaks bound turns timing reference)
-      stop horizon execution =
-      (app).runUntilHorizon builder (turnPolicy timeouts leaks bound turns timing reference)
-        stop horizon execution := by
-  rw [clientPolicy_roundsFrom] at reached
-  obtain ⟨state, _, visited⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ reached)
-  apply ReactiveApplication.Policy.recover_runUntil
-  exact (ReactiveApplication.consistentRecall_policyInvariant _).runRounds builder _ _ _
-    (fun _ => .nil) visited
 
 end
 

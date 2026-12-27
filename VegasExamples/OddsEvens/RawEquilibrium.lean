@@ -152,8 +152,9 @@ theorem withholding_equilibrium_preserved
           (instructionCount OddsEvens.setup.program + 1)).map
           (programReadoutDisqualification OddsEvens.setup (fun _ => ()) OddsEvens.sourceUtility
             (fun _ => 0)) := by
-  obtain ⟨target, fidelity, rational, _, law⟩ := Vegas.offered_raw_sequentialEquilibrium_preserved
-    specification.toLedgerSpec (SourceProgram.Setup.independentInputs_of_eq_pure rfl)
+  obtain ⟨target, -, fidelity, rational, _, law⟩ :=
+    Vegas.offered_raw_sequentialEquilibrium_preserved specification.toLedgerSpec
+      (SourceProgram.Setup.independentInputs_of_eq_pure rfl)
       (SourceProgram.Setup.failedInputsIrrelevant_of_eq_pure rfl _ _) equilibrium
   exact ⟨target, fidelity, rational, law⟩
 

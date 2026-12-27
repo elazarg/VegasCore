@@ -1,7 +1,8 @@
 # Ledger-reading honest clients
 
-The [uniform semantic compiler](semantic-client-compiler.md) supplies certified
-clients for every supplied intended equilibrium. This note analyzes a manually
+A [client](client-language.md) has holes, and the
+[uniform semantic compiler](semantic-client-compiler.md) shows that they can be filled
+for every supplied intended equilibrium. This note analyzes a manually
 prescribed diagnostic policy and the additional belief argument needed to
 identify that particular policy with an equilibrium. The generic compiler
 uses the preservation theorem's selected completion instead.

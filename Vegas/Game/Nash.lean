@@ -14,7 +14,6 @@ public import Vegas.Game.Nash.Observables
 public import Vegas.Game.Nash.OnPath
 public import Vegas.Game.Nash.Payments
 public import Vegas.Game.Nash.PromptClient
-public import Vegas.Game.Nash.ReferenceResponse
 public import Vegas.Game.Nash.TwoPlayerSecurity
 public import Vegas.Game.Nash.Unaudited
 public import Vegas.Game.Nash.UnilateralSettlement

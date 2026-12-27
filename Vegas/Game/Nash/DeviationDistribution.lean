@@ -60,8 +60,6 @@ theorem compiledClient_deviation_config_and_readout :
         (setup.run (Function.update profile who policy)).map some := by
   intro players
   dsimp only [players]
-  rw [compiledClient_deviation_roundsFrom builder bound turns
-    firstTurnTiming profile who deviation horizon]
   let inputs : PMF setup.informationGraph.Inputs := setup.initialDistribution.map setup.eventInputs
   let reference : setup.informationGraph.BehavioralProfile :=
     compileEventProfile setup.program profile
@@ -104,7 +102,7 @@ theorem compiledClient_deviation_config_and_readout :
   exact graph.trans (by simpa only [PMF.map_comp, Function.comp_def, compiled] using source)
 
 /-- One source deviation realizes the terminal readout and every decoded ledger rank
-against the recovered clients of the other players. -/
+against the clients of the other players. -/
 theorem deviation_prefix_and_readout_distributions_eq [Fintype Player] :
     let players := Function.update
       (compiledClient setup setup.informationDependencies timeouts.duration
@@ -182,23 +180,5 @@ theorem deviation_path_and_readout [Fintype Player] {Obs : Type*} :
       (by simpa only [Nat.zero_add] using bounded) read
   rw [Nat.add_sub_of_le bounded] at law
   exact law
-
-/-- Against first-turn clients, every ledger policy of one player has exactly
-the terminal source-configuration law of one behavioral source deviation. -/
-theorem deviation_readout_distribution_eq :
-    ∃ policy : BehavioralPolicy who setup.program,
-      ((application setup timeouts leaks).roundsFrom (initialDistribution setup) builder
-        (Function.update (compiledTurnPolicy setup setup.informationDependencies timeouts.duration
-          leaks bound turns
-          firstTurnTiming profile) who deviation) horizon).map
-          (fun final => sourceReadout setup timeouts leaks
-            ((application setup timeouts leaks).finished final)) =
-        (setup.run (Function.update profile who policy)).map some := by
-  obtain ⟨policy, _, terminal⟩ :=
-    compiledClient_deviation_config_and_readout setup timeouts leaks horizon builder delay
-      bound turns timely meets profile who effective deviation
-  rw [compiledClient_deviation_roundsFrom builder bound turns
-    firstTurnTiming profile who deviation horizon] at terminal
-  exact ⟨policy, terminal⟩
 
 end Vegas

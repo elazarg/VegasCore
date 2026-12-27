@@ -64,7 +64,7 @@ private theorem fairRaw_readout :
   let record := fun result : Option (Config Player simpleExpr program.terminalCtx) =>
     (result, disqualificationReadoutUtility setup (fun _ => ()) sourceUtility (fun _ => 0) result)
   have onLedger := (raw).run_restrict_eq_roundsFrom initial horizon wire fairOpeningClients
-    fairOpening_admissible
+    fairOpening_admitted
   change ((raw).run initial horizon wire fairRaw).map (fun h => h.state) =
     (app.roundsFrom initial wire fairOpeningClients horizon).map app.finished at onLedger
   have rawRead := congrArg (PMF.map read) onLedger

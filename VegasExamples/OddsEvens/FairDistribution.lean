@@ -4,7 +4,7 @@ module
 
 public import GameTheory.Math.Probability.FiniteUniform
 public import VegasExamples.OddsEvens.FairValue
-public import Vegas.Game.OnePacket.Choice.HonestResponse
+public import Vegas.Game.OnePacket.Choice.Response
 public import Vegas.Game.Ledger.DisqualificationPayoff
 
 @[expose] public section

@@ -144,8 +144,9 @@ theorem withholding_equilibrium_preserved
         ((game.offeredModel true).runBehavioral assessment.strategy
           (instructionCount program + 1)).map
           (programReadoutDisqualification game values utility (fun _ => -6)) := by
-  obtain ⟨target, fidelity, rational, _, law⟩ := Vegas.offered_raw_sequentialEquilibrium_preserved
-    specification.toLedgerSpec independentInputs (failedInputsIrrelevant uniformPrior) equilibrium
+  obtain ⟨target, -, fidelity, rational, _, law⟩ :=
+    Vegas.offered_raw_sequentialEquilibrium_preserved specification.toLedgerSpec independentInputs
+      (failedInputsIrrelevant uniformPrior) equilibrium
   exact ⟨target, fidelity, rational, law⟩
 
 /-- Shifting the auction's utility origin by 100 preserves its deposit of 48.

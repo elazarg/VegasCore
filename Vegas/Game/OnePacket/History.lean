@@ -4,6 +4,7 @@ module
 
 public import Vegas.Game.OnePacket.History.ActorRecord
 public import Vegas.Game.OnePacket.History.FreshSlots
+public import Vegas.Game.OnePacket.History.NormalRecall
 public import Vegas.Game.OnePacket.History.OperationalReads
 public import Vegas.Game.OnePacket.History.OwnSubmissions
 public import Vegas.Game.OnePacket.History.OwnerInfo

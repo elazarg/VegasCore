@@ -6,6 +6,7 @@ public import GameTheoryExtensions.Analysis.Protocol.Delivery.Deviation
 public import Vegas.Game.Nash.PromptClient
 public import Vegas.Game.Nash.Intended
 public import Vegas.Game.OnePacket.Delivery.Payoffs
+public import Vegas.Game.OnePacket.Raw.Client
 public import Vegas.Game.OnePacket.Raw.NashExtension
 public import Vegas.Game.Program.IntendedHistory
 
@@ -20,12 +21,14 @@ act in the program, and nobody prefers to fail, then the converse holds as well
 (`Vegas.LedgerSetup.isεNash_client_iff_intended`).
 
 On the bounded raw ledger a client has a third hole: what it does at the inputs that the one-packet
-game does not have. Under a count audit with sufficient deposits, every filling of all three holes
-gives a Nash equilibrium (`Vegas.LedgerSetup.isεNash_rawClient`).
+game does not have. Under a count audit with sufficient deposits this hole does not matter either:
+if clients are a Nash equilibrium of the one-packet game, then so are they on the raw ledger
+(`Vegas.LedgerSetup.isεNash_rawClient`).
 
-One filling is known to work. The policy that decides at its first turn is a client that gives up
-after a missed chance, and it is a Nash equilibrium against every ledger policy. The filling makes
-no difference (`GameTheory.Protocol.InformationModel.Delivery.Laws.isεNash_client_iff`).
+One filling is known to work. The compiled client is a client that gives up after a missed chance
+(`Vegas.restrict_compiledClient_eq_client`), and it is a Nash equilibrium against every ledger
+policy. The filling makes no difference
+(`GameTheory.Protocol.InformationModel.Delivery.Laws.isεNash_client_iff`).
 
 The deviating player stays within the message bounds. This matters: beyond them it can send a packet
 that the audit permits, although the one-packet game does not have it. Then the others are at an
@@ -43,36 +46,6 @@ open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionP
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   (ledger : LedgerSetup Player L) (admission : CommitmentInterface ledger.setup.program)
 
-/-- The policies that decide at their first turn for an event. -/
-abbrev firstTurnPolicies (turns : Nat)
-    (source : Profile (ledger.sourceModel admission).behavioralSignature) :
-    Profile ledger.unrestrictedGame.sig :=
-  compiledTurnPolicy ledger.setup ledger.setup.informationDependencies ledger.duration
-    ledger.leaks ledger.bound turns firstTurnTiming
-    (normalizeDisclosureProfile ledger.setup.program
-      (ledger.setup.decodeBehavioralProfile admission source))
-
-/-- Silence after a mistake of one's own does not change the Nash error. -/
-theorem isεNash_firstTurnPolicies_iff (payoff : ledger.app.ProtocolState → Player → ℝ)
-    (turns : Nat) (ε : ℝ) (source : Profile (ledger.sourceModel admission).behavioralSignature) :
-    IsεNash ledger.unrestrictedGame payoff ε (ledger.firstTurnPolicies admission turns source) ↔
-      IsεNash ledger.unrestrictedGame payoff ε
-        (ledger.unrestrictedClients admission turns source) := by
-  have honest : ledger.unrestrictedGame.play (ledger.unrestrictedClients admission turns source) =
-      ledger.unrestrictedGame.play (ledger.firstTurnPolicies admission turns source) :=
-    congrArg (PMF.map ledger.app.finished) (compiledClient_roundsFrom ledger.builder ledger.bound
-      turns firstTurnTiming _ ledger.horizon)
-  have deviating (who : Player) (alternative : ledger.app.Policy) :
-      ledger.unrestrictedGame.play (Profile.update
-          (ledger.unrestrictedClients admission turns source) who alternative) =
-        ledger.unrestrictedGame.play (Profile.update
-          (ledger.firstTurnPolicies admission turns source) who alternative) :=
-    congrArg (PMF.map ledger.app.finished) (compiledClient_deviation_roundsFrom ledger.builder
-      ledger.bound turns firstTurnTiming _ who alternative ledger.horizon)
-  rw [isεNash_iff, isεNash_iff]
-  refine forall₂_congr fun who alternative => ?_
-  rw [honest, deviating]
-
 variable [Fintype Player]
 
 /-- The menu of the one-packet game. -/
@@ -84,66 +57,11 @@ variable (covers : ledger.bounds.CoversOutputValues)
     ledger.bounds.candidateCount)
 include covers slots
 
-/-- The one-packet game admits the policies that decide at their first turn. -/
-theorem onePacketMenu_admits_firstTurn (turns : Nat)
-    (source : Profile (ledger.sourceModel admission).behavioralSignature) :
-    ledger.Admits ledger.onePacketMenu (ledger.firstTurnPolicies admission turns source) := by
-  intro who control trace _ response supported
-  cases sent : response.transmission with
-  | none =>
-      cases response
-      cases sent
-      exact ledger.bounds.silence_onePacket _ _ who _ _
-  | some material =>
-      obtain ⟨event, choice, turn, unsent, _, rfl⟩ := compiledTurnPolicy_submission supported sent
-      exact onePacket_canonical_offered covers slots trace who event turn unsent choice
-
 variable {omits : Bool} (O : ProgramOutline ledger.setup omits)
 
 local notation "time" => EventTimeouts.mk ledger.duration
 local notation "Delivered" => delivery O time ledger.leaks ledger.bounds ledger.horizon
   ledger.builder
-
-omit slots covers in
-/-- A choice at an own turn is a response. -/
-private theorem choice_eq_some {who : Player} {past view}
-    (choice : (onePacketInformation ledger.setup time ledger.leaks ledger.bounds ledger.horizon
-      ledger.builder).Choice who (some (past, view))) :
-    some (choice.1.getD ⟨none⟩) = choice.1 := by
-  obtain ⟨_, action, member, rfl⟩ := choice
-  rfl
-
-/-- **The policies that decide at their first turn are clients** that give up after a missed
-chance. -/
-theorem restrict_firstTurn_eq_client
-    {strategy : (who : Player) → (ledger.setup.offeredModel omits).BehavioralPolicy who}
-    {source : Profile (ledger.sourceModel admission).behavioralSignature}
-    (agrees : (ledger.setup.offeredRestriction omits admission).ExtendsProfile strategy source)
-    (turns : Nat) :
-    ledger.restrict ledger.onePacketMenu (ledger.firstTurnPolicies admission turns source) =
-      (Delivered).client strategy (Delivered).giveUp
-        (ledger.restrict ledger.onePacketMenu
-          (ledger.firstTurnPolicies admission turns source)) := by
-  have laws := delivery_laws (O := O) covers slots ledger.timely.opportunity
-    ledger.timely.inclusion ledger.timely.completes ledger.meets
-  refine Delivery.plays_iff_client.mp fun who info asked => ?_
-  obtain ⟨h, x, d, placed, running, active, rfl⟩ := id asked
-  rcases place_cases placed with ⟨before, _, _⟩ | ⟨control, _, _, stands, rfl⟩
-  · rw [before] at active
-    cases active
-  have acting := stands.active_iff.mp active
-  rw [stands.info acting] at asked ⊢
-  rw [← Delivery.client_of_asked (unplanned := fun who => ledger.restrict ledger.onePacketMenu
-    (ledger.firstTurnPolicies admission turns source) who) asked]
-  apply pmf_map_injective Subtype.val_injective
-  refine (ledger.onePacketMenu.restrictPolicy_map_val _ _ _ who _ _ _
-    (ledger.onePacketMenu_admits_firstTurn admission covers slots turns source who control
-      stands.trace acting)).trans ?_
-  refine (congrArg (PMF.map some) (compiledTurnPolicy_eq_client (unplanned := fun who =>
-    ledger.restrict ledger.onePacketMenu (ledger.firstTurnPolicies admission turns source) who)
-      covers slots ledger.timely.opportunity ledger.meets admission agrees turns laws
-        asked)).trans ((PMF.map_comp _ _ _).trans ?_)
-  exact congrArg (PMF.map · _) (funext fun choice => ledger.choice_eq_some choice)
 
 variable {Parameter : Type} (parameter : State L ledger.setup.context → Parameter)
   (utility : Parameter × PublicOutcome ledger.setup.program → Player → ℝ) (exit : Player → ℝ)
@@ -205,13 +123,13 @@ theorem isεNash_client
     ledger.builder).History := ledger.onePacketMenu.finite_history _ _ _
   have : Finite (ledger.gameForm ledger.onePacketMenu).sig.Outcome := this
   have inMenu := ledger.isεNash_restrict ledger.onePacketMenu _ _
-    (ledger.onePacketMenu_admits_firstTurn admission covers slots 0 source)
-    ((ledger.isεNash_firstTurnPolicies_iff admission (ledger.basePayoff parameter failing) 0 ε
-      source).mpr ((ledger.isεNash_unaudited_unrestrictedClients_iff admission parameter failing 0
-        ε source).mpr equilibrium))
+    (fun who => (onePacketMenu_admits_compiledClient covers slots 0 _ who).admitsPlay)
+    ((ledger.isεNash_unaudited_unrestrictedClients_iff admission parameter failing 0 ε source).mpr
+      equilibrium)
   have paid : IsεNash (ledger.gameForm ledger.onePacketMenu)
       (fun final who => deliveredPayoff parameter utility exit who final) ε
-      (ledger.restrict ledger.onePacketMenu (ledger.firstTurnPolicies admission 0 source)) := by
+      (ledger.restrict ledger.onePacketMenu
+        (ledger.unrestrictedClients admission 0 source)) := by
     have same (profile) (who : Player) :
         expect ((ledger.gameForm ledger.onePacketMenu).play profile)
             (deliveredPayoff parameter utility exit who) =
@@ -225,39 +143,19 @@ theorem isεNash_client
     intro who deviation
     rw [same, same]
     exact inMenu who deviation
-  rw [ledger.restrict_firstTurn_eq_client admission covers slots O agrees 0] at paid
+  have compiled : ledger.restrict ledger.onePacketMenu (ledger.unrestrictedClients admission 0
+      source) = (Delivered).client strategy (Delivered).giveUp _ :=
+    restrict_compiledClient_eq_client covers slots ledger.timely.opportunity ledger.meets admission
+      agrees 0 laws
+  rw [compiled] at paid
   exact (laws.isεNash_client_iff stakes (ledger.setup.offered_bounded omits).wellFoundedHistories
     bounded _ _ _ _ ε).mp paid
 
-/-- The restriction of the ledger game within the message bounds to the one-packet game. -/
-abbrev onePacketRestriction :=
-  ledger.bounds.onePacketRestriction time ledger.leaks (initialDistribution ledger.setup)
-    ledger.horizon ledger.builder
-
-/-- **The client on the bounded raw ledger**: the client of the one-packet game at the inputs of
-that game, and `violation` at all other inputs. It does not remember which of several submissions
-with the same effect it has made. -/
-def rawClient
-    (strategy : (who : Player) → (ledger.setup.offeredModel omits).BehavioralPolicy who)
-    (late : (Delivered).Key → PMF (Option (Delivered).Way))
-    (unplanned : (who : Player) → (onePacketInformation ledger.setup time ledger.leaks
-      ledger.bounds ledger.horizon ledger.builder).BehavioralPolicy who)
-    (violation : (who : Player) → ((ledger.bounds.menu time ledger.leaks).information
-      (initialDistribution ledger.setup) ledger.horizon ledger.builder).BehavioralPolicy who) :
-    Profile (ledger.gameForm ledger.rawMenu).sig := fun who =>
-  ledger.bounds.canonicalRawPolicy time ledger.leaks (initialDistribution ledger.setup)
-    ledger.horizon ledger.builder who
-      (ledger.onePacketRestriction.extendProfile ((Delivered).client strategy late unplanned)
-        violation who)
-
-/-- **On the bounded raw ledger, the clients of a Nash equilibrium of the program are a Nash
-equilibrium, however all holes are filled.** The audit finds a forbidden packet with a probability
-that, times the deposit, covers what a player can gain. -/
+omit covers slots in
+/-- **Clients that are a Nash equilibrium of the one-packet game are one on the bounded raw ledger,
+whatever they do at the inputs that the one-packet game does not have.** The audit finds a forbidden
+packet with a probability that, times the deposit, covers what a player can gain. -/
 theorem isεNash_rawClient
-    (irrelevant : omits = true → ledger.setup.FailedInputsIrrelevant parameter utility)
-    (below : omits = false → ∀ (final : (ledger.setup.offeredProtocol omits).History),
-      (ledger.setup.offeredProtocol omits).terminal final.state → ∀ who,
-        exit who ≤ Vegas.programPayoff parameter utility exit who final)
     (collector : EvidenceCollector (CountEvidence ledger.setup.informationGraph))
     (observationRate deliveryRate : Player → ℝ)
     (delivery_nonnegative : ∀ who, 0 ≤ deliveryRate who)
@@ -272,28 +170,22 @@ theorem isεNash_rawClient
         disqualificationBase ledger.setup time parameter utility exit ledger.leaks
           compliant.1.state who ≤
         observationRate who * deliveryRate who * deposit who)
-    {strategy : (who : Player) → (ledger.setup.offeredModel omits).BehavioralPolicy who}
-    {source : Profile (ledger.sourceModel admission).behavioralSignature}
-    (agrees : (ledger.setup.offeredRestriction omits admission).ExtendsProfile strategy source)
-    {ε : ℝ} (equilibrium : ledger.SourceNash admission parameter failing ε source)
-    (late : (Delivered).Key → PMF (Option (Delivered).Way))
-    (unplanned : (who : Player) → (onePacketInformation ledger.setup time ledger.leaks
-      ledger.bounds ledger.horizon ledger.builder).BehavioralPolicy who)
-    (violation : (who : Player) → ((ledger.bounds.menu time ledger.leaks).information
-      (initialDistribution ledger.setup) ledger.horizon ledger.builder).BehavioralPolicy who) :
+    (holes : ClientHoles O time ledger.leaks ledger.bounds ledger.horizon ledger.builder)
+    {strategy : (who : Player) → (ledger.setup.offeredModel omits).BehavioralPolicy who} {ε : ℝ}
+    (onePacket : IsεNash (ledger.gameForm ledger.onePacketMenu)
+      (fun final who => deliveredPayoff parameter utility exit who final) ε
+      ((Delivered).client strategy holes.late holes.unplanned)) :
     IsεNash (ledger.gameForm ledger.rawMenu)
       (fun final => TerminalAudit.utility
         (disqualificationBase ledger.setup time parameter utility exit ledger.leaks)
         ledger.app.stateTraffic (countAudit time ledger.leaks collector.sample) deposit
           final.state) ε
-      (ledger.rawClient O strategy late unplanned violation) :=
+      (rawClient holes strategy) :=
   ledger.bounds.onePacket_raw_isεNash time ledger.leaks (initialDistribution ledger.setup)
     ledger.horizon ledger.builder collector observationRate deliveryRate delivery_nonnegative
     coverage _ (disqualificationBase_normalization ledger.setup time parameter utility exit
       ledger.leaks) deposit deposit_nonnegative funded
-    (ledger.onePacketRestriction.extendProfile_extends _ violation)
-    (ledger.isεNash_client admission covers slots O parameter utility exit irrelevant below agrees
-      equilibrium late unplanned)
+    (ActionRestriction.extendProfile_extends _ _ holes.violation) onePacket
 
 omit O in
 /-- **A profile of a program in which everyone has to act is a Nash equilibrium if and only if its

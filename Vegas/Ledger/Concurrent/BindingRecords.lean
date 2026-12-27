@@ -2,6 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
+public import Interaction.Invariant.Policy
 public import Vegas.Ledger.Client.HonestHistory
 public import Vegas.Ledger.Event.FirstActivation
 public import Vegas.Ledger.Event.FirstTurnAction

@@ -23,13 +23,13 @@ def fixedVenueClients (bit : Bool) : Player → app.Policy :=
     horizon firstTurnTiming (normalizeDisclosureProfile program
       (sourceBitProfile (PMF.pure bit) (PMF.pure bit)))
 
-theorem fixedVenue_admissible (bit who : Bool) :
-    (raw).Admissible initial horizon builder who (fixedVenueClients bit who) := by
+theorem fixedVenue_admitted (bit who : Bool) :
+    (raw).AdmitsPlay initial horizon builder who (fixedVenueClients bit who) := by
   have covered : bounds.CoversBindingValues := by
     intro e
     have all := outputValues e
     cases layout : compiled.outputLayout e <;> first | trivial | simpa only [layout] using all
-  exact rawMenu_admits_client_of_bindingCount (timeouts := (rt)) (leaks := leaks)
+  exact rawMenu_admits_compiledClient_of_bindingCount (timeouts := (rt)) (leaks := leaks)
     (bound := fun _ => 2) covered (candidateValues_initial (setup := setup) inputValues)
     candidateCapacity firstTurnTiming _ who
 

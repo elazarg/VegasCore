@@ -420,6 +420,19 @@ theorem isεNash_extends_of_debt {fuel : ℕ}
       (fun history => matching history who) (forfeits who) sourceIntegrable integrable)
 
 omit [Finite ι] [DecidableEq ι] in
+/-- An extension of a profile is its extension by what it does at the other values. -/
+theorem ExtendsProfile.eq_extendProfile {source : (i : ι) → M.BehavioralPolicy i}
+    {target : (i : ι) → N.BehavioralPolicy i} (agrees : restriction.ExtendsProfile source target) :
+    target = restriction.extendProfile source target := by
+  funext who info
+  unfold extendProfile
+  split_ifs with retained
+  · obtain ⟨site, rfl⟩ := id retained
+    rw [restriction.retainedLaw_at]
+    exact agrees who site
+  · rfl
+
+omit [Finite ι] [DecidableEq ι] in
 /-- Updating one player of a profile with a policy, and of an extension of the
 profile with an extension of that policy, keeps the extension. -/
 theorem ExtendsProfile.update {source : (i : ι) → M.BehavioralPolicy i}

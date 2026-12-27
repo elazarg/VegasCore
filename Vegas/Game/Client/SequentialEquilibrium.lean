@@ -6,6 +6,7 @@ public import Vegas.Game.Client.Continuation
 public import Vegas.Game.Client.Specification
 public import Vegas.Game.Program.IntendedHistory
 public import Vegas.Game.OnePacket.Delivery.Preservation
+public import Vegas.Game.OnePacket.Raw.Client
 public import Vegas.Game.OnePacket.Raw.Fidelity
 public import Vegas.Game.OnePacket.Raw.Distribution
 public import Vegas.Game.Ledger.ChoiceSupport
@@ -73,9 +74,9 @@ theorem LedgerSpec.finiteSource
   exact setup.offered_finite_history omits spec.finiteBindingTypes
 
 /-- **Sequential equilibria of a program in which players may omit actions are played on the raw
-ledger**, with the decisions and beliefs of the program. A player that omits an action leaves with
-its exit payoff. The joint law of source configurations and settled payoffs is the same, and nobody
-is charged. -/
+ledger**, by clients of the strategies and with the decisions and beliefs of the program. A player
+that omits an action leaves with its exit payoff. The joint law of source configurations and settled
+payoffs is the same, and nobody is charged. -/
 theorem offered_raw_sequentialEquilibrium_preserved
     (spec : LedgerSpec setup timeouts leaks bounds horizon builder
       parameter utility disqualifiedPayoff)
@@ -88,6 +89,8 @@ theorem offered_raw_sequentialEquilibrium_preserved
       (programPayoff parameter utility disqualifiedPayoff)) :
     ∃ target : ((bounds.rawMenu timeouts leaks).information Initial horizon
         builder).BehavioralAssessment,
+      (∃ holes : ClientHoles (.exits independent spec.finiteBindingTypes spec.wellFormed) timeouts
+        leaks bounds horizon builder, target.strategy = rawClient holes assessment.strategy) ∧
       AssessmentFidelity (.exits independent spec.finiteBindingTypes spec.wellFormed) timeouts leaks
         bounds horizon builder (bounds.rawMenu timeouts leaks) assessment target ∧
       target.IsSequentialEquilibrium
@@ -105,16 +108,15 @@ theorem offered_raw_sequentialEquilibrium_preserved
           (programReadoutDisqualification setup parameter utility disqualifiedPayoff) := by
   have := spec.finiteNature
   have := spec.finiteSource true
-  obtain ⟨onLedger, fidelity, rational, law⟩ := offered_onePacket_sequentialEquilibrium_preserved
-    parameter utility disqualifiedPayoff independent irrelevant spec.finiteBindingTypes
-      spec.wellFormed
-    spec.opportunity spec.inclusion spec.completes spec.meets spec.outputValues spec.capacity
-    equilibrium
+  obtain ⟨onLedger, client, fidelity, rational, law⟩ :=
+    offered_onePacket_sequentialEquilibrium_preserved parameter utility disqualifiedPayoff
+      independent irrelevant spec.finiteBindingTypes spec.wellFormed spec.opportunity
+      spec.inclusion spec.completes spec.meets spec.outputValues spec.capacity equilibrium
   obtain ⟨target, extension, sequential, clean, -, joint⟩ :=
     raw_sequentialEquilibrium_of_onePacket parameter utility disqualifiedPayoff onLedger rational
       spec.game.evidenceCollector spec.observationRate spec.deliveryRate spec.delivery_nonnegative
       spec.coverage spec.game.deposit spec.deposit_nonnegative spec.funded
-  exact ⟨target, fidelity.raw extension,
+  exact ⟨target, exists_rawClient_of_extends extension client, fidelity.raw extension,
     (target.isSequentialEquilibrium_iff_truncated_of_bounded _ _
     ((bounds.rawMenu timeouts leaks).bounded Initial horizon builder).wellFoundedHistories
     ((bounds.rawMenu timeouts leaks).bounded Initial horizon builder) _).mpr sequential, clean,

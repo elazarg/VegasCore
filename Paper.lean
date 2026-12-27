@@ -6,6 +6,7 @@ public import Vegas.Compile.Policy.Publication
 public import Vegas.Source.Language.Safety
 public import Vegas.Game.Program.IntendedNash
 public import Vegas.Game.Program.EquilibriumExistence
+public import Vegas.Game.Nash.ClientFillings
 public import Vegas.Game.Nash.Intended
 public import Vegas.Game.Concurrent.Nash
 public import Vegas.Game.Graph.PrefixCorrespondence
@@ -1169,6 +1170,46 @@ def Vegas.Paper.intendedJointDistribution
             (fun terminal => (terminal.state, terminal.disqualifications)),
           readoutPayoff ledger.setup (sourcePayoff ledger.setup parameter utility) final.state)
 
+/-- Let a player that is disqualified get a fixed payoff that is no better than what the program
+gives it, and let deposits fund a count audit. Then the clients of a Nash equilibrium of the program
+are a Nash equilibrium of the bounded raw ledger, however their holes are filled (`ClientHoles`). -/
+theorem Vegas.Paper.nash_every_filling
+    (values : ledger.bounds.CoversOutputValues)
+    (slots : ∀ who, bindingEventCount ledger.setup.informationGraph who <
+      ledger.bounds.candidateCount)
+    (wellFormed : ledger.setup.WellFormed) (disqualifiedPayoff : Player → ℝ)
+    (below : ∀ (h : ledger.setup.intendedProtocol.History) terminal,
+      ledger.setup.protocolReadout h.state = some terminal → ∀ who,
+        disqualifiedPayoff who ≤ utility (ledger.setup.parameterOutcome parameter terminal) who)
+    (collector : EvidenceCollector (CountEvidence ledger.setup.informationGraph))
+    (capture delivery : Player → ℝ) (delivery_nonnegative : ∀ who, 0 ≤ delivery who)
+    (coverage : CountEvidenceCoverage collector capture delivery)
+    (deposit_nonnegative : ∀ who, 0 ≤ deposit who) :
+    let base := disqualificationBase ledger.setup ⟨ledger.duration⟩ parameter utility
+      disqualifiedPayoff ledger.leaks
+    let Initial := initialDistribution ledger.setup
+    (∀ (h : (ledger.onePacketMenu.protocol Initial ledger.horizon ledger.builder).TerminalHistory)
+      (r : (ledger.rawMenu.protocol Initial ledger.horizon ledger.builder).TerminalHistory) who,
+      base r.1.state who - base h.1.state who ≤ capture who * delivery who * deposit who) →
+    ∀ (intended : Profile ledger.setup.intendedModel.behavioralSignature) (ε : ℝ),
+      intendedNash ledger parameter utility ε intended →
+    ∀ holes : ClientHoles (.whole wellFormed) ⟨ledger.duration⟩ ledger.leaks ledger.bounds
+        ledger.horizon ledger.builder,
+      IsεNash (ledger.gameForm ledger.rawMenu)
+        (fun final => TerminalAudit.utility base ledger.app.stateTraffic
+          (countAudit ⟨ledger.duration⟩ ledger.leaks collector.sample) deposit final.state) ε
+        (rawClient holes intended) := by
+  intro base Initial funded intended ε equilibrium holes
+  exact ledger.isεNash_rawClient _ parameter utility disqualifiedPayoff collector capture delivery
+    delivery_nonnegative coverage deposit deposit_nonnegative funded holes
+    ((ledger.isεNash_client_iff_intended values slots parameter utility disqualifiedPayoff
+      wellFormed below intended ε holes.late holes.unplanned).mpr equilibrium)
+
+/-- info: 'Vegas.Paper.nash_every_filling' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.nash_every_filling
+
 variable (authentic : ∀ actual observed, observed ∈ (sample actual).support → observed ⊆ actual)
   (nonnegative : ∀ who, 0 ≤ deposit who)
 
@@ -1652,7 +1693,8 @@ theorem Vegas.Paper.funded_onePacket_lift
 
 /-- Equilibria of the game in which players may also omit an instruction are played on the audited
 ledger, for every payoff after a disqualification. The private inputs are independent given the
-public ones, and no other payoff depends on those of a disqualified player. The decisions are kept
+public ones, and no other payoff depends on those of a disqualified player. The strategies on the
+ledger are clients of those of the program (`rawClient`). The decisions are kept
 at every turn, on and off the path, and so are the beliefs, except about what a disqualified player
 kept to itself (`AssessmentFidelity`). The joint law of complete source configurations and settled
 payoffs is the same, and nobody is charged. -/
@@ -1667,6 +1709,8 @@ theorem Vegas.Paper.withholding_sequentialEquilibrium_preserved
       (setup.offered_bounded true).wellFoundedHistories
       (programPayoff parameter utility disqualifiedPayoff)) :
     ∃ target : (model).BehavioralAssessment,
+      (∃ holes : ClientHoles (.exits independent spec.finiteBindingTypes spec.wellFormed) timeouts
+        leaks bounds horizon builder, target.strategy = rawClient holes assessment.strategy) ∧
       AssessmentFidelity (.exits independent spec.finiteBindingTypes spec.wellFormed) timeouts leaks
         bounds horizon builder (raw) assessment target ∧
       target.IsSequentialEquilibrium ((raw).decisionInformationAntichain Initial horizon builder)
@@ -1743,8 +1787,8 @@ theorem Vegas.Paper.ledgerClients_ignore_leaked_fields_and_match_strategy
 
 variable {spec intended} (compiled : ClientCompilation spec intended)
 
-/-- The successful compilation and the first-turn policies induce the same initialized
-history laws, up to normalization of raw aliases. -/
+/-- The successful compilation and the clients that act only at first turns induce the same
+initialized history laws, up to normalization of raw aliases. -/
 theorem Vegas.Paper.firstTurn_history_laws (turns : Nat) :
     let one := bounds.onePacketMenu timeouts leaks
     let first := firstTurnOnePacketProfile (bounds := bounds) (horizon := horizon)
@@ -1765,14 +1809,17 @@ theorem Vegas.Paper.firstTurn_history_laws (turns : Nat) :
 #guard_msgs (whitespace := lax) in
 #print axioms Vegas.Paper.firstTurn_history_laws
 
-/-- A client of the raw ledger keeps the decisions and beliefs of the program, on and off the path
-(`AssessmentFidelity`). Every decision of the program has a first turn. At every turn for a decision
-the client's belief decodes to the player's belief, and the client draws whether to speak now. If
-so, what it says has the law of the program's strategy. At a first turn it surely speaks. -/
+/-- The ledger assessment consists of clients of the strategies of the program (`rawClient`). They
+keep its decisions and beliefs, on and off the path (`AssessmentFidelity`). Every decision of the
+program has a first turn. At every turn for a decision the client's belief decodes to the player's
+belief, and the client draws whether to speak now. If so, what it says has the law of the program's
+strategy. At a first turn it surely speaks. -/
 theorem Vegas.Paper.clients_keep_decisions_and_beliefs :
+    (∃ holes : ClientHoles (.whole spec.wellFormed) timeouts leaks bounds horizon builder,
+      compiled.assessment.strategy = rawClient holes intended.strategy) ∧
     AssessmentFidelity (.whole spec.wellFormed) timeouts leaks bounds horizon builder (raw)
       intended compiled.assessment :=
-  compiled.keeps_decisions_and_beliefs
+  ⟨compiled.strategy_eq_client, compiled.keeps_decisions_and_beliefs⟩
 
 /-- info: 'Vegas.Paper.clients_keep_decisions_and_beliefs' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/

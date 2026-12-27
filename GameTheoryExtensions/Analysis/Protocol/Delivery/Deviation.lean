@@ -3,6 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import GameTheoryExtensions.Analysis.Protocol.Delivery.Client
+public import GameTheoryExtensions.Analysis.Protocol.Delivery.Results
 public import GameTheoryExtensions.Analysis.UtilityComparison
 
 @[expose] public section
@@ -39,37 +40,6 @@ variable [T.FiniteMovers] [E.FiniteMovers] {program : (i : ι) → M.BehavioralP
   {lottery lottery' : D.Key → PMF (Option D.Way)}
   {source : ι → T.History → ℝ} {target : ι → E.History → ℝ} {floor : ι → ℝ} {who : ι}
   {h : E.History} {x : T.History} {d : D.Record}
-
-/-- **Where only one player can be late, the others do not use their lotteries for later
-chances.** -/
-theorem Laws.carry_congr (laws : D.Laws)
-    (prompt : ∀ key way, D.prompt key = some way → lottery key = PMF.pure (some way))
-    (prompt' : ∀ key way, D.prompt key = some way → lottery' key = PMF.pure (some way))
-    (placed : D.place h = some (x, d)) (settled : D.Settled program (some who) x d) {i : ι}
-    (other : i ≠ who) (active : E.active h.state i) :
-    D.carry program lottery i (N.infoOf i h.trace) =
-      D.carry program lottery' i (N.infoOf i h.trace) := by
-  classical
-  cases turn : D.turn d with
-  | none => rw [carry_of_not_own (laws.not_own placed turn),
-      carry_of_not_own (laws.not_own placed turn)]
-  | some j =>
-      have acts : D.Acting j h x d := ⟨placed, turn⟩
-      obtain rfl := laws.alone' active (laws.acting acts).2.1
-      rw [carry_of_own acts.own, carry_of_own acts.own, laws.key_eq acts]
-      refine congrArg _ ?_
-      cases first : D.prompt (D.keyOf d) with
-      | some way =>
-          have start := (laws.before_eq acts).trans (laws.first acts first)
-          rw [decide_of_first prompt first start, decide_of_first prompt' first start]
-      | none =>
-          rcases settled with punctual | mine | silent
-          · cases punctual.symm.trans (laws.overdue acts first)
-          · exact (other (Option.some.inj ((laws.overdue acts first).symm.trans mine))).elim
-          · have omitted := (laws.omits_of_silent acts silent.1).2.mp silent
-            rw [← laws.view_eq acts] at omitted
-            rw [decide_of_late (laws.rest_eq_zero prompt acts first) omitted,
-              decide_of_late (laws.rest_eq_zero prompt' acts first) omitted]
 
 /-- **If one player deviates, either it has lost, or only it can be late.** -/
 theorem Laws.settled_of_deviation (laws : D.Laws) (stakes : D.Stakes source target floor)
@@ -190,14 +160,8 @@ theorem Laws.deviation_value (laws : D.Laws) (stakes : D.Stakes source target fl
         · rw [mine, same]
         · rw [others i mine _ (.of_active placed over active),
             others' i mine _ (.of_active placed over active),
-            laws.carry_congr prompt prompt' placed settled mine active]
-      have step : N.runBehavioralFrom profile 1 h = N.runBehavioralFrom profile' 1 h := by
-        by_cases idle : ∃ i, E.active h.state i
-        · obtain ⟨i, active⟩ := idle
-          rw [laws.step_of_active profile over active, laws.step_of_active profile' over active,
-            agree i active]
-        · rw [N.runBehavioralFrom_one_of_idle profile over (not_exists.mp idle),
-            N.runBehavioralFrom_one_of_idle profile' over (not_exists.mp idle)]
+            laws.carry_congr prompt prompt' placed settled (mt Option.some.inj mine) active]
+      have step := laws.step_congr over agree
       rw [N.runBehavioralTerminalFrom_eq_bind_runBehavioralFrom ends profile 1 h,
         N.runBehavioralTerminalFrom_eq_bind_runBehavioralFrom ends profile' 1 h, ← step,
         expect_bind_tower _ _ _ (payoffIntegrable_of_finite _ _),
@@ -208,6 +172,18 @@ theorem Laws.deviation_value (laws : D.Laws) (stakes : D.Stakes source target fl
       · obtain ⟨later', prior⟩ := N.prior_of_mem_runBehavioralFrom_one profile over member
         have lengths := History.trace_length_of_prior later' prior
         exact ih later y r (by omega) found settled
+
+omit [Finite E.History] in
+/-- **If everyone runs a client of the same strategy, then the holes make no difference.** The
+distribution of histories is the same at every length. -/
+theorem Laws.runBehavioral_client (laws : D.Laws) (late late' : D.Key → PMF (Option D.Way))
+    (unplanned unplanned' : (i : ι) → N.BehavioralPolicy i) (n : ℕ) :
+    N.runBehavioral (D.client program late unplanned) n =
+      N.runBehavioral (D.client program late' unplanned') n := by
+  obtain ⟨d, placed, punctual, _⟩ := laws.start
+  exact laws.runBehavioralFrom_congr client_plays client_plays
+    (fun _ _ first => timing_of_first first) (fun _ _ first => timing_of_first first) placed
+    (.inl punctual) n
 
 /-- **Clients are worth what the program is worth**, however they fill their holes. -/
 theorem Laws.client_value [Finite T.History] (laws : D.Laws)

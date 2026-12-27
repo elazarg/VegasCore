@@ -7,7 +7,7 @@ public import GameTheoryExtensions.Analysis.Protocol.Delivery.Results
 public import Interaction.Menu.FiniteAssessment
 public import Vegas.Game.OnePacket.AssessmentFidelity
 public import Vegas.Game.OnePacket.Delivery.Laws
-public import Vegas.Game.OnePacket.Raw.Coverage
+public import Vegas.Game.OnePacket.History.NormalRecall
 public import Vegas.Ledger.Response.SilentAction
 
 @[expose] public section
@@ -18,10 +18,11 @@ An assessment of the one-packet game that follows an assessment of the program k
 and beliefs (`Vegas.delivery_fidelity`). This holds for both kinds of program, at every turn, also
 after somebody has failed.
 
-If players may not omit actions, then more is kept (`Vegas.delivery_whole_fidelity`). At a first
-opportunity a player sends the packet that carries the choice of the program, and from a history at
-which nothing is under way the results are those of the program. At a decision of the program
+If players may not omit actions, then more is kept (`Vegas.delivery_whole_fidelity`). From a history
+at which nothing is under way the results are those of the program. At a decision of the program
 every history that the program allows there is possible.
+
+What a client says does not depend on how its holes are filled (`Vegas.ProgramTurn.client_speech`).
 -/
 
 noncomputable section
@@ -241,6 +242,52 @@ theorem ProgramTurn.delivered {source : (setup.offeredModel omits).InformationSi
   bounds.onePacket_site_info_normal timeouts leaks (initialDistribution setup) horizon builder who
     site ▸ turn.own
 
+/-- **At a turn a client draws whether to speak now, and then says what the strategy says.** To omit
+an action is to keep silent. At a first turn the client surely speaks. This holds however the holes
+of the client are filled. -/
+theorem ProgramTurn.client_speech (covers : bounds.CoversOutputValues)
+    (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
+    (laws : (D).Laws) (strategy : (who : Player) → (setup.offeredModel omits).BehavioralPolicy who)
+    (late : (D).Key → PMF (Option (D).Way)) (unplanned : (who : Player) → (N).BehavioralPolicy who)
+    {source : (setup.offeredModel omits).InformationSite who} {site : (N).InformationSite who}
+    (turn : ProgramTurn O timeouts leaks bounds horizon builder source site.1) :
+    ∃ now : PMF Bool,
+      (FirstActivation setup timeouts leaks who site.1 → now = PMF.pure true) ∧
+      ((D).client strategy late unplanned who site.1).map
+          (fun choice => choice.1.bind (spoken setup timeouts leaks)) =
+        now.bind fun speaks => if speaks then
+          (strategy who source.1).map fun choice => choice.1.bind OwnAction.sent
+        else PMF.pure none := by
+  have own := turn.delivered
+  obtain ⟨h, x, d, acting, info⟩ := own
+  obtain ⟨control, point, event, there, rfl⟩ := atTurn_of_turn acting.1 acting.2
+  have here : site.1 = some (control.execution.logs who,
+      control.execution.observe (application setup timeouts leaks) who) :=
+    info.symm.trans (there.info there.acting)
+  have projected := turn.projected
+  obtain ⟨info', occurs⟩ := site
+  obtain ⟨view, isView⟩ := source
+  dsimp only at here projected
+  subst here projected
+  have own : (D).Own who _ := ⟨h, x, _, acting, info⟩
+  obtain ⟨now, sure, law⟩ := Delivery.exists_decide_map (program := strategy)
+    (lottery := (D).timing late) (fun _ _ => Delivery.timing_of_first)
+    ((D).keyOf (deliveryRecord setup timeouts leaks (some control))) who _
+    (read := fun o => ((D).respond who (some (control.execution.logs who,
+      control.execution.observe (application setup timeouts leaks) who)) o).1.bind
+        (spoken setup timeouts leaks))
+    (said := fun choice => choice.1.bind OwnAction.sent)
+    (congrArg (Option.bind · (spoken setup timeouts leaks)) (AtTurn.silence_eq (O := O)))
+    (fun _ => there.sent_of_omission)
+    (fun way _ different => (there.spoken_play covers capacity way different).trans
+      (there.sent_of_ne different).symm)
+  refine ⟨now, fun first => ?_, ?_⟩
+  · have prompt := there.prompt_of_first (bounds := bounds) (O := O) (there.not_again first)
+    exact sure .send prompt ((laws.before_eq acting).trans (laws.first acting prompt))
+  · rw [Delivery.client_of_asked (laws.asked own), Delivery.carry_of_own own, PMF.map_comp,
+      there.key_eq]
+    exact law
+
 /-- **An assessment that follows the program keeps its decisions and beliefs.** -/
 theorem delivery_fidelity [Finite (setup.offeredProtocol omits).History]
     [(application setup timeouts leaks).FiniteNature (initialDistribution setup) builder]
@@ -291,36 +338,7 @@ theorem delivery_fidelity [Finite (setup.offeredProtocol omits).History]
     · rw [PMF.map_comp]
       exact PMF.map_const (hidden _) (some s)
     · exact PMF.map_comp _ _ _
-  speech := by
-    intro who source site turn
-    have own := turn.delivered
-    obtain ⟨h, x, d, acting, info⟩ := own
-    obtain ⟨control, point, event, there, rfl⟩ := atTurn_of_turn acting.1 acting.2
-    have here : site.1 = some (control.execution.logs who,
-        control.execution.observe (application setup timeouts leaks) who) :=
-      info.symm.trans (there.info there.acting)
-    have projected := turn.projected
-    obtain ⟨info', occurs⟩ := site
-    obtain ⟨view, isView⟩ := source
-    dsimp only at here projected
-    subst here projected
-    have own : (D).Own who _ := ⟨h, x, _, acting, info⟩
-    obtain ⟨now, sure, law⟩ := Delivery.exists_decide_map (program := assessment.strategy)
-      follows.prompt ((D).keyOf (deliveryRecord setup timeouts leaks (some control))) who _
-      (read := fun o => ((D).respond who (some (control.execution.logs who,
-        control.execution.observe (application setup timeouts leaks) who)) o).1.bind
-          (spoken setup timeouts leaks))
-      (said := fun choice => choice.1.bind OwnAction.sent)
-      (congrArg (Option.bind · (spoken setup timeouts leaks)) (AtTurn.silence_eq (O := O)))
-      (fun _ => there.sent_of_omission)
-      (fun way _ different => (there.spoken_play covers capacity way different).trans
-        (there.sent_of_ne different).symm)
-    refine ⟨now, fun first => ?_, ?_⟩
-    · have prompt := there.prompt_of_first (bounds := bounds) (O := O) (there.not_again first)
-      exact sure .send prompt ((laws.before_eq acting).trans (laws.first acting prompt))
-    · rw [follows.plays who _ (laws.asked own), Delivery.carry_of_own own, PMF.map_comp,
-        there.key_eq]
-      exact law
+  speech := fun _ _ turn => follows.eq_client ▸ turn.client_speech covers capacity laws _ _ _
 
 section Whole
 
@@ -329,53 +347,6 @@ section Whole
 variable {O : ProgramOutline setup false} {x y : setup.intendedProtocol.History}
 
 local notation "W" => delivery O timeouts leaks bounds horizon builder
-
-namespace AtTurn
-
-variable {event : setup.informationGraph.EventId}
-  (turn : AtTurn O h control x point who event)
-include turn
-
-/-- The packet of a first opportunity is the canonical one. -/
-theorem honestResponse_eq (assessment : setup.intendedModel.BehavioralAssessment) :
-    honestResponse setup timeouts leaks assessment who Past View =
-      (asIfHonestProfile setup timeouts leaks assessment who (some (Past, View))).map
-        ((TurnAct.send : TurnAct bounds.candidateCount).response timeouts leaks who
-          Past View) := by
-  rw [honestResponse_of_turn turn.own, turn.choiceResponse_eq (bounds := bounds)]
-
-/-- An honest player always sends. -/
-theorem honestChoice_eq (assessment : setup.intendedModel.BehavioralAssessment) :
-    honestChoice setup timeouts leaks bounds (initialDistribution setup) horizon builder
-        assessment who (some (Past, View)) =
-      (assessment.strategy who _).map ((W).play who (some (Past, View)) .send) := by
-  change (honestResponse setup timeouts leaks assessment who Past View).map _ = _
-  rw [turn.honestResponse_eq (bounds := bounds), asIfHonestProfile, PMF.map_comp]
-  exact PMF.map_comp _ _ _
-
-end AtTurn
-
-omit [Fintype Player] in
-/-- If players may not omit actions, then nobody does. -/
-theorem omits_eq_zero {info : setup.intendedModel.InfoState who}
-    (law : PMF (setup.intendedModel.Choice who info)) (O : ProgramOutline setup false) :
-    Delivery.omits (O.omission who info) law = 0 := by
-  rw [O.omission_eq_none rfl]
-  rfl
-
-variable (O) in
-/-- If players may not omit actions, then a player with a pending event at a history that decodes to
-an intended point is at its turn. -/
-theorem Ends.exists_atTurn (ends : Ends h control)
-    (decoded : decodedPoint setup control.execution.application.config = some point)
-    (intended : ProtocolState.Intended setup.program point)
-    {event : setup.informationGraph.EventId}
-    (pending : pendingEvent setup timeouts leaks who ((N).infoOf who h.trace) = some event) :
-    ∃ x : setup.intendedProtocol.History, AtTurn O h control x point who event := by
-  obtain ⟨x, stands⟩ := ends.exists_replayed O decoded fun player =>
-    ProtocolState.Intended.not_owesFailure player _ _ intended
-  exact ⟨x, (stands.stands_of_unsent O (ends.unsent_of_pending pending).2.2).atTurn_of_pending
-    pending⟩
 
 variable (O) in
 /-- At a clean ledger boundary nothing is under way. -/
@@ -411,8 +382,8 @@ theorem exists_stands_of_boundary {rank : Nat}
       (p := fun turn : TurnRecord setup timeouts leaks =>
         decide (turn.1.1.ownTurn? player = some event)) found))
 
-/-- **If players may not omit actions, then an assessment that follows the program keeps its packets
-and results too.** -/
+/-- **If players may not omit actions, then an assessment that follows the program keeps its results
+too.** -/
 theorem delivery_whole_fidelity [Finite setup.intendedProtocol.History]
     [(application setup timeouts leaks).FiniteNature (initialDistribution setup) builder]
     (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon builder)
@@ -431,25 +402,7 @@ theorem delivery_whole_fidelity [Finite setup.intendedProtocol.History]
       where
   wellFormed := wellFormed
   program := delivery_fidelity covers capacity laws follows mixed
-  strategy := by
-    intro who source site turn first
-    obtain ⟨h, x, d, acting, info⟩ := turn.delivered
-    obtain ⟨control, point, event, turn, rfl⟩ := atTurn_of_turn acting.1 acting.2
-    have here : site.1 = some (control.execution.logs who,
-        control.execution.observe (application setup timeouts leaks) who) :=
-      info.symm.trans (turn.info turn.acting)
-    suffices claim : ∀ info, info = some (control.execution.logs who,
-        control.execution.observe (application setup timeouts leaks) who) →
-        (delivery (.whole wellFormed) timeouts leaks bounds horizon builder).Own who info →
-        onLedger.strategy who info = honestChoice setup timeouts leaks bounds
-          (initialDistribution setup) horizon builder intended who info from
-      claim _ here ⟨h, x, _, acting, info⟩
-    rintro _ rfl own
-    rw [follows.plays who _ (laws.asked own),
-      Delivery.carry_of_sure own (omits_eq_zero _ (.whole wellFormed))
-      ((congrArg lottery turn.key_eq).trans
-        (follows.prompt _ .send (turn.prompt_of_first (turn.not_again (here ▸ first)))))]
-    exact (turn.honestChoice_eq intended).symm
+  strategy := ⟨_, _, follows.eq_client⟩
   replay := by
     intro who source site turn sourceHistory
     obtain ⟨h, x, d, acting, info⟩ := turn.delivered

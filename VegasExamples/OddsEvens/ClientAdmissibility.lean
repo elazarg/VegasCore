@@ -6,6 +6,7 @@ public import VegasExamples.OddsEvens.ClientOutput
 public import Vegas.Ledger.Menu.Canonical
 public import Vegas.Ledger.Menu.BoundedHandles
 public import VegasExamples.OddsEvens.ClientRecall
+public import Interaction.Equilibrium.RestrictedContinuation
 
 @[expose] public section
 
@@ -236,19 +237,10 @@ theorem client_policy_mem_of_compatible (horizon : Nat) (builder : app.Builder)
               ⟨.inr (1 : Fin 4), rfl⟩
             exact opening_mem who past view (eventId 3) odd binding _ rfl rfl handles
 
-/-- Silence after an unsupported own response gives a total admissible policy
-while leaving prescribed play intact on consistent recall. -/
-theorem recoverWithSilence_admissible (horizon : Nat) (builder : app.Builder)
-    (who : Player) :
-    (menu).Admissible OddsEvensLedger.initial horizon builder who
-      ((policy who).recover app.silentPolicy) := by
-  intro control trace _ action chosen
-  by_cases compatible : (policy who).Consistent (control.execution.logs who)
-  · rw [ReactiveApplication.Policy.recover_eq _ _ _ _ compatible] at chosen
-    exact client_policy_mem_of_compatible horizon builder control trace who compatible
-      action chosen
-  · rw [ReactiveApplication.Policy.recover_eq_recovery _ _ _ _ compatible] at chosen
-    obtain rfl := app.silentPolicy_cases _ _ action chosen
-    exact silent_mem who _ _
+/-- The bounded menu admits what the client sends, as long as the player has followed it. -/
+theorem policy_admitsPlay (horizon : Nat) (builder : app.Builder) (who : Player) :
+    (menu).AdmitsPlay OddsEvensLedger.initial horizon builder who (policy who) :=
+  fun control trace _ compatible action chosen =>
+    client_policy_mem_of_compatible horizon builder control trace who compatible action chosen
 
 end Vegas.Examples.OddsEvensExecutableClient

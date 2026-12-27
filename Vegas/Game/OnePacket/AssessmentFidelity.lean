@@ -2,6 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
+public import GameTheoryExtensions.Analysis.Protocol.Delivery.Client
 public import Interaction.Menu.Evaluation
 public import Vegas.Game.Program.AuthenticOpening
 public import Vegas.Game.OnePacket.Delivery.Game
@@ -28,8 +29,8 @@ This makes sense for both kinds of program and for every menu of responses. So t
 is about the one-packet game and about the raw ledger.
 
 If nobody may omit an action, then more is kept in the one-packet game
-(`Vegas.OnePacketAssessmentFidelity`): the packets are those of an honest player, and the results
-from a clean ledger boundary have the law of the program.
+(`Vegas.OnePacketAssessmentFidelity`): the strategies are clients of those of the program, and the
+results from a clean ledger boundary have the law of the program.
 -/
 
 noncomputable section
@@ -106,7 +107,7 @@ local notation "E" => ReactiveApplication.ResponseMenu.protocol
   (bounds.onePacketMenu timeouts leaks) Initial horizon builder
 
 /-- **What the one-packet game keeps if nobody may omit an action.** Decisions and beliefs are those
-of the program. At a first turn the packets are those of an honest player. At every turn, every
+of the program, and the strategies are clients of those of the program. At every turn, every
 history that the program allows at the decision is possible. From a clean ledger boundary, also off
 the path, the results have the law of the program. -/
 structure OnePacketAssessmentFidelity
@@ -115,12 +116,9 @@ structure OnePacketAssessmentFidelity
   wellFormed : setup.WellFormed
   program : AssessmentFidelity (.whole wellFormed) timeouts leaks bounds horizon builder (menu)
     intended onLedger
-  strategy : ∀ {who} (source : setup.intendedModel.InformationSite who)
-    (site : (N).InformationSite who),
-    ProgramTurn (.whole wellFormed) timeouts leaks bounds horizon builder source site.1 →
-    FirstActivation setup timeouts leaks who site.1 →
-      onLedger.strategy who site.1 =
-        honestChoice setup timeouts leaks bounds Initial horizon builder intended who site.1
+  strategy : ∃ late unplanned, onLedger.strategy =
+    (delivery (.whole wellFormed) timeouts leaks bounds horizon builder).client intended.strategy
+      late unplanned
   replay : ∀ {who} (source : setup.intendedModel.InformationSite who)
     (site : (N).InformationSite who),
     ProgramTurn (.whole wellFormed) timeouts leaks bounds horizon builder source site.1 →

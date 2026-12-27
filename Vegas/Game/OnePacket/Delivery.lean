@@ -8,7 +8,6 @@ public import Vegas.Game.OnePacket.Delivery.Deadlines
 public import Vegas.Game.OnePacket.Delivery.Draining
 public import Vegas.Game.OnePacket.Delivery.Fidelity
 public import Vegas.Game.OnePacket.Delivery.Game
-public import Vegas.Game.OnePacket.Delivery.Honest
 public import Vegas.Game.OnePacket.Delivery.Knowledge
 public import Vegas.Game.OnePacket.Delivery.Late
 public import Vegas.Game.OnePacket.Delivery.Laws

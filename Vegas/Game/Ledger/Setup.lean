@@ -120,10 +120,11 @@ abbrev restrict (menu : ledger.app.ResponseMenu) (players : Profile ledger.unres
   menu.restrictPolicy (initialDistribution ledger.setup) ledger.horizon ledger.builder who
     (players who)
 
-/-- The menu admits everything that these policies send. -/
+/-- The menu admits everything that these policies send, as long as a player has followed its
+own. -/
 abbrev Admits (menu : ledger.app.ResponseMenu) (players : Profile ledger.unrestrictedGame.sig) :
     Prop :=
-  ∀ who, menu.Admissible (initialDistribution ledger.setup) ledger.horizon ledger.builder who
+  ∀ who, menu.AdmitsPlay (initialDistribution ledger.setup) ledger.horizon ledger.builder who
     (players who)
 
 /-- In a menu that admits them, policies reach the same final states as without a menu. -/
@@ -140,8 +141,7 @@ admission interface. -/
 abbrev sourceModel := ledger.setup.informationModel admission
 
 /-- **The turn-counted clients** of a source profile: each player follows the turn-counted
-policy of its disclosure-normalized source policy, completed by silence after its own
-off-policy responses (`Vegas.compiledClient`). -/
+policy of its disclosure-normalized source policy (`Vegas.compiledClient`). -/
 abbrev clients {turns : Nat} (timing : TurnTiming ledger.setup.informationGraph turns)
     (source : Profile (ledger.sourceModel admission).behavioralSignature) :
     Profile ledger.unrestrictedGame.sig :=
@@ -174,7 +174,7 @@ theorem clients_congr {turns : Nat} (timing : TurnTiming ledger.setup.informatio
     {source other : Profile (ledger.sourceModel admission).behavioralSignature} {who : Player}
     (same : source who = other who) :
     ledger.clients admission timing source who = ledger.clients admission timing other who := by
-  unfold clients compiledClient Ledger.clientPolicy Ledger.turnPolicy Ledger.turnFamily
+  unfold clients compiledClient Ledger.turnPolicy Ledger.turnFamily
     Ledger.referenceOpportunity Ledger.referencePolicy compileEventProfile
   simp only [normalizeDisclosureProfile, normalizeDisclosureProfileFrom,
     Setup.decodeBehavioralProfile, same]

@@ -3,6 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.OnePacket.Raw.AssessmentExtension
+public import Vegas.Game.OnePacket.Raw.Client
 public import Vegas.Game.OnePacket.Raw.ContinuationPayoff
 public import Vegas.Game.OnePacket.Raw.CountDeterrence
 public import Vegas.Game.OnePacket.Raw.Coverage
