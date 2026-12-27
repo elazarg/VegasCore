@@ -25,11 +25,11 @@ namespace Vegas
 open EventGraph Ledger GameTheory.Math.Probability Interaction
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+  {graph : Vegas.EventGraph Player L} {deadlines : EventDeadlines graph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)}
   {inputs : PMF graph.Inputs}
 
-local notation "app" => reactiveApplication timeouts leaks
+local notation "app" => reactiveApplication deadlines leaks
 
 omit [DecidableEq Player] in
 /-- An event that is not a publication accepts every action. -/
@@ -53,17 +53,17 @@ players do. -/
 theorem soleSegment_outcomeDistribution
     {horizon turns : Nat} (builder : (app).Builder)
     (delay bound : graph.EventId → Nat)
-    (timely : TimelyBuilder timeouts leaks (inputs.map State.initial) horizon
+    (timely : TimelyBuilder deadlines leaks (inputs.map State.initial) horizon
       builder
       delay bound)
-    (meets : MeetsDeadlines timeouts delay bound)
+    (meets : MeetsDeadlines deadlines delay bound)
     (client : graph.BehavioralProfile) (independent : ReadyIndependent client)
     {Outcome : Type*} (read : graph.Config → Outcome)
     (keyed : ∀ left right : graph.Config, runKey left = runKey right → read left = read right)
     (players : Player → (app).Policy)
     (event : graph.EventId)
     (follows : ∀ owner, graph.actor? event = some owner →
-      players owner = turnPolicy timeouts leaks bound turns
+      players owner = turnPolicy deadlines leaks bound turns
         firstTurnTiming client owner)
     (solitary : graph.Solitary event)
     (leading : graph.Leading event)
@@ -85,7 +85,7 @@ theorem soleSegment_outcomeDistribution
       event.val ≤ other.val := fun _ unfinished => leading _ ready unfinished
   cases owned : graph.actor? event with
   | none =>
-      exact chance_runUntil_bind_continuation timeouts leaks
+      exact chance_runUntil_bind_continuation deadlines leaks
         (outcomeDistribution client read) drained
         builder players event solitary
         (fun config configReady action => step_bind_outcomeDistribution_ownerless client read
@@ -96,7 +96,7 @@ theorem soleSegment_outcomeDistribution
       obtain ⟨trace⟩ := (app).raw_trace_roundsFrom (inputs.map State.initial) horizon
         builder
         players execution.environmentRecall.length bounded execution supported
-      have facts := legalFacts timeouts leaks inputs horizon builder _ trace
+      have facts := legalFacts deadlines leaks inputs horizon builder _ trace
       have active : owner ∉ execution.application.config.disqualified :=
         execution.application.active_of_ready_owned facts.quiescent ready owned
       have mixture := firstTurn_mixture (horizon := horizon) builder bound client owner event

@@ -162,7 +162,7 @@ theorem last_submission_rounds (q : Chance) (reward forfeit : ℝ) (deposit : Pl
     a equilibrium site _ _ info (by intro msg impossible; cases impossible) material chosen
   have envelope := sender_packet_of_empty_recall (e.logs alice) (e.observe app alice)
     bit rfl rfl rfl material allowed
-  let canonical := disclosureSubmission (.opening aliceEvent aliceCandidate ⟨.bool, bit⟩)
+  let canonical := attemptSubmission (.opening aliceEvent aliceCandidate ⟨.bool, bit⟩)
   let next := e.respond app alice ⟨some material⟩
   let other := beforeLottery bit label 1 false
   let quiet := Function.update p alice app.silentPolicy
@@ -170,7 +170,7 @@ theorem last_submission_rounds (q : Chance) (reward forfeit : ℝ) (deposit : Pl
   have recalled := countRecall_history deadlines leaks (menu.toRawTrace _ _ _ trace)
   have payload := congrArg Message.payload ((localEnvelope_eq_of_recall deadlines leaks e
     recalled.1 recalled.2.1 alice material).symm.trans envelope)
-  have call := congrArg (fun msg : Message Player app.Payload => msg.payload.call) envelope
+  have call := congrArg (fun msg : Message Player app.Payload => msg.payload.packet) envelope
   have same : hide next = hide other := by
     apply ReactiveApplication.Execution.hideRecall_respond_eq app e alice material canonical
       (submitted_opening e material bit call)

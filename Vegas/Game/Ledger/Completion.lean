@@ -57,7 +57,7 @@ section Ranked
 
 variable (setup : Setup (Player := Player) (L := L)) {deps : setup.dataflowGraph.Dependencies}
   {duration : (compiledGraph setup deps).EventId → Nat}
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (compiledGraph setup deps)))
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent (compiledGraph setup deps)))
 
 section
 
@@ -70,35 +70,35 @@ end Ranked
 section Sequential
 
 variable (setup : Setup (Player := Player) (L := L))
-  (timeouts : EventTimeouts setup.informationGraph)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
+  (deadlines : EventDeadlines setup.programOrderGraph)
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph))
 
 /-- **A reached boundary.** The execution of a legal history at a builder
 boundary, whose configuration is a prefix at `rank`, with every event from
 `rank` on untouched and every own submission made at its author's turn. -/
-structure ReachedBoundary (horizon : Nat) (builder : (application setup timeouts leaks).Builder)
-    (rank : Nat) (execution : (application setup timeouts leaks).Execution) : Prop where
-  trace : Nonempty (((application setup timeouts leaks).protocol (initialDistribution setup) horizon
-    builder).Trace (some ⟨horizon - execution.environmentRecall.length, none, execution⟩))
+structure ReachedBoundary (horizon : Nat) (builder : (application setup deadlines leaks).Builder)
+    (rank : Nat) (execution : (application setup deadlines leaks).Execution) : Prop where
+  trace : Nonempty (((application setup deadlines leaks).protocol (initialDistribution setup)
+    horizon builder).Trace (some ⟨horizon - execution.environmentRecall.length, none, execution⟩))
   bounded : execution.environmentRecall.length ≤ horizon
   ordered : execution.application.config.cut.IsPrefix rank
-  untouched : ∀ event : setup.informationGraph.EventId, rank ≤ event.val →
+  untouched : ∀ event : setup.programOrderGraph.EventId, rank ≤ event.val →
     Untouched event execution
-  turns : ∀ who, OwnSubmissionsAtTurn timeouts leaks execution who
+  turns : ∀ who, OwnSubmissionsAtTurn deadlines leaks execution who
 
 end Sequential
 
 section
 
 variable {setup : Setup (Player := Player) (L := L)}
-  {timeouts : EventTimeouts setup.informationGraph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
+  {deadlines : EventDeadlines setup.programOrderGraph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph)}
 
 /-- Every initialized raw ledger history has a residual of the same source evaluator. -/
 theorem SourceResidual.of_rawTrace (profile : BehavioralProfile setup.program)
-    (horizon : Nat) (builder : (application setup timeouts leaks).Builder) :
-    ∀ {state} (_trace : ((application setup timeouts leaks).protocol (initialDistribution setup)
-      horizon builder).Trace state) (control : (application setup timeouts leaks).Control),
+    (horizon : Nat) (builder : (application setup deadlines leaks).Builder) :
+    ∀ {state} (_trace : ((application setup deadlines leaks).protocol (initialDistribution setup)
+      horizon builder).Trace state) (control : (application setup deadlines leaks).Control),
       state = some control →
       ∃ rank,
         Nonempty (SourceResidual setup profile rank control.execution.application.config) := by
@@ -112,14 +112,14 @@ theorem SourceResidual.of_rawTrace (profile : BehavioralProfile setup.program)
       | none =>
           change some control ∈ ((initialDistribution setup).map fun state =>
             some ⟨horizon, none, ReactiveApplication.Execution.initial
-              (application setup timeouts leaks) state⟩).support at realized
+              (application setup deadlines leaks) state⟩).support at realized
           obtain ⟨state, supported, same⟩ := PMF.support_map .. ▸ realized
           cases Option.some.inj same
           obtain ⟨initial, _, rfl⟩ := mem_ledgerInitialDistribution.mp supported
           exact ⟨0, ⟨SourceResidual.initial setup profile initial⟩⟩
       | some previous =>
           obtain ⟨rank, ⟨residual⟩⟩ := ih previous rfl
-          exact residual.path (reactive_protocol_graph_steps timeouts leaks
+          exact residual.path (reactive_protocol_graph_steps deadlines leaks
             (initialDistribution setup) horizon builder previous control joint realized)
 
 end

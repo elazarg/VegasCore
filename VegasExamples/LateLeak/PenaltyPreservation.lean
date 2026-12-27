@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import VegasExamples.LateLeak.Intended
+public import VegasExamples.LateLeak.Protected
 public import GameTheory.Analysis.Protocol.SequentialExistence
 public import GameTheory.Analysis.Protocol.BeliefTransport
 
@@ -10,7 +10,7 @@ public import GameTheory.Analysis.Protocol.BeliefTransport
 
 /-! # Preservation under sufficiently large failure costs
 
-Late attempts have a fixed positive probability of failure. A sufficiently
+Late openings have a fixed positive probability of failure. A sufficiently
 large failure forfeit and drop charge make every deferred continuation worse
 than every protected success, irrespective of the listener's replies.
 -/
@@ -143,7 +143,7 @@ theorem lateLeak_decisionRecall (G : LateLeakParameters) (late : Bool) :
       rw [listener_ownPlay_empty first.1.trace (lateLeak_fiber_not_finished site first),
         listener_ownPlay_empty second.1.trace (lateLeak_fiber_not_finished site second)]
 
-/-- The intended and the late-turn game each have a sequential equilibrium: both
+/-- The protected and the late-turn game each have a sequential equilibrium: both
 are finite and have decision recall. -/
 theorem lateLeak_exists_sequentialEquilibrium (G : LateLeakParameters) (late : Bool) :
     ∃ A : (lateLeakModel G late).BehavioralAssessment,
@@ -279,16 +279,16 @@ theorem lateLeak_rational_protected_safe {A : (lateLeakModel G true).BehavioralA
   lateLeak_rational_bayes_protected_safe equilibrium.1
     (equilibrium.2.isBayesConsistent (lateLeak_antichain G true)) opens bit
 
-theorem lateLeak_intended_distribution_of_protected (profile : LateLeakProfile G true)
+theorem lateLeak_safe_distribution_of_protected (profile : LateLeakProfile G true)
     (opens : ∀ secret, lateLeakOpenProb profile (.protectedTurn secret) = 1)
     (safe : ∀ bit, lateLeakReplyDistribution profile (.protectedSuccess bit) =
       PMF.pure (some (.reply .safe))) :
-    lateLeakOutcomeDistribution G true profile = lateLeakIntendedOutcome := by
+    lateLeakOutcomeDistribution G true profile = lateLeakSafeDistribution := by
   rw [lateLeakOutcomeDistribution_eq, Function.iterate_succ_apply, lateLeakFlow_pure,
     lateLeakFlow_iterate_eq_bind]
   change ((lateLeakMoveDistribution profile .initial).bind
     fun _ => lateLeakPrior.map LateLeakState.protectedTurn).bind _ = _
-  rw [PMF.bind_const, PMF.bind_map, lateLeakIntendedOutcome, ← PMF.bind_pure_comp]
+  rw [PMF.bind_const, PMF.bind_map, lateLeakSafeDistribution, ← PMF.bind_pure_comp]
   congr 1
   funext secret
   simp only [Function.comp_apply]
@@ -313,7 +313,7 @@ theorem lateLeak_intended_distribution_of_protected (profile : LateLeakProfile G
         rw [Function.iterate_succ_apply, lateLeakFlow_pure, lateLeakKernel_finished, ih]
   exact fixed 2
 
-/-- Strong conditional failure costs force the intended outcome in every
+/-- Strong conditional failure costs force the safe distribution in every
 sequential equilibrium, even when pending late openings disclose their value. -/
 theorem lateLeak_outcome_preserved_of_failure_costs (reward : 0 ≤ G.reward)
     (never : G.reward < G.forfeit)
@@ -321,9 +321,9 @@ theorem lateLeak_outcome_preserved_of_failure_costs (reward : 0 ≤ G.reward)
     (A : (lateLeakModel G true).BehavioralAssessment)
     (equilibrium : A.IsSequentialEquilibrium (lateLeak_antichain G true)
       (lateLeak_terminates G true) (lateLeakPayoff G true)) :
-    lateLeakOutcomeDistribution G true A.strategy = lateLeakIntendedOutcome := by
+    lateLeakOutcomeDistribution G true A.strategy = lateLeakSafeDistribution := by
   have opens := lateLeak_rational_protected_opens reward never attempt equilibrium.1
-  exact lateLeak_intended_distribution_of_protected A.strategy opens
+  exact lateLeak_safe_distribution_of_protected A.strategy opens
     (lateLeak_rational_protected_safe equilibrium opens)
 
 /-- The finite late-turn game has a preserving sequential equilibrium when
@@ -334,7 +334,7 @@ theorem lateLeak_preserving_equilibrium_of_failure_costs (reward : 0 ≤ G.rewar
     ∃ A : (lateLeakModel G true).BehavioralAssessment,
       A.IsSequentialEquilibrium (lateLeak_antichain G true)
         (lateLeak_terminates G true) (lateLeakPayoff G true) ∧
-      lateLeakOutcomeDistribution G true A.strategy = lateLeakIntendedOutcome := by
+      lateLeakOutcomeDistribution G true A.strategy = lateLeakSafeDistribution := by
   obtain ⟨A, equilibrium⟩ := lateLeak_exists_sequentialEquilibrium G true
   exact ⟨A, equilibrium,
     lateLeak_outcome_preserved_of_failure_costs reward never attempt A equilibrium⟩
@@ -346,7 +346,7 @@ theorem lateLeak_preserving_equilibrium_of_dropCharge_bound (reward : 0 ≤ G.re
     ∃ A : (lateLeakModel G true).BehavioralAssessment,
       A.IsSequentialEquilibrium (lateLeak_antichain G true)
         (lateLeak_terminates G true) (lateLeakPayoff G true) ∧
-      lateLeakOutcomeDistribution G true A.strategy = lateLeakIntendedOutcome := by
+      lateLeakOutcomeDistribution G true A.strategy = lateLeakSafeDistribution := by
   have delta : 0 < 1 - lateLeakInclusionProb G := sub_pos.mpr (lateLeakInclusionProb_lt_one G)
   have collected : G.reward ≤ (1 - lateLeakInclusionProb G) * G.dropCharge := by
     have bound := (div_le_iff₀ delta).mp charge
@@ -365,7 +365,7 @@ theorem lateLeak_exists_preserving_dropCharge (G : LateLeakParameters)
           (lateLeak_terminates { G with dropCharge := charge } true)
           (lateLeakPayoff { G with dropCharge := charge } true) ∧
         lateLeakOutcomeDistribution { G with dropCharge := charge } true A.strategy =
-          lateLeakIntendedOutcome := by
+          lateLeakSafeDistribution := by
   refine ⟨G.reward / (1 - lateLeakInclusionProb G), div_nonneg reward
     (sub_pos.mpr (lateLeakInclusionProb_lt_one G)).le, ?_⟩
   exact lateLeak_preserving_equilibrium_of_dropCharge_bound reward never (le_refl _)

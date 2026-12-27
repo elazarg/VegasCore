@@ -6,7 +6,7 @@ public import Vegas.Game.Graph.Charge
 public import Vegas.Game.Graph.Compilation
 public import Vegas.Game.Graph.FieldCells
 public import Vegas.Game.Graph.Forfeit
-public import Vegas.Game.Graph.PaymentNash
+public import Vegas.Game.Graph.PayoutNash
 public import Vegas.Game.Graph.Payoff
 public import Vegas.Game.Graph.PrefixCorrespondence
 public import Vegas.Game.Graph.PrefixNash

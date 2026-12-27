@@ -32,14 +32,14 @@ def lateLeakResultDistribution (G : LateLeakParameters) (late : Bool)
     (profile : LateLeakProfile G late) : PMF (Option (LateLeakType × Bool × LateLeakAnswer)) :=
   (lateLeakOutcomeDistribution G late profile).map lateLeakResultReadout
 
-/-- The intended joint result law after forgetting transmission timing. -/
-def lateLeakIntendedResultDistribution : PMF (Option (LateLeakType × Bool × LateLeakAnswer)) :=
-  lateLeakIntendedOutcome.map lateLeakResultReadout
+/-- The protected joint result law after forgetting transmission timing. -/
+def lateLeakSafeResultDistribution : PMF (Option (LateLeakType × Bool × LateLeakAnswer)) :=
+  lateLeakSafeDistribution.map lateLeakResultReadout
 
-/-- The intended result is successful safe play for every initial type. -/
-theorem lateLeakIntendedResultDistribution_apply (secret : LateLeakType) :
-    lateLeakIntendedResultDistribution (some (secret, true, .safe)) = lateLeakPrior secret := by
-  rw [lateLeakIntendedResultDistribution, lateLeakIntendedOutcome, PMF.map_comp]
+/-- The protected result is successful safe play for every initial type. -/
+theorem lateLeakSafeResultDistribution_apply (secret : LateLeakType) :
+    lateLeakSafeResultDistribution (some (secret, true, .safe)) = lateLeakPrior secret := by
+  rw [lateLeakSafeResultDistribution, lateLeakSafeDistribution, PMF.map_comp]
   change (lateLeakPrior.map (fun other => some (other, true, LateLeakAnswer.safe))) _ = _
   exact pmf_map_apply_of_injective lateLeakPrior
     (fun _ _ same => (Option.some.inj same |> Prod.mk.inj).1) secret
@@ -146,7 +146,7 @@ theorem lateLeak_equilibrium_result_mass_gap (pays : G.DeferralPays)
             (1 - lateLeakInclusionProb G) * (G.forfeit + G.dropCharge))))
           (lateLeakInclusionProb G * G.reward)) ≤
       G.reward *
-        ((lateLeakIntendedResultDistribution (some ((bit, .a), true, .safe))).toReal -
+        ((lateLeakSafeResultDistribution (some ((bit, .a), true, .safe))).toReal -
           (lateLeakResultDistribution G true A.strategy (some
             ((bit, .a), true, .safe))).toReal) := by
   obtain ⟨bit, guessing⟩ := lateLeak_equilibrium_late_guess pays equilibrium
@@ -190,7 +190,7 @@ theorem lateLeak_equilibrium_result_mass_gap (pays : G.DeferralPays)
   have weighted_gap := mul_le_mul_of_nonneg_right prior_lower gap_nonnegative
   have first_weighted := mul_le_mul_of_nonneg_left protected_le prior_nonnegative
   have late_weighted := mul_le_mul_of_nonneg_left weighted_late prior_nonnegative
-  rw [lateLeakIntendedResultDistribution_apply, lateLeakResultDistribution_success_safe]
+  rw [lateLeakSafeResultDistribution_apply, lateLeakResultDistribution_success_safe]
   dsimp [cap] at first_weighted weighted_gap ⊢
   nlinarith
 
@@ -202,7 +202,7 @@ theorem lateLeak_equilibrium_result_totalVariation_lower_bound (pays : G.Deferra
       (lateLeak_terminates G true) (lateLeakPayoff G true))
     {error : ℝ}
     (close : PMF.WithinTV error (lateLeakResultDistribution G true A.strategy)
-      lateLeakIntendedResultDistribution) :
+      lateLeakSafeResultDistribution) :
     (3 / 20 : ℝ) *
         (G.reward - max
           (2 * (G.reward - (lateLeakInclusionProb G * G.reward -
@@ -214,16 +214,16 @@ theorem lateLeak_equilibrium_result_totalVariation_lower_bound (pays : G.Deferra
   have difference := (le_abs_self _).trans atom
   exact gap.trans (mul_le_mul_of_nonneg_left difference pays.reward_pos.le)
 
-/-- No sequential equilibrium preserves the intended joint law of initial
+/-- No sequential equilibrium preserves the protected joint law of initial
 parameters, success and answer, even without transmission timing. -/
 theorem lateLeak_equilibrium_result_not_preserved (pays : G.DeferralPays)
     {A : (lateLeakModel G true).BehavioralAssessment}
     (equilibrium : A.IsSequentialEquilibrium (lateLeak_antichain G true)
       (lateLeak_terminates G true) (lateLeakPayoff G true)) :
-    lateLeakResultDistribution G true A.strategy ≠ lateLeakIntendedResultDistribution := by
+    lateLeakResultDistribution G true A.strategy ≠ lateLeakSafeResultDistribution := by
   intro same
   have close : PMF.WithinTV 0 (lateLeakResultDistribution G true A.strategy)
-      lateLeakIntendedResultDistribution := by rw [same]; exact PMF.WithinTV.refl _
+      lateLeakSafeResultDistribution := by rw [same]; exact PMF.WithinTV.refl _
   have bound := lateLeak_equilibrium_result_totalVariation_lower_bound pays equilibrium close
   have cap_lt : max
       (2 * (G.reward - (lateLeakInclusionProb G * G.reward -
@@ -237,14 +237,14 @@ theorem lateLeak_equilibrium_result_not_preserved (pays : G.DeferralPays)
   nlinarith
 
 /-- At the sample parameters every sequential equilibrium loses at least
-3/2000 of some intended successful-safe result atom after timing is erased. -/
+3/2000 of some protected successful-safe result atom after timing is erased. -/
 theorem lateLeak_sample_result_mass_gap
     {A : (lateLeakModel LateLeakParameters.sample true).BehavioralAssessment}
     (equilibrium : A.IsSequentialEquilibrium (lateLeak_antichain LateLeakParameters.sample true)
       (lateLeak_terminates LateLeakParameters.sample true)
       (lateLeakPayoff LateLeakParameters.sample true)) :
     ∃ bit, (3 / 2000 : ℝ) ≤
-      (lateLeakIntendedResultDistribution (some ((bit, .a), true, .safe))).toReal -
+      (lateLeakSafeResultDistribution (some ((bit, .a), true, .safe))).toReal -
         (lateLeakResultDistribution LateLeakParameters.sample true A.strategy
           (some ((bit, .a), true, .safe))).toReal := by
   obtain ⟨bit, bound⟩ :=
@@ -254,7 +254,7 @@ theorem lateLeak_sample_result_mass_gap
   linarith
 
 /-- No sample sequential-equilibrium result law is closer than 3/2000 in
-total variation to the intended result law after timing is erased. -/
+total variation to the protected result law after timing is erased. -/
 theorem lateLeak_sample_result_totalVariation_lower_bound
     {A : (lateLeakModel LateLeakParameters.sample true).BehavioralAssessment}
     (equilibrium : A.IsSequentialEquilibrium (lateLeak_antichain LateLeakParameters.sample true)
@@ -263,7 +263,7 @@ theorem lateLeak_sample_result_totalVariation_lower_bound
     {error : ℝ}
     (close : PMF.WithinTV error
       (lateLeakResultDistribution LateLeakParameters.sample true A.strategy)
-      lateLeakIntendedResultDistribution) :
+      lateLeakSafeResultDistribution) :
     (3 / 2000 : ℝ) ≤ error := by
   obtain ⟨bit, gap⟩ := lateLeak_sample_result_mass_gap equilibrium
   exact gap.trans ((le_abs_self _).trans (close.symm.apply (some ((bit, .a), true, .safe))))

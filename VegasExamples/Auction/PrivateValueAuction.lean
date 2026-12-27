@@ -50,10 +50,10 @@ def setup (prior : PMF (Player → Int)) : Setup (Player := Player) (L := simple
   context := context
   namesNodup := by decide
   initialDistribution := prior.map initial
-  obligations := ∅
+  sealedInputs := ∅
   program := program
-  accounts := rfl
-  exitTransfers := fun _ => 0
+  sealedInputs_eq := rfl
+  disqualificationTransfers := fun _ => 0
 
 def values (state : State simpleExpr context) : Player → Int
   | .alice => state.get .here
@@ -119,11 +119,11 @@ theorem truthful_parameterRun (prior : PMF (Player → Int)) :
     PMF.pure_map, id_eq] using law
 
 /-- Type-dependent utility reuses the same public second-price settlement. -/
-def utility (forfeiture : ℝ) (outcome : (Player → Int) × PublicOutcome program) : Player → ℝ :=
-  CommitRevealAuction.utility (fun who => outcome.1 who) forfeiture
+def utility (full : ℝ) (outcome : (Player → Int) × PublicOutcome program) : Player → ℝ :=
+  CommitRevealAuction.utility (fun who => outcome.1 who) full
     ⟨outcome.2.values, outcome.2.disqualifications⟩
 
-/-- Two bindings and two disclosures, independently of the private values. -/
+/-- Two bindings and two attempts, independently of the private values. -/
 theorem eventCount : Vegas.eventCount program = 4 := rfl
 
 end Vegas.Examples.PrivateValueAuction

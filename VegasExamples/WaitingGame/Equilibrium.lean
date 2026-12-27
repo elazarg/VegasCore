@@ -16,7 +16,7 @@ If the reward is larger than the loss, then in every subgame-perfect equilibrium
 nobody publishes before the last block, and so some player is disqualified, with probability one
 (`Vegas.Examples.WaitingGame.perfect_disqualifies`). In particular this holds in every sequential
 equilibrium (`Vegas.Examples.WaitingGame.equilibrium_disqualifies`), and there is one
-(`Vegas.Examples.WaitingGame.equilibrium_exists`). The observation rule of the network and the
+(`Vegas.Examples.WaitingGame.equilibrium_exists`). The leak rule of the network and the
 deposits do not matter.
 -/
 

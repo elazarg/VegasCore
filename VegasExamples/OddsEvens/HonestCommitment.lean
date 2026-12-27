@@ -33,10 +33,10 @@ private theorem no_opening_turn (execution : app.Execution) (who : Player)
       decide
   exact unfinished ((execution.application.config.history_exact _).mp (ready.2 _ prerequisite))
 
-private theorem canonical_binding_evidence
+private theorem canonical_binding_certificate
     {Principal : Type} [DecidableEq Principal] {L : IExpr} [IExpr.ResultTypes L]
-    {graph : EventGraph Principal L} (limits : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Principal (WitnessedPacket graph))
+    {graph : EventGraph Principal L} (limits : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Principal (EnvelopeContent graph))
     (who owner : Principal) (past : List (reactiveApplication limits leaks).PlayerEntry)
     (view : (reactiveApplication limits leaks).PlayerView) (event : graph.EventId)
     (payload : L.Ty) (outputEq : graph.outputLayout event = .binding owner payload)
@@ -46,7 +46,7 @@ private theorem canonical_binding_evidence
     (value : L.Val payload) (material : (reactiveApplication limits leaks).Submission)
     (emitted : (canonicalResponse limits leaks who past view event
       (cast (congrArg EventField.Action outputEq.symm) (some (.success value)))).transmission =
-      some material) : material.evidence = .none := by
+      some material) : material.certificate = .none := by
   by_cases inactive : who ∈ view.application.publicView.observation.disqualified
   · rw [canonicalResponse_disqualified limits leaks who past view event _
       inactive] at emitted
@@ -65,12 +65,12 @@ private theorem canonical_binding_evidence
       rw [← Option.some.inj emitted]
       rfl
 
-private theorem binding_response_evidence (execution : app.Execution) (who : Player)
+private theorem binding_response_certificate (execution : app.Execution) (who : Player)
     (unfinished : eventId 1 ∉ execution.application.config.cut.completed)
     (action : app.Action)
     (supported : action ∈ (policy who (execution.logs who) (execution.observe app who)).support)
     (material : app.Submission) (emitted : action.transmission = some material) :
-    material.evidence = .none := by
+    material.certificate = .none := by
   let view := execution.observe app who
   let ledgerView := view.ledgerOnly app
   let ledgerPast := (execution.logs who).map (ReactiveApplication.PlayerEntry.ledgerOnly app)
@@ -85,7 +85,7 @@ private theorem binding_response_evidence (execution : app.Execution) (who : Pla
       cases supported
       cases emitted
     | some event =>
-      cases recorded : eventRecorded timeouts OddsEvensLedger.leaks ledgerPast event with
+      cases recorded : eventRecorded deadlines OddsEvensLedger.leaks ledgerPast event with
       | true =>
         simp only [respond, ite_eq_right inactive, turn, recorded, ↓reduceIte,
           PMF.mem_support_pure_iff] at supported
@@ -97,42 +97,43 @@ private theorem binding_response_evidence (execution : app.Execution) (who : Pla
         change Fin 4 at event
         fin_cases event
         · obtain ⟨bit, _, rfl⟩ := PMF.support_map .. ▸ supported
-          exact canonical_binding_evidence OddsEvensLedger.timeouts OddsEvensLedger.leaks
+          exact canonical_binding_certificate OddsEvensLedger.deadlines OddsEvensLedger.leaks
             who even _ _ (eventId 0) BaseTy.bool rfl rfl rfl bit material emitted
         · obtain ⟨bit, _, rfl⟩ := PMF.support_map .. ▸ supported
-          exact canonical_binding_evidence OddsEvensLedger.timeouts OddsEvensLedger.leaks
+          exact canonical_binding_certificate OddsEvensLedger.deadlines OddsEvensLedger.leaks
             who odd _ _ (eventId 1) BaseTy.bool rfl rfl rfl bit material emitted
         · exact (no_opening_turn execution who unfinished 2 (by decide) turn).elim
         · exact (no_opening_turn execution who unfinished 3 (by decide) turn).elim
 
 private def NoEarlyEvidence (execution : app.Execution) : Prop :=
   eventId 1 ∉ execution.application.config.cut.completed →
-    execution.network.Satisfies (fun message => message.payload.evidence = none)
+    execution.network.Satisfies (fun message => message.payload.certificate = none)
 
 private theorem noEarlyEvidence_invariant : app.PolicyInvariant policy NoEarlyEvidence where
   respond execution who action prior supported := by
     intro unfinished
-    rw [(reactive_respond_application OddsEvensLedger.timeouts OddsEvensLedger.leaks
+    rw [(reactive_respond_application OddsEvensLedger.deadlines OddsEvensLedger.leaks
       execution who action).1] at unfinished
     cases sent : action.transmission with
     | none =>
       simpa only [ReactiveApplication.Execution.respond, sent] using prior unfinished
     | some material =>
-      have none := binding_response_evidence execution who unfinished action supported material sent
+      have none := binding_response_certificate execution who unfinished action
+        supported material sent
       simp only [ReactiveApplication.Execution.respond, sent]
       apply (prior unfinished).submit
-      rcases material with ⟨call, evidence⟩
+      rcases material with ⟨packet, evidence⟩
       cases none
       rfl
   environment execution next command prior moved := by
     intro unfinished
-    have path := (reactiveApplication_graphSteps OddsEvensLedger.timeouts
+    have path := (reactiveApplication_graphSteps OddsEvensLedger.deadlines
       OddsEvensLedger.leaks).environmentStep execution next command moved
     have valid := prior (fun complete => unfinished
       (Config.Step.path_completed_mono path complete))
     apply app.environmentStep_cases execution next command moved
       (predicate := fun _ next => next.network.Satisfies (fun message =>
-        message.payload.evidence = none))
+        message.payload.certificate = none))
     · exact valid
     · intro who selected _
       exact valid.learn who selected
@@ -158,7 +159,7 @@ theorem acceptedBit_eq_none_before_second_commitment (builder : app.Builder)
   unfold acceptedBit?
   change (execution.application.accepted (.inr (eventId 0))).bind (fun accepted =>
     execution.network.ledger.findSome? fun message =>
-      message.payload.evidence.bind fun fact =>
+      message.payload.certificate.bind fun fact =>
         if fact.handle = accepted then fact.raw.as? .bool else none) = none
   generalize execution.application.accepted (.inr (eventId 0)) = associated
   cases associated with
@@ -178,7 +179,7 @@ theorem policy_at_honest_second_commitment (builder : app.Builder)
       (app.roundsFrom OddsEvensLedger.initial builder policy rounds).support)
     (active : odd ∉ (execution.observe app odd).application.publicView.observation.disqualified)
     (turn : (execution.observe app odd).application.publicView.ownTurn? odd = some (eventId 1))
-    (unsent : eventRecorded timeouts OddsEvensLedger.leaks
+    (unsent : eventRecorded deadlines OddsEvensLedger.leaks
       ((execution.logs odd).map (ReactiveApplication.PlayerEntry.ledgerOnly app))
       (eventId 1) = false) :
     policy odd (execution.logs odd) (execution.observe app odd) =

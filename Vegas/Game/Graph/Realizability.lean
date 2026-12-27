@@ -5,13 +5,13 @@ module
 public import Vegas.Compile.Correctness.Distribution
 public import Vegas.Compile.Point.Residual
 public import Vegas.Ledger.Response.SilentAction
-public import Vegas.Source.Choice.DisclosureBehavioral
+public import Vegas.Source.Choice.AttemptBehavioral
 
 @[expose] public section
 
 /-! # Realizability of compiled graph profiles
 
-On every reachable graph configuration, a compiled authentic disclosure can open its binding.
+On every reachable graph configuration, a compiled authentic attempt can open its binding.
 This certificate uses graph reachability and the residual source program at that configuration.
 -/
 
@@ -24,13 +24,13 @@ open SourceProgram Ledger GameTheory.Math.Probability
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)} {profile : BehavioralProfile setup.program}
 
-/-- Authentic source disclosures compile to effective graph actions at a reached prefix. -/
+/-- Authentic source attempts compile to effective graph actions at a reached prefix. -/
 private theorem SourceResidual.actionDistribution_effective {rank : Nat}
-    {config : setup.informationGraph.Config}
-    (residual : SourceResidual setup profile rank config) (event : setup.informationGraph.EventId)
+    {config : setup.programOrderGraph.Config}
+    (residual : SourceResidual setup profile rank config) (event : setup.programOrderGraph.EventId)
     (atRank : event.val = rank)
-    (authenticWhole : ∀ who, (profile who).AuthenticDisclosures setup.program)
-    (action : setup.informationGraph.Action event)
+    (authenticWhole : ∀ who, (profile who).AuthenticAttempts setup.program)
+    (action : setup.programOrderGraph.Action event)
     (member : action ∈ (EventGraph.actionDistribution (compileEventProfile setup.program profile)
       config event).support) : EffectiveAction config event action := by
   obtain ⟨program, point, source, reads⟩ := residual
@@ -61,7 +61,7 @@ private theorem SourceResidual.actionDistribution_effective {rank : Nat}
         simp only [cast_cast, cast_eq] at requested
         cases requested
       · rw [reads.reveal_distribution inactive] at member
-        obtain ⟨disclose, chosen, rfl⟩ := PMF.support_map .. ▸ member
+        obtain ⟨attempt, chosen, rfl⟩ := PMF.support_map .. ▸ member
         intro requested
         simp only [cast_cast, cast_eq] at requested
         subst requested
@@ -74,11 +74,11 @@ private theorem SourceResidual.actionDistribution_effective {rank : Nat}
             exact ⟨value, by simpa only [result, cellValue] using
               reads.checkpoint.agrees selected⟩
 
-/-- Compiling a profile with authentic disclosures supplies the graph-level realizability
+/-- Compiling a profile with authentic attempts supplies the graph-level realizability
 certificate on every configuration reachable from the compiled input law. -/
 theorem compileEventProfile_realizable
-    (authentic : ∀ who, (profile who).AuthenticDisclosures setup.program) :
-    RealizableProfile (graph := setup.informationGraph) (setup.initialDistribution.map
+    (authentic : ∀ who, (profile who).AuthenticAttempts setup.program) :
+    RealizableProfile (graph := setup.programOrderGraph) (setup.initialDistribution.map
       setup.eventInputs)
       (compileEventProfile setup.program profile) := by
   intro inputs supported config reachable
@@ -93,7 +93,7 @@ theorem compileEventProfile_realizable
   obtain ⟨rank, ⟨residual⟩⟩ := hasResidual
   intro event ready action chosen
   have ordered : config.cut.IsPrefix event.val :=
-    ⟨event.isLt.le, fun _ => setup.informationGraph.sequentialize_mem_completed_iff_lt_of_ready
+    ⟨event.isLt.le, fun _ => setup.programOrderGraph.sequentialize_mem_completed_iff_lt_of_ready
       _ ready⟩
   exact residual.actionDistribution_effective event
     (ordered.unique residual.reads.checkpoint.ordered) authentic action chosen

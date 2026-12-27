@@ -29,34 +29,34 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player]
   {L : IExpr} [IExpr.ResultTypes L] {graph : Vegas.EventGraph Player L}
 
 /-- The traffic contains a packet of `who` that the count verdict forbids. -/
-def CountViolated (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)) (who : Player)
-    (state : (reactiveApplication timeouts leaks).ProtocolState) : Prop :=
+def CountViolated (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)) (who : Player)
+    (state : (reactiveApplication deadlines leaks).ProtocolState) : Prop :=
   ∃ control, state = some control ∧ ∃ message ∈ control.execution.network.inputs,
     message.sender = who ∧ countPermits control.execution.network.inputs message = false
 
-variable {timeouts : EventTimeouts graph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+variable {deadlines : EventDeadlines graph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)}
 
 omit [Fintype Player] in
 /-- A forbidden packet stays forbidden. -/
-theorem CountViolated.reaches {initial : PMF (reactiveApplication timeouts leaks).State}
-    {horizon : Nat} {builder : (reactiveApplication timeouts leaks).Builder} {fuel : Nat}
-    {first last : ((reactiveApplication timeouts leaks).protocol initial horizon builder).History}
-    (path : ((reactiveApplication timeouts leaks).protocol initial horizon builder).ReachesWithin
-      fuel first last) {who : Player} (violated : CountViolated timeouts leaks who first.state) :
-    CountViolated timeouts leaks who last.state := by
+theorem CountViolated.reaches {initial : PMF (reactiveApplication deadlines leaks).State}
+    {horizon : Nat} {builder : (reactiveApplication deadlines leaks).Builder} {fuel : Nat}
+    {first last : ((reactiveApplication deadlines leaks).protocol initial horizon builder).History}
+    (path : ((reactiveApplication deadlines leaks).protocol initial horizon builder).ReachesWithin
+      fuel first last) {who : Player} (violated : CountViolated deadlines leaks who first.state) :
+    CountViolated deadlines leaks who last.state := by
   obtain ⟨before, current, message, present, owner, forbidden⟩ := violated
-  have recorded := (reactiveApplication timeouts leaks).stateTraffic_reaches initial horizon
+  have recorded := (reactiveApplication deadlines leaks).stateTraffic_reaches initial horizon
     builder path
-  have inputs (history : ((reactiveApplication timeouts leaks).protocol initial horizon
-      builder).History) := (reactiveApplication timeouts leaks).stateTraffic_inputs initial
+  have inputs (history : ((reactiveApplication deadlines leaks).protocol initial horizon
+      builder).History) := (reactiveApplication deadlines leaks).stateTraffic_inputs initial
     horizon builder history.trace
   have started := inputs first
   have ended := inputs last
   rw [current] at started recorded
   obtain ⟨record, member, _⟩ := List.mem_map.mp (started.symm ▸ present :
-    message ∈ ((reactiveApplication timeouts leaks).stateTraffic (some before)).map
+    message ∈ ((reactiveApplication deadlines leaks).stateTraffic (some before)).map
       ReactiveApplication.TrafficRecord.envelope)
   have kept := recorded.subset member
   cases final : last.state with
@@ -64,71 +64,71 @@ theorem CountViolated.reaches {initial : PMF (reactiveApplication timeouts leaks
       rw [final] at kept
       exact (List.not_mem_nil kept).elim
   | some after =>
-      have retained := (reactiveApplication timeouts leaks).earlier_inputs_reaches path before after
-        current final message present
+      have retained := (reactiveApplication deadlines leaks).earlier_inputs_reaches path before
+        after current final message present
       exact ⟨after, rfl, message, retained.1, owner,
         (countPermits_congr _ _ message retained.2).trans forbidden⟩
 
 omit [Fintype Player] in
 /-- At every later state the audit collects from the sender of a forbidden packet with at least the
 guaranteed probability. -/
-theorem CountViolated.charge {initial : PMF (reactiveApplication timeouts leaks).State}
-    {horizon : Nat} {builder : (reactiveApplication timeouts leaks).Builder}
+theorem CountViolated.charge {initial : PMF (reactiveApplication deadlines leaks).State}
+    {horizon : Nat} {builder : (reactiveApplication deadlines leaks).Builder}
     (collector : EvidenceCollector (CountEvidence graph))
     {observationRate deliveryRate : Player → ℝ} (delivery_nonnegative : ∀ who, 0 ≤ deliveryRate who)
     (coverage : CountEvidenceCoverage collector observationRate deliveryRate)
-    (history : ((reactiveApplication timeouts leaks).protocol initial horizon builder).History)
-    {who : Player} (violated : CountViolated timeouts leaks who history.state) :
+    (history : ((reactiveApplication deadlines leaks).protocol initial horizon builder).History)
+    {who : Player} (violated : CountViolated deadlines leaks who history.state) :
     observationRate who * deliveryRate who ≤
-      TerminalAudit.charge (reactiveApplication timeouts leaks).stateTraffic
-        (countAudit timeouts leaks collector.sample) history.state who := by
+      TerminalAudit.charge (reactiveApplication deadlines leaks).stateTraffic
+        (countAudit deadlines leaks collector.sample) history.state who := by
   obtain ⟨control, current, message, present, rfl, forbidden⟩ := violated
-  have inputs := (reactiveApplication timeouts leaks).stateTraffic_inputs initial horizon builder
+  have inputs := (reactiveApplication deadlines leaks).stateTraffic_inputs initial horizon builder
     history.trace
   rw [current] at inputs ⊢
-  change ((reactiveApplication timeouts leaks).stateTraffic (some control)).map
+  change ((reactiveApplication deadlines leaks).stateTraffic (some control)).map
     ReactiveApplication.TrafficRecord.envelope = control.execution.network.inputs at inputs
   obtain ⟨record, member, rfl⟩ := List.mem_map.mp (inputs.symm ▸ present)
-  exact countAudit_collection timeouts leaks collector observationRate deliveryRate
+  exact countAudit_collection deadlines leaks collector observationRate deliveryRate
     delivery_nonnegative coverage _ record member (by rw [inputs]; exact forbidden)
 
 namespace MessageBounds
 
-variable (bounds : MessageBounds graph) (timeouts : EventTimeouts graph)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+variable (bounds : MessageBounds graph) (deadlines : EventDeadlines graph)
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
   (initial : PMF (State graph)) (horizon : Nat)
-  (builder : (reactiveApplication timeouts leaks).Builder)
+  (builder : (reactiveApplication deadlines leaks).Builder)
 
-local notation "app" => reactiveApplication timeouts leaks
-local notation "one" => bounds.onePacketMenu timeouts leaks
-local notation "effective" => bounds.menu timeouts leaks
+local notation "app" => reactiveApplication deadlines leaks
+local notation "one" => bounds.onePacketMenu deadlines leaks
+local notation "effective" => bounds.menu deadlines leaks
 
 /-- A player leaves the one-packet game only with a forbidden packet. -/
 theorem countViolated_of_extra (who : Player)
     (original : ((one).protocol initial horizon builder).History)
     (choices : ∀ player, ((effective).information initial horizon builder).Choice player
       (((effective).information initial horizon builder).infoOf player
-        ((bounds.onePacketRestriction timeouts leaks initial horizon builder).history
+        ((bounds.onePacketRestriction deadlines leaks initial horizon builder).history
           original).trace))
     (next : ((effective).protocol initial horizon builder).History)
     (running : ¬ ((one).protocol initial horizon builder).terminal original.state)
-    (extra : choices who ∉ Set.range ((bounds.onePacketRestriction timeouts leaks initial horizon
+    (extra : choices who ∉ Set.range ((bounds.onePacketRestriction deadlines leaks initial horizon
       builder).choiceAt who original))
     (reached : next ∈ (((effective).information initial horizon builder).localStep
-      ((bounds.onePacketRestriction timeouts leaks initial horizon builder).history original)
+      ((bounds.onePacketRestriction deadlines leaks initial horizon builder).history original)
         choices).support) :
-    CountViolated timeouts leaks who next.state := by
+    CountViolated deadlines leaks who next.state := by
   obtain ⟨remaining, execution, response, current, available, absent, moved⟩ :=
-    (bounds.onePacketMenu_in_effective timeouts leaks).step_of_extra initial horizon builder who
+    (bounds.onePacketMenu_in_effective deadlines leaks).step_of_extra initial horizon builder who
       original choices next running extra reached
   obtain ⟨material, sent, forbidden⟩ :=
-    bounds.onePacket_extra timeouts leaks who _ _ response available absent
+    bounds.onePacket_extra deadlines leaks who _ _ response available absent
   obtain rfl : response = ⟨some material⟩ := by
     cases response
     cases sent
     rfl
-  obtain ⟨inputs, fresh, _⟩ := countPermits_respond timeouts leaks execution
-    (countRecall_history timeouts leaks (current ▸ (one).toRawTrace initial horizon builder
+  obtain ⟨inputs, fresh, _⟩ := countPermits_respond deadlines leaks execution
+    (countRecall_history deadlines leaks (current ▸ (one).toRawTrace initial horizon builder
       original.trace)) who material
   exact ⟨_, moved, _, inputs ▸ List.mem_append_right _ (List.mem_singleton_self _), rfl,
     fresh.trans forbidden⟩
@@ -149,24 +149,24 @@ theorem onePacket_isεNash_extends [(app).FiniteNature initial builder]
         observationRate who * deliveryRate who * deposit who)
     {source : ∀ who, ((one).information initial horizon builder).BehavioralPolicy who}
     {target : ∀ who, ((effective).information initial horizon builder).BehavioralPolicy who}
-    (agrees : (bounds.onePacketRestriction timeouts leaks initial horizon
+    (agrees : (bounds.onePacketRestriction deadlines leaks initial horizon
       builder).ExtendsProfile source target) {ε : ℝ}
     (equilibrium : IsεNash ((one).gameForm initial horizon builder)
       (fun final => utility final.state) ε source) :
     IsεNash ((effective).gameForm initial horizon builder)
       (fun final => TerminalAudit.utility utility (app).stateTraffic
-        (countAudit timeouts leaks collector.sample) deposit final.state) ε target := by
+        (countAudit deadlines leaks collector.sample) deposit final.state) ε target := by
   have : Finite ((one).protocol initial horizon builder).History :=
     (one).finite_history initial horizon builder
   have : Finite ((effective).protocol initial horizon builder).History :=
     (effective).finite_history initial horizon builder
-  refine (bounds.onePacketRestriction timeouts leaks initial horizon
+  refine (bounds.onePacketRestriction deadlines leaks initial horizon
     builder).isεNash_extends_of_debt ((effective).bounded initial horizon builder)
-      ((bounds.onePacketMenu_in_effective timeouts leaks).reflecting initial horizon builder)
+      ((bounds.onePacketMenu_in_effective deadlines leaks).reflecting initial horizon builder)
       source target agrees
-      (CountViolated timeouts leaks) (fun who history choices next violated reached => ?_)
+      (CountViolated deadlines leaks) (fun who history choices next violated reached => ?_)
       (fun who original choices next running _ extra reached =>
-        bounds.countViolated_of_extra timeouts leaks initial horizon builder who original choices
+        bounds.countViolated_of_extra deadlines leaks initial horizon builder who original choices
           next running extra reached)
       _ _ (fun _ _ => payoffIntegrable_of_finite _ _) (fun _ _ => payoffIntegrable_of_finite _ _)
       (fun history who => ?_) (fun who indebted history violated over over' => ?_) ε equilibrium
@@ -179,7 +179,7 @@ theorem onePacket_isεNash_extends [(app).FiniteNature initial builder]
       obtain ⟨_, realized, rfl⟩ := reached
       exact violated.reaches ((effective).reaches_raw initial horizon builder
         (.step _ _ realized (.refl 0 _)))
-  · have free := bounds.onePacketMenu_countCharge_zero timeouts leaks initial horizon builder
+  · have free := bounds.onePacketMenu_countCharge_zero deadlines leaks initial horizon builder
       collector history who
     change utility history.state who - TerminalAudit.charge _ _ history.state who * deposit who = _
     rw [free, zero_mul, sub_zero]
@@ -201,35 +201,35 @@ theorem onePacket_raw_isεNash [(app).FiniteNature initial builder]
     (delivery_nonnegative : ∀ who, 0 ≤ deliveryRate who)
     (coverage : CountEvidenceCoverage collector observationRate deliveryRate)
     (utility : (app).ProtocolState → Player → ℝ)
-    (normalized : ∀ state, utility ((reactiveNormalization timeouts leaks).state state) =
+    (normalized : ∀ state, utility ((reactiveNormalization deadlines leaks).state state) =
       utility state)
     (deposit : Player → ℝ) (deposit_nonnegative : ∀ who, 0 ≤ deposit who)
     (sufficient : ∀ (compliant : ((one).protocol initial horizon builder).TerminalHistory)
-      (deviating : ((bounds.rawMenu timeouts leaks).protocol initial horizon
+      (deviating : ((bounds.rawMenu deadlines leaks).protocol initial horizon
         builder).TerminalHistory) who,
       utility deviating.1.state who - utility compliant.1.state who ≤
         observationRate who * deliveryRate who * deposit who)
     {source : ∀ who, ((one).information initial horizon builder).BehavioralPolicy who}
     {target : ∀ who, ((effective).information initial horizon builder).BehavioralPolicy who}
-    (agrees : (bounds.onePacketRestriction timeouts leaks initial horizon
+    (agrees : (bounds.onePacketRestriction deadlines leaks initial horizon
       builder).ExtendsProfile source target) {ε : ℝ}
     (equilibrium : IsεNash ((one).gameForm initial horizon builder)
       (fun final => utility final.state) ε source) :
-    IsεNash ((bounds.rawMenu timeouts leaks).gameForm initial horizon builder)
+    IsεNash ((bounds.rawMenu deadlines leaks).gameForm initial horizon builder)
       (fun final => TerminalAudit.utility utility (app).stateTraffic
-        (countAudit timeouts leaks collector.sample) deposit final.state) ε
-      (fun who => bounds.canonicalRawPolicy timeouts leaks initial horizon builder who
+        (countAudit deadlines leaks collector.sample) deposit final.state) ε
+      (fun who => bounds.canonicalRawPolicy deadlines leaks initial horizon builder who
         (target who)) :=
-  (reactiveNormalization timeouts leaks).canonical_isεNash (bounds.rawMenu timeouts leaks)
-    (bounds.rawMenu_recall timeouts leaks) (bounds.rawMenu_closed timeouts leaks) initial horizon
+  (reactiveNormalization deadlines leaks).canonical_isεNash (bounds.rawMenu deadlines leaks)
+    (bounds.rawMenu_recall deadlines leaks) (bounds.rawMenu_closed deadlines leaks) initial horizon
     builder _ (fun state => by
       funext who
       simp only [TerminalAudit.utility, TerminalAudit.charge, normalized,
-        (app).stateTraffic_normalization (reactiveNormalization timeouts leaks) state])
-    (bounds.onePacket_isεNash_extends timeouts leaks initial horizon builder collector
+        (app).stateTraffic_normalization (reactiveNormalization deadlines leaks) state])
+    (bounds.onePacket_isεNash_extends deadlines leaks initial horizon builder collector
       observationRate deliveryRate delivery_nonnegative coverage utility deposit
       deposit_nonnegative (fun compliant deviating who => sufficient compliant
-        ⟨(bounds.menu_in_raw timeouts leaks).history initial horizon builder deviating.1,
+        ⟨(bounds.menu_in_raw deadlines leaks).history initial horizon builder deviating.1,
           deviating.2⟩ who) agrees equilibrium)
 
 end MessageBounds

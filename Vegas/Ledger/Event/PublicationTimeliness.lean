@@ -9,7 +9,7 @@ public import Vegas.Ledger.Event.AcceptedPublications
 
 /-! # Publication deadlines for first-turn clients
 
-Once the owner has had a turn, a fresh call is recorded or the publication
+Once the owner has had a turn, a fresh packet is recorded or the publication
 has a persistent reason to stay silent. Protected inclusion covers the first
 case. Before that turn the reaction budget covers the ready event.
 -/
@@ -21,24 +21,24 @@ namespace Vegas
 open GameTheory.Math.Probability Interaction Ledger EventGraph
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+  {graph : Vegas.EventGraph Player L} {deadlines : EventDeadlines graph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)}
   {inputs : PMF graph.Inputs}
 
-local notation "app" => reactiveApplication timeouts leaks
+local notation "app" => reactiveApplication deadlines leaks
 
 /-- Publication timeliness follows from the first-turn budget before the
-first opportunity and the inclusion guarantee after a fresh call. -/
+first turn and the inclusion guarantee after a fresh packet. -/
 theorem publication_withinDeadline {horizon : Nat}
     {builder : (app).Builder}
     {delay bound : graph.EventId → Nat}
-    (timely : TimelyBuilder timeouts leaks
+    (timely : TimelyBuilder deadlines leaks
         (inputs.map State.initial) horizon builder delay bound)
-    (meets : MeetsDeadlines timeouts delay bound)
+    (meets : MeetsDeadlines deadlines delay bound)
     (players : Player → (app).Policy) (owner : Player)
     {turns : Nat} (reference : graph.BehavioralProfile)
     (rule : PublicationRule reference)
-    (follows : players owner = turnPolicy timeouts leaks bound turns
+    (follows : players owner = turnPolicy deadlines leaks bound turns
       firstTurnTiming reference owner)
     (count : Nat) (within : count ≤ horizon)
     (execution : (app).Execution)
@@ -50,7 +50,7 @@ theorem publication_withinDeadline {horizon : Nat}
     (ready : execution.application.config.cut.Ready event)
     (publication : (graph.outputLayout event).IsPublication)
     (required : ¬ rule.exempt execution.application.config event) :
-    execution.application.WithinDeadline timeouts event := by
+    execution.application.WithinDeadline deadlines event := by
   obtain ⟨state, initial, reached⟩ := (PMF.mem_support_bind_iff _ _ _).mp supported
   let origin := ReactiveApplication.Execution.initial app state
   have start : origin ∈ ((app).roundsFrom (inputs.map State.initial) builder players 0).support :=
@@ -81,13 +81,13 @@ stays within its deadline at builder boundaries. -/
 theorem effectivePublication_withinDeadline {horizon : Nat}
     {builder : (app).Builder}
     {delay bound : graph.EventId → Nat}
-    (timely : TimelyBuilder timeouts leaks
+    (timely : TimelyBuilder deadlines leaks
         (inputs.map State.initial) horizon builder delay bound)
-    (meets : MeetsDeadlines timeouts delay bound)
+    (meets : MeetsDeadlines deadlines delay bound)
     (players : Player → (app).Policy) (owner : Player)
     {turns : Nat} (reference : graph.BehavioralProfile)
     (decides : OpensAcceptedPublications reference)
-    (follows : players owner = turnPolicy timeouts leaks bound turns
+    (follows : players owner = turnPolicy deadlines leaks bound turns
       firstTurnTiming reference owner)
     (count : Nat) (within : count ≤ horizon)
     (execution : (app).Execution)
@@ -99,7 +99,7 @@ theorem effectivePublication_withinDeadline {horizon : Nat}
     (ready : execution.application.config.cut.Ready event)
     (publication : (graph.outputLayout event).IsPublication)
     (accepted : openingAccepted event execution.application.config.store = true) :
-    execution.application.WithinDeadline timeouts event := by
+    execution.application.WithinDeadline deadlines event := by
   apply publication_withinDeadline timely meets players owner reference
     decides.publicationRule follows count within execution supported event
     unique owned ready publication

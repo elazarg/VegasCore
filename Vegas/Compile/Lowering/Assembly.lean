@@ -13,7 +13,7 @@ public import Vegas.Source.Language.Setup
 This module fixes the generic node lowerer to the combined initial/output
 layout of one whole source program and carries typed references to terminal
 payoff readout. The dataflow graph records exactly declared output reads. The
-source information graph additionally retains the complete source rank, which
+program-order graph additionally retains the complete source rank, which
 preserves publicly visible completion and disqualification timing.
 -/
 
@@ -110,7 +110,7 @@ def terminalRefs {Γ : SourceCtx Player L} {openNames : Finset VarId}
 def payoffs {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames) :
     List (Player × Vegas.EventGraph.PublicExpr (graphLayout program) L.int) :=
-  program.terminalPayoffs.map fun payoff =>
+  program.payoutExpressions.map fun payoff =>
     (payoff.1, compilePublicExpr (terminalRefs program) payoff.2)
 
 /-- Compile source code to its declared dataflow dependencies. Initial input
@@ -145,14 +145,14 @@ def toEventGraph {Γ : SourceCtx Player L} {openNames : Finset VarId}
       Sum.inr prior ∈ (nodes program event).readFields := by
   simp [toEventGraph]
 
-/-- The source information graph conservatively retains every earlier source
+/-- The program-order graph conservatively retains every earlier source
 instruction, including the public completion and disqualification metadata. -/
-abbrev toInformationGraph {Γ : SourceCtx Player L} {openNames : Finset VarId}
+abbrev toProgramOrderGraph {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames) : Vegas.EventGraph Player L :=
   (toEventGraph program).sequentialize
 
-/-- Every compiled action is a binding choice, a disclosure, or trivial, so
-finite fresh-binding alphabets give finitely many actions at every event. -/
+/-- Every compiled action is a binding choice, the choice whether to attempt a reveal, or trivial,
+so finite fresh-binding alphabets give finitely many actions at every event. -/
 theorem outputLayout_action_finite : {Γ : SourceCtx Player L} → {openNames : Finset VarId} →
     (program : SourceProgram Player L Γ openNames) → program.FiniteBindingTypes →
     ∀ event, Finite (Vegas.EventGraph.EventField.Action (outputLayout program event))
@@ -174,10 +174,10 @@ theorem outputLayout_action_finite : {Γ : SourceCtx Player L} → {openNames : 
         infer_instance
       · exact outputLayout_action_finite next finite later
 
-/-- The source information graph contains the public-barrier dependency policy. -/
-theorem toInformationGraph_barrierOrdered {Γ : SourceCtx Player L}
+/-- The program-order graph contains the public-barrier dependency policy. -/
+theorem toProgramOrderGraph_barrierOrdered {Γ : SourceCtx Player L}
     {openNames : Finset VarId} (program : SourceProgram Player L Γ openNames) :
-    (toInformationGraph program).BarrierOrdered :=
+    (toProgramOrderGraph program).BarrierOrdered :=
   (toEventGraph program).sequentialize_barrierOrdered
 
 /-- The setup-wide graph of exactly declared data dependencies. -/
@@ -185,20 +185,20 @@ abbrev _root_.Vegas.SourceProgram.Setup.dataflowGraph
     (source : Setup (Player := Player) (L := L)) : Vegas.EventGraph Player L :=
   toEventGraph source.program
 
-/-- The setup-wide graph retaining the source information order. -/
-abbrev _root_.Vegas.SourceProgram.Setup.informationGraph
+/-- The setup-wide graph retaining the program order. -/
+abbrev _root_.Vegas.SourceProgram.Setup.programOrderGraph
     (source : Setup (Player := Player) (L := L)) : Vegas.EventGraph Player L :=
-  toInformationGraph source.program
+  toProgramOrderGraph source.program
 
-/-- The dependency choice retaining the complete source information order. -/
-abbrev _root_.Vegas.SourceProgram.Setup.informationDependencies
+/-- The dependency choice retaining the complete program order. -/
+abbrev _root_.Vegas.SourceProgram.Setup.programOrderDependencies
     (source : Setup (Player := Player) (L := L)) : source.dataflowGraph.Dependencies :=
   source.dataflowGraph.sequentialDependencies
 
-/-- The source information dependencies with independent reveal edges removed. -/
+/-- The program-order dependencies with independent reveal edges removed. -/
 abbrev _root_.Vegas.SourceProgram.Setup.revealDependencies
     (source : Setup (Player := Player) (L := L)) : source.dataflowGraph.Dependencies :=
-  source.dataflowGraph.revealDependencies source.informationDependencies
+  source.dataflowGraph.revealDependencies source.programOrderDependencies
 
 /-- Encode one setup state in the shared static graph input layout. -/
 def _root_.Vegas.SourceProgram.Setup.eventInputs
@@ -212,10 +212,10 @@ namespace Vegas.SourceProgram.Setup
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
-/-- The source information graph retains every earlier instruction as a dependency. -/
-theorem informationGraph_total (setup : Setup (Player := Player) (L := L))
-    (prior event : setup.informationGraph.EventId) (earlier : prior.val < event.val) :
-    prior ∈ setup.informationGraph.order.predecessors event :=
+/-- The program-order graph retains every earlier instruction as a dependency. -/
+theorem programOrderGraph_total (setup : Setup (Player := Player) (L := L))
+    (prior event : setup.programOrderGraph.EventId) (earlier : prior.val < event.val) :
+    prior ∈ setup.programOrderGraph.order.predecessors event :=
   (EventOrder.sequential.mem_predecessors prior event).mpr earlier
 
 end Vegas.SourceProgram.Setup

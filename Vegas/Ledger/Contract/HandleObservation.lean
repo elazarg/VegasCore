@@ -18,11 +18,11 @@ variable {Player : Type} [DecidableEq Player]
 variable {L : IExpr} [IExpr.ResultTypes L]
 variable {graph : Vegas.EventGraph Player L}
 
-private theorem handle_playerView_transport_of_sender (timeouts : EventTimeouts graph)
-    (left right after : State graph) (viewer : Player) (message : Message Player (Payload graph))
+private theorem handle_playerView_transport_of_sender (deadlines : EventDeadlines graph)
+    (left right after : State graph) (viewer : Player) (message : Message Player (Packet graph))
     (views : left.playerView viewer = right.playerView viewer) (sender : message.sender = viewer)
-    (accepted : handle timeouts left message = some after) :
-    ∃ next, handle timeouts right message = some next ∧
+    (accepted : handle deadlines left message = some after) :
+    ∃ next, handle deadlines right message = some next ∧
       after.playerView viewer = next.playerView viewer := by
   have publicEq : left.publicView = right.publicView :=
     congrArg PlayerView.publicView views
@@ -48,8 +48,8 @@ private theorem handle_playerView_transport_of_sender (timeouts : EventTimeouts 
   have readyTransport {event : graph.EventId} (ready : left.config.cut.Ready event) :
       right.config.cut.Ready event := by
     simpa only [← cutEq] using ready
-  have timelyTransport {event : graph.EventId} (meets : left.WithinDeadline timeouts event) :
-      right.WithinDeadline timeouts event := by
+  have timelyTransport {event : graph.EventId} (meets : left.WithinDeadline deadlines event) :
+      right.WithinDeadline deadlines event := by
     unfold State.WithinDeadline at meets ⊢
     rw [← readySinceEq, ← clockEq]
     exact meets
@@ -60,7 +60,7 @@ private theorem handle_playerView_transport_of_sender (timeouts : EventTimeouts 
   | commitment event candidate =>
       obtain ⟨active, ready, meets, owner, payload, outputEq, codeEq, view, senderOwner,
         handleOwner, vacant, unused, afterEq⟩ :=
-        (handle_commitment_iff timeouts left after id event candidate).mp accepted
+        (handle_commitment_iff deadlines left after id event candidate).mp accepted
       have ownerEq : owner = viewer := senderOwner.symm.trans sender
       cases ownerEq
       rcases candidate with ⟨candidateOwner, slot⟩
@@ -77,7 +77,7 @@ private theorem handle_playerView_transport_of_sender (timeouts : EventTimeouts 
           right.bindingResult (viewer, slot) payload := by
         unfold State.bindingResult
         rw [congrFun candidatesEq slot]
-      have rightAccepted := handle_commitment_eq timeouts right id event (viewer, slot) viewer
+      have rightAccepted := handle_commitment_eq deadlines right id event (viewer, slot) viewer
         payload outputEq codeEq view (readyTransport ready) (timelyTransport meets)
         (by simpa only [← statusEq] using active) senderOwner rfl rightVacant rightUnused
       refine ⟨_, rightAccepted, ?_⟩
@@ -95,7 +95,7 @@ private theorem handle_playerView_transport_of_sender (timeouts : EventTimeouts 
       obtain ⟨active, ready, meets, owner, payload, binding, checks, outputEq, codeEq, value,
         result, view, senderOwner, handleOwner, associated, rawEq, verified, stored,
         resolved, afterEq⟩ :=
-        (handle_opening_iff timeouts left after id event candidate raw).mp accepted
+        (handle_opening_iff deadlines left after id event candidate raw).mp accepted
       have ownerEq : owner = viewer := senderOwner.symm.trans sender
       cases ownerEq
       rcases candidate with ⟨candidateOwner, slot⟩
@@ -118,7 +118,7 @@ private theorem handle_playerView_transport_of_sender (timeouts : EventTimeouts 
           ← playerStoreEq,
           EventCode.resolveOutput?_playerStore binding checks left.config.store true]
         exact resolved
-      have rightAccepted := handle_opening_eq timeouts right id event (viewer, slot) viewer
+      have rightAccepted := handle_opening_eq deadlines right id event (viewer, slot) viewer
         payload binding checks outputEq codeEq view (readyTransport ready)
         (timelyTransport meets) (by simpa only [← statusEq] using active)
         senderOwner rfl rightAssociated value rightVerified rightStored
@@ -138,35 +138,35 @@ private theorem handle_playerView_transport_of_sender (timeouts : EventTimeouts 
 two states that the viewer cannot tell apart. Foreign candidate meanings, binding values,
 and supplied graph actions need not agree. -/
 theorem handle_playerView_congr_of_sender
-    (timeouts : EventTimeouts graph) (left right : State graph) (viewer : Player)
-    (message : Message Player (Payload graph))
+    (deadlines : EventDeadlines graph) (left right : State graph) (viewer : Player)
+    (message : Message Player (Packet graph))
     (views : left.playerView viewer = right.playerView viewer)
     (sender : message.sender = viewer) :
-    Option.map (fun state => state.playerView viewer) (handle timeouts left message) =
-      Option.map (fun state => state.playerView viewer) (handle timeouts right message) := by
-  cases leftEq : handle timeouts left message with
+    Option.map (fun state => state.playerView viewer) (handle deadlines left message) =
+      Option.map (fun state => state.playerView viewer) (handle deadlines right message) := by
+  cases leftEq : handle deadlines left message with
   | none =>
-      cases rightEq : handle timeouts right message with
+      cases rightEq : handle deadlines right message with
       | none => rfl
       | some after =>
           obtain ⟨next, impossible, _⟩ :=
-            handle_playerView_transport_of_sender timeouts right left after
+            handle_playerView_transport_of_sender deadlines right left after
               viewer message views.symm sender rightEq
           rw [leftEq] at impossible
           cases impossible
   | some after =>
       obtain ⟨next, rightEq, equal⟩ :=
-        handle_playerView_transport_of_sender timeouts left right after
+        handle_playerView_transport_of_sender deadlines left right after
           viewer message views sender leftEq
       rw [rightEq]
       exact congrArg some equal
 
-private theorem handle_commitment_playerView_transport (timeouts : EventTimeouts graph)
+private theorem handle_commitment_playerView_transport (deadlines : EventDeadlines graph)
     (left right after : State graph) (viewer : Player) (id : MessageId Player)
     (event : graph.EventId) (candidate : Handle graph)
     (views : left.playerView viewer = right.playerView viewer)
-    (accepted : handle timeouts left ⟨id, .commitment event candidate⟩ = some after) :
-    ∃ next, handle timeouts right ⟨id, .commitment event candidate⟩ = some next ∧
+    (accepted : handle deadlines left ⟨id, .commitment event candidate⟩ = some after) :
+    ∃ next, handle deadlines right ⟨id, .commitment event candidate⟩ = some next ∧
       after.playerView viewer = next.playerView viewer := by
   have publicEq : left.publicView = right.publicView :=
     congrArg PlayerView.publicView views
@@ -186,9 +186,9 @@ private theorem handle_commitment_playerView_transport (timeouts : EventTimeouts
     (fun slot => right.candidates.lookup (viewer, slot)) at candidatesEq
   obtain ⟨active, ready, meets, owner, payload, outputEq, codeEq, view, sender, handleOwner,
     vacant, unused, afterEq⟩ :=
-    (handle_commitment_iff timeouts left after id event candidate).mp accepted
+    (handle_commitment_iff deadlines left after id event candidate).mp accepted
   have rightReady : right.config.cut.Ready event := by simpa only [← cutEq] using ready
-  have rightTimely : right.WithinDeadline timeouts event := by
+  have rightTimely : right.WithinDeadline deadlines event := by
     unfold State.WithinDeadline at meets ⊢
     rw [← readySinceEq, ← clockEq]
     exact meets
@@ -207,7 +207,7 @@ private theorem handle_commitment_playerView_transport (timeouts : EventTimeouts
     cases actualOwner
     unfold State.bindingResult
     rw [congrFun candidatesEq slot]
-  have rightAccepted := handle_commitment_eq timeouts right id event candidate owner payload
+  have rightAccepted := handle_commitment_eq deadlines right id event candidate owner payload
     outputEq codeEq view rightReady rightTimely
     (by simpa only [← statusEq] using active) sender handleOwner rightVacant rightUnused
   refine ⟨_, rightAccepted, ?_⟩
@@ -235,26 +235,26 @@ equal views, regardless of their sender.  A foreign binding result may
 differ semantically, but both its value and its action are hidden from the
 viewer. -/
 theorem handle_commitment_playerView_congr
-    (timeouts : EventTimeouts graph) (left right : State graph) (viewer : Player)
+    (deadlines : EventDeadlines graph) (left right : State graph) (viewer : Player)
     (id : MessageId Player) (event : graph.EventId) (candidate : Handle graph)
     (views : left.playerView viewer = right.playerView viewer) :
     Option.map (fun state => state.playerView viewer)
-        (handle timeouts left ⟨id, .commitment event candidate⟩) =
+        (handle deadlines left ⟨id, .commitment event candidate⟩) =
       Option.map (fun state => state.playerView viewer)
-        (handle timeouts right ⟨id, .commitment event candidate⟩) := by
-  cases leftEq : handle timeouts left ⟨id, .commitment event candidate⟩ with
+        (handle deadlines right ⟨id, .commitment event candidate⟩) := by
+  cases leftEq : handle deadlines left ⟨id, .commitment event candidate⟩ with
   | none =>
-      cases rightEq : handle timeouts right ⟨id, .commitment event candidate⟩ with
+      cases rightEq : handle deadlines right ⟨id, .commitment event candidate⟩ with
       | none => rfl
       | some after =>
           obtain ⟨next, impossible, _⟩ :=
-            handle_commitment_playerView_transport timeouts right left after
+            handle_commitment_playerView_transport deadlines right left after
               viewer id event candidate views.symm rightEq
           rw [leftEq] at impossible
           cases impossible
   | some after =>
       obtain ⟨next, rightEq, equal⟩ :=
-        handle_commitment_playerView_transport timeouts left right after
+        handle_commitment_playerView_transport deadlines left right after
           viewer id event candidate views leftEq
       rw [rightEq]
       exact congrArg some equal

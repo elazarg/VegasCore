@@ -91,7 +91,7 @@ theorem store_visible_of_keyView (who : Player)
   rwa [playerStore_of_visible (visible := visible),
     playerStore_of_visible (visible := visible)] at atField
 
-/-- Forgetting only the additional source-order prerequisites preserves the
+/-- Forgetting only the additional program-order prerequisites preserves the
 normalized semantic view of a source information prefix. -/
 theorem keyView_fromSequentialConfig (graph : Vegas.EventGraph Player L) (who : Player)
     (config : graph.sequentialize.Config) :

@@ -167,7 +167,7 @@ example : terminal.outcome terminal_is_terminal (.inr 0) = sampleValue := rfl
 example : terminal.outcome terminal_is_terminal (.inr 1) = .success true := rfl
 
 /-- Terminal payoff evaluation reads both heterogeneous public outputs. -/
-example : terminal.terminalPayoffs terminal_is_terminal =
+example : terminal.payoutValues terminal_is_terminal =
     [(false, 12)] := by
   rfl
 

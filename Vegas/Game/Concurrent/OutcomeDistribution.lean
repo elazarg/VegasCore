@@ -12,13 +12,13 @@ public import Vegas.Ledger.Concurrent.HonestPlay
 
 @[expose] public section
 
-/-! # Exact outcomes of intended source-prefix clients
+/-! # Exact outcomes of abstract source-prefix clients
 
 Effective-opening prefix clients retain a disqualification-free canonical continuation across
 private binding intervals, publication intervals with repeated owners, and chance steps.
-Forcing source disclosure leaves these ledger clients exactly unchanged. Every intended
-extension therefore has its intended full source configuration and payoff law under the
-existing timeliness contract, independently of equilibrium or utility-range assumptions.
+Forcing the source attempts leaves these ledger clients exactly unchanged. Every abstract
+extension therefore has its abstract full source configuration and payoff law under the
+existing timeliness conditions, independently of equilibrium or utility-range assumptions.
 -/
 
 noncomputable section
@@ -29,13 +29,13 @@ open SourceProgram EventGraph Ledger GameTheory GameTheory.Math.Probability Inte
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
-/-- Ledger effective-opening clients are exactly unchanged when source disclosure is forced. -/
-theorem effectiveOpening_compilePrescribedProfile_forceDisclose
+/-- Ledger effective-opening clients are exactly unchanged when the source attempts are forced. -/
+theorem effectiveOpening_compilePrescribedProfile_forceAttempt
     {Γ : SourceCtx Player L} {names : Finset VarId}
     (program : SourceProgram Player L Γ names) (deps : (toEventGraph program).Dependencies)
     (source : BehavioralProfile program) :
     effectiveOpening (compilePrescribedProfile program deps
-      (fun who => (source who).forceDisclose program)) =
+      (fun who => (source who).forceAttempt program)) =
         effectiveOpening (compilePrescribedProfile program deps source) := by
   let graph := (toEventGraph program).withDependencies deps
   funext who event actor observation active
@@ -53,10 +53,10 @@ theorem effectiveOpening_compilePrescribedProfile_forceDisclose
       effectiveOpening_of_not_publication _ publication actor]
     unfold compilePrescribedProfile submitProfile submitPolicy prefixProfile prefixPolicy
       compileEventProfile
-    rw [compileEventPolicy_forceDisclose_of_not_publication program who (source who) event actor
+    rw [compileEventPolicy_forceAttempt_of_not_publication program who (source who) event actor
       publication]
 
-private theorem ledger_intended_distribution_of_disclosing (setup : Setup (Player := Player)
+private theorem ledger_abstract_distribution_of_attempting (setup : Setup (Player := Player)
     (L := L))
     [Finite Player] (deps : setup.dataflowGraph.Dependencies)
     (relaxed : (compiledGraph setup deps).RevealRelaxedOrdered)
@@ -64,33 +64,33 @@ private theorem ledger_intended_distribution_of_disclosing (setup : Setup (Playe
     (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
       (disqualifiedPayoff : Player → ℝ)
-    (intended : Profile setup.intendedModel.behavioralSignature)
-    (target : Profile (setup.informationModel
-      (CommitmentInterface.forfeiture setup.program)).behavioralSignature)
-    (agrees : (setup.intendedRestriction
-      (CommitmentInterface.forfeiture setup.program)).ExtendsProfile intended target)
-    (disclosing : ∀ who, Disclosing setup.program (setup.decodeBehavioralProfile
-      (CommitmentInterface.forfeiture setup.program) target who))
+    (abstract : Profile setup.abstractModel.behavioralSignature)
+    (target : Profile (setup.disqualificationModel
+      (AdmissionRules.full setup.program)).behavioralSignature)
+    (agrees : (setup.abstractRestriction
+      (AdmissionRules.full setup.program)).ExtendsProfile abstract target)
+    (attempting : ∀ who, Attempting setup.program (setup.decodeBehavioralProfile
+      (AdmissionRules.full setup.program) target who))
     (duration : (compiledGraph setup deps).EventId → Nat)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (compiledGraph setup deps)))
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent (compiledGraph setup deps)))
     {horizon turns : Nat}
     (builder : (ledgerApplication setup deps duration leaks).Builder)
     (bound : (compiledGraph setup deps).EventId → Nat)
     {delay : (compiledGraph setup deps).EventId → Nat}
-    (timely : TimelyBuilder (ledgerTimeouts setup deps duration) leaks
+    (timely : TimelyBuilder (ledgerDeadlines setup deps duration) leaks
       (ledgerInitialDistribution setup deps) horizon builder delay bound)
-    (meets : MeetsDeadlines (ledgerTimeouts setup deps duration) delay bound) :
+    (meets : MeetsDeadlines (ledgerDeadlines setup deps duration) delay bound) :
     let app := ledgerApplication setup deps duration leaks
-    let source := setup.decodeBehavioralProfile (CommitmentInterface.forfeiture setup.program)
+    let source := setup.decodeBehavioralProfile (AdmissionRules.full setup.program)
       target
     let reference := effectiveOpening (compilePrescribedProfile setup.program deps source)
-    let clients := turnPolicy (ledgerTimeouts setup deps duration) leaks bound turns
+    let clients := turnPolicy (ledgerDeadlines setup deps duration) leaks bound turns
       firstTurnTiming reference
     let onLedger := app.roundsFrom (ledgerInitialDistribution setup deps) builder clients horizon
     (∀ final ∈ onLedger.support, final.application.config.disqualified = ∅) ∧
       onLedger.map (fun final => setup.graphObservation deps parameter utility disqualifiedPayoff
         final.application.config) =
-        (setup.intendedModel.runBehavioral intended (instructionCount setup.program + 1)).map
+        (setup.abstractModel.runBehavioral abstract (instructionCount setup.program + 1)).map
           (fun final => (setup.protocolReadout final.state, fun who =>
             (setup.protocolReadout final.state).elim 0
               (fun terminal => utility (setup.parameterOutcome parameter terminal) who))) := by
@@ -105,8 +105,8 @@ private theorem ledger_intended_distribution_of_disclosing (setup : Setup (Playe
     (G.submitProfile_prefixProfile raw).symm
   have graphClean (outcome : G.gameSignature.Outcome) (member : outcome ∈ graphPlay.support) :
       outcome.1.disqualified = ∅ := by
-    have clean := (setup.compileIntendedExtension_clean deps relaxed wellFormed intended target
-      agrees disclosing G.canonicalScheduler outcome member).1
+    have clean := (setup.compileAbstractExtension_clean deps relaxed wellFormed abstract target
+      agrees attempting G.canonicalScheduler outcome member).1
     change (rankedConfig (graph := G) outcome.1 outcome.2).disqualified = ∅ at clean
     rwa [disqualified_rankedConfig] at clean
   have safe : (ledgerInitialDistribution setup deps).bind (fun state =>
@@ -121,7 +121,7 @@ private theorem ledger_intended_distribution_of_disclosing (setup : Setup (Playe
           outcomeDistribution ordinary read state.config := by
     have law := honest_roundsFrom_outcomeDistribution (turns := turns) relaxed timely meets base
       (submitsBindings_submitProfile G raw)
-      (compileEventProfile_opensPublications setup.program deps source disclosing) read keyed
+      (compileEventProfile_opensPublications setup.program deps source attempting) read keyed
       invariant (ordinaryEq ▸ safe)
     rwa [ordinaryEq] at law
   have ledgerClean (final : app.Execution) (selected : final ∈ onLedger.support) :
@@ -134,9 +134,9 @@ private theorem ledger_intended_distribution_of_disclosing (setup : Setup (Playe
   refine ⟨ledgerClean, ?_⟩
   let read := fun config : G.Config =>
     setup.graphObservation deps parameter utility disqualifiedPayoff config.erase
-  have sourceDistribution := setup.compileIntendedExtension_distribution deps relaxed wellFormed
+  have sourceDistribution := setup.compileAbstractExtension_distribution deps relaxed wellFormed
     parameter utility
-    disqualifiedPayoff intended target agrees disclosing G.canonicalScheduler
+    disqualifiedPayoff abstract target agrees attempting G.canonicalScheduler
   calc
     _ = onLedger.map (fun final => read final.application.config) := by
       apply map_congr_on_support
@@ -161,25 +161,25 @@ private theorem ledger_intended_distribution_of_disclosing (setup : Setup (Playe
       rfl
     _ = _ := sourceDistribution
 
-/-- Exact intended ledger observation laws certify completion and successful ranked readout. -/
-private theorem ledger_clean_of_intended_distribution (setup : Setup (Player := Player) (L := L))
+/-- Exact abstract ledger observation laws certify completion and successful ranked readout. -/
+private theorem ledger_clean_of_abstract_distribution (setup : Setup (Player := Player) (L := L))
     [Finite Player] (deps : setup.dataflowGraph.Dependencies) (wellFormed : setup.WellFormed)
     {Parameter : Type} (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
       (disqualifiedPayoff : Player → ℝ)
-    (intended : Profile setup.intendedModel.behavioralSignature)
+    (abstract : Profile setup.abstractModel.behavioralSignature)
     (duration : (compiledGraph setup deps).EventId → Nat)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (compiledGraph setup deps)))
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent (compiledGraph setup deps)))
     {horizon : Nat} (builder : (ledgerApplication setup deps duration leaks).Builder)
     (bound : (compiledGraph setup deps).EventId → Nat)
     {delay : (compiledGraph setup deps).EventId → Nat}
-    (timely : TimelyBuilder (ledgerTimeouts setup deps duration) leaks
+    (timely : TimelyBuilder (ledgerDeadlines setup deps duration) leaks
       (ledgerInitialDistribution setup deps) horizon builder delay bound)
     (clients : Player → (ledgerApplication setup deps duration leaks).Policy)
     (law : ((ledgerApplication setup deps duration leaks).roundsFrom
       (ledgerInitialDistribution setup deps) builder clients horizon).map (fun final =>
         setup.graphObservation deps parameter utility disqualifiedPayoff final.application.config) =
-          (setup.intendedModel.runBehavioral intended (instructionCount setup.program + 1)).map
+          (setup.abstractModel.runBehavioral abstract (instructionCount setup.program + 1)).map
             (fun final => (setup.protocolReadout final.state, fun who =>
               (setup.protocolReadout final.state).elim 0
                 (fun terminal => utility (setup.parameterOutcome parameter terminal) who))))
@@ -202,7 +202,7 @@ private theorem ledger_clean_of_intended_distribution (setup : Setup (Player := 
   let terminal := setup.graphReadout deps ⟨final.application.config, complete⟩
   have observed : setup.graphObservation deps parameter utility disqualifiedPayoff
       final.application.config ∈
-      ((setup.intendedModel.runBehavioral intended (instructionCount setup.program + 1)).map
+      ((setup.abstractModel.runBehavioral abstract (instructionCount setup.program + 1)).map
         (fun final => (setup.protocolReadout final.state, fun who =>
           (setup.protocolReadout final.state).elim 0
             (fun terminal => utility (setup.parameterOutcome parameter terminal) who)))).support
@@ -216,15 +216,15 @@ private theorem ledger_clean_of_intended_distribution (setup : Setup (Player := 
       (if stopped : final.application.config.cut.Terminal then
         some (setup.graphReadout deps ⟨final.application.config, stopped⟩) else none) at read
     simpa only [dite_eq_left complete] using read
-  have intendedState := setup.intendedState_trace wellFormed history.trace
+  have regularState := setup.regularState_trace wellFormed history.trace
   have sourceClear : terminal.disqualified = ∅ := Finset.eq_empty_iff_forall_notMem.mpr
-    (fun who => setup.not_disqualified_of_intendedState intendedState who sourceRead)
+    (fun who => setup.not_disqualified_of_regularState regularState who sourceRead)
   have ledgerClear : final.application.config.disqualified = ∅ := by
     change (rankedConfig (graph := G)
       final.application.config complete).disqualified = ∅ at sourceClear
     rwa [disqualified_rankedConfig] at sourceClear
   refine ⟨complete, ledgerClear, terminal, ?_, fun who =>
-    setup.failedReveals_eq_zero_of_intendedState intendedState who sourceRead⟩
+    setup.failedReveals_eq_zero_of_regularState regularState who sourceRead⟩
   unfold rankedReadout ReactiveApplication.finished
   simp only [Option.bind_some]
   rw [ite_eq_left complete]
@@ -241,35 +241,35 @@ private theorem ledger_clean_of_intended_distribution (setup : Setup (Player := 
   rw [storeEq] at decoded
   exact decoded
 
-/-- Every intended extension has its full ledger configuration and payoff law, with no
-disqualifications. The clients open effectively; no source disclosure or equilibrium premise is
+/-- Every abstract extension has its full ledger configuration and payoff law, with no
+disqualifications. The clients open effectively; no source attempt or equilibrium premise is
 required. -/
-theorem ledger_compileIntendedExtension_distribution (setup : Setup (Player := Player) (L := L))
+theorem ledger_compileAbstractExtension_distribution (setup : Setup (Player := Player) (L := L))
     [Finite Player] (deps : setup.dataflowGraph.Dependencies)
     (relaxed : (compiledGraph setup deps).RevealRelaxedOrdered)
     (wellFormed : setup.WellFormed) {Parameter : Type}
     (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
       (disqualifiedPayoff : Player → ℝ)
-    (intended : Profile setup.intendedModel.behavioralSignature)
-    (target : Profile (setup.informationModel
-      (CommitmentInterface.forfeiture setup.program)).behavioralSignature)
-    (agrees : (setup.intendedRestriction
-      (CommitmentInterface.forfeiture setup.program)).ExtendsProfile intended target)
+    (abstract : Profile setup.abstractModel.behavioralSignature)
+    (target : Profile (setup.disqualificationModel
+      (AdmissionRules.full setup.program)).behavioralSignature)
+    (agrees : (setup.abstractRestriction
+      (AdmissionRules.full setup.program)).ExtendsProfile abstract target)
     (duration : (compiledGraph setup deps).EventId → Nat)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (compiledGraph setup deps)))
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent (compiledGraph setup deps)))
     {horizon turns : Nat}
     (builder : (ledgerApplication setup deps duration leaks).Builder)
     (bound : (compiledGraph setup deps).EventId → Nat)
     {delay : (compiledGraph setup deps).EventId → Nat}
-    (timely : TimelyBuilder (ledgerTimeouts setup deps duration) leaks
+    (timely : TimelyBuilder (ledgerDeadlines setup deps duration) leaks
       (ledgerInitialDistribution setup deps) horizon builder delay bound)
-    (meets : MeetsDeadlines (ledgerTimeouts setup deps duration) delay bound) :
+    (meets : MeetsDeadlines (ledgerDeadlines setup deps duration) delay bound) :
     let app := ledgerApplication setup deps duration leaks
-    let source := setup.decodeBehavioralProfile (CommitmentInterface.forfeiture setup.program)
+    let source := setup.decodeBehavioralProfile (AdmissionRules.full setup.program)
       target
     let reference := effectiveOpening (compilePrescribedProfile setup.program deps source)
-    let clients := turnPolicy (ledgerTimeouts setup deps duration) leaks bound turns
+    let clients := turnPolicy (ledgerDeadlines setup deps duration) leaks bound turns
       firstTurnTiming reference
     let onLedger := app.roundsFrom (ledgerInitialDistribution setup deps) builder clients horizon
     (∀ final ∈ onLedger.support,
@@ -279,25 +279,25 @@ theorem ledger_compileIntendedExtension_distribution (setup : Setup (Player := P
             failedReveals setup.program who (publicOutcome setup.program terminal) = 0) ∧
       onLedger.map (fun final => setup.graphObservation deps parameter utility disqualifiedPayoff
         final.application.config) =
-        (setup.intendedModel.runBehavioral intended (instructionCount setup.program + 1)).map
+        (setup.abstractModel.runBehavioral abstract (instructionCount setup.program + 1)).map
           (fun final => (setup.protocolReadout final.state, fun who =>
             (setup.protocolReadout final.state).elim 0
               (fun terminal => utility (setup.parameterOutcome parameter terminal) who))) := by
   classical
   intro app source reference clients onLedger
-  have result := ledger_intended_distribution_of_disclosing
+  have result := ledger_abstract_distribution_of_attempting
     (turns := turns) setup deps relaxed wellFormed
-    parameter utility disqualifiedPayoff intended (setup.disclosingSourceProfile target)
-    (setup.disclosingSourceProfile_extends intended target agrees)
-    (setup.disclosingSourceProfile_disclosing target) duration leaks builder bound timely meets
+    parameter utility disqualifiedPayoff abstract (setup.attemptingSourceProfile target)
+    (setup.attemptingSourceProfile_extends abstract target agrees)
+    (setup.attemptingSourceProfile_attempting target) duration leaks builder bound timely meets
   dsimp only at result
-  rw [setup.decodeBehavioralProfile_disclosingSourceProfile,
-    effectiveOpening_compilePrescribedProfile_forceDisclose] at result
+  rw [setup.decodeBehavioralProfile_attemptingSourceProfile,
+    effectiveOpening_compilePrescribedProfile_forceAttempt] at result
   refine ⟨?_, result.2⟩
   intro final selected
-  exact ledger_clean_of_intended_distribution setup deps wellFormed parameter utility
+  exact ledger_clean_of_abstract_distribution setup deps wellFormed parameter utility
     disqualifiedPayoff
-    intended
+    abstract
     duration leaks builder bound timely clients result.2 final selected
 
 end Vegas

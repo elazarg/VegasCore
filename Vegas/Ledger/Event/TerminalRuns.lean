@@ -33,11 +33,11 @@ namespace Vegas
 open Interaction Ledger EventGraph GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+  {graph : Vegas.EventGraph Player L} {deadlines : EventDeadlines graph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)}
   {inputs : PMF graph.Inputs}
 
-local notation "app" => reactiveApplication timeouts leaks
+local notation "app" => reactiveApplication deadlines leaks
 
 /-- **Runs end by the horizon.** Every final of a run stopped at `stop` satisfies
 `stop` when every terminal configuration does, since the contract completes
@@ -45,7 +45,7 @@ every event by the horizon. -/
 theorem runUntilHorizon_stop {horizon : Nat}
     {builder : (app).Builder}
     {delay bound : graph.EventId → Nat}
-    (timely : TimelyBuilder timeouts leaks
+    (timely : TimelyBuilder deadlines leaks
         (inputs.map State.initial) horizon builder delay bound)
     (players : Player → (app).Policy)
     (stop : (app).Execution → Prop) [DecidablePred stop]
@@ -84,7 +84,7 @@ theorem round_config_eq_of_terminal
     (reached : next ∈ ((app).round builder players execution).support) :
     next.application.config = execution.application.config := by
   exact EventGraph.Config.Step.path_eq_of_terminal
-    (reactive_round_graph_steps timeouts leaks _ _ _ _ reached)
+    (reactive_round_graph_steps deadlines leaks _ _ _ _ reached)
     terminal
 
 /-- Rounds from a terminal configuration keep it. -/

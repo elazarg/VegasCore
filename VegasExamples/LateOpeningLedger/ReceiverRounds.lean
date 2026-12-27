@@ -10,7 +10,7 @@ public import Interaction.Packet.Allocation
 
 @[expose] public section
 
-/-! # Serving the receiver's two calls from histories with hidden foreign traffic -/
+/-! # Serving the receiver's two activations from histories with hidden foreign traffic -/
 
 noncomputable section
 namespace Vegas.Examples.LateOpeningLedger
@@ -18,7 +18,7 @@ open SourceProgram EventGraph Ledger Interaction GameTheory.Enforcement
 open GameTheory.Math.Probability GameTheory.Protocol LateOpeningSource
 
 private def sendAndInclude (e : app.Execution) (submission : app.Submission) :=
-  receipt (bobCall e submission) (e.network.nextSerial bob)
+  receipt (bobPacket e submission) (e.network.nextSerial bob)
 
 private def emitted (e : app.Execution) (submission : app.Submission) : app.Payload :=
   app.packet (app.submit e.application bob submission) bob (e.network.known bob) submission
@@ -29,7 +29,7 @@ private theorem received_ledger (e : app.Execution) (submission : app.Submission
       (app.handle (app.submit e.application bob submission)
         ⟨(bob, e.network.nextSerial bob), emitted e submission⟩).getD
           (app.submit e.application bob submission) := by
-  let sent := bobCall e submission
+  let sent := bobPacket e submission
   let id := (bob, e.network.nextSerial bob)
   have found : sent.network.lookup id = some ⟨id, emitted e submission⟩ :=
     serials.lookup_submit bob (emitted e submission)
@@ -44,7 +44,7 @@ private theorem received_network (e : app.Execution) (submission : app.Submissio
     next.network.SerialsBeforeNext ∧ next.network.nextSerial bob = e.network.nextSerial bob + 1 ∧
       next.network.inputs = e.network.inputs ++ [⟨(bob, e.network.nextSerial bob),
         emitted e submission⟩] := by
-  let sent := bobCall e submission
+  let sent := bobPacket e submission
   let id := (bob, e.network.nextSerial bob)
   change (sent.includePending app id).network.SerialsBeforeNext ∧ _
   constructor
@@ -63,7 +63,7 @@ private theorem received_view (e : app.Execution) (reference after : app.State)
     (serials : e.network.SerialsBeforeNext)
     (view : e.application.playerView bob = reference.playerView bob)
     (sent : (⟨(bob, e.network.nextSerial bob), emitted e submission⟩ :
-      Message Player app.Payload) = packet) (token : packet.payload.tokenValid = true)
+      Message Player app.Payload) = packet) (credential : packet.payload.credentialValid = true)
     (accepted : app.handle (app.submit reference bob submission) packet = some after) :
     (sendAndInclude e submission).application.playerView bob = after.playerView bob := by
   have author : packet.sender = bob := sent ▸ rfl
@@ -72,10 +72,11 @@ private theorem received_view (e : app.Execution) (reference after : app.State)
   have same : real.playerView bob = ref.playerView bob :=
     submit_playerView_congr deadlines leaks _ _ bob submission view
   rw [received_ledger e submission serials, sent]
-  rw [reactiveApplication_handle_of_tokenValid deadlines leaks _ packet token] at accepted ⊢
+  rw [reactiveApplication_handle_of_credentialValid deadlines leaks _ packet
+    credential] at accepted ⊢
   obtain ⟨next, handled, drain⟩ := Option.map_eq_some_iff.mp accepted
   have equal := handle_playerView_congr_of_sender deadlines real ref bob
-    ⟨packet.id, packet.payload.call⟩ same author
+    ⟨packet.id, packet.payload.packet⟩ same author
   rw [handled, Option.map_some] at equal
   obtain ⟨other, result, equivalent⟩ := Option.map_eq_some_iff.mp equal
   rw [result, Option.map_some, Option.getD_some, ← drain]
@@ -83,7 +84,7 @@ private theorem received_view (e : app.Execution) (reference after : app.State)
 
 private theorem received_log_length (e : app.Execution) (submission : app.Submission) :
     ((sendAndInclude e submission).logs bob).length = (e.logs bob).length + 1 := by
-  change (((bobCall e submission).includePending app _).logs bob).length = _
+  change (((bobPacket e submission).includePending app _).logs bob).length = _
   rw [ReactiveApplication.Execution.includePending_recall]
   change (((recorded e (.activate bob) e.application).respond app bob _).logs bob).length = _
   rw [app.respond_recall_length]
@@ -100,11 +101,11 @@ private theorem exchange_rounds (q : Chance) (players : Player → app.Policy)
       PMF.pure (.activate bob))
     (clock : e.application.clock ≠ 1)
     (send : players bob (e.logs bob) (e.observe app bob) = PMF.pure ⟨some submission⟩)
-    (includeCall : command q (e.environmentRecall.length + 1)
-      ((bobCall e submission).observeEnvironment app) =
-        PMF.pure (app.includeLatest bob ((bobCall e submission).observeEnvironment app))) :
+    (includePacket : command q (e.environmentRecall.length + 1)
+      ((bobPacket e submission).observeEnvironment app) =
+        PMF.pure (app.includeLatest bob ((bobPacket e submission).observeEnvironment app))) :
     app.runRounds (builder q) players 2 e = PMF.pure (sendAndInclude e submission) := by
-  let sent := bobCall e submission
+  let sent := bobPacket e submission
   have first : app.round (builder q) players e = PMF.pure sent := by
     rw [fixed_round q players e (recorded e (.activate bob) e.application) _ _ rfl activate
       (bob_activation_no_sample e clock)]
@@ -114,7 +115,7 @@ private theorem exchange_rounds (q : Chance) (players : Player → app.Policy)
   have second : app.round (builder q) players sent = PMF.pure (sendAndInclude e submission) := by
     rw [fixed_round q players sent (sendAndInclude e submission) (e.environmentRecall.length + 1)
       (.include (bob, e.network.nextSerial bob)) (by
-        change (e.environmentRecall ++ [_]).length = _; simp) (includeCall.trans
+        change (e.environmentRecall ++ [_]).length = _; simp) (includePacket.trans
         (congrArg PMF.pure (app.includeLatest_after_submit e bob submission))) (by
           simp only [ReactiveApplication.Execution.environmentStep, PMF.pure_map]; rfl)]
     rfl
@@ -282,7 +283,7 @@ theorem receiver_settles_from_view (q : Chance) (e : app.Execution)
   have terminal := menu.toRawTrace _ _ _ last
   have clean := no_charge_of_lawful_reply q answer final terminal owned
   obtain ⟨source, decoded⟩ := ledgerReadout_exists_of_terminal setup
-    setup.informationDependencies deadlines.duration leaks ⟨0, none, final⟩
+    setup.programOrderDependencies deadlines.duration leaks ⟨0, none, final⟩
     (completes q _ terminal ⟨rfl, rfl⟩)
   change sourceReadout setup deadlines leaks (app.finished final) = some source at decoded
   have stores (event : ledgerGraph.EventId) (visible : ledgerGraph.fieldPublic (.inr event)) :

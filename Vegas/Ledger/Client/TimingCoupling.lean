@@ -30,11 +30,11 @@ namespace Vegas
 open Interaction Ledger EventGraph GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+  {graph : Vegas.EventGraph Player L} {deadlines : EventDeadlines graph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)}
   {inputs : PMF graph.Inputs}
 
-local notation "app" => reactiveApplication timeouts leaks
+local notation "app" => reactiveApplication deadlines leaks
 
 /-- The timing whose turn index at one event is fixed. -/
 def Ledger.TurnTiming.fix {turns : Nat} (timing : TurnTiming graph turns)
@@ -87,9 +87,9 @@ theorem Ledger.TurnTiming.fix_deferral_of_ne {turns : Nat}
   · rfl
   · simp [TurnTiming.fix, different]
 
-local notation "graphClients" => turnPolicy timeouts leaks
+local notation "graphClients" => turnPolicy deadlines leaks
 
-local notation "graphFamily" => turnFamily timeouts leaks
+local notation "graphFamily" => turnFamily deadlines leaks
 
 /-- Fixing a turn index changes no client at an input that is not a turn at
 that event. -/

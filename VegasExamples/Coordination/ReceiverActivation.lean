@@ -14,7 +14,7 @@ namespace Vegas.Examples.CoordinationLedger
 open Ledger Interaction OddsEvens OddsEvensLedger GameTheory.Math.Probability
 open OddsEvensLedgerClient (eventId afterFirstCommitment before_ready_activation)
 
-local notation "rt" => OddsEvensLedger.timeouts
+local notation "rt" => OddsEvensLedger.deadlines
 
 /-- After the certified receipt, the next processing slot clears any early
 receiver submission without changing the public application state. -/

@@ -32,9 +32,9 @@ open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability GameTheory.Enforcement
 
 /-- Both reveals expire two ticks after they become ready. -/
-abbrev deadlines : EventTimeouts graph := ledgerTimeouts setup dependencies fun _ => 2
+abbrev deadlines : EventDeadlines graph := ledgerDeadlines setup dependencies fun _ => 2
 
-abbrev Leaks := MessageNetwork.ObservationRule Player (WitnessedPacket graph)
+abbrev Leaks := MessageNetwork.LeakRule Player (EnvelopeContent graph)
 
 variable (leaks : Leaks)
 

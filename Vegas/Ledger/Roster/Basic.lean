@@ -26,13 +26,13 @@ variable {Player : Type}
   {L : IExpr} [IExpr.ResultTypes L]
 
 /-- Rank deadlines for the sequential graph roster. -/
-abbrev rosterTimeouts (graph : EventGraph Player L) : EventTimeouts graph.sequentialize :=
+abbrev rosterDeadlines (graph : EventGraph Player L) : EventDeadlines graph.sequentialize :=
   ⟨fun event => event.val + 1⟩
 
 /-- Roster commands run on the graph in event-rank order. -/
 abbrev rosterApplication [DecidableEq Player] (graph : EventGraph Player L)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize)) :=
-  reactiveApplication (rosterTimeouts graph) leaks
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph.sequentialize)) :=
+  reactiveApplication (rosterDeadlines graph) leaks
 
 /-- Initialize the sequential graph roster from a law on its typed inputs. -/
 abbrev rosterInitialDistribution [DecidableEq Player] (graph : EventGraph Player L)
@@ -88,7 +88,7 @@ variable [DecidableEq Player]
 whether that block was already completed. At its first instruction the current
 view supplies the entry observation. -/
 def rosterBlockCompleted (graph : EventGraph Player L)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize))
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph.sequentialize))
     (rosters : graph.EventId → List Player)
     (past : List (rosterApplication graph leaks).EnvironmentEntry)
     (view : (rosterApplication graph leaks).EnvironmentView)
@@ -97,7 +97,7 @@ def rosterBlockCompleted (graph : EventGraph Player L)
     (fun entry => entry.beforeView)).application.observation.completionOrder
 
 instance (graph : EventGraph Player L)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize))
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph.sequentialize))
     (rosters : graph.EventId → List Player)
     (past : List (rosterApplication graph leaks).EnvironmentEntry)
     (view : (rosterApplication graph leaks).EnvironmentView)
@@ -109,9 +109,9 @@ instance (graph : EventGraph Player L)
 /-- Execute the tagged calendar. Only ticks of blocks already completed at
 entry become waits; all actual roster responses remain available. -/
 def rosterBuilder (graph : EventGraph Player L)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize))
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph.sequentialize))
     (rosters : graph.EventId → List Player)
-    (network : (NetworkPolicy (rosterTimeouts graph)) leaks) :
+    (network : (NetworkPolicy (rosterDeadlines graph)) leaks) :
     (rosterApplication graph leaks).Builder :=
   fun past view => match (rosterPlan graph rosters)[past.length]? with
     | none => PMF.pure .wait
@@ -119,15 +119,15 @@ def rosterBuilder (graph : EventGraph Player L)
         (if rosterBlockCompleted graph leaks rosters past view event then .wait
           else .application .advanceClock)
     | some (_, instruction) =>
-        (interactionInstruction (rosterTimeouts graph)) leaks network past view instruction
+        (interactionInstruction (rosterDeadlines graph)) leaks network past view instruction
 
 /-- A finitely supported prior and leak rule make all of the roster ledger's
 nature branch finitely. The roster never calls its network policy. -/
 instance rosterBuilder_finiteNature (graph : EventGraph Player L)
     (inputs : PMF graph.Inputs) [Fact inputs.support.Finite]
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize))
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph.sequentialize))
     [leaks.FiniteSupport] (rosters : graph.EventId → List Player)
-    (network : (NetworkPolicy (rosterTimeouts graph)) leaks) :
+    (network : (NetworkPolicy (rosterDeadlines graph)) leaks) :
     (rosterApplication graph leaks).FiniteNature (rosterInitialDistribution graph inputs)
       (rosterBuilder graph leaks rosters network) where
   initial_finite := by

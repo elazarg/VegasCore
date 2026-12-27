@@ -28,17 +28,17 @@ abbrev packetBudget := 2 * cycles
 abbrev width := packetBudget + 2 + 4 + 1
 abbrev horizon := cycles * width
 
-def timeouts (graph : EventGraph Player L) : EventTimeouts graph := ⟨fun _ => 6⟩
+def deadlines (graph : EventGraph Player L) : EventDeadlines graph := ⟨fun _ => 6⟩
 
 def initial (graph : EventGraph Player L)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (inputLaw : PMF graph.Inputs) : PMF (reactiveApplication (timeouts graph) leaks).State :=
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (inputLaw : PMF graph.Inputs) : PMF (reactiveApplication (deadlines graph) leaks).State :=
   inputLaw.map State.initial
 
 /-- The activations, expiry checks and clock advances depend only on the calendar. -/
 def calendarCommand (graph : EventGraph Player L) (roster : Bool ≃ Player)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)) (cursor : Nat) :
-    (reactiveApplication (timeouts graph) leaks).Command :=
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)) (cursor : Nat) :
+    (reactiveApplication (deadlines graph) leaks).Command :=
   let cycle := cursor / width
   let slot := cursor % width
   if slot = packetBudget then
@@ -52,24 +52,24 @@ def calendarCommand (graph : EventGraph Player L) (roster : Bool ≃ Player)
   else .application .advanceClock
 
 def command (graph : EventGraph Player L) (roster : Bool ≃ Player)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (cursor : Nat) (view : (reactiveApplication (timeouts graph) leaks).EnvironmentView) :
-    (reactiveApplication (timeouts graph) leaks).Command :=
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (cursor : Nat) (view : (reactiveApplication (deadlines graph) leaks).EnvironmentView) :
+    (reactiveApplication (deadlines graph) leaks).Command :=
   if cursor % width < packetBudget then
-    (reactiveApplication (timeouts graph) leaks).pendingHeadCommand view
+    (reactiveApplication (deadlines graph) leaks).pendingHeadCommand view
   else calendarCommand graph roster leaks cursor
 
 def builder (graph : EventGraph Player L) (roster : Bool ≃ Player)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)) :
-    (reactiveApplication (timeouts graph) leaks).Builder :=
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)) :
+    (reactiveApplication (deadlines graph) leaks).Builder :=
   fun past view => PMF.pure (command graph roster leaks past.length view)
 
 variable {graph : EventGraph Player L} {roster : Bool ≃ Player}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)}
   {inputLaw : PMF graph.Inputs}
 
-local notation "app" => reactiveApplication (timeouts graph) leaks
-local notation "deadlines" => timeouts graph
+local notation "app" => reactiveApplication (deadlines graph) leaks
+local notation "dl" => deadlines graph
 local notation "startLaw" => initial graph leaks inputLaw
 local notation "schedule" => builder graph roster leaks
 local notation "selectedCommand" => command graph roster leaks
@@ -133,17 +133,17 @@ theorem runRounds_progress (inputs : graph.Inputs) (players : Player → (app).P
     respond := by
       intro execution who action previous _
       obtain ⟨ticks, previous⟩ := previous
-      exact ⟨_, previous.trans (reactive_respond_progress deadlines leaks inputs execution who
+      exact ⟨_, previous.trans (reactive_respond_progress dl leaks inputs execution who
         action previous.invariant)⟩
     environment := by
       intro execution next selected previous moved
       obtain ⟨ticks, previous⟩ := previous
-      exact ⟨_, previous.trans (reactive_environment_progress deadlines leaks inputs execution next
+      exact ⟨_, previous.trans (reactive_environment_progress dl leaks inputs execution next
         selected previous.invariant moved)⟩ }
   exact invariant.runRounds schedule count before after ⟨0, .refl valid⟩ reached
 
 omit [DecidableEq Player] in
-theorem meets : (MeetsDeadlines deadlines) (fun _ => 3) (fun _ => 2) := by
+theorem meets : (MeetsDeadlines dl) (fun _ => 3) (fun _ => 2) := by
   intro event _
   change 3 + 2 < 6
   decide

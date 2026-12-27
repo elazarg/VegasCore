@@ -66,7 +66,7 @@ theorem commit_step {owner : Player} {payload : L.Ty}
 
 /-- A compiled reveal performs the checks of the obligations the reveal completes
 and publishes the accepted result. Active completions retain the original
-disclosure decision, including a `true` decision whose publication is rejected;
+attempt decision, including a `true` decision whose publication is rejected;
 automatic completions retain no strategic decision. -/
 theorem reveal_step
     {Γ : SourceCtx Player L} {published : VarId} {owner : Player} {payload : L.Ty}
@@ -78,8 +78,8 @@ theorem reveal_step
     (codeEq : cast (congrArg (EventCode graph.layout) outputEq) (graph.nodes event) =
       .resolve owner payload (refs.get selected)
         (compileChecks (published := published) refs registry revelations selected))
-    (state : State L Γ) (refsAgree : refs.Agrees state config.store) (disclose : Bool) :
-    let effective := if owner ∈ config.disqualified then false else disclose
+    (state : State L Γ) (refsAgree : refs.Agrees state config.store) (attempt : Bool) :
+    let effective := if owner ∈ config.disqualified then false else attempt
     let proposal : PublicationResult (L.Val payload) :=
       if effective then state.get selected else .failure
     let accepted :=
@@ -88,14 +88,14 @@ theorem reveal_step
             (Env.cons (Val := CellVal (Player := Player) L) (τ := .publication payload)
               proposal state))
         then proposal else PublicationResult.failure
-    config.step event ready (cast (congrArg EventField.Action outputEq.symm) disclose) =
+    config.step event ready (cast (congrArg EventField.Action outputEq.symm) attempt) =
       PMF.pure (config.complete event ready
-        (cast (congrArg EventField.Action outputEq.symm) disclose)
+        (cast (congrArg EventField.Action outputEq.symm) attempt)
         (cast (congrArg EventField.Value outputEq.symm) accepted)) := by
   classical
   dsimp only
   rw [config.step_eq_map_of_code event ready outputEq _ codeEq _ _
     (compileResolve_eval? refs registry revelations state config.store refsAgree selected
-      (if owner ∈ config.disqualified then false else disclose)), PMF.pure_map]
+      (if owner ∈ config.disqualified then false else attempt)), PMF.pure_map]
 
 end Vegas

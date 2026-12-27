@@ -7,9 +7,9 @@ public import Vegas.Compile.Readout.Prefix
 public import Vegas.Source.Protocol.StateKernel
 public import Vegas.Compile.Correctness.Distribution
 public import Vegas.Compile.State.Step
-public import Vegas.Source.Choice.DisclosureSupport
-public import Vegas.Source.Choice.DisclosureBehavioral
-public import Vegas.Source.Choice.Disclosure
+public import Vegas.Source.Choice.AttemptSupport
+public import Vegas.Source.Choice.AttemptBehavioral
+public import Vegas.Source.Choice.Attempt
 public import Vegas.Source.Protocol.ObservationRecall
 public import Vegas.EventGraph.Information.OwnedStep
 
@@ -40,22 +40,22 @@ structure ProgramPoint {Γ : SourceCtx Player L} {names : Finset VarId}
   restProfile : BehavioralProfile rest
   registry : Registry Γ
   revelations : Revelations Γ
-  refs : ContextRefs setup.informationGraph.layout Γ
+  refs : ContextRefs setup.programOrderGraph.layout Γ
   embedding : OutputEmbedding (inputLayout setup.context) (outputLayout setup.program) rest
   refsBefore : ContextRefsBefore refs embedding
   aligned : CompiledPolicySuffix setup.program profile rest restProfile refs
     revelations registry embedding refsBefore rank
   covers : refs.CoversPrefix setup.program rank
   admitted : (∀ who, (profile who).Admitted setup.program
-      (CommitmentInterface.values setup.program)) →
-    ∀ who, (restProfile who).Admitted rest (CommitmentInterface.values rest)
-  authentic : (∀ who, (profile who).AuthenticDisclosures setup.program) →
-    ∀ who, (restProfile who).AuthenticDisclosures rest
+      (AdmissionRules.values setup.program)) →
+    ∀ who, (restProfile who).Admitted rest (AdmissionRules.values rest)
+  authentic : (∀ who, (profile who).AuthenticAttempts setup.program) →
+    ∀ who, (restProfile who).AuthenticAttempts rest
   supports : (∀ who, (profile who).SupportsAuthenticChoices setup.program
-      (CommitmentInterface.values setup.program)) →
-    ∀ who, (restProfile who).SupportsAuthenticChoices rest (CommitmentInterface.values rest)
-  disclosing : (∀ who, Disclosing setup.program (profile who)) →
-    ∀ who, Disclosing rest (restProfile who)
+      (AdmissionRules.values setup.program)) →
+    ∀ who, (restProfile who).SupportsAuthenticChoices rest (AdmissionRules.values rest)
+  attempting : (∀ who, Attempting setup.program (profile who)) →
+    ∀ who, Attempting rest (restProfile who)
   lift : ProtocolState rest → ProtocolState setup.program
   commutes : ∀ [Fintype Player] state,
     ProtocolState.behavioralStateStep setup.program profile (lift state) =
@@ -84,7 +84,7 @@ def ProgramPoint.whole : ProgramPoint setup profile setup.program 0 where
   admitted := fun admitted => admitted
   authentic := fun authentic => authentic
   supports := fun supported => supported
-  disclosing := fun disclosing => disclosing
+  attempting := fun attempting => attempting
   lift := id
   commutes := fun state => by simp only [id_eq, PMF.map_id]
   steps := fun state joint => by simp only [id_eq, PMF.map_id]
@@ -105,19 +105,19 @@ variable {rest : SourceProgram Player L Γ names} (point : ProgramPoint setup pr
 
 /-- The graph event of the next instruction. -/
 def event (more : 0 < eventCount rest := by simp [eventCount]) :
-    setup.informationGraph.EventId :=
+    setup.programOrderGraph.EventId :=
   point.embedding.event ⟨0, more⟩
 
 @[simp] theorem event_val (more : 0 < eventCount rest) : (point.event more).val = rank := by
   have atRank := point.aligned.graphSuffix.rankEq ⟨0, more⟩
   rwa [Nat.add_zero] at atRank
 
-theorem eq_event (more : 0 < eventCount rest) {node : setup.informationGraph.EventId}
+theorem eq_event (more : 0 < eventCount rest) {node : setup.programOrderGraph.EventId}
     (atRank : node.val = rank) : node = point.event more :=
   Fin.ext (atRank.trans (point.event_val more).symm)
 
 include point in
-theorem count_eq : rank + eventCount rest = setup.informationGraph.order.eventCount :=
+theorem count_eq : rank + eventCount rest = setup.programOrderGraph.order.eventCount :=
   point.aligned.graphSuffix.countEq
 
 theorem refs_before (more : 0 < eventCount rest) {name cell} (ref : HasVar Γ name cell) :
@@ -127,19 +127,19 @@ theorem refs_before (more : 0 < eventCount rest) {name cell} (ref : HasVar Γ na
 open Classical in
 /-- Record an action and a result for the next instruction. A configuration of the graph in
 which the instruction is not due stays as it is. -/
-def record (more : 0 < eventCount rest) (action : setup.informationGraph.Action (point.event more))
-    (value : (setup.informationGraph.outputLayout (point.event more)).Value)
-    (config : setup.informationGraph.Config) : setup.informationGraph.Config :=
+def record (more : 0 < eventCount rest) (action : setup.programOrderGraph.Action (point.event more))
+    (value : (setup.programOrderGraph.outputLayout (point.event more)).Value)
+    (config : setup.programOrderGraph.Config) : setup.programOrderGraph.Config :=
   if ready : config.cut.Ready (point.event more) then
     config.complete (point.event more) ready action value else config
 
 /-- A configuration of the program and one of the graph that are both at the point. -/
-structure Reads (source : Config Player L Γ) (config : setup.informationGraph.Config) : Prop where
+structure Reads (source : Config Player L Γ) (config : setup.programOrderGraph.Config) : Prop where
   revelations : @source.revelations = @point.revelations
   registry : source.registry = point.registry
   checkpoint : SourceCheckpoint setup source point.refs rank config
 
-variable {point} {source : Config Player L Γ} {config : setup.informationGraph.Config}
+variable {point} {source : Config Player L Γ} {config : setup.programOrderGraph.Config}
 
 /-- The graph configuration decodes to the state of the program. -/
 theorem Reads.decode (reads : point.Reads source config) :
@@ -159,15 +159,15 @@ theorem Reads.ready (reads : point.Reads source config) (more : 0 < eventCount r
   exact ordered.ready (point.event more).isLt
 
 theorem Reads.record_eq (reads : point.Reads source config) (more : 0 < eventCount rest)
-    (action : setup.informationGraph.Action (point.event more))
-    (value : (setup.informationGraph.outputLayout (point.event more)).Value) :
+    (action : setup.programOrderGraph.Action (point.event more))
+    (value : (setup.programOrderGraph.outputLayout (point.event more)).Value) :
     point.record more action value config =
       config.complete (point.event more) (reads.ready more) action value :=
   dite_eq_left (reads.ready more)
 
 /-- The next instruction is the first one that has not happened. -/
 theorem Reads.least (reads : point.Reads source config) (more : 0 < eventCount rest)
-    (other : setup.informationGraph.EventId) (missing : other ∉ config.cut.completed) :
+    (other : setup.programOrderGraph.EventId) (missing : other ∉ config.cut.completed) :
     (point.event more).val ≤ other.val := by
   rw [point.event_val]
   exact Nat.le_of_not_gt fun lower => missing ((reads.checkpoint.ordered.2 other).mpr lower)
@@ -192,30 +192,30 @@ variable {name : VarId} {payload : L.Ty} {fresh : name ∉ Γ.map Prod.fst}
   (point : ProgramPoint setup profile (.sample name fresh distribution next) rank)
 
 theorem sample_layout :
-    setup.informationGraph.outputLayout point.event = .publicData payload := by
+    setup.programOrderGraph.outputLayout point.event = .publicData payload := by
   change outputLayout setup.program point.event = _
   simpa [event, outputLayout, eventCount] using
     point.embedding.layout_eq ⟨0, by simp [eventCount]⟩
 
 theorem sample_code :
-    cast (congrArg (EventGraph.EventCode setup.informationGraph.layout) point.sample_layout)
-      (setup.informationGraph.nodes point.event) =
+    cast (congrArg (EventGraph.EventCode setup.programOrderGraph.layout) point.sample_layout)
+      (setup.programOrderGraph.nodes point.event) =
         .sample payload (compilePublicDist point.refs distribution) := by
   change cast (congrArg (EventGraph.EventCode (graphLayout setup.program)) point.sample_layout)
-    ((toInformationGraph setup.program).nodes point.event) = _
+    ((toProgramOrderGraph setup.program).nodes point.event) = _
   simpa [event, compileRankedNodes] using
     point.aligned.graphSuffix.nodeEq ⟨0, by simp [eventCount]⟩
 
 /-- The trivial action of the event of a random draw. -/
-abbrev sampleAction : setup.informationGraph.Action point.event :=
+abbrev sampleAction : setup.programOrderGraph.Action point.event :=
   cast (congrArg EventGraph.EventField.Action point.sample_layout.symm) PUnit.unit
 
 /-- A drawn value, as an output of its event. -/
 abbrev sampleValue (value : L.Val payload) :
-    (setup.informationGraph.outputLayout point.event).Value :=
+    (setup.programOrderGraph.outputLayout point.event).Value :=
   cast (congrArg EventGraph.EventField.Value point.sample_layout.symm) value
 
-theorem sample_actor : setup.informationGraph.actor? point.event = none :=
+theorem sample_actor : setup.programOrderGraph.actor? point.event = none :=
   (EventGraph.EventCode.actor_cast point.sample_layout _).symm.trans
     (by rw [point.sample_code]; rfl)
 
@@ -224,7 +224,7 @@ theorem sample_decode :
   have lookup := point.aligned.actionEq ⟨0, by simp [eventCount]⟩ point.sampleAction
   simpa [event, point.sample_layout, decodeEventAction] using lookup
 
-theorem eq_sampleAction (action : setup.informationGraph.Action point.event) :
+theorem eq_sampleAction (action : setup.programOrderGraph.Action point.event) :
     action = point.sampleAction := by
   have trivial : cast (congrArg EventGraph.EventField.Action point.sample_layout) action =
       PUnit.unit := rfl
@@ -233,8 +233,8 @@ theorem eq_sampleAction (action : setup.informationGraph.Action point.event) :
 
 /-- Both configurations after a value was drawn. -/
 abbrev sampleNext (value : L.Val payload)
-    (hidden : Config Player L Γ × setup.informationGraph.Config) :
-    Config Player L ((name, .publicData payload) :: Γ) × setup.informationGraph.Config :=
+    (hidden : Config Player L Γ × setup.programOrderGraph.Config) :
+    Config Player L ((name, .publicData payload) :: Γ) × setup.programOrderGraph.Config :=
   (sampleSuccessor name hidden.1 value,
     point.record (by simp [eventCount]) point.sampleAction (point.sampleValue value) hidden.2)
 
@@ -255,7 +255,7 @@ def afterSample : ProgramPoint setup profile next (rank + 1) where
   admitted := fun whole who => point.admitted whole who
   authentic := fun whole who => point.authentic whole who
   supports := fun whole who => point.supports whole who
-  disclosing := fun whole who => point.disclosing whole who
+  attempting := fun whole who => point.attempting whole who
   lift := point.lift ∘ Sum.inr
   commutes := fun state => by
     rw [Function.comp_apply, point.commutes, ProtocolState.behavioralStateStep_sample_tail,
@@ -270,7 +270,7 @@ def afterSample : ProgramPoint setup profile next (rank + 1) where
       decodeSourcePrefix?_sample, Option.map_map]
     rfl
 
-variable {point} {source : Config Player L Γ} {config : setup.informationGraph.Config}
+variable {point} {source : Config Player L Γ} {config : setup.programOrderGraph.Config}
 
 theorem Reads.sample (reads : point.Reads source config) (value : L.Val payload) :
     point.afterSample.Reads (sampleSuccessor name source value)
@@ -292,16 +292,16 @@ theorem Reads.sample_step (reads : point.Reads source config) :
 
 /-- The graph draws the value as the program does, whatever the players do. -/
 theorem Reads.run_sample (reads : point.Reads source config)
-    (behavior : setup.informationGraph.BehavioralProfile) (count : Nat) :
-    setup.informationGraph.runPlan (setup.informationGraph.policyPlan behavior
-        setup.informationGraph.canonicalScheduler) (count + 1) config =
+    (behavior : setup.programOrderGraph.BehavioralProfile) (count : Nat) :
+    setup.programOrderGraph.runPlan (setup.programOrderGraph.policyPlan behavior
+        setup.programOrderGraph.canonicalScheduler) (count + 1) config =
       (L.evalDist distribution (sourcePublicEnv source.state)).bind fun value =>
-        setup.informationGraph.runPlan (setup.informationGraph.policyPlan behavior
-          setup.informationGraph.canonicalScheduler) count
+        setup.programOrderGraph.runPlan (setup.programOrderGraph.policyPlan behavior
+          setup.programOrderGraph.canonicalScheduler) count
             (point.sampleNext value (source, config)).2 := by
   rw [EventGraph.runPlan_canonical_ownerless behavior count config point.event (reads.ready _)
     (reads.least _) point.sample_actor, point.eq_sampleAction
-      (EventGraph.EventCode.actionOfActorNone (setup.informationGraph.nodes point.event)
+      (EventGraph.EventCode.actionOfActorNone (setup.programOrderGraph.nodes point.event)
         point.sample_actor), reads.sample_step, PMF.bind_map]
   simp only [reads.record_eq, Function.comp_def]
 
@@ -315,27 +315,27 @@ variable {name : VarId} {owner : Player} {payload : L.Ty} {fresh : name ∉ Γ.m
   (point : ProgramPoint setup profile (.commit name owner fresh guard next) rank)
 
 theorem commit_layout :
-    setup.informationGraph.outputLayout point.event = .binding owner payload := by
+    setup.programOrderGraph.outputLayout point.event = .binding owner payload := by
   change outputLayout setup.program point.event = _
   simpa [event, outputLayout, eventCount] using
     point.embedding.layout_eq ⟨0, by simp [eventCount]⟩
 
 theorem commit_code :
-    cast (congrArg (EventGraph.EventCode setup.informationGraph.layout) point.commit_layout)
-      (setup.informationGraph.nodes point.event) = .bind owner payload := by
+    cast (congrArg (EventGraph.EventCode setup.programOrderGraph.layout) point.commit_layout)
+      (setup.programOrderGraph.nodes point.event) = .bind owner payload := by
   change cast (congrArg (EventGraph.EventCode (graphLayout setup.program)) point.commit_layout)
-    ((toInformationGraph setup.program).nodes point.event) = _
+    ((toProgramOrderGraph setup.program).nodes point.event) = _
   simpa [event, compileRankedNodes] using
     point.aligned.graphSuffix.nodeEq ⟨0, by simp [eventCount]⟩
 
 /-- A choice of the committing player, as an action of its event. -/
 abbrev commitAction (choice : Option (PublicationResult (L.Val payload))) :
-    setup.informationGraph.Action point.event :=
+    setup.programOrderGraph.Action point.event :=
   cast (congrArg EventGraph.EventField.Action point.commit_layout.symm) choice
 
 /-- A committed value, as an output of its event. -/
 abbrev commitValue (result : PublicationResult (L.Val payload)) :
-    (setup.informationGraph.outputLayout point.event).Value :=
+    (setup.programOrderGraph.outputLayout point.event).Value :=
   cast (congrArg EventGraph.EventField.Value point.commit_layout.symm) result
 
 theorem commit_decode (choice : Option (PublicationResult (L.Val payload))) :
@@ -344,19 +344,19 @@ theorem commit_decode (choice : Option (PublicationResult (L.Val payload))) :
   have lookup := point.aligned.actionEq ⟨0, by simp [eventCount]⟩ (point.commitAction choice)
   simpa [event, point.commit_layout, decodeEventAction] using lookup
 
-theorem commit_actor : setup.informationGraph.actor? point.event = some owner := by
+theorem commit_actor : setup.programOrderGraph.actor? point.event = some owner := by
   have law := (decodeEventAction_owner setup.program point.event (point.commitAction none)).symm
   rw [eventOwner?_eq_actor] at law
   simpa [point.commit_decode, sourceActionOwner] using law
 
-theorem exists_commitAction (action : setup.informationGraph.Action point.event) :
+theorem exists_commitAction (action : setup.programOrderGraph.Action point.event) :
     ∃ choice, action = point.commitAction choice :=
   ⟨cast (congrArg EventGraph.EventField.Action point.commit_layout) action, by simp⟩
 
 /-- Both configurations after a choice of the committing player. -/
 abbrev commitNext (choice : Option (PublicationResult (L.Val payload)))
-    (hidden : Config Player L Γ × setup.informationGraph.Config) :
-    Config Player L ((name, .commitment owner payload) :: Γ) × setup.informationGraph.Config :=
+    (hidden : Config Player L Γ × setup.programOrderGraph.Config) :
+    Config Player L ((name, .commitment owner payload) :: Γ) × setup.programOrderGraph.Config :=
   (commitSuccessor name guard hidden.1 choice,
     point.record (by simp [eventCount]) (point.commitAction choice)
       (point.commitValue ((commitSuccessor name guard hidden.1 choice).state.get .here)) hidden.2)
@@ -377,7 +377,7 @@ def afterCommit : ProgramPoint setup profile next (rank + 1) where
   admitted := fun whole who => (point.admitted whole who).2
   authentic := fun whole who => point.authentic whole who
   supports := fun whole who => (point.supports whole who).2
-  disclosing := fun whole who => point.disclosing whole who
+  attempting := fun whole who => point.attempting whole who
   lift := point.lift ∘ Sum.inr
   commutes := fun state => by
     rw [Function.comp_apply, point.commutes, ProtocolState.behavioralStateStep_commit_tail,
@@ -392,7 +392,7 @@ def afterCommit : ProgramPoint setup profile next (rank + 1) where
       decodeSourcePrefix?_commit, Option.map_map]
     rfl
 
-variable {point} {source : Config Player L Γ} {config : setup.informationGraph.Config}
+variable {point} {source : Config Player L Γ} {config : setup.programOrderGraph.Config}
 
 theorem Reads.commit (reads : point.Reads source config)
     (choice : Option (PublicationResult (L.Val payload))) :
@@ -429,15 +429,15 @@ theorem Reads.commit_distribution (reads : point.Reads source config)
 
 /-- The graph commits what the program commits, when the choice has the law `choice`. -/
 theorem Reads.run_commit (reads : point.Reads source config)
-    (behavior : setup.informationGraph.BehavioralProfile) (count : Nat)
+    (behavior : setup.programOrderGraph.BehavioralProfile) (count : Nat)
     {choice : PMF (Option (PublicationResult (L.Val payload)))}
     (chosen : EventGraph.actionDistribution behavior config point.event =
       choice.map point.commitAction) :
-    setup.informationGraph.runPlan (setup.informationGraph.policyPlan behavior
-        setup.informationGraph.canonicalScheduler) (count + 1) config =
+    setup.programOrderGraph.runPlan (setup.programOrderGraph.policyPlan behavior
+        setup.programOrderGraph.canonicalScheduler) (count + 1) config =
       choice.bind fun selected =>
-        setup.informationGraph.runPlan (setup.informationGraph.policyPlan behavior
-          setup.informationGraph.canonicalScheduler) count
+        setup.programOrderGraph.runPlan (setup.programOrderGraph.policyPlan behavior
+          setup.programOrderGraph.canonicalScheduler) count
             (point.commitNext selected (source, config)).2 := by
   have ready := reads.ready (by simp [eventCount])
   rw [EventGraph.runPlan_canonical_succ behavior count config ready.not_terminal point.event ready
@@ -462,15 +462,15 @@ variable (point) in
 of the player in the graph. -/
 theorem exists_commit_policy
     (choose : DecisionView owner Γ → PMF (Option (PublicationResult (L.Val payload))))
-    (reference : setup.informationGraph.BehavioralProfile) :
-    ∃ head : setup.informationGraph.BehavioralPolicy owner, ∀ source config,
+    (reference : setup.programOrderGraph.BehavioralProfile) :
+    ∃ head : setup.programOrderGraph.BehavioralPolicy owner, ∀ source config,
       point.Reads source config → owner ∉ source.disqualified →
         EventGraph.actionDistribution (Function.update reference owner head) config point.event =
           (choose (source.view owner)).map point.commitAction := by
   let chosen : BehavioralPolicy owner (.commit name owner fresh guard next) :=
     ((fun _ view _ => choose view), (point.restProfile owner).2)
-  let atEvent := fun (_actor : setup.informationGraph.actor? point.event = some owner)
-      (observation : setup.informationGraph.PlayerObservation owner)
+  let atEvent := fun (_actor : setup.programOrderGraph.actor? point.event = some owner)
+      (observation : setup.programOrderGraph.PlayerObservation owner)
       (_active : owner ∉ observation.disqualified) =>
     (compilePolicyTable (.commit name owner fresh guard next) point.refs point.embedding.ref owner
       chosen ⟨0, by simp [eventCount]⟩ observation.store observation.disqualifications
@@ -478,20 +478,20 @@ theorem exists_commit_policy
   refine ⟨Function.update (reference owner) point.event atEvent, ?_⟩
   intro source config reads active
   have decoded := decodeObservation?_playerStore_eq_some
-    (graph := setup.informationGraph) point.refs owner source.state config.store
+    (graph := setup.programOrderGraph) point.refs owner source.state config.store
     reads.checkpoint.agrees
   have history : decodeCompletions setup.program
-      (setup.informationGraph.playerObserve owner config).ownActions = source.history owner :=
+      (setup.programOrderGraph.playerObserve owner config).ownActions = source.history owner :=
     congrFun reads.checkpoint.history owner
   have active' : owner ∉ config.disqualified := reads.disqualified_eq.symm ▸ active
   rw [EventGraph.actionDistribution_of_actor _ _ point.commit_actor, dite_eq_right active',
     Function.update_self]
   simp only [Function.update_self]
   change (compilePolicyTable (.commit name owner fresh guard next) point.refs point.embedding.ref
-    owner chosen ⟨0, _⟩ (setup.informationGraph.playerStore owner config.store)
+    owner chosen ⟨0, _⟩ (setup.programOrderGraph.playerStore owner config.store)
       config.disqualifications
     (decodeCompletions setup.program
-      (setup.informationGraph.playerObserve owner config).ownActions)).map _ = _
+      (setup.programOrderGraph.playerObserve owner config).ownActions)).map _ = _
   rw [history, reads.checkpoint.disqualifications, compilePolicyTable_commit_of_decode point.refs
     point.embedding.ref chosen rfl _ source.disqualifications active (source.history owner)
     (sourceObserve owner source.state) decoded]
@@ -509,52 +509,52 @@ variable {published name : VarId} {owner : Player} {payload : L.Ty}
     (.reveal published owner name fresh selected unresolved next) rank)
 
 theorem reveal_layout :
-    setup.informationGraph.outputLayout point.event = .publication payload := by
+    setup.programOrderGraph.outputLayout point.event = .publication payload := by
   change outputLayout setup.program point.event = _
   simpa [event, outputLayout, eventCount] using
     point.embedding.layout_eq ⟨0, by simp [eventCount]⟩
 
 theorem reveal_code :
-    cast (congrArg (EventGraph.EventCode setup.informationGraph.layout) point.reveal_layout)
-      (setup.informationGraph.nodes point.event) = .resolve owner payload (point.refs.get selected)
+    cast (congrArg (EventGraph.EventCode setup.programOrderGraph.layout) point.reveal_layout)
+      (setup.programOrderGraph.nodes point.event) = .resolve owner payload (point.refs.get selected)
         (compileChecks (published := published) point.refs point.registry point.revelations
           selected) := by
   change cast (congrArg (EventGraph.EventCode (graphLayout setup.program)) point.reveal_layout)
-    ((toInformationGraph setup.program).nodes point.event) = _
+    ((toProgramOrderGraph setup.program).nodes point.event) = _
   simpa [event, compileRankedNodes] using
     point.aligned.graphSuffix.nodeEq ⟨0, by simp [eventCount]⟩
 
 /-- Opening the commitment or keeping it closed, as an action of the reveal. -/
-abbrev revealAction (disclose : Bool) : setup.informationGraph.Action point.event :=
-  cast (congrArg EventGraph.EventField.Action point.reveal_layout.symm) disclose
+abbrev revealAction (attempt : Bool) : setup.programOrderGraph.Action point.event :=
+  cast (congrArg EventGraph.EventField.Action point.reveal_layout.symm) attempt
 
 /-- A published result, as an output of the reveal. -/
 abbrev revealValue (result : PublicationResult (L.Val payload)) :
-    (setup.informationGraph.outputLayout point.event).Value :=
+    (setup.programOrderGraph.outputLayout point.event).Value :=
   cast (congrArg EventGraph.EventField.Value point.reveal_layout.symm) result
 
-theorem reveal_decode (disclose : Bool) :
-    decodeEventAction setup.program point.event (point.revealAction disclose) =
-      some (.reveal owner name disclose) := by
-  have lookup := point.aligned.actionEq ⟨0, by simp [eventCount]⟩ (point.revealAction disclose)
+theorem reveal_decode (attempt : Bool) :
+    decodeEventAction setup.program point.event (point.revealAction attempt) =
+      some (.reveal owner name attempt) := by
+  have lookup := point.aligned.actionEq ⟨0, by simp [eventCount]⟩ (point.revealAction attempt)
   simpa [event, point.reveal_layout, decodeEventAction] using lookup
 
-theorem reveal_actor : setup.informationGraph.actor? point.event = some owner := by
+theorem reveal_actor : setup.programOrderGraph.actor? point.event = some owner := by
   have law := (decodeEventAction_owner setup.program point.event (point.revealAction true)).symm
   rw [eventOwner?_eq_actor] at law
   simpa [point.reveal_decode, sourceActionOwner] using law
 
-theorem exists_revealAction (action : setup.informationGraph.Action point.event) :
-    ∃ disclose, action = point.revealAction disclose :=
+theorem exists_revealAction (action : setup.programOrderGraph.Action point.event) :
+    ∃ attempt, action = point.revealAction attempt :=
   ⟨cast (congrArg EventGraph.EventField.Action point.reveal_layout) action, by simp⟩
 
 /-- Both configurations after the owner opened the commitment or kept it closed. -/
-abbrev revealNext (disclose : Bool)
-    (hidden : Config Player L Γ × setup.informationGraph.Config) :
-    Config Player L ((published, .publication payload) :: Γ) × setup.informationGraph.Config :=
-  (revealSuccessor published selected hidden.1 disclose,
-    point.record (by simp [eventCount]) (point.revealAction disclose)
-      (point.revealValue (disclosureResult published selected hidden.1 disclose)) hidden.2)
+abbrev revealNext (attempt : Bool)
+    (hidden : Config Player L Γ × setup.programOrderGraph.Config) :
+    Config Player L ((published, .publication payload) :: Γ) × setup.programOrderGraph.Config :=
+  (revealSuccessor published selected hidden.1 attempt,
+    point.record (by simp [eventCount]) (point.revealAction attempt)
+      (point.revealValue (attemptResult published selected hidden.1 attempt)) hidden.2)
 
 /-- The point after a reveal. -/
 def afterReveal : ProgramPoint setup profile next (rank + 1) where
@@ -573,7 +573,7 @@ def afterReveal : ProgramPoint setup profile next (rank + 1) where
   admitted := fun whole who => point.admitted whole who
   authentic := fun whole who => (point.authentic whole who).2
   supports := fun whole who => (point.supports whole who).2
-  disclosing := fun whole who => (point.disclosing whole who).2
+  attempting := fun whole who => (point.attempting whole who).2
   lift := point.lift ∘ Sum.inr
   commutes := fun state => by
     rw [Function.comp_apply, point.commutes, ProtocolState.behavioralStateStep_reveal_tail,
@@ -588,27 +588,27 @@ def afterReveal : ProgramPoint setup profile next (rank + 1) where
       decodeSourcePrefix?_reveal, Option.map_map]
     rfl
 
-variable {point} {source : Config Player L Γ} {config : setup.informationGraph.Config}
+variable {point} {source : Config Player L Γ} {config : setup.programOrderGraph.Config}
 
-theorem Reads.reveal (reads : point.Reads source config) (disclose : Bool) :
-    point.afterReveal.Reads (revealSuccessor published selected source disclose)
-      (config.complete point.event (reads.ready _) (point.revealAction disclose)
-        (point.revealValue (disclosureResult published selected source disclose))) where
+theorem Reads.reveal (reads : point.Reads source config) (attempt : Bool) :
+    point.afterReveal.Reads (revealSuccessor published selected source attempt)
+      (config.complete point.event (reads.ready _) (point.revealAction attempt)
+        (point.revealValue (attemptResult published selected source attempt))) where
   revelations := by simp only [revealSuccessor, afterReveal, reads.revelations]
   registry := by simp only [revealSuccessor, afterReveal, reads.registry]
   checkpoint := reads.checkpoint.reveal (onLedger := config) published selected point.event
     (point.event_val _) (reads.ready _) point.reveal_layout (fun ref => point.refs_before _ ref)
-    disclose (point.reveal_decode disclose)
+    attempt (point.reveal_decode attempt)
 
-theorem Reads.reveal_step (reads : point.Reads source config) (disclose : Bool) :
-    config.step point.event (reads.ready _) (point.revealAction disclose) =
-      PMF.pure (config.complete point.event (reads.ready _) (point.revealAction disclose)
-        (point.revealValue (disclosureResult published selected source disclose))) := by
+theorem Reads.reveal_step (reads : point.Reads source config) (attempt : Bool) :
+    config.step point.event (reads.ready _) (point.revealAction attempt) =
+      PMF.pure (config.complete point.event (reads.ready _) (point.revealAction attempt)
+        (point.revealValue (attemptResult published selected source attempt))) := by
   have code := point.reveal_code
   rw [← reads.registry, ← reads.revelations] at code
-  simpa only [reads.disqualified_eq, disclosureResult, revealSuccessor, Env.get, Env.cons] using
+  simpa only [reads.disqualified_eq, attemptResult, revealSuccessor, Env.get, Env.cons] using
     Vegas.reveal_step config _ (reads.ready _) point.reveal_layout point.refs source.revelations
-      source.registry selected code source.state reads.checkpoint.agrees disclose
+      source.registry selected code source.state reads.checkpoint.agrees attempt
 
 /-- A disqualified player opens nothing. -/
 theorem Reads.reveal_distribution_of_disqualified (reads : point.Reads source config)

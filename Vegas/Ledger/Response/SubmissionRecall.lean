@@ -20,48 +20,48 @@ open Interaction
 
 variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L] {graph : Vegas.EventGraph Player L}
-  (timeouts : EventTimeouts graph)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+  (deadlines : EventDeadlines graph)
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
 
-/-- Only a new submitted event call records an event; certificate representation
+/-- Only a new submitted event packet records an event; certificate representation
 and private submission material do not enter the test. -/
-def submittedEvent? (response : (reactiveApplication timeouts leaks).Action) :
+def submittedEvent? (response : (reactiveApplication deadlines leaks).Action) :
     Option graph.EventId :=
   match response.transmission with
   | some material =>
-      material.call.packet.event? graph
+      material.prepared.packet.event? graph
   | none => none
 
 open Classical in
-def eventRecorded (past : List (reactiveApplication timeouts leaks).PlayerEntry)
+def eventRecorded (past : List (reactiveApplication deadlines leaks).PlayerEntry)
     (event : graph.EventId) : Bool :=
-  past.any fun entry => decide ((submittedEvent? timeouts) leaks entry.action = some event)
+  past.any fun entry => decide ((submittedEvent? deadlines) leaks entry.action = some event)
 
-/-- A fresh event call is allowed only before the first submitted call naming
+/-- A fresh event packet is allowed only before the first submitted packet naming
 the same event. Every other response is unaffected by this discipline. -/
-def firstSubmission (past : List (reactiveApplication timeouts leaks).PlayerEntry)
-    (response : (reactiveApplication timeouts leaks).Action) : Bool :=
-  match (submittedEvent? timeouts) leaks response with
+def firstSubmission (past : List (reactiveApplication deadlines leaks).PlayerEntry)
+    (response : (reactiveApplication deadlines leaks).Action) : Bool :=
+  match (submittedEvent? deadlines) leaks response with
   | none => true
-  | some event => !(eventRecorded timeouts leaks past event)
+  | some event => !(eventRecorded deadlines leaks past event)
 
 /-- Semantic normalization changes no submitted event identity. Private evidence
 requests and inert material do not create additional transmission choices. -/
 theorem submittedEvent_normalization (who : Player)
-    (past : List (reactiveApplication timeouts leaks).PlayerEntry)
-    (view : (reactiveApplication timeouts leaks).PlayerView)
-    (response : (reactiveApplication timeouts leaks).Action) :
-    (submittedEvent? timeouts) leaks ((reactiveNormalization timeouts leaks).action
-      who past view response) = (submittedEvent? timeouts) leaks response := by
+    (past : List (reactiveApplication deadlines leaks).PlayerEntry)
+    (view : (reactiveApplication deadlines leaks).PlayerView)
+    (response : (reactiveApplication deadlines leaks).Action) :
+    (submittedEvent? deadlines) leaks ((reactiveNormalization deadlines leaks).action
+      who past view response) = (submittedEvent? deadlines) leaks response := by
   rcases response with ⟨transmission⟩
   cases transmission with
   | none => rfl
   | some material => rfl
 
-theorem eventRecorded_iff (past : List (reactiveApplication timeouts leaks).PlayerEntry)
+theorem eventRecorded_iff (past : List (reactiveApplication deadlines leaks).PlayerEntry)
     (event : graph.EventId) :
-    eventRecorded timeouts leaks past event = true ↔
-      ∃ entry ∈ past, (submittedEvent? timeouts) leaks entry.action = some event := by
+    eventRecorded deadlines leaks past event = true ↔
+      ∃ entry ∈ past, (submittedEvent? deadlines) leaks entry.action = some event := by
   classical
   simp only [eventRecorded, List.any_eq_true, decide_eq_true_eq]
 

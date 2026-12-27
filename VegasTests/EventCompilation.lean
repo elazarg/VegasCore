@@ -15,7 +15,7 @@ public import VegasTests.SourceSemantics
 
 /-! # Source-ranked compiler regressions
 
-Information dependencies retain source order, public disqualification timing and actual
+Information dependencies retain program order, public disqualification timing and actual
 choices. Arbitrary builders and deviations use exact full-configuration laws.
 Heterogeneous values, correlated initial inputs and public chance stay supported.
 -/
@@ -42,14 +42,14 @@ def pairSource : SourceProgram Bool simpleExpr [] ∅ :=
   .reveal 3 true 1 (by decide) (.there .here) (by decide) <|
   .ret []
 
-def pairGraph := toInformationGraph pairSource
+def pairGraph := toProgramOrderGraph pairSource
 def pairConfig : pairGraph.Config := .initial (fun input => nomatch input)
 abbrev first : pairGraph.EventId := ⟨0, by decide⟩
 abbrev second : pairGraph.EventId := ⟨1, by decide⟩
 theorem first_ready : pairConfig.cut.Ready first := by decide
 
 example : pairGraph.InformationDiscipline pairGraph.prefixSchema :=
-  (toInformationGraph_barrierOrdered pairSource).informationDiscipline
+  (toProgramOrderGraph_barrierOrdered pairSource).informationDiscipline
 
 /-- Full source ranking makes only the first binding initially ready. -/
 example : pairConfig.cut.enabled = {first} := by decide
@@ -107,24 +107,24 @@ def pairProfile : SourceProgram.BehavioralProfile pairSource :=
 example (scheduler : pairGraph.PublicScheduler) (profile : pairGraph.BehavioralProfile) :
     pairGraph.runPolicies scheduler profile pairConfig.inputs =
       pairGraph.runPolicies pairGraph.canonicalScheduler profile pairConfig.inputs :=
-  toInformationGraph_runPolicies_eq pairSource profile scheduler pairGraph.canonicalScheduler _
+  toProgramOrderGraph_runPolicies_eq pairSource profile scheduler pairGraph.canonicalScheduler _
 
 def pairSetup : SourceProgram.Setup (Player := Bool) (L := simpleExpr) where
   context := []
   namesNodup := by decide
   initialDistribution := PMF.pure (Env.empty (CellVal simpleExpr))
-  obligations := ∅
+  sealedInputs := ∅
   program := pairSource
-  accounts := rfl
-  exitTransfers := fun _ => 0
+  sealedInputs_eq := rfl
+  disqualificationTransfers := fun _ => 0
 
 /-- One replacement source policy works before private setup is sampled.
 The exact configuration law requires neither a mixture nor finite payloads. -/
-example (scheduler : pairSetup.informationGraph.PublicScheduler)
-    (replacement : pairSetup.informationGraph.BehavioralPolicy false) :
+example (scheduler : pairSetup.programOrderGraph.PublicScheduler)
+    (replacement : pairSetup.programOrderGraph.BehavioralPolicy false) :
     (pairSetup.initialDistribution.bind fun initial =>
-      (pairSetup.informationGraph.terminalOutcomes scheduler
-        (GameTheory.Profile.update (sig := pairSetup.informationGraph.gameSignature)
+      (pairSetup.programOrderGraph.terminalOutcomes scheduler
+        (GameTheory.Profile.update (sig := pairSetup.programOrderGraph.gameSignature)
           (compileEventProfile pairSource pairProfile) false replacement)
         (pairSetup.eventInputs initial)).map (terminalConfig pairSource)) =
       pairSetup.run (GameTheory.Profile.update
@@ -146,12 +146,12 @@ example : outputLayout SourceSemantics.mixedProgram ⟨3, by decide⟩ = .public
 
 /-- The complete mixed source compiles with its initial private input and
 deferred guard; no sample-free or homogeneous-payload restriction is needed. -/
-example : SourceSemantics.mixedSetup.informationGraph.InformationDiscipline
-    SourceSemantics.mixedSetup.informationGraph.prefixSchema :=
-  (toInformationGraph_barrierOrdered SourceSemantics.mixedSetup.program).informationDiscipline
+example : SourceSemantics.mixedSetup.programOrderGraph.InformationDiscipline
+    SourceSemantics.mixedSetup.programOrderGraph.prefixSchema :=
+  (toProgramOrderGraph_barrierOrdered SourceSemantics.mixedSetup.program).informationDiscipline
 
 
-example : SourceSemantics.mixedSetup.informationGraph.order.eventCount = 4 := rfl
+example : SourceSemantics.mixedSetup.programOrderGraph.order.eventCount = 4 := rfl
 
 /-- Private initial values are graph inputs rather than another player move. -/
 example : inputLayout SourceSemantics.mixedSetup.context ⟨0, by decide⟩ =
@@ -162,9 +162,9 @@ example : encodeInputs SourceSemantics.mixedState ⟨0, by decide⟩ =
 
 /-- The complete mixed program has its source law under every adaptive public
 builder, not just under the canonical schedule. -/
-example (scheduler : SourceSemantics.mixedSetup.informationGraph.PublicScheduler)
+example (scheduler : SourceSemantics.mixedSetup.programOrderGraph.PublicScheduler)
     (profile : SourceProgram.BehavioralProfile SourceSemantics.mixedSetup.program) :
-    (SourceSemantics.mixedSetup.informationGraph.terminalOutcomes scheduler
+    (SourceSemantics.mixedSetup.programOrderGraph.terminalOutcomes scheduler
       (compileEventProfile SourceSemantics.mixedSetup.program profile)
       (encodeInputs SourceSemantics.mixedState)).map
         (terminalState SourceSemantics.mixedSetup.program) =
@@ -173,7 +173,7 @@ example (scheduler : SourceSemantics.mixedSetup.informationGraph.PublicScheduler
   scheduled_terminalState_distribution SourceSemantics.mixedSetup.program scheduler profile
     SourceSemantics.mixedState
 
-def rejectingGraph := toInformationGraph SourceSemantics.falseGuardProgram
+def rejectingGraph := toProgramOrderGraph SourceSemantics.falseGuardProgram
 
 abbrev rejectingBind : rejectingGraph.EventId := ⟨0, by decide⟩
 abbrev rejectingReveal : rejectingGraph.EventId := ⟨1, by decide⟩
@@ -193,7 +193,7 @@ example : (rejectingGraph.nodes rejectingReveal).eval? true rejectingBound.store
 def rejected : rejectingGraph.Config :=
   rejectingBound.complete rejectingReveal (by decide) true PublicationResult.failure
 
-/-- Public rejection does not erase the player's original disclosure choice
+/-- Public rejection does not erase the player's original attempt choice
 from its own recall. -/
 example : decodeHistory SourceSemantics.falseGuardProgram
       rejected.history SourceSemantics.Player.alice =
@@ -208,7 +208,7 @@ def omissionChain : SourceProgram Bool simpleExpr [] ∅ :=
   .commit 2 false (by decide) (unrestricted false 2) <|
   .reveal 3 false 2 (by decide) .here (by decide) <| .ret []
 
-abbrev omissionGraph := (toInformationGraph omissionChain).sequentialize
+abbrev omissionGraph := (toProgramOrderGraph omissionChain).sequentialize
 
 def omissionInitial : Ledger.State omissionGraph :=
   .initial (encodeInputs (Env.empty (CellVal simpleExpr)))

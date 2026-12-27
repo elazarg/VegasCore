@@ -30,7 +30,7 @@ bit guess `1` if its label is `A`, and `R` under the bit guess `0` if its label
 is `B`. The sender pays `D` when the opening fails and, in addition, `c` when a
 late opening it sent was dropped.
 
-The intended game is the same game in which the sender can only open at the
+The protected version is the same game in which the sender can only open at the
 protected turn. Both games share states, information and payoffs; they differ
 only in the sender's menu at the protected turn. The prior and the listener's
 payoffs are fixed; the parameters `R`, `D`, `c` and `q` are arbitrary.

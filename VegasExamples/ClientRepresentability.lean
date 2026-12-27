@@ -31,24 +31,25 @@ def publishedBit (terminal : Option (Config Player simpleExpr program.terminalCt
 
 /-- The selected source policy uses the supplied law at both commitments and opens both. -/
 def binaryAssessment (μ : PMF Bool) (full : ∀ b, b ∈ μ.support) :=
-  setup.intendedModel.bayesAssessment (bitProfile (fun _ => μ))
+  setup.abstractModel.bayesAssessment (bitProfile (fun _ => μ))
     (CoordinationLedger.bitProfile_full (fun _ => μ) (fun _ => full))
-    setup.intended_decision_antichain
+    setup.abstract_decision_antichain
 
-def sourceBitLaw (a : setup.intendedModel.BehavioralAssessment) : PMF Bool :=
-  (setup.intendedModel.runBehavioral a.strategy (instructionCount program + 1)).map
+def sourceBitLaw (a : setup.abstractModel.BehavioralAssessment) : PMF Bool :=
+  (setup.abstractModel.runBehavioral a.strategy (instructionCount program + 1)).map
     (fun final => publishedBit (setup.protocolReadout final.state))
 
-/-- Every fully supported binary law occurs at equilibrium in this fixed source game. -/
+/-- Every fully supported binary law occurs at equilibrium in this fixed game with disqualification.
+-/
 theorem binaryAssessment_correct (μ : PMF Bool) (full : ∀ b, b ∈ μ.support) :
-    setup.IntendedSequentialEquilibrium (fun _ => ()) (fun _ _ => 0) (binaryAssessment μ full) ∧
+    setup.AbstractSequentialEquilibrium (fun _ => ()) (fun _ _ => 0) (binaryAssessment μ full) ∧
       sourceBitLaw (binaryAssessment μ full) = μ := by
   let profile := bitProfile (fun _ => μ)
   constructor
   · apply CoordinationLedger.source_sequential_of_indifferent (fun _ _ _ => 0)
       (fun _ => μ) (fun _ => full) (fun _ => 0)
     intro who alt
-    have zero (h : setup.intendedProtocol.History) :
+    have zero (h : setup.abstractProtocol.History) :
         CoordinationLedger.publicationReward (fun _ _ _ => 0) h who = 0 := by
       unfold CoordinationLedger.publicationReward
       cases setup.protocolReadout h.state <;> rfl
@@ -72,12 +73,12 @@ def ledgerBitLaw (players : Player → app.Policy) : PMF Bool :=
   (app.finish initial horizon builder players none).bind fun state =>
     (specification.game.observation state).map fun out => publishedBit out.1
 
-theorem ledgerBitLaw_clients {a : setup.intendedModel.BehavioralAssessment}
+theorem ledgerBitLaw_clients {a : setup.abstractModel.BehavioralAssessment}
     (compiled : ClientCompilation specification a) :
     ledgerBitLaw compiled.clients = sourceBitLaw a :=
   compiled.clients_postprocessDistribution (fun out => PMF.pure (publishedBit out.1))
 
-theorem ledgerBitLaw_ledgerClients {a : setup.intendedModel.BehavioralAssessment}
+theorem ledgerBitLaw_ledgerClients {a : setup.abstractModel.BehavioralAssessment}
     (compiled : ClientCompilation specification a) :
     ledgerBitLaw compiled.ledgerClients = sourceBitLaw a :=
   compiled.ledgerClients_postprocessDistribution (by intro _ _; rfl)
@@ -88,8 +89,8 @@ misses some selected source equilibrium. Even preserving one public bit from the
 initial state is impossible for that selection, for every certified completion. -/
 theorem exists_source_equilibrium_outside_client_code {Code : Type*} [Countable Code]
     (runCode : Code → Player → app.Policy) :
-    ∃ a : setup.intendedModel.BehavioralAssessment,
-      setup.IntendedSequentialEquilibrium (fun _ => ()) (fun _ _ => 0) a ∧
+    ∃ a : setup.abstractModel.BehavioralAssessment,
+      setup.AbstractSequentialEquilibrium (fun _ => ()) (fun _ _ => 0) a ∧
       ∀ code, ledgerBitLaw (runCode code) ≠ sourceBitLaw a := by
   obtain ⟨μ, full, missing⟩ := exists_binary_policy_outside_code_range
     (fun c => ledgerBitLaw (runCode c))
@@ -106,14 +107,14 @@ theorem ledgerBitLaw_finiteRational {players : Player → app.Policy}
     (fun _ _ => FiniteRational.pure _) ?_ (fun _ _ => FiniteRational.pure _) responses none
   · have read (state : app.ProtocolState) :
         (specification.game.observation state).map (fun out => publishedBit out.1) =
-        PMF.pure (publishedBit (sourceReadout setup OddsEvensLedger.timeouts leaks state)) := by
+        PMF.pure (publishedBit (sourceReadout setup OddsEvensLedger.deadlines leaks state)) := by
       unfold ClientGame.observation
       rw [PMF.map_comp]
       exact PMF.map_const (specification.game.settlement state)
-        (publishedBit (sourceReadout setup OddsEvensLedger.timeouts leaks state))
+        (publishedBit (sourceReadout setup OddsEvensLedger.deadlines leaks state))
     exact run.bind fun s _ => read s ▸ FiniteRational.pure _
   · intro state cmd
-    change FiniteRational ((environmentStep OddsEvensLedger.timeouts state cmd).map _)
+    change FiniteRational ((environmentStep OddsEvensLedger.deadlines state cmd).map _)
     apply FiniteRational.map
     cases cmd with
     | advanceClock | expire => exact .pure _
@@ -155,7 +156,7 @@ theorem algebraicLaw_full (b : Bool) : b ∈ algebraicLaw.support := by
 def selectedAssessment := binaryAssessment algebraicLaw algebraicLaw_full
 
 theorem selected_sequential :
-    setup.IntendedSequentialEquilibrium (fun _ => ()) (fun _ _ => 0) selectedAssessment :=
+    setup.AbstractSequentialEquilibrium (fun _ => ()) (fun _ _ => 0) selectedAssessment :=
   (binaryAssessment_correct algebraicLaw algebraicLaw_full).1
 
 theorem selected_bit_probability :
@@ -191,7 +192,7 @@ theorem ticket_clients_miss_selected_equilibrium
 compiler fails for every certified ledger completion. -/
 theorem no_rational_rows_for_selected_completion
     (compiled : ClientCompilation specification selectedAssessment) :
-    ¬ ∃ rows : ∀ i, RationalMenuPolicy (bounds.rawMenu OddsEvensLedger.timeouts leaks) i,
+    ¬ ∃ rows : ∀ i, RationalMenuPolicy (bounds.rawMenu OddsEvensLedger.deadlines leaks) i,
       (fun i => (rows i).behavioral initial horizon builder) = compiled.assessment.strategy := by
   rintro ⟨rows, represented⟩
   apply ticket_clients_miss_selected_equilibrium (fun who => (rows who).compile)

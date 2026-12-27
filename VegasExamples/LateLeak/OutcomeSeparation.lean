@@ -10,9 +10,9 @@ public import GameTheoryExtensions.Math.Probability.TotalVariation
 /-! # Quantitative outcome separation for late sends
 
 Consistent late-turn incentives force some protected success to lose a
-positive amount of its intended safe-answer mass. The estimate applies to
+positive amount of its protected safe-answer mass. The estimate applies to
 every sequential equilibrium, rather than only profiles preserving the
-intended outcome.
+safe distribution.
 -/
 
 noncomputable section
@@ -212,7 +212,7 @@ theorem lateLeak_equilibrium_protected_safe_bound (pays : G.DeferralPays)
       _ = lateLeakSafeProb A.strategy (.protectedSuccess bit) * G.reward := by ring
       _ ≤ _ := safe_bound
 
-/-- A type of label A loses a uniformly positive amount of intended
+/-- A type of label A loses a uniformly positive amount of protected
 protected-safe probability in every sequential equilibrium. -/
 theorem lateLeak_equilibrium_protected_safe_mass_gap (pays : G.DeferralPays)
     (cost_nonnegative : 0 ≤ G.forfeit + G.dropCharge)
@@ -222,13 +222,13 @@ theorem lateLeak_equilibrium_protected_safe_mass_gap (pays : G.DeferralPays)
     ∃ bit, (3 / 20 : ℝ) *
         (2 * (lateLeakInclusionProb G * G.reward -
           (1 - lateLeakInclusionProb G) * (G.forfeit + G.dropCharge)) - G.reward) ≤
-      G.reward * ((lateLeakIntendedOutcome (.finished (bit, .a) .protectedOpen .safe)).toReal -
+      G.reward * ((lateLeakSafeDistribution (.finished (bit, .a) .protectedOpen .safe)).toReal -
         (lateLeakOutcomeDistribution G true A.strategy
           (.finished (bit, .a) .protectedOpen .safe)).toReal) := by
   obtain ⟨bit, bound⟩ :=
     lateLeak_equilibrium_protected_safe_bound pays cost_nonnegative equilibrium
   refine ⟨bit, ?_⟩
-  rw [lateLeakIntendedOutcome_apply, lateLeakOutcomeDistribution_protected_safe]
+  rw [lateLeakSafeDistribution_apply, lateLeakOutcomeDistribution_protected_safe]
   have prior_nonnegative : 0 ≤ (lateLeakPrior (bit, .a)).toReal := ENNReal.toReal_nonneg
   have prior_lower : (3 / 20 : ℝ) ≤ (lateLeakPrior (bit, .a)).toReal := by
     cases bit <;> norm_num [lateLeakPrior, PMF.ofFintype_apply]
@@ -240,14 +240,14 @@ theorem lateLeak_equilibrium_protected_safe_mass_gap (pays : G.DeferralPays)
   nlinarith
 
 /-- At the sample parameters every sequential equilibrium misses at least
-267/2000 of some intended protected-safe atom. -/
+267/2000 of some protected protected-safe atom. -/
 theorem lateLeak_sample_protected_safe_mass_gap
     {A : (lateLeakModel LateLeakParameters.sample true).BehavioralAssessment}
     (equilibrium : A.IsSequentialEquilibrium (lateLeak_antichain LateLeakParameters.sample true)
       (lateLeak_terminates LateLeakParameters.sample true)
       (lateLeakPayoff LateLeakParameters.sample true)) :
     ∃ bit, (267 / 2000 : ℝ) ≤
-      (lateLeakIntendedOutcome (.finished (bit, .a) .protectedOpen .safe)).toReal -
+      (lateLeakSafeDistribution (.finished (bit, .a) .protectedOpen .safe)).toReal -
         (lateLeakOutcomeDistribution LateLeakParameters.sample true A.strategy
           (.finished (bit, .a) .protectedOpen .safe)).toReal := by
   obtain ⟨bit, bound⟩ := lateLeak_equilibrium_protected_safe_mass_gap
@@ -265,7 +265,7 @@ theorem lateLeak_equilibrium_totalVariation_lower_bound (pays : G.DeferralPays)
       (lateLeak_terminates G true) (lateLeakPayoff G true))
     {error : ℝ}
     (close : PMF.WithinTV error (lateLeakOutcomeDistribution G true A.strategy)
-      lateLeakIntendedOutcome) :
+      lateLeakSafeDistribution) :
     (3 / 20 : ℝ) * (2 * (lateLeakInclusionProb G * G.reward -
         (1 - lateLeakInclusionProb G) * (G.forfeit + G.dropCharge)) - G.reward) ≤
       G.reward * error := by
@@ -275,7 +275,7 @@ theorem lateLeak_equilibrium_totalVariation_lower_bound (pays : G.DeferralPays)
   have difference := (le_abs_self _).trans atom
   exact gap.trans (mul_le_mul_of_nonneg_left difference pays.reward_pos.le)
 
-/-- The sample's intended outcome cannot be approximated in total variation
+/-- The sample's safe distribution cannot be approximated in total variation
 more closely than 267/2000 by any sequential equilibrium. -/
 theorem lateLeak_sample_totalVariation_lower_bound
     {A : (lateLeakModel LateLeakParameters.sample true).BehavioralAssessment}
@@ -285,7 +285,7 @@ theorem lateLeak_sample_totalVariation_lower_bound
     {error : ℝ}
     (close : PMF.WithinTV error (lateLeakOutcomeDistribution LateLeakParameters.sample true
       A.strategy)
-      lateLeakIntendedOutcome) :
+      lateLeakSafeDistribution) :
     (267 / 2000 : ℝ) ≤ error := by
   obtain ⟨bit, gap⟩ := lateLeak_sample_protected_safe_mass_gap equilibrium
   exact gap.trans ((le_abs_self _).trans

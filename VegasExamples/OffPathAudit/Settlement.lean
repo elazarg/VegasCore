@@ -26,8 +26,8 @@ private theorem recorded (x y c d : app.Action) :
     rcases c with ⟨_ | sc⟩ <;> rcases d with ⟨_ | sd⟩ <;> rfl
 
 private theorem contains_marks (x y c d : app.Action) (i : Player) :
-    ∃ m ∈ (afterResponses x y c d).network.inputs, m.sender = i ∧ m.payload.call = marker i := by
-  have before : ∃ m ∈ markedRoot.network.inputs, m.sender = i ∧ m.payload.call = marker i := by
+    ∃ m ∈ (afterResponses x y c d).network.inputs, m.sender = i ∧ m.payload.packet = marker i := by
+  have before : ∃ m ∈ markedRoot.network.inputs, m.sender = i ∧ m.payload.packet = marker i := by
     cases i
     all_goals first
       | exact ⟨markedRoot.network.inputs[0], by simp, rfl, rfl⟩
@@ -42,7 +42,7 @@ private theorem contains_marks (x y c d : app.Action) (i : Player) :
 
 private theorem payoff_of_traffic (utility : app.ProtocolState → ℝ) (table : (Player → Bool) → ℝ)
     (i : Player) (reads : ∀ state : app.ProtocolState, (∃ r ∈ app.stateTraffic state,
-      r.envelope.sender = i ∧ r.envelope.payload.call = marker i) →
+      r.envelope.sender = i ∧ r.envelope.payload.packet = marker i) →
       utility state = table (trafficBits ((app.stateTraffic state).map
         (countEvidence deadlines leaks (app.stateTraffic state)))))
     (state : app.ProtocolState) (x y c d : app.Action)
@@ -136,7 +136,7 @@ the same product law. -/
 theorem marked_readout_law (p : Player → app.Policy) (i : Player)
     (utility : app.ProtocolState → ℝ) (table : (Player → Bool) → ℝ)
     (reads : ∀ state : app.ProtocolState, (∃ r ∈ app.stateTraffic state,
-      r.envelope.sender = i ∧ r.envelope.payload.call = marker i) →
+      r.envelope.sender = i ∧ r.envelope.payload.packet = marker i) →
       utility state = table (trafficBits ((app.stateTraffic state).map
         (countEvidence deadlines leaks (app.stateTraffic state))))) :
     (app.finish (initialDistribution setup) horizon builder p markedControl).map utility =

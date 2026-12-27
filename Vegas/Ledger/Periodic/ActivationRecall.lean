@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Ledger.Periodic.Pending
-public import Vegas.Ledger.Periodic.Opportunity
+public import Vegas.Ledger.Periodic.ReactionBound
 public import Interaction.Recall.Provenance
 public import Vegas.Ledger.Response.ExecutionFacts
 
@@ -19,10 +19,10 @@ open Interaction
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : EventGraph Player L} {roster : Bool ≃ Player}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)}
   {inputLaw : PMF graph.Inputs}
 
-local notation "app" => reactiveApplication (timeouts graph) leaks
+local notation "app" => reactiveApplication (deadlines graph) leaks
 local notation "startLaw" => initial graph leaks inputLaw
 local notation "schedule" => builder graph roster leaks
 
@@ -145,7 +145,7 @@ theorem recalled_clocks_nodup (control : (app).Control)
           change (((execution.respond (app) called _).logs owner).map stamp).Nodup
           by_cases same : owner = called
           · subst called
-            obtain ⟨emitted, entries, _⟩ := respond_recall_self (timeouts graph) leaks execution
+            obtain ⟨emitted, entries, _⟩ := respond_recall_self (deadlines graph) leaks execution
               owner ((joint owner).getD ⟨none⟩)
             rw [entries, List.map_append, List.nodup_append_comm]
             apply List.nodup_cons.mpr
@@ -201,7 +201,7 @@ theorem emission_eq_at_last_activation (control : (app).Control)
   omega
 
 /-- A periodic activation begins with no pending message from its owner, even when
-previous calls were malformed or repeatedly targeted the same event. -/
+previous packets were malformed or repeatedly targeted the same event. -/
 theorem pending_sender_ne_at_activation (control : (app).Control)
     (trace : ((app).protocol startLaw horizon schedule).Trace (some control))
     (owner : Player) (active : control.actor = some owner)

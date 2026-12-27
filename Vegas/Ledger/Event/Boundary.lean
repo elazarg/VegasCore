@@ -21,10 +21,10 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 section
 
-variable {timeouts : EventTimeouts graph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+variable {deadlines : EventDeadlines graph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)}
 
-local notation "app" => reactiveApplication timeouts leaks
+local notation "app" => reactiveApplication deadlines leaks
 
 /-- An initialized execution at a completed graph prefix in which no player has seen
 an event after the prefix ready. -/
@@ -54,25 +54,25 @@ def RememberedReadyAtMost (bound : Nat) (execution : (app).Execution) : Prop :=
 
 end
 
-variable (timeouts : EventTimeouts graph.sequentialize)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize))
+variable (deadlines : EventDeadlines graph.sequentialize)
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph.sequentialize))
 
 /-- One builder round preserves the starting bound on remembered ready events
 and extends the completed prefix through its actual finite graph path. -/
-private theorem round_prefix (builder : (reactiveApplication timeouts leaks).Builder)
-    (players : Player → (reactiveApplication timeouts leaks).Policy) (rank : Nat)
-    (execution next : (reactiveApplication timeouts leaks).Execution)
+private theorem round_prefix (builder : (reactiveApplication deadlines leaks).Builder)
+    (players : Player → (reactiveApplication deadlines leaks).Policy) (rank : Nat)
+    (execution next : (reactiveApplication deadlines leaks).Execution)
     (ordered : execution.application.config.cut.IsPrefix rank)
     (seen : RememberedReadyAtMost rank execution)
-    (reached : next ∈ ((reactiveApplication timeouts leaks).round builder players
+    (reached : next ∈ ((reactiveApplication deadlines leaks).round builder players
       execution).support) :
     RememberedReadyAtMost rank next ∧
       ∃ actualRank, rank ≤ actualRank ∧ next.application.config.cut.IsPrefix actualRank := by
-  let app := reactiveApplication timeouts leaks
+  let app := reactiveApplication deadlines leaks
   obtain ⟨command, _, dispatched⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ reached)
   obtain ⟨middle, moved, resumed⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ dispatched)
   have recallEq := app.environmentStep_recall execution middle command moved
-  have path := (reactiveApplication_graphSteps timeouts leaks).environmentStep
+  have path := (reactiveApplication_graphSteps deadlines leaks).environmentStep
     execution middle command moved
   have middlePrefix := EventGraph.Config.Step.path_isPrefix_sequential graph
     path ordered
@@ -89,7 +89,7 @@ private theorem round_prefix (builder : (reactiveApplication timeouts leaks).Bui
     change next ∈ (app.invoke players who middle).support at resumed
     rw [ReactiveApplication.invoke, PMF.support_map] at resumed
     obtain ⟨response, _, rfl⟩ := resumed
-    obtain ⟨configEq, _⟩ := reactive_respond_application timeouts leaks middle who response
+    obtain ⟨configEq, _⟩ := reactive_respond_application deadlines leaks middle who response
     refine ⟨?_, rank, le_rfl, ?_⟩
     swap
     · rw [configEq, sameApp]
@@ -124,13 +124,13 @@ private theorem round_prefix (builder : (reactiveApplication timeouts leaks).Bui
 /-- Stopping at an event's completion preserves its starting view bound. The
 endpoint is its original prefix if unfinished, or an actual strictly later prefix. -/
 private theorem runUntil_completion_prefix
-    (builder : (reactiveApplication timeouts leaks).Builder)
-    (players : Player → (reactiveApplication timeouts leaks).Policy)
+    (builder : (reactiveApplication deadlines leaks).Builder)
+    (players : Player → (reactiveApplication deadlines leaks).Policy)
     (event : graph.sequentialize.EventId)
-    (count : Nat) (execution stopped : (reactiveApplication timeouts leaks).Execution)
+    (count : Nat) (execution stopped : (reactiveApplication deadlines leaks).Execution)
     (ordered : execution.application.config.cut.IsPrefix event.val)
     (seen : RememberedReadyAtMost event.val execution)
-    (reached : stopped ∈ ((reactiveApplication timeouts leaks).runUntil builder players
+    (reached : stopped ∈ ((reactiveApplication deadlines leaks).runUntil builder players
       (fun final => event ∈ final.application.config.cut.completed) count execution).support) :
     RememberedReadyAtMost event.val stopped ∧
       (stopped.application.config.cut.IsPrefix event.val ∨
@@ -146,7 +146,7 @@ private theorem runUntil_completion_prefix
       simp only [ReactiveApplication.runUntil, unfinished, ↓reduceIte] at reached
       obtain ⟨middle, moved, rest⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ reached)
       obtain ⟨middleSeen, actualRank, lower, middlePrefix⟩ :=
-        round_prefix timeouts leaks builder players event.val execution middle ordered
+        round_prefix deadlines leaks builder players event.val execution middle ordered
           seen moved
       by_cases finished : event ∈ middle.application.config.cut.completed
       · rw [ReactiveApplication.runUntil_of_stop _ _ _ _ _ middle finished] at rest
@@ -162,18 +162,18 @@ private theorem runUntil_completion_prefix
 /-- The first completion of the ready head event yields the actual strictly later
 initialized boundary, including any simultaneously completed automatic events. -/
 theorem PrefixBoundary.stopped {initial : PMF (State graph.sequentialize)}
-    {builder : (reactiveApplication timeouts leaks).Builder}
-    {players : Player → (reactiveApplication timeouts leaks).Policy} {horizon : Nat}
-    (event : graph.EventId) (before : (reactiveApplication timeouts leaks).Execution)
+    {builder : (reactiveApplication deadlines leaks).Builder}
+    {players : Player → (reactiveApplication deadlines leaks).Policy} {horizon : Nat}
+    (event : graph.EventId) (before : (reactiveApplication deadlines leaks).Execution)
     (boundary : PrefixBoundary initial builder players event.val before)
     (bounded : before.environmentRecall.length ≤ horizon)
-    (after : (reactiveApplication timeouts leaks).Execution)
-    (reached : after ∈ ((reactiveApplication timeouts leaks).runUntilHorizon builder players
+    (after : (reactiveApplication deadlines leaks).Execution)
+    (reached : after ∈ ((reactiveApplication deadlines leaks).runUntilHorizon builder players
       (fun final => event ∈ final.application.config.cut.completed) horizon before).support)
     (finished : event ∈ after.application.config.cut.completed) :
     after.environmentRecall.length ≤ horizon ∧ ∃ rank, event.val < rank ∧
       PrefixBoundary initial builder players rank after := by
-  let app := reactiveApplication timeouts leaks
+  let app := reactiveApplication deadlines leaks
   have seen : RememberedReadyAtMost event.val before := by
     intro who entry member query ready
     by_contra! later
@@ -181,7 +181,7 @@ theorem PrefixBoundary.stopped {initial : PMF (State graph.sequentialize)}
   obtain ⟨used, within, _, length⟩ := app.runUntil_runRounds builder players _ _ before
     after reached
   obtain ⟨stoppedSeen, current | ⟨rank, later, ordered⟩⟩ := runUntil_completion_prefix
-    timeouts leaks builder players event _ before after boundary.ordered seen reached
+    deadlines leaks builder players event _ before after boundary.ordered seen reached
   · exact (Nat.lt_irrefl _ ((current.2 event).mp finished)).elim
   · refine ⟨by omega, rank, later, app.roundsFrom_runUntil builder players initial _ _
       before after boundary.supported reached, ordered, ?_⟩

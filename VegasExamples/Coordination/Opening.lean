@@ -47,7 +47,7 @@ theorem active_of_publication (c : app.Control)
     (published : c.execution.application.config.outputs (publicationEvent who) =
       some (cast (congrArg EventField.Value (publicationLayout who).symm) (.success bit))) :
     who ∉ c.execution.application.config.disqualified := by
-  apply active_of_paired_publication (timeouts := OddsEvensLedger.timeouts) (leaks := leaks)
+  apply active_of_paired_publication (deadlines := OddsEvensLedger.deadlines) (leaks := leaks)
     c trace who (bindingEvent who) (publicationEvent who) _ .bool (venueBinding who) rfl
     (venueChecks who) (publicationLayout who) (publicationCode who) bit
   · cases who <;> exact published
@@ -64,16 +64,16 @@ theorem timely_publication (c : app.Control)
     (who : Player) (bit : Bool) (candidate : Handle compiled)
     (entry : app.PlayerEntry) (recorded : entry ∈ c.execution.logs who)
     (message : Message Player app.Payload)
-    (call : TimelyCall (timeouts := OddsEvensLedger.timeouts) (leaks := leaks) who
+    (packet : TimelyPacket (deadlines := OddsEvensLedger.deadlines) (leaks := leaks) who
       (publicationEvent who) (fun _ => 1) entry message)
-    (opening : message.payload.call = .opening (publicationEvent who) candidate ⟨.bool, bit⟩) :
+    (opening : message.payload.packet = .opening (publicationEvent who) candidate ⟨.bool, bit⟩) :
     c.execution.application.config.outputs (publicationEvent who) =
       some (cast (congrArg EventField.Value (publicationLayout who).symm) (.success bit)) := by
   have done := timely.completes c trace finished
   have owned : compiled.actor? (publicationEvent who) = some who := by cases who <;> rfl
-  have applied := Periodic.accepted_call_of_completed (roster := Equiv.refl Bool) c
-    trace who (publicationEvent who) (sequentialize_solitary _ _) owned entry recorded message call
-    (Finset.eq_univ_iff_forall.mp done _)
+  have applied := Periodic.accepted_packet_of_completed (roster := Equiv.refl Bool) c
+    trace who (publicationEvent who) (sequentialize_solitary _ _) owned entry recorded message
+    packet (Finset.eq_univ_iff_forall.mp done _)
   apply applied.opening_output _ _ _ who _ bit opening (venueBinding who) (venueChecks who)
       (publicationLayout who) (publicationCode who)
   intro store stored
@@ -94,23 +94,23 @@ theorem final_opening_of_survival (c : app.Control)
     (last : entry.beforeView.application.publicView.clock =
       Periodic.lastTimelyCycle (entered + 6))
     (active : who ∉ c.execution.application.config.disqualified) :
-    ∃ message candidate bit, entry.emitted = some message ∧ message.payload.tokenValid = true ∧
-      message.payload.call = .opening (publicationEvent who) candidate ⟨.bool, bit⟩ ∧
+    ∃ message candidate bit, entry.emitted = some message ∧ message.payload.credentialValid = true ∧
+      message.payload.packet = .opening (publicationEvent who) candidate ⟨.bool, bit⟩ ∧
       c.execution.application.accepted (venueBinding who).field = some candidate ∧
       (venueBinding who).get? c.execution.application.config.store = some (.success bit) := by
   have done := timely.completes c trace terminal
-  obtain ⟨msg, emitted, named, token, applied⟩ :=
+  obtain ⟨msg, emitted, named, credential, applied⟩ :=
     Periodic.last_activation_of_active_completion (roster := Equiv.refl Bool) c trace who
       (publicationEvent who) (by cases who <;> rfl) entry recorded ready entered stamp last
       active (Finset.eq_univ_iff_forall.mp done _)
   obtain ⟨candidate, bit, opening, associated, stored⟩ := applied.opening_of_resolve _ _
     named who .bool (venueBinding who) (venueChecks who) (publicationLayout who)
     (by cases who <;> rfl)
-  exact ⟨msg, candidate, bit, emitted, token, opening, associated, stored⟩
+  exact ⟨msg, candidate, bit, emitted, credential, opening, associated, stored⟩
 
 /-- The final timely response at an openable venue is decisive. The owner's
-survival is equivalent to its sending the right call with the readiness token.
-The wire evidence and all later policies are arbitrary. -/
+survival is equivalent to its sending the right packet with the readiness credential.
+The certificate and all later policies are arbitrary. -/
 theorem survives_iff_final_opening (c : app.Control)
     (trace : (app.protocol initial horizon builder).Trace (some c))
     (terminal : (app.protocol initial horizon builder).terminal (some c))
@@ -126,11 +126,11 @@ theorem survives_iff_final_opening (c : app.Control)
       Periodic.lastTimelyCycle (entered + 6)) :
     who ∉ c.execution.application.config.disqualified ↔
       ∃ message, entry.emitted = some message ∧
-        message.payload.call = .opening (publicationEvent who) candidate ⟨.bool, bit⟩ ∧
-        message.payload.token = some ⟨publicationEvent who⟩ := by
+        message.payload.packet = .opening (publicationEvent who) candidate ⟨.bool, bit⟩ ∧
+        message.payload.credential = some ⟨publicationEvent who⟩ := by
   constructor
   · intro active
-    obtain ⟨msg, other, value, emitted, valid, call, installed, stored⟩ :=
+    obtain ⟨msg, other, value, emitted, valid, packet, installed, stored⟩ :=
       final_opening_of_survival c trace terminal who entry recorded ready entered stamp last active
     have kept := recalled_handle initial horizon builder c trace who entry recorded
       (venueBinding who).field candidate associated
@@ -140,25 +140,25 @@ theorem survives_iff_final_opening (c : app.Control)
     have facts := legalFacts _ leaks _ horizon builder c trace
     have fixed := facts.binding.opening_stored (venueBinding who) other bit installed authentic
     obtain rfl := PublicationResult.success.inj (Option.some.inj (stored.symm.trans fixed))
-    obtain ⟨event, named, token⟩ := (WitnessedPacket.tokenValid_iff _).mp valid
-    rw [call] at named
-    exact ⟨msg, emitted, call, Option.some.inj named ▸ token⟩
-  · rintro ⟨msg, emitted, call, token⟩
+    obtain ⟨event, named, credential⟩ := (EnvelopeContent.credentialValid_iff _).mp valid
+    rw [packet] at named
+    exact ⟨msg, emitted, packet, Option.some.inj named ▸ credential⟩
+  · rintro ⟨msg, emitted, packet, credential⟩
     have mem : msg ∈ app.outputs (c.execution.logs who) := List.mem_filterMap.mpr
       ⟨entry, recorded, emitted⟩
     rw [← app.history_inputRecall initial horizon builder trace who] at mem
     have authored : msg.sender = who := by simpa using (List.mem_filter.mp mem).2
     have fits : entry.beforeView.application.publicView.InclusionFitsDeadline
-        OddsEvensLedger.timeouts (fun _ => 1) (publicationEvent who) := by
+        OddsEvensLedger.deadlines (fun _ => 1) (publicationEvent who) := by
       unfold PublicView.InclusionFitsDeadline
       rw [stamp, last]
       change Periodic.lastTimelyCycle (entered + 6) - entered + 1 < 6
       unfold Periodic.lastTimelyCycle
       omega
     apply active_of_publication c trace who bit
-    apply timely_publication c trace terminal who bit candidate entry recorded msg _ call
-    exact TimelyCall.of_opening emitted authored ready fits candidate .bool bit (venueBinding who)
-      (venueChecks who) (publicationLayout who) (publicationCode who) call token owned
+    apply timely_publication c trace terminal who bit candidate entry recorded msg _ packet
+    exact TimelyPacket.of_opening emitted authored ready fits candidate .bool bit (venueBinding who)
+      (venueChecks who) (publicationLayout who) (publicationCode who) packet credential owned
       associated known
 
 end Vegas.Examples.CoordinationLedger

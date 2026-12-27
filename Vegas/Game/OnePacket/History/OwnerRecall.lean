@@ -20,8 +20,8 @@ Along every history of the one-packet game:
   persist and fixed meanings stay), at which the player's prepared handles were
   fresh exactly when unnamed by its packets before that entry, and its recorded
   response is recorded at the current state (`Vegas.recallRecord_of_trace`):
-  the response emits its call, its evidence request is the canonical request of
-  the emitted evidence, and a commitment's handle holds the value it prepared.
+  the response emits its packet, its certificate request is the canonical request of
+  the emitted certificate, and a commitment's handle holds the value it prepared.
 -/
 
 noncomputable section
@@ -34,28 +34,28 @@ open GameTheory GameTheory.Protocol Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr}
   [IExpr.ResultTypes L] {setup : Setup (Player := Player) (L := L)}
-  {timeouts : EventTimeouts setup.informationGraph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
-  {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {builder : (application setup timeouts leaks).Builder}
+  {deadlines : EventDeadlines setup.programOrderGraph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph)}
+  {bounds : MessageBounds setup.programOrderGraph} {horizon : Nat}
+  {builder : (application setup deadlines leaks).Builder}
 
 section Transitions
 
 /-- **A one-packet transition** is a one-packet response of the actor, a
 builder command, or a stutter. -/
-theorem onePacket_transition_cases {current next : (application setup timeouts leaks).Control}
-    {joint : Player → Option (application setup timeouts leaks).Action}
-    (legal : (onePacketProtocol setup timeouts leaks bounds horizon builder).Legal (some current)
+theorem onePacket_transition_cases {current next : (application setup deadlines leaks).Control}
+    {joint : Player → Option (application setup deadlines leaks).Action}
+    (legal : (onePacketProtocol setup deadlines leaks bounds horizon builder).Legal (some current)
       joint)
-    (reached : some next ∈ ((application setup timeouts leaks).transition
+    (reached : some next ∈ ((application setup deadlines leaks).transition
       (initialDistribution setup) horizon
       builder (some current) joint).support) :
-    (∃ who action, action ∈ bounds.onePacketActions timeouts leaks who
-        (current.execution.logs who) (current.execution.observe (application setup timeouts
+    (∃ who action, action ∈ bounds.onePacketActions deadlines leaks who
+        (current.execution.logs who) (current.execution.observe (application setup deadlines
           leaks) who) ∧
-      next.execution = current.execution.respond (application setup timeouts leaks) who action) ∨
+      next.execution = current.execution.respond (application setup deadlines leaks) who action) ∨
     (∃ command, next.execution ∈
-      (current.execution.environmentStep (application setup timeouts leaks) command).support) ∨
+      (current.execution.environmentStep (application setup deadlines leaks) command).support) ∨
     next.execution = current.execution := by
   rcases current with ⟨remaining, actor, execution⟩
   cases actor with
@@ -84,16 +84,16 @@ theorem onePacket_transition_cases {current next : (application setup timeouts l
 
 /-- A one-packet commitment names a prepared handle of its sender. -/
 theorem onePacket_commitment_handle {who : Player}
-    {past : List (application setup timeouts leaks).PlayerEntry}
-    {view : (application setup timeouts leaks).PlayerView} {response : (application setup timeouts
+    {past : List (application setup deadlines leaks).PlayerEntry}
+    {view : (application setup deadlines leaks).PlayerView} {response : (application setup deadlines
       leaks).Action}
-    (member : response ∈ bounds.onePacketActions timeouts leaks who past view)
-    {material : (application setup timeouts leaks).Submission}
-    (sends : response.transmission = some material) {event : setup.informationGraph.EventId}
-    {handle : Handle setup.informationGraph} (packet : material.call.packet = .commitment event
+    (member : response ∈ bounds.onePacketActions deadlines leaks who past view)
+    {material : (application setup deadlines leaks).Submission}
+    (sends : response.transmission = some material) {event : setup.programOrderGraph.EventId}
+    {handle : Handle setup.programOrderGraph} (packet : material.prepared.packet = .commitment event
       handle) :
     ∃ serial, handle = (who, .prepared serial) := by
-  obtain ⟨_, permitted⟩ := (bounds.mem_onePacketActions timeouts leaks who _ _
+  obtain ⟨_, permitted⟩ := (bounds.mem_onePacketActions deadlines leaks who _ _
     response).mp member
   rcases permitted with silent | ⟨other, otherSends, counted⟩
   · rw [sends] at silent
@@ -101,10 +101,10 @@ theorem onePacket_commitment_handle {who : Player}
   rw [sends] at otherSends
   cases Option.some.inj otherSends
   have correct := ((countPermits_eq_true_iff _ _).mp counted).2.1
-  have callEq : (localEnvelope timeouts leaks who past view material).payload.call =
-      material.call.packet := rfl
-  unfold CountCallCorrect at correct
-  rw [callEq, packet] at correct
+  have packetEq : (localEnvelope deadlines leaks who past view material).payload.packet =
+      material.prepared.packet := rfl
+  unfold CountPacketCorrect at correct
+  rw [packetEq, packet] at correct
   obtain ⟨_, _, owner, ⟨serial, prepared⟩, _⟩ := correct
   exact ⟨serial, Prod.ext owner prepared⟩
 
@@ -114,13 +114,13 @@ section Initial
 
 omit [Fintype Player] in
 /-- Registering a submission keeps every initial handle. -/
-private theorem register_lookup_initial (submission : Submission setup.informationGraph)
-    (state : Ledger.State setup.informationGraph) (who player : Player)
-    (input : setup.informationGraph.InputId) :
+private theorem register_lookup_initial (submission : PreparedPacket setup.programOrderGraph)
+    (state : Ledger.State setup.programOrderGraph) (who player : Player)
+    (input : setup.programOrderGraph.InputId) :
     (submission.register state who).candidates.lookup (player, .initial input) =
       state.candidates.lookup (player, .initial input) := by
   rcases submission with ⟨packet, opening⟩
-  unfold Submission.register
+  unfold PreparedPacket.register
   split
   · split
     · apply CommitmentCandidates.lookup_prepare_other
@@ -130,26 +130,26 @@ private theorem register_lookup_initial (submission : Submission setup.informati
   · rfl
 
 /-- A one-packet response keeps every initial handle. -/
-theorem respond_lookup_initial (execution : (application setup timeouts leaks).Execution) (who :
+theorem respond_lookup_initial (execution : (application setup deadlines leaks).Execution) (who :
   Player)
-    (action : (application setup timeouts leaks).Action)
-    (member : action ∈ bounds.onePacketActions timeouts leaks who (execution.logs who)
-      (execution.observe (application setup timeouts leaks) who))
-    (player : Player) (input : setup.informationGraph.InputId) :
-    (execution.respond (application setup timeouts leaks) who action).application.candidates.lookup
+    (action : (application setup deadlines leaks).Action)
+    (member : action ∈ bounds.onePacketActions deadlines leaks who (execution.logs who)
+      (execution.observe (application setup deadlines leaks) who))
+    (player : Player) (input : setup.programOrderGraph.InputId) :
+    (execution.respond (application setup deadlines leaks) who action).application.candidates.lookup
         (player, .initial input) =
       execution.application.candidates.lookup (player, .initial input) := by
   rcases action with ⟨transmission⟩
   cases transmission with
   | none => rfl
   | some material =>
-      change (submitStep (material.call.register execution.application who) who
-        material.call.packet).candidates.lookup (player, .initial input) = _
-      rw [← register_lookup_initial material.call execution.application who player input]
-      cases packet : material.call.packet with
+      change (submitStep (material.prepared.register execution.application who) who
+        material.prepared.packet).candidates.lookup (player, .initial input) = _
+      rw [← register_lookup_initial material.prepared execution.application who player input]
+      cases packet : material.prepared.packet with
       | opening | malformed => simp only [submitStep]
       | commitment event handle =>
-          obtain ⟨serial, rfl⟩ := onePacket_commitment_handle (timeouts := timeouts) member rfl
+          obtain ⟨serial, rfl⟩ := onePacket_commitment_handle (deadlines := deadlines) member rfl
             packet
           simp only [submitStep, ↓reduceIte]
           apply CommitmentCandidates.lookup_freeze_other
@@ -158,20 +158,20 @@ theorem respond_lookup_initial (execution : (application setup timeouts leaks).E
 
 omit [Fintype Player] in
 /-- A builder command of the one-packet game keeps every initial handle. -/
-theorem environment_lookup_initial (execution next : (application setup timeouts leaks).Execution)
-    (command : (application setup timeouts leaks).Command)
-    (reached : next ∈ (execution.environmentStep (application setup timeouts leaks)
+theorem environment_lookup_initial (execution next : (application setup deadlines leaks).Execution)
+    (command : (application setup deadlines leaks).Command)
+    (reached : next ∈ (execution.environmentStep (application setup deadlines leaks)
       command).support)
     (facts : SettledFacts execution)
-    (clean : CountClean timeouts leaks execution)
-    (player : Player) (input : setup.informationGraph.InputId) :
+    (clean : CountClean deadlines leaks execution)
+    (player : Player) (input : setup.programOrderGraph.InputId) :
     next.application.candidates.lookup (player, .initial input) =
       execution.application.candidates.lookup (player, .initial input) := by
-  apply environment_lookup_of_freeze timeouts leaks execution next command reached
+  apply environment_lookup_of_freeze deadlines leaks execution next command reached
   intro message present event handle packet _handleOwner
   have input' := facts.carried.pending message present
   have correct := ((countPermits_eq_true_iff _ _).mp (clean.2 message input')).2.1
-  unfold CountCallCorrect at correct
+  unfold CountPacketCorrect at correct
   rw [packet] at correct
   obtain ⟨_, _, _, ⟨serial, prepared⟩, _⟩ := correct
   apply CommitmentCandidates.lookup_freeze_other
@@ -182,8 +182,8 @@ theorem environment_lookup_initial (execution next : (application setup timeouts
 /-- **Initial handles carry their inputs** along every history of the one-packet
 game. -/
 theorem initialCandidates_of_trace {state}
-    (trace : (onePacketProtocol setup timeouts leaks bounds horizon builder).Trace state) :
-    ∀ control : (application setup timeouts leaks).Control, state = some control →
+    (trace : (onePacketProtocol setup deadlines leaks bounds horizon builder).Trace state) :
+    ∀ control : (application setup deadlines leaks).Control, state = some control →
       InitialCandidates setup control.execution.application := by
   induction trace with
   | start => intro _ initialized; cases initialized
@@ -192,7 +192,7 @@ theorem initialCandidates_of_trace {state}
       subst initialized
       cases before with
       | none =>
-          change some control ∈ ((application setup timeouts leaks).transition
+          change some control ∈ ((application setup deadlines leaks).transition
             (initialDistribution setup)
             horizon builder none joint).support at realized
           rw [ReactiveApplication.transition, PMF.support_map] at realized
@@ -205,26 +205,26 @@ theorem initialCandidates_of_trace {state}
           exact State.initial_candidate _ player (.initial input)
       | some current =>
           have previous := ih current rfl
-          have rawTrace := (bounds.onePacketMenu timeouts leaks).toRawTrace
+          have rawTrace := (bounds.onePacketMenu deadlines leaks).toRawTrace
             (initialDistribution setup) horizon builder prior
-          have path := reactive_protocol_graph_steps timeouts leaks (initialDistribution setup)
+          have path := reactive_protocol_graph_steps deadlines leaks (initialDistribution setup)
             horizon builder current control joint realized
           have sameInputs := EventGraph.Config.Step.path_inputs_eq path
           intro player input
           rw [sameInputs, ← previous player input]
-          rcases onePacket_transition_cases (timeouts := timeouts) legal realized with
+          rcases onePacket_transition_cases (deadlines := deadlines) legal realized with
             ⟨who, action, member, nextEq⟩ | ⟨command, moved⟩ | same
           · rw [nextEq]
-            exact respond_lookup_initial (timeouts := timeouts) current.execution who action member
-              player input
-          · exact environment_lookup_initial (timeouts := timeouts) current.execution _ command
+            exact respond_lookup_initial (deadlines := deadlines) current.execution who action
+              member player input
+          · exact environment_lookup_initial (deadlines := deadlines) current.execution _ command
               moved
-              (settledFacts_history ((toInformationGraph_barrierOrdered
+              (settledFacts_history ((toProgramOrderGraph_barrierOrdered
                 setup.program).revealRelaxedOrdered.actorSerial) (initialDistribution setup) horizon
                   builder rawTrace)
-              ((bounds.onePacketMenu_countClean timeouts leaks builder).history
+              ((bounds.onePacketMenu_countClean deadlines leaks builder).history
                 (initialDistribution setup) horizon
-                (fun state _ => countClean_initial timeouts leaks state) prior)
+                (fun state _ => countClean_initial deadlines leaks state) prior)
               player input
           · rw [same]
 
@@ -234,29 +234,29 @@ section Grows
 
 omit [Fintype Player] in
 /-- Every transition of the supplied ledger grows the application state. -/
-theorem stateGrows_transition {current next : (application setup timeouts leaks).Control}
-    {joint : Player → Option (application setup timeouts leaks).Action}
-    (reached : some next ∈ ((application setup timeouts leaks).transition
+theorem stateGrows_transition {current next : (application setup deadlines leaks).Control}
+    {joint : Player → Option (application setup deadlines leaks).Action}
+    (reached : some next ∈ ((application setup deadlines leaks).transition
       (initialDistribution setup) horizon
       builder (some current) joint).support) :
     StateGrows setup current.execution.application next.execution.application := by
-  refine ⟨(keepsStore_step timeouts leaks).transition (initialDistribution setup) horizon builder
+  refine ⟨(keepsStore_step deadlines leaks).transition (initialDistribution setup) horizon builder
       current next joint reached,
-    (keepsFixedCandidates_step timeouts leaks).transition (initialDistribution setup) horizon
+    (keepsFixedCandidates_step deadlines leaks).transition (initialDistribution setup) horizon
       builder current next joint reached, ?_⟩
   exact EventGraph.Config.Step.path_history_prefix
-    (reactive_protocol_graph_steps timeouts leaks (initialDistribution setup) horizon builder
+    (reactive_protocol_graph_steps deadlines leaks (initialDistribution setup) horizon builder
       current next joint reached)
 
 omit [Fintype Player] in
 /-- A recorded response stays recorded as the state grows. -/
 theorem RecordedResponse.grow {who : Player} {before after : Ledger.State
-  setup.informationGraph}
-    {known : List (Message Player (WitnessedPacket setup.informationGraph))}
-    {entry : (application setup timeouts leaks).PlayerEntry}
-    (recorded : RecordedResponse (timeouts := timeouts) who before known entry)
-    (keeps : KeepsFixedCandidates before after) : RecordedResponse (timeouts := timeouts) who after
-      known entry := by
+  setup.programOrderGraph}
+    {known : List (Message Player (EnvelopeContent setup.programOrderGraph))}
+    {entry : (application setup deadlines leaks).PlayerEntry}
+    (recorded : RecordedResponse (deadlines := deadlines) who before known entry)
+    (keeps : KeepsFixedCandidates before after) : RecordedResponse (deadlines := deadlines) who
+      after known entry := by
   rcases entry with ⟨view, ⟨transmission⟩, emitted⟩
   cases transmission with
   | none => exact recorded
@@ -278,17 +278,17 @@ section Record
 
 /-- Along every history, a player's prepared handles are fresh exactly when
 unnamed by its own packets. -/
-theorem freshExact_of_trace {control : (application setup timeouts leaks).Control}
-    (trace : (onePacketProtocol setup timeouts leaks bounds horizon builder).Trace (some control))
+theorem freshExact_of_trace {control : (application setup deadlines leaks).Control}
+    (trace : (onePacketProtocol setup deadlines leaks bounds horizon builder).Trace (some control))
     (player : Player) (serial : Nat) :
     control.execution.application.candidates.lookup (player, .prepared serial) = .fresh ↔
-      ¬ NamedSlot player ((application setup timeouts leaks).outputs (control.execution.logs
+      ¬ NamedSlot player ((application setup deadlines leaks).outputs (control.execution.logs
         player))
         serial := by
-  have rawTrace := (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup)
+  have rawTrace := (bounds.onePacketMenu deadlines leaks).toRawTrace (initialDistribution setup)
     horizon builder trace
-  have recalled := countRecall_history timeouts leaks rawTrace
-  rw [preparedFresh_history (timeouts := timeouts) horizon builder rawTrace player serial]
+  have recalled := countRecall_history deadlines leaks rawTrace
+  rw [preparedFresh_history (deadlines := deadlines) horizon builder rawTrace player serial]
   apply not_congr
   rw [← recalled.1 player]
   constructor
@@ -300,124 +300,124 @@ theorem freshExact_of_trace {control : (application setup timeouts leaks).Contro
 
 /-- **A response is recorded.** The entry a one-packet response appends to the
 responder's recall is recorded at the state after the response. -/
-theorem recordedResponse_respond {control : (application setup timeouts leaks).Control}
-    (trace : (onePacketProtocol setup timeouts leaks bounds horizon builder).Trace (some control))
-    (who : Player) (action : (application setup timeouts leaks).Action)
-    (member : action ∈ bounds.onePacketActions timeouts leaks who
-      (control.execution.logs who) (control.execution.observe (application setup timeouts leaks)
+theorem recordedResponse_respond {control : (application setup deadlines leaks).Control}
+    (trace : (onePacketProtocol setup deadlines leaks bounds horizon builder).Trace (some control))
+    (who : Player) (action : (application setup deadlines leaks).Action)
+    (member : action ∈ bounds.onePacketActions deadlines leaks who
+      (control.execution.logs who) (control.execution.observe (application setup deadlines leaks)
         who)) :
-    RecordedResponse (timeouts := timeouts) who (control.execution.respond (application setup
-      timeouts leaks) who
+    RecordedResponse (deadlines := deadlines) who (control.execution.respond (application setup
+      deadlines leaks) who
         action).application
       (ReactiveApplication.ResponseMenu.knownPackets (control.execution.logs who)
-        (control.execution.observe (application setup timeouts leaks) who))
-      ⟨control.execution.observe (application setup timeouts leaks) who, action,
+        (control.execution.observe (application setup deadlines leaks) who))
+      ⟨control.execution.observe (application setup deadlines leaks) who, action,
         action.transmission.map fun material =>
-          ⟨(who, control.execution.network.nextSerial who), (application setup timeouts
+          ⟨(who, control.execution.network.nextSerial who), (application setup deadlines
             leaks).packet
-            ((application setup timeouts leaks).submit control.execution.application who material)
+            ((application setup deadlines leaks).submit control.execution.application who material)
               who
               (control.execution.network.known who) material⟩⟩ := by
-  have rawTrace := (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup)
+  have rawTrace := (bounds.onePacketMenu deadlines leaks).toRawTrace (initialDistribution setup)
     horizon builder trace
-  have recalled := countRecall_history timeouts leaks rawTrace
-  obtain ⟨effective, _⟩ := (bounds.mem_onePacketActions timeouts leaks who _ _
+  have recalled := countRecall_history deadlines leaks rawTrace
+  obtain ⟨effective, _⟩ := (bounds.mem_onePacketActions deadlines leaks who _ _
     action).mp member
-  have normal := (reactiveNormalization timeouts leaks).menu_normal
-    (bounds.rawMenu timeouts leaks) who _ _ action effective
+  have normal := (reactiveNormalization deadlines leaks).menu_normal
+    (bounds.rawMenu deadlines leaks) who _ _ action effective
   rcases action with ⟨transmission⟩
   cases transmission with
   | none => rfl
   | some material =>
       have materialNormal : material.normalizeReactive who
-          (control.execution.observe (application setup timeouts leaks) who).application
+          (control.execution.observe (application setup deadlines leaks) who).application
           (ReactiveApplication.ResponseMenu.knownPackets (control.execution.logs who)
-            (control.execution.observe (application setup timeouts leaks) who)) = material :=
+            (control.execution.observe (application setup deadlines leaks) who)) = material :=
         Option.some.inj (congrArg ReactiveApplication.Action.transmission normal)
       have known : control.execution.network.known who =
           ReactiveApplication.ResponseMenu.knownPackets (control.execution.logs who)
-            (control.execution.observe (application setup timeouts leaks) who) :=
-        (application setup timeouts leaks).known_from_recall control.execution who recalled.1
-      have candidates : (fun slot => ((application setup timeouts leaks).submit
+            (control.execution.observe (application setup deadlines leaks) who) :=
+        (application setup deadlines leaks).known_from_recall control.execution who recalled.1
+      have candidates : (fun slot => ((application setup deadlines leaks).submit
           control.execution.application who material).candidates.lookup (who, slot)) =
-          material.call.candidateAfter who
+          material.prepared.candidateAfter who
             (fun slot => control.execution.application.candidates.lookup (who, slot)) :=
-        funext (material.call.candidateAfter_eq who control.execution.application)
+        funext (material.prepared.candidateAfter_eq who control.execution.application)
       refine ⟨_, rfl, rfl, ?_, ?_⟩
-      · have evidence := congrArg WitnessedSubmission.evidence materialNormal
-        change EvidenceRequest.canonical _ (material.evidence.resolve who
-          (material.call.candidateAfter who
+      · have evidence := congrArg Submission.certificate materialNormal
+        change CertificateRequest.canonical _ (material.certificate.resolve who
+          (material.prepared.candidateAfter who
             (fun slot => control.execution.application.candidates.lookup (who, slot))) _) =
-          material.evidence at evidence
-        change material.evidence = EvidenceRequest.canonical _
-          (material.emit ((application setup timeouts leaks).submit
+          material.certificate at evidence
+        change material.certificate = CertificateRequest.canonical _
+          (material.emit ((application setup deadlines leaks).submit
             control.execution.application who
-            material) who (control.execution.network.known who)).evidence
-        rw [WitnessedSubmission.emit_eq_resolve, candidates, known]
+            material) who (control.execution.network.known who)).certificate
+        rw [Submission.emit_eq_resolve, candidates, known]
         exact evidence.symm
-      · have call := congrArg WitnessedSubmission.call materialNormal
-        change material.call.normalizeReactive who _ = material.call at call
-        have openingEq := congrArg Submission.opening call
-        change PreparationRecorded who ((application setup timeouts leaks).submit
-          control.execution.application who material) material.call
-        cases packet : material.call.packet with
+      · have call := congrArg Submission.prepared materialNormal
+        change material.prepared.normalizeReactive who _ = material.prepared at call
+        have openingEq := congrArg PreparedPacket.opening call
+        change PreparationRecorded who ((application setup deadlines leaks).submit
+          control.execution.application who material) material.prepared
+        cases packet : material.prepared.packet with
         | commitment event handle =>
-            obtain ⟨serial, rfl⟩ := onePacket_commitment_handle (timeouts := timeouts) member rfl
+            obtain ⟨serial, rfl⟩ := onePacket_commitment_handle (deadlines := deadlines) member rfl
               packet
-            have fresh := (onePacket_commitment_fresh (timeouts := timeouts) trace who _ member
+            have fresh := (onePacket_commitment_fresh (deadlines := deadlines) trace who _ member
               material rfl packet).1
             unfold PreparationRecorded
             rw [packet]
             refine ⟨serial, rfl, ?_⟩
-            have after := material.call.candidateAfter_eq who control.execution.application
+            have after := material.prepared.candidateAfter_eq who control.execution.application
               (.prepared serial)
-            change (submitStep (material.call.register control.execution.application who) who
-              material.call.packet).candidates.lookup (who, .prepared serial) = _
+            change (submitStep (material.prepared.register control.execution.application who) who
+              material.prepared.packet).candidates.lookup (who, .prepared serial) = _
             rw [after]
-            unfold Submission.candidateAfter
+            unfold PreparedPacket.candidateAfter
             rw [packet]
             simp only [true_and, ↓reduceIte, fresh]
-            cases material.call.opening <;> rfl
+            cases material.prepared.opening <;> rfl
         | opening event handle raw =>
             unfold PreparationRecorded
             rw [packet]
             rw [← openingEq]
-            simp only [Submission.normalizeReactive, packet, openingEffective, ↓reduceIte]
+            simp only [PreparedPacket.normalizeReactive, packet, openingEffective, ↓reduceIte]
         | malformed raw =>
             unfold PreparationRecorded
             rw [packet]
             rw [← openingEq]
-            simp only [Submission.normalizeReactive, packet, openingEffective, ↓reduceIte]
+            simp only [PreparedPacket.normalizeReactive, packet, openingEffective, ↓reduceIte]
 
 /-- **The current state is the last of the earlier ones.** -/
-theorem OwnerEarlier.now {control : (application setup timeouts leaks).Control}
-    (trace : (onePacketProtocol setup timeouts leaks bounds horizon builder).Trace (some control))
+theorem OwnerEarlier.now {control : (application setup deadlines leaks).Control}
+    (trace : (onePacketProtocol setup deadlines leaks bounds horizon builder).Trace (some control))
     (who : Player) :
-    OwnerEarlier who ((application setup timeouts leaks).outputs (control.execution.logs who))
+    OwnerEarlier who ((application setup deadlines leaks).outputs (control.execution.logs who))
       control.execution.application control.execution.application :=
   ⟨.refl _, freshExact_of_trace trace who, initialCandidates_of_trace trace control rfl⟩
 
-variable (setup timeouts leaks) in
+variable (setup deadlines leaks) in
 /-- **An entry of a player's recall is recorded** at the current state: the player saw an
 earlier state, by which it had sent the packets of the entries before, and its response is
 recorded. -/
-def RecalledAt (player : Player) (past : List (application setup timeouts leaks).PlayerEntry)
-    (entry : (application setup timeouts leaks).PlayerEntry)
-    (current : Ledger.State setup.informationGraph) : Prop :=
-  ∃ before : Ledger.State setup.informationGraph,
+def RecalledAt (player : Player) (past : List (application setup deadlines leaks).PlayerEntry)
+    (entry : (application setup deadlines leaks).PlayerEntry)
+    (current : Ledger.State setup.programOrderGraph) : Prop :=
+  ∃ before : Ledger.State setup.programOrderGraph,
     entry.beforeView.application = before.playerView player ∧
-    OwnerEarlier player ((application setup timeouts leaks).outputs past) before current ∧
-    RecordedResponse (timeouts := timeouts) player current
+    OwnerEarlier player ((application setup deadlines leaks).outputs past) before current ∧
+    RecordedResponse (deadlines := deadlines) player current
       (ReactiveApplication.ResponseMenu.knownPackets past entry.beforeView) entry
 
 omit [Fintype Player] in
 theorem RecalledAt.grow {player : Player}
-    {past : List (application setup timeouts leaks).PlayerEntry}
-    {entry : (application setup timeouts leaks).PlayerEntry}
-    {current next : Ledger.State setup.informationGraph}
-    (recalled : RecalledAt setup timeouts leaks player past entry current)
+    {past : List (application setup deadlines leaks).PlayerEntry}
+    {entry : (application setup deadlines leaks).PlayerEntry}
+    {current next : Ledger.State setup.programOrderGraph}
+    (recalled : RecalledAt setup deadlines leaks player past entry current)
     (grows : StateGrows setup current next) :
-    RecalledAt setup timeouts leaks player past entry next := by
+    RecalledAt setup deadlines leaks player past entry next := by
   obtain ⟨before, view, earlier, recorded⟩ := recalled
   exact ⟨before, view, ⟨earlier.grows.trans grows, earlier.fresh, earlier.initial⟩,
     recorded.grow grows.2.1⟩
@@ -442,10 +442,10 @@ private theorem forall_take_append {α : Type} {property : List α → α → Pr
 /-- **Every recall entry is recorded** along every history of the one-packet
 game. -/
 theorem recallRecord_of_trace {state}
-    (trace : (onePacketProtocol setup timeouts leaks bounds horizon builder).Trace state) :
-    ∀ control : (application setup timeouts leaks).Control, state = some control →
+    (trace : (onePacketProtocol setup deadlines leaks bounds horizon builder).Trace state) :
+    ∀ control : (application setup deadlines leaks).Control, state = some control →
       ∀ player k (inside : k < (control.execution.logs player).length),
-        RecalledAt setup timeouts leaks player ((control.execution.logs player).take k)
+        RecalledAt setup deadlines leaks player ((control.execution.logs player).take k)
           (control.execution.logs player)[k] control.execution.application := by
   induction trace with
   | start => intro _ initialized; cases initialized
@@ -454,7 +454,7 @@ theorem recallRecord_of_trace {state}
       subst initialized
       cases before with
       | none =>
-          change some control ∈ ((application setup timeouts leaks).transition
+          change some control ∈ ((application setup deadlines leaks).transition
             (initialDistribution setup)
             horizon builder none joint).support at realized
           rw [ReactiveApplication.transition, PMF.support_map] at realized
@@ -464,15 +464,15 @@ theorem recallRecord_of_trace {state}
           exact absurd inside (Nat.not_lt_zero _)
       | some current =>
           have previous := ih current rfl
-          have grows := stateGrows_transition (timeouts := timeouts) (horizon := horizon) realized
+          have grows := stateGrows_transition (deadlines := deadlines) (horizon := horizon) realized
           have kept : ∀ player k (inside : k < (current.execution.logs player).length),
-              RecalledAt setup timeouts leaks player ((current.execution.logs player).take k)
+              RecalledAt setup deadlines leaks player ((current.execution.logs player).take k)
                 (current.execution.logs player)[k] control.execution.application :=
             fun player k inside => (previous player k inside).grow grows
-          rcases onePacket_transition_cases (timeouts := timeouts) legal realized with
+          rcases onePacket_transition_cases (deadlines := deadlines) legal realized with
             ⟨who, action, member, nextEq⟩ | ⟨command, moved⟩ | same
           · intro player
-            have recallEq := respond_recall timeouts leaks current.execution who player
+            have recallEq := respond_recall deadlines leaks current.execution who player
               action
             rw [← nextEq] at recallEq
             rw [recallEq]
@@ -480,15 +480,15 @@ theorem recallRecord_of_trace {state}
             · rename_i same
               subst same
               apply forall_take_append (property := fun past entry =>
-                RecalledAt setup timeouts leaks player past entry control.execution.application)
+                RecalledAt setup deadlines leaks player past entry control.execution.application)
                 (kept player)
               refine ⟨current.execution.application, rfl,
                 { OwnerEarlier.now prior player with grows }, ?_⟩
               rw [nextEq]
-              exact recordedResponse_respond (timeouts := timeouts) prior player action member
+              exact recordedResponse_respond (deadlines := deadlines) prior player action member
             · exact kept player
           · intro player
-            rw [(application setup timeouts leaks).environmentStep_recall _ _ command moved]
+            rw [(application setup deadlines leaks).environmentStep_recall _ _ command moved]
             exact kept player
           · intro player
             rw [same]

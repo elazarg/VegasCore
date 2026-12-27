@@ -68,10 +68,10 @@ def setup (prior : PMF (Player → Bid)) : Setup (Player := Player) (L := simple
   context := context
   namesNodup := by decide
   initialDistribution := prior.map initial
-  obligations := ∅
+  sealedInputs := ∅
   program := program
-  accounts := rfl
-  exitTransfers := fun _ => -6
+  sealedInputs_eq := rfl
+  disqualificationTransfers := fun _ => -6
 
 def uniformPrior : PMF (Player → Bid) := uniformLaw _
 
@@ -89,10 +89,10 @@ def valuation (types : Player → Bid) (outcome : PublicOutcome program) : Playe
     ⟨outcome.values, outcome.disqualifications⟩
 
 def utility (outcome : (Player → Bid) × PublicOutcome program) : Player → ℝ :=
-  program.paymentSumUtility (valuation outcome.1) outcome.2
+  program.payoutSumUtility (valuation outcome.1) outcome.2
 
-theorem publicPayoffs_eq (outcome : PublicOutcome program) :
-    program.publicPayoffs outcome =
+theorem publicPayouts_eq (outcome : PublicOutcome program) :
+    program.publicPayouts outcome =
       [(.alice, BoundedPaymentAuction.cash 6 (outcome.values.get (.there .here))
           (outcome.values.get .here) .alice),
         (.bob, BoundedPaymentAuction.cash 6 (outcome.values.get (.there .here))
@@ -108,9 +108,9 @@ theorem utility_eq_economic (outcome : (Player → Bid) × PublicOutcome program
           (BoundedPaymentAuction.integerPublication (outcome.2.values.get (.there .here)))
           (BoundedPaymentAuction.integerPublication (outcome.2.values.get .here))) who := by
   unfold utility
-  rw [paymentSumUtility_eq]
+  rw [payoutSumUtility_eq]
   unfold publicTransfers
-  rw [publicPayoffs_eq]
+  rw [publicPayouts_eq]
   cases who <;>
     cases aliceEq : (outcome.2.values.get (.there .here) : PublicationResult Bid) <;>
     cases bobEq : (outcome.2.values.get .here : PublicationResult Bid) <;>

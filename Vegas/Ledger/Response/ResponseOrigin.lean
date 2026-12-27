@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Ledger.Response.RecordedCall
+public import Vegas.Ledger.Response.RecordedPacket
 public import Vegas.Ledger.Execution.SignedCommitments
 public import Interaction.Recall.Invariant
 
@@ -16,10 +16,10 @@ namespace Vegas.Ledger
 open Interaction EventGraph
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+  {graph : Vegas.EventGraph Player L} {deadlines : EventDeadlines graph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)}
 
-local notation "app" => reactiveApplication timeouts leaks
+local notation "app" => reactiveApplication deadlines leaks
 
 /-- The parent of a remembered response determines its entire recorded
 envelope and the initial segment of the author's recall up to that response. -/
@@ -29,13 +29,13 @@ theorem recorded_response_origin (initial : PMF (app).State) (horizon : Nat)
     (who : Player) (entry : (app).PlayerEntry) (recorded : entry ∈ c.execution.logs who) :
     ∃ before : (app).Control,
       Nonempty (((app).protocol initial horizon builder).Trace (some before)) ∧
-      before.actor = some who ∧ entry = respondEntry timeouts leaks before.execution who
+      before.actor = some who ∧ entry = respondEntry deadlines leaks before.execution who
         entry.action ∧ before.execution.logs who ++ [entry] <+: c.execution.logs who := by
   have all {state} (history : ((app).protocol initial horizon builder).Trace state) :
       state.elim True fun current => ∀ who entry, entry ∈ current.execution.logs who →
         ∃ before : (app).Control,
           Nonempty (((app).protocol initial horizon builder).Trace (some before)) ∧
-          before.actor = some who ∧ entry = respondEntry timeouts leaks before.execution who
+          before.actor = some who ∧ entry = respondEntry deadlines leaks before.execution who
             entry.action ∧ before.execution.logs who ++ [entry] <+: current.execution.logs who := by
     induction history with
     | start => trivial
@@ -56,7 +56,7 @@ theorem recorded_response_origin (initial : PMF (app).State) (horizon : Nat)
           · obtain ⟨origin, tr, act, eq, previous⟩ := ih who entry old
             exact ⟨origin, tr, act, eq, previous.trans ((app).respond_recall_prefix e acting who x)⟩
           · have log : (e.respond (app) who x).logs who =
-                e.logs who ++ [respondEntry timeouts leaks e who x] := by
+                e.logs who ++ [respondEntry deadlines leaks e who x] := by
               rw [respond_recall, ite_eq_left rfl]; rfl
             rw [log] at member
             rcases List.mem_append.mp member with old | last

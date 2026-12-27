@@ -37,10 +37,10 @@ def setup (prior : PMF Bool) : Setup (Player := Player) (L := simpleExpr) where
   context := context
   namesNodup := by decide
   initialDistribution := prior.map draw
-  obligations := {1, 2}
+  sealedInputs := {1, 2}
   program := program
-  accounts := by decide
-  exitTransfers := fun _ => 0
+  sealedInputs_eq := by decide
+  disqualificationTransfers := fun _ => 0
 
 /-- The receiver predicts true by opening. The client always opens its own commitment. -/
 def instructions (guess : Bool) : BehavioralProfile program := fun _ =>

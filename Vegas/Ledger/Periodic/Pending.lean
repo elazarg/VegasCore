@@ -16,10 +16,10 @@ open Ledger Interaction
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : EventGraph Player L} {roster : Bool ≃ Player}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)}
   {inputLaw : PMF graph.Inputs}
 
-local notation "app" => reactiveApplication (timeouts graph) leaks
+local notation "app" => reactiveApplication (deadlines graph) leaks
 local notation "startLaw" => initial graph leaks inputLaw
 local notation "schedule" => builder graph roster leaks
 

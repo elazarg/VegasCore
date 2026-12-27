@@ -27,20 +27,20 @@ variable {graph : Vegas.EventGraph Player L}
 namespace Ledger
 
 /-- Any accepted packet retains every already stored typed value. -/
-theorem handle_store_of_some (timeouts : EventTimeouts graph)
-    (state next : State graph) (message : Message Player (Payload graph))
-    (accepted : handle timeouts state message = some next)
+theorem handle_store_of_some (deadlines : EventDeadlines graph)
+    (state next : State graph) (message : Message Player (Packet graph))
+    (accepted : handle deadlines state message = some next)
     (field : graph.Field) (value : (graph.layout field).Value)
     (stored : state.config.store field = some value) :
     next.config.store field = some value := by
   obtain ⟨event, _, ready, action, member⟩ :=
-    handle_config_mem_step timeouts state next message accepted
+    handle_config_mem_step deadlines state next message accepted
   exact state.config.step_store_of_some next.config event ready action member field value stored
 
 /-- Chance, clocks, and expiry preserve every field already present. -/
-theorem environmentStep_store_of_some (timeouts : EventTimeouts graph)
+theorem environmentStep_store_of_some (deadlines : EventDeadlines graph)
     (state next : State graph) (command : EnvironmentCommand graph)
-    (member : next ∈ (environmentStep timeouts state command).support)
+    (member : next ∈ (environmentStep deadlines state command).support)
     (field : graph.Field) (value : (graph.layout field).Value)
     (stored : state.config.store field = some value) :
     next.config.store field = some value := by
@@ -51,7 +51,7 @@ theorem environmentStep_store_of_some (timeouts : EventTimeouts graph)
       exact stored
   | executeSample event =>
       obtain ⟨_, stutter | step⟩ :=
-        environmentStep_executeSample_config_readySince timeouts state next event member
+        environmentStep_executeSample_config_readySince deadlines state next event member
       · rw [stutter.1]
         exact stored
       · obtain ⟨ready, action, member, _⟩ := step
@@ -59,7 +59,7 @@ theorem environmentStep_store_of_some (timeouts : EventTimeouts graph)
           field value stored
   | expire event =>
       obtain ⟨_, stutter | step⟩ :=
-        environmentStep_expire_config_readySince timeouts state next event member
+        environmentStep_expire_config_readySince deadlines state next event member
       · rw [stutter.1]
         exact stored
       · obtain ⟨ready, action, member, _⟩ := step

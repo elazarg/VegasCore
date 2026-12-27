@@ -50,7 +50,7 @@ theorem rankedHistory_events {graph : Vegas.EventGraph Player L} (config : graph
       cases present : (completionOf config head).isSome <;> simp [present, ih]
 
 /-- A terminal configuration of the concurrent graph, as a configuration of the
-compiled graph whose history lists completions in source order. -/
+compiled graph whose history lists completions in program order. -/
 def rankedConfig
     (config : graph.Config) (terminal : config.cut.Terminal) :
     graph.sequentialize.Config where
@@ -79,14 +79,14 @@ theorem rankedConfig_terminal
     (rankedConfig config terminal).cut.Terminal := rfl
 
 omit [DecidableEq Player] in
-/-- Recasting in source order keeps every completion record. -/
+/-- Recasting in program order keeps every completion record. -/
 theorem completionOf_rankedConfig
     (config : graph.Config) (terminal : config.cut.Terminal) :
     completionOf (rankedConfig config terminal) = completionOf config := by
   funext event
   exact find?_filterMap_tagged (completionOf config) (completionOf_tagged config) event
 
-/-- Recasting in source order keeps the disqualified players. -/
+/-- Recasting in program order keeps the disqualified players. -/
 theorem disqualified_rankedConfig
     (config : graph.Config) (terminal : config.cut.Terminal) :
     (rankedConfig config terminal).disqualified = config.disqualified := by

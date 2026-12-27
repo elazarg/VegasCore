@@ -57,9 +57,9 @@ def encodeEventAction? : {Γ : SourceCtx Player L} → {openNames : Finset VarId
               (.reveal published owner name fresh selected unresolved next) event)))
         (match action with
           | .commit _ _ _ _ => none
-          | .reveal actionOwner actionName disclose =>
+          | .reveal actionOwner actionName attempt =>
               if _ownerEq : actionOwner = owner then
-                if _nameEq : actionName = name then some disclose else none
+                if _nameEq : actionName = name then some attempt else none
               else none)
         (fun tail => encodeEventAction? next tail action) event
 
@@ -108,7 +108,7 @@ theorem decodeEventAction_encodeEventAction?_eq_some :
             cases payloadEq
             cases encoded
             simp [decodeEventAction]
-        | reveal actionOwner actionName disclose =>
+        | reveal actionOwner actionName attempt =>
             simp [encodeEventAction?] at encoded
       · intro tail graphAction encoded
         exact decodeEventAction_encodeEventAction?_eq_some next tail sourceAction
@@ -129,7 +129,7 @@ theorem decodeEventAction_encodeEventAction?_eq_some :
         cases sourceAction with
         | commit actionOwner actionName actionPayload choice =>
             simp [encodeEventAction?] at encoded
-        | reveal actionOwner actionName disclose =>
+        | reveal actionOwner actionName attempt =>
             simp only [encodeEventAction?] at encoded
             split at encoded <;> try contradiction
             split at encoded <;> try contradiction
@@ -208,7 +208,7 @@ Every retained choice has a decision and introduces no disqualification of that 
 def encodeCompletions? {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames) :
     List (Fin (eventCount program)) → List (OwnAction Player L) →
-      Option (List (toInformationGraph program).Completion)
+      Option (List (toProgramOrderGraph program).Completion)
   | [], [] => some []
   | event :: events, action :: actions => do
       let encoded ← encodeEventAction? program event action
@@ -221,7 +221,7 @@ its event identities and decoded original actions. -/
 theorem encodeCompletions?_decodeCompletions_eq_some
     {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames)
-    (completions : List (toInformationGraph program).Completion)
+    (completions : List (toProgramOrderGraph program).Completion)
     (strategic : ∀ completion ∈ completions,
       ∃ action sourceAction, completion.decision = some action ∧
         decodeEventAction program completion.event action = some sourceAction)
@@ -259,8 +259,8 @@ theorem encodeCompletions?_decodeCompletions_eq_some
       · exact noNew.symm
 
 /-- A source action other than withholding encodes, at a publication event, to
-disclosure. -/
-theorem encodeEventAction?_discloses :
+attempt. -/
+theorem encodeEventAction?_attempts :
     {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → (event : Fin (eventCount program)) →
     (action : OwnAction Player L) → (∀ owner name, action ≠ .reveal owner name false) →
@@ -268,26 +268,26 @@ theorem encodeEventAction?_discloses :
     ∀ payload (publication : outputLayout program event = .publication payload),
       cast (congrArg EventGraph.EventField.Action publication) encoded = true
   | _, _, .ret _, event, _, _, _, _ => nomatch event
-  | _, _, .sample name fresh law next, event, action, discloses, encoded, encodes => by
+  | _, _, .sample name fresh law next, event, action, attempts, encoded, encodes => by
       cases event using Fin.cases with
       | zero => cases encodes
       | succ tail =>
-          exact encodeEventAction?_discloses next tail action discloses encoded encodes
-  | _, _, .commit name owner fresh guard next, event, action, discloses, encoded, encodes => by
+          exact encodeEventAction?_attempts next tail action attempts encoded encodes
+  | _, _, .commit name owner fresh guard next, event, action, attempts, encoded, encodes => by
       cases event using Fin.cases with
       | zero =>
           intro _ publication
           cases publication
       | succ tail =>
-          exact encodeEventAction?_discloses next tail action discloses encoded encodes
-  | _, _, .reveal published owner name fresh selected unresolved next, event, action, discloses,
+          exact encodeEventAction?_attempts next tail action attempts encoded encodes
+  | _, _, .reveal published owner name fresh selected unresolved next, event, action, attempts,
       encoded, encodes => by
       cases event using Fin.cases with
       | zero =>
           intro _ publication
           cases action with
           | commit => cases encodes
-          | reveal actionOwner actionName disclose =>
+          | reveal actionOwner actionName attempt =>
               simp only [encodeEventAction?, Fin.cases_zero] at encodes
               split_ifs at encodes with ownerEq nameEq
               cases encodes
@@ -295,11 +295,11 @@ theorem encodeEventAction?_discloses :
               revert encoded
               change ∀ value : Bool, (∀ owner name, OwnAction.reveal actionOwner actionName value ≠
                 .reveal owner name false) → value = true
-              intro value discloses
+              intro value attempts
               cases value
-              · exact (discloses actionOwner actionName rfl).elim
+              · exact (attempts actionOwner actionName rfl).elim
               · rfl
       | succ tail =>
-          exact encodeEventAction?_discloses next tail action discloses encoded encodes
+          exact encodeEventAction?_attempts next tail action attempts encoded encodes
 
 end Vegas

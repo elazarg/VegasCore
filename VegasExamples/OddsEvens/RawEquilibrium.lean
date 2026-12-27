@@ -23,7 +23,7 @@ open SourceProgram Ledger Interaction GameTheory GameTheory.Protocol
 
 open OddsEvensLedger
 
-local notation "rt" => OddsEvensLedger.timeouts
+local notation "rt" => OddsEvensLedger.deadlines
 local notation "steps" => OddsEvensLedger.horizon
 local notation "ledgerBuilder" => OddsEvensLedger.builder
 
@@ -42,7 +42,7 @@ theorem collection_probability (actual : List (CountEvidence OddsEvens.compiled)
   norm_num [halfRate] at mass
   exact mass
 
-/-- The two-binding ledger with zero exit payoff. The deposit covers the
+/-- The two-binding ledger with zero disqualification utility. The deposit covers the
 ordinary payoff range at quarter evidence coverage. -/
 def boundedSpecification
     (utility : Unit × PublicOutcome OddsEvens.program → OddsEvens.Player → ℝ)
@@ -54,11 +54,11 @@ def boundedSpecification
   wellFormed := Vegas.Examples.OddsEvens.wellFormed
   delay := fun _ => 3
   bound := fun _ => 2
-  opportunity := OddsEvensLedger.timely.opportunity
+  reaction := OddsEvensLedger.timely.reaction
   inclusion := OddsEvensLedger.timely.inclusion
   completes := OddsEvensLedger.timely.completes
   meets := Periodic.meets (graph := OddsEvens.compiled)
-  exitBelow := fun _ terminal _ who =>
+  disqualifiedPayoff_le := fun _ terminal _ who =>
     (bounded (OddsEvens.setup.parameterOutcome (fun _ => ()) terminal) who).1
   outputValues := Vegas.Examples.OddsEvens.outputValues
   inputValues := Vegas.Examples.OddsEvens.inputValues
@@ -71,7 +71,7 @@ def boundedSpecification
   deposit_nonnegative := fun _ => by linarith
   funded compliant deviating who := by
     have compared := ClientSpec.basePayoffGap_le_of_readoutBounds
-      (setup := OddsEvens.setup) (timeouts := rt) (parameter := fun _ => ())
+      (setup := OddsEvens.setup) (deadlines := rt) (parameter := fun _ => ())
       (utility := utility) (disqualifiedPayoff := fun _ => 0) (leaks := leaks)
       (fun _ => 0) (fun _ => upper) (fun _ i => bounded _ i)
       compliant.1.state deviating.1.state who
@@ -86,13 +86,13 @@ def specification : ClientSpec OddsEvens.setup rt leaks OddsEvens.bounds steps l
   boundedSpecification OddsEvens.sourceUtility 200 800 (by norm_num) (by norm_num)
     OddsEvens.sourceUtility_bounds
 
-/-- Every intended source equilibrium has a clean realization on the raw ledger under
+/-- Every abstract source equilibrium has a clean realization on the raw ledger under
 the concrete two-player ledger and imperfect audit. -/
-theorem intended_equilibrium_preserved
-    (intended : OddsEvens.setup.intendedModel.BehavioralAssessment)
+theorem abstract_equilibrium_preserved
+    (abstract : OddsEvens.setup.abstractModel.BehavioralAssessment)
     (equilibrium :
-      OddsEvens.setup.IntendedSequentialEquilibrium (fun _ => ()) OddsEvens.sourceUtility
-        intended) :
+      OddsEvens.setup.AbstractSequentialEquilibrium (fun _ => ()) OddsEvens.sourceUtility
+        abstract) :
     let raw := OddsEvens.bounds.rawMenu rt leaks
     let observe := app.stateTraffic
     let audit := countAudit rt leaks
@@ -111,15 +111,15 @@ theorem intended_equilibrium_preserved
       (raw.run initial steps ledgerBuilder target.strategy).bind
         (fun final => (settle final.state).map fun payoffs =>
           (sourceReadout OddsEvens.setup rt leaks final.state, payoffs)) =
-        (OddsEvens.setup.intendedModel.runBehavioral intended.strategy
+        (OddsEvens.setup.abstractModel.runBehavioral abstract.strategy
           (instructionCount OddsEvens.setup.program + 1)).map
           (programReadoutDisqualification OddsEvens.setup (fun _ => ()) OddsEvens.sourceUtility
             (fun _ => 0)) := by
   intro raw observe audit settle
   let : app.FiniteNature (Vegas.initialDistribution OddsEvens.setup) ledgerBuilder :=
     (inferInstance : app.FiniteNature initial ledgerBuilder)
-  obtain ⟨compiled⟩ := Vegas.intended_raw_sequentialEquilibrium_preserved
-    specification intended equilibrium
+  obtain ⟨compiled⟩ := Vegas.abstract_raw_sequentialEquilibrium_preserved
+    specification abstract equilibrium
   let target := compiled.assessment
   have rational := compiled.equilibrium
   have clear := compiled.noneDisqualified
@@ -132,14 +132,14 @@ theorem intended_equilibrium_preserved
 actions is played on the audited ledger, with the same decisions, beliefs, results and payoffs. A
 player that omits an action receives nothing. -/
 theorem withholding_equilibrium_preserved
-    {assessment : (OddsEvens.setup.offeredModel true).BehavioralAssessment}
+    {assessment : (OddsEvens.setup.omissionModel).BehavioralAssessment}
     (equilibrium : assessment.IsSequentialEquilibrium
       (OddsEvens.setup.offeredModel_decisionRecall true).decisionInformationAntichain
       (OddsEvens.setup.offered_bounded true).wellFoundedHistories
       (programPayoff (fun _ => ()) OddsEvens.sourceUtility (fun _ => 0))) :
     let raw := OddsEvens.bounds.rawMenu rt leaks
     ∃ target : (raw.information initial steps ledgerBuilder).BehavioralAssessment,
-      AssessmentFidelity (.exits (SourceProgram.Setup.independentInputs_of_eq_pure rfl)
+      AssessmentFidelity (.omissions (SourceProgram.Setup.independentInputs_of_eq_pure rfl)
         specification.finiteBindingTypes specification.wellFormed) rt leaks OddsEvens.bounds steps
         ledgerBuilder raw assessment target ∧
       target.IsSequentialEquilibrium
@@ -148,7 +148,7 @@ theorem withholding_equilibrium_preserved
         (fun who final => specification.game.payoff who final.state) ∧
       (raw.run initial steps ledgerBuilder target.strategy).bind
           (fun final => specification.game.observation final.state) =
-        ((OddsEvens.setup.offeredModel true).runBehavioral assessment.strategy
+        ((OddsEvens.setup.omissionModel).runBehavioral assessment.strategy
           (instructionCount OddsEvens.setup.program + 1)).map
           (programReadoutDisqualification OddsEvens.setup (fun _ => ()) OddsEvens.sourceUtility
             (fun _ => 0)) := by
@@ -162,12 +162,12 @@ theorem withholding_equilibrium_preserved
 players may omit actions has a sequential equilibrium in which everyone plays the fair bits as long
 as nobody has failed. The audited ledger has one with the same results and payoffs. -/
 theorem fair_withholding_equilibrium_exists :
-    ∃ assessment : (OddsEvens.setup.offeredModel true).BehavioralAssessment,
+    ∃ assessment : (OddsEvens.setup.omissionModel).BehavioralAssessment,
       assessment.IsSequentialEquilibrium
         (OddsEvens.setup.offeredModel_decisionRecall true).decisionInformationAntichain
         (OddsEvens.setup.offered_bounded true).wellFoundedHistories
         (programPayoff (fun _ => ()) OddsEvens.sourceUtility (fun _ => 0)) ∧
-      (∀ who (site : (OddsEvens.setup.offeredModel true).InformationSite who),
+      (∀ who (site : (OddsEvens.setup.omissionModel).InformationSite who),
         OddsEvens.setup.failedView who site.1 = ∅ →
           (assessment.strategy who site.1).map Subtype.val =
             (OddsEvens.uniformProfile who site.1).map Subtype.val) ∧
@@ -189,7 +189,7 @@ theorem fair_withholding_equilibrium_exists :
   exact ⟨assessment, rational, fun who site nobody => (decisions who site nobody).1, target,
     optimal, same.trans (law.trans OddsEvens.uniform_source_joint_distribution)⟩
 
-/-- The actual forced-exit ledger realizes the fair independent-bit source
+/-- The actual ledger with a disqualification utility realizes the fair independent-bit source
 assessment, with its complete typed/payoff law and expected payoff one hundred. -/
 theorem fair_equilibrium_exists :
     let raw := OddsEvens.bounds.rawMenu rt leaks
@@ -218,7 +218,7 @@ theorem fair_equilibrium_exists :
           (fun realized => realized.2 who) = 100 := by
   intro raw observe audit settle
   obtain ⟨target, rational, clear, noCharges, joint⟩ :=
-    intended_equilibrium_preserved OddsEvens.uniformAssessment (by
+    abstract_equilibrium_preserved OddsEvens.uniformAssessment (by
       exact OddsEvens.uniformAssessment_equilibrium)
   have sourceDistribution := OddsEvens.uniform_source_joint_distribution
   have actual := joint.trans sourceDistribution

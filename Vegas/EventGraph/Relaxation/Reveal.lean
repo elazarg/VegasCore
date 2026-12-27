@@ -277,7 +277,7 @@ theorem ready_visible_iff (relaxed : graph.RevealRelaxedOrdered) (cut : graph.or
 
 end RevealRelaxedOrdered
 
-/-- Events owned by one player retain their source order. -/
+/-- Events owned by one player retain their program order. -/
 theorem RevealRelaxedOrdered.same_owner_predecessor
     (relaxed : graph.RevealRelaxedOrdered) (prior event : graph.EventId) (who : Player)
     (earlier : prior.val < event.val)

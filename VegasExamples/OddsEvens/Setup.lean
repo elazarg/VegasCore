@@ -58,12 +58,12 @@ def setup : Setup (Player := Player) (L := simpleExpr) where
   context := []
   namesNodup := by decide
   initialDistribution := PMF.pure (Env.empty (CellVal simpleExpr))
-  obligations := ∅
+  sealedInputs := ∅
   program := program
-  accounts := rfl
-  exitTransfers := fun _ => 0
+  sealedInputs_eq := rfl
+  disqualificationTransfers := fun _ => 0
 
-abbrev compiled := setup.informationGraph
+abbrev compiled := setup.programOrderGraph
 
 def sourceUtility (result : Unit × PublicOutcome program) (who : Player) : ℝ :=
   cash (result.2.values.get (.there .here)) (result.2.values.get .here) who
@@ -96,8 +96,8 @@ theorem eval_cashExpr {Γ : CtxSimple} (who : Player)
     simp [cashExpr, cash, evalExpr, evalExprDeps, he, ho, even, odd,
       PublicationResult.isFailure, PublicationResult.getD]
 
-theorem publicPayoffs_eq (outcome : PublicOutcome program) :
-    program.publicPayoffs outcome =
+theorem publicPayouts_eq (outcome : PublicOutcome program) :
+    program.publicPayouts outcome =
       [(even, cash (outcome.values.get (.there .here)) (outcome.values.get .here) even),
         (odd, cash (outcome.values.get (.there .here)) (outcome.values.get .here) odd)] := by
   change [(even, evalExpr _ outcome.values), (odd, evalExpr _ outcome.values)] = _
@@ -107,7 +107,7 @@ theorem publicPayoffs_eq (outcome : PublicOutcome program) :
 theorem sourceUtility_eq_programTransfer (result : Unit × PublicOutcome program)
     (who : Player) : sourceUtility result who = program.publicTransfers result.2 who := by
   unfold SourceProgram.publicTransfers
-  rw [publicPayoffs_eq]
+  rw [publicPayouts_eq]
   cases who <;> simp [transferAmount, even, odd, sourceUtility]
 
 instance : setup.FiniteInitialSupport where
@@ -116,7 +116,7 @@ instance : setup.FiniteInitialSupport where
 theorem finiteBindingTypes : program.FiniteBindingTypes :=
   ⟨inferInstance, inferInstance, trivial⟩
 
-instance : Finite setup.intendedProtocol.History := setup.intended_finite_history finiteBindingTypes
+instance : Finite setup.abstractProtocol.History := setup.abstract_finite_history finiteBindingTypes
 
 theorem wellFormed : setup.WellFormed where
   initialValues := by intro initial _ name actor payload cell; cases cell

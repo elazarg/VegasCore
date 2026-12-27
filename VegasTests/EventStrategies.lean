@@ -30,13 +30,13 @@ theorem fair_finiteBindingTypes : SourceSetup.fairSetup.program.FiniteBindingTyp
   ⟨inferInstanceAs (Finite Bool), trivial⟩
 
 /-- One deviation mixture serves both private worlds of the guessing game. -/
-example (scheduler : SourceSetup.fairSetup.informationGraph.PublicScheduler)
+example (scheduler : SourceSetup.fairSetup.programOrderGraph.PublicScheduler)
     (chosen : Bool) (who : SourceSetup.Player)
-    (replacement : SourceSetup.fairSetup.informationGraph.BehavioralPolicy who) :
+    (replacement : SourceSetup.fairSetup.programOrderGraph.BehavioralPolicy who) :
     ∃ mixture : PMF
         (SourceProgram.BehavioralPolicy who SourceSetup.fairSetup.program),
       ((SourceSetup.fairSetup.eventGame scheduler).play
-        (Profile.update (sig := SourceSetup.fairSetup.informationGraph.gameSignature)
+        (Profile.update (sig := SourceSetup.fairSetup.programOrderGraph.gameSignature)
           (compileEventProfile SourceSetup.fairSetup.program
             (SourceSetup.profile chosen)) who replacement)).map
               (terminalConfig SourceSetup.fairSetup.program) =
@@ -57,7 +57,7 @@ instance : mixedSetup.FiniteInitialSupport := ⟨by simp [mixedSetup, SourceSema
 
 /-- The strategic theorem does not require sample-free code, homogeneous
 payloads, universally accepting guards, or commitments created during play. -/
-example (scheduler : mixedSetup.informationGraph.PublicScheduler)
+example (scheduler : mixedSetup.programOrderGraph.PublicScheduler)
     (utility : SourceProgram.PublicOutcome mixedSetup.program → SourceSemantics.Player → ℝ)
     (ε : ℝ) (profile : SourceProgram.BehavioralProfile mixedSetup.program) :
     IsεNash (mixedSetup.eventGame scheduler)

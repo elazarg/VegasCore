@@ -17,11 +17,11 @@ open SourceProgram Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability GameTheory.Enforcement
 
 theorem ledger_equilibrium_exists : Nonempty (ClientCompilation auditedSpec assessment) :=
-  intended_raw_sequentialEquilibrium_preserved auditedSpec assessment source_equilibrium
+  abstract_raw_sequentialEquilibrium_preserved auditedSpec assessment source_equilibrium
 
 abbrev raw := bounds.rawMenu deadlines leaks
 
-def mark (who : Player) : WitnessedSubmission graph := ⟨⟨marker who, none⟩, .none⟩
+def mark (who : Player) : Submission graph := ⟨⟨marker who, none⟩, .none⟩
 
 theorem mark_allowed (who : Player) (past : List app.PlayerEntry) (view : app.PlayerView) :
     (⟨some (mark who)⟩ : app.Action) ∈ raw.actions who past view := by
@@ -62,9 +62,9 @@ theorem marked_root_announcement : announcement (markedRoot.observationContext a
   apply ite_eq_left
   exact ⟨by decide, rfl, rfl⟩
 
-/-- Before any packets are known, the visible call identifies the whole raw marker action. -/
-theorem unique_mark (who : Player) (s : WitnessedSubmission graph)
-    (allowed : s ∈ bounds.submissions []) (wire : s.call.packet = marker who) :
+/-- Before any packets are known, the visible packet identifies the whole raw marker action. -/
+theorem unique_mark (who : Player) (s : Submission graph)
+    (allowed : s ∈ bounds.submissions []) (wire : s.prepared.packet = marker who) :
     s = mark who := by
   obtain ⟨⟨_, opening⟩, evidence⟩ := (bounds.submissions_mem _ _).mp allowed
   rcases s with ⟨⟨packet, o⟩, request⟩
@@ -78,9 +78,9 @@ theorem unique_mark (who : Player) (s : WitnessedSubmission graph)
     | owned fact => exact (Finset.notMem_empty _ evidence.2).elim
     | forward id => obtain ⟨_, impossible, _⟩ := evidence; cases impossible
 
-theorem marker_forbidden (traffic : List (Message Player (WitnessedPacket graph)))
-    (message : Message Player (WitnessedPacket graph)) (who : Player)
-    (wire : message.payload.call = marker who) : countPermits traffic message = false := by
+theorem marker_forbidden (traffic : List (Message Player (EnvelopeContent graph)))
+    (message : Message Player (EnvelopeContent graph)) (who : Player)
+    (wire : message.payload.packet = marker who) : countPermits traffic message = false := by
   apply Bool.eq_false_iff.mpr
   intro yes
   have law := ((countPermits_eq_true_iff ..).mp yes).2.1
@@ -91,7 +91,7 @@ theorem marker_forbidden (traffic : List (Message Player (WitnessedPacket graph)
 and the pure score, regardless of the subsequent contents or private response aliases. -/
 theorem marked_payoff (state : app.ProtocolState) (i : Player)
     (witness : ∃ r ∈ app.stateTraffic state, r.envelope.sender = i ∧
-      r.envelope.payload.call = marker i) :
+      r.envelope.payload.packet = marker i) :
     auditedSpec.game.payoff i state =
       (score (trafficBits ((app.stateTraffic state).map
         (countEvidence deadlines leaks (app.stateTraffic state)))) i - 2) / 4 := by
@@ -117,8 +117,9 @@ theorem response_hidden (ex : app.Execution) (i j : Player) (distinct : j ≠ i)
   refine ⟨?_, app.respond_recall_other ex i j distinct a⟩
   rcases a with ⟨_ | s⟩
   · rfl
-  · have same := (submitStep_playerView_other (s.call.register ex.application i)
-        i j distinct s.call.packet).trans (s.call.register_other ex.application i j distinct)
+  · have same := (submitStep_playerView_other (s.prepared.register ex.application i)
+        i j distinct s.prepared.packet).trans
+          (s.prepared.register_other ex.application i j distinct)
     exact congrArg (fun v => (⟨ex.network.observe j, v, ex.receipts⟩ : app.PlayerView)) same
 
 /-- The deterministic execution branch for one raw response in the roster. -/

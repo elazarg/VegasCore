@@ -49,7 +49,7 @@ def decodeEventAction : {Γ : SourceCtx Player L} → {openNames : Finset VarId}
         (fun choice => some (.commit owner name payload choice))
         (decodeEventAction next) event action
   | _, _, .reveal _ owner name _ _ _ next, event, action =>
-      Fin.cases (fun disclose => some (.reveal owner name disclose))
+      Fin.cases (fun attempt => some (.reveal owner name attempt))
         (decodeEventAction next) event action
 
 /-- Source owner of one source-ranked event, if it is strategic. -/
@@ -107,7 +107,7 @@ event graph. -/
 theorem eventOwner?_eq_actor {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames)
     (event : Fin (eventCount program)) :
-    eventOwner? program event = (toInformationGraph program).actor? event := by
+    eventOwner? program event = (toProgramOrderGraph program).actor? event := by
   symm
   exact compileRankedNodes_actor program _ _ _ _ _ event
 
@@ -208,7 +208,7 @@ theorem decodeEventAction_owner : {Γ : SourceCtx Player L} →
 completions contribute no fabricated source action. -/
 def decodeCompletions {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames)
-    (history : List (toInformationGraph program).Completion) :
+    (history : List (toProgramOrderGraph program).Completion) :
     List (OwnAction Player L) :=
   history.filterMap fun completion =>
     completion.decision.bind (decodeEventAction program completion.event)
@@ -219,7 +219,7 @@ def decodeCompletions {Γ : SourceCtx Player L} {openNames : Finset VarId}
 
 @[simp] theorem decodeCompletions_append {Γ : SourceCtx Player L}
     {openNames : Finset VarId} (program : SourceProgram Player L Γ openNames)
-    (left right : List (toInformationGraph program).Completion) :
+    (left right : List (toProgramOrderGraph program).Completion) :
     decodeCompletions program (left ++ right) =
       decodeCompletions program left ++ decodeCompletions program right := by
   simp [decodeCompletions, List.filterMap_append]
@@ -311,7 +311,7 @@ theorem compilePolicyTable_commit_of_decode {Field : Type}
   simp [same, decoded, active]
 
 /-- At an active decoded reveal observation, the compiled head kernel is exactly
-the source disclosure kernel. -/
+the source attempt kernel. -/
 theorem compilePolicyTable_reveal_of_decode {Field : Type}
     {layout : Field → Vegas.EventGraph.EventField Player L}
     {Γ : SourceCtx Player L} {openNames : Finset VarId}
@@ -376,13 +376,13 @@ theorem compilePolicyTable_reveal_of_decode_none {Field : Type}
     else PMF.pure false) = _
   simp [same, decoded, active]
 
-/-- Compile one source policy to the actual behavioral-policy interface of the
+/-- Compile one source policy to a behavioral policy of the
 assembled ideal event graph. -/
 def compileEventPolicy {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames)
     (who : Player)
     (policy : BehavioralPolicy who program) :
-    (toInformationGraph program).BehavioralPolicy who :=
+    (toProgramOrderGraph program).BehavioralPolicy who :=
   fun event _actor observation _active =>
     compilePolicyTable program
       (ContextRefs.initial Γ (outputLayout program))
@@ -393,7 +393,7 @@ def compileEventPolicy {Γ : SourceCtx Player L} {openNames : Finset VarId}
 def compileEventProfile {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames)
     (profile : BehavioralProfile program) :
-    (toInformationGraph program).BehavioralProfile :=
+    (toProgramOrderGraph program).BehavioralProfile :=
   fun who => compileEventPolicy program who (profile who)
 
 end Vegas

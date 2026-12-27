@@ -11,7 +11,7 @@ public import Vegas.Game.Client.DeviationFunding
 public import Vegas.Game.Client.Funding
 public import Vegas.Game.Client.Implementation
 public import Vegas.Game.Client.Observables
-public import Vegas.Game.Client.Payments
+public import Vegas.Game.Client.Payouts
 public import Vegas.Game.Client.Rational
 public import Vegas.Game.Client.SequentialEquilibrium
 public import Vegas.Game.Client.Specification

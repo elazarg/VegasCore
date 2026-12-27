@@ -101,20 +101,21 @@ namespace ClientCompilation
 open SourceProgram Ledger
 
 variable {P : Type} [DecidableEq P] [Fintype P] {L : IExpr} [IExpr.ResultTypes L]
-  {setup : Setup (Player := P) (L := L)} {timeouts : EventTimeouts setup.informationGraph}
-  {leaks : MessageNetwork.ObservationRule P (WitnessedPacket setup.informationGraph)}
-  {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {builder : (application setup timeouts leaks).Builder}
+  {setup : Setup (Player := P) (L := L)} {deadlines : EventDeadlines setup.programOrderGraph}
+  {leaks : MessageNetwork.LeakRule P (EnvelopeContent setup.programOrderGraph)}
+  {bounds : MessageBounds setup.programOrderGraph} {horizon : Nat}
+  {builder : (application setup deadlines leaks).Builder}
   {Param : Type} {parameter : State L setup.context → Param}
-  {utility : Param × PublicOutcome setup.program → P → ℝ} {exit : P → ℝ}
-  {spec : ClientSpec setup timeouts leaks bounds horizon builder parameter utility exit}
-  {intended : setup.intendedModel.BehavioralAssessment}
+  {utility : Param × PublicOutcome setup.program → P → ℝ} {disqualifiedPayoff : P → ℝ}
+  {spec : ClientSpec setup deadlines leaks bounds horizon builder parameter utility
+    disqualifiedPayoff}
+  {abstract : setup.abstractModel.BehavioralAssessment}
 
 /-- Executable rows representing a certified assessment give its ordinary and ledger-only
 policies pointwise. The assessment and the representation proof stay outside the
 executable activations. -/
-theorem clients_eq_of_rational_rows (compiled : ClientCompilation spec intended)
-    (rows : ∀ i, RationalMenuPolicy (bounds.rawMenu timeouts leaks) i)
+theorem clients_eq_of_rational_rows (compiled : ClientCompilation spec abstract)
+    (rows : ∀ i, RationalMenuPolicy (bounds.rawMenu deadlines leaks) i)
     (represented : (fun i => (rows i).behavioral (initialDistribution setup) horizon builder) =
       compiled.assessment.strategy) (who : P) :
     (fun past view => ((rows who).compile past view).law) = compiled.clients who ∧

@@ -46,9 +46,9 @@ def reactiveResolutionPacket {owner : Player} (who : Player) (event : graph.Even
     (payload : L.Ty) (binding : FieldRef graph.layout (.binding owner payload))
     (_checks : List (GuardCheck graph.layout payload))
     (outputEq : graph.outputLayout event = .publication payload)
-    (action : graph.Action event) (view : PlayerView graph) : Option (Payload graph) :=
-  let disclose : Bool := cast (congrArg EventField.Action outputEq) action
-  if who ∈ view.publicView.observation.disqualified then none else if disclose then
+    (action : graph.Action event) (view : PlayerView graph) : Option (Packet graph) :=
+  let attempt : Bool := cast (congrArg EventField.Action outputEq) action
+  if who ∈ view.publicView.observation.disqualified then none else if attempt then
     match binding.get? view.observation.store with
     | some (.success value) => match view.publicView.accepted binding.field with
       | some handle => if handle.1 = who then some (.opening event handle ⟨payload, value⟩)
@@ -57,30 +57,30 @@ def reactiveResolutionPacket {owner : Player} (who : Player) (event : graph.Even
     | some .failure | none => none
   else none
 
-/-- Request the owned opening witness carried by a disclosure. Other packets
-supply no evidence; a false opening claim still fails certificate issuance. -/
-def disclosureSubmission (packet : Payload graph) : WitnessedSubmission graph :=
+/-- Request the certificate of the opened candidate. Other packets
+request no certificate; a false opening claim still fails certificate issuance. -/
+def attemptSubmission (packet : Packet graph) : Submission graph :=
   ⟨⟨packet, none⟩, match packet with
     | .opening _ candidate raw => .owned ⟨candidate, raw⟩
     | .commitment .. | .malformed .. => .none⟩
 
 /-- Normalization retains the authentic certificate of an owned opening. -/
-theorem disclosureSubmission_normalize_opening (who : Player) (view : PlayerView graph)
+theorem attemptSubmission_normalize_opening (who : Player) (view : PlayerView graph)
     (event : graph.EventId)
     (candidate : Handle graph) (raw : Raw L) (owned : candidate.1 = who)
     (verified : view.candidates candidate.2 = .openable raw) :
-    (disclosureSubmission (.opening event candidate raw)).normalizeReactive who view [] =
-      disclosureSubmission (.opening event candidate raw) := by
-  simp only [disclosureSubmission, WitnessedSubmission.normalizeReactive,
-    Submission.normalizeReactive_none, Submission.candidateAfter,
-    EvidenceRequest.normalize_owned_nil,
+    (attemptSubmission (.opening event candidate raw)).normalizeReactive who view [] =
+      attemptSubmission (.opening event candidate raw) := by
+  simp only [attemptSubmission, Submission.normalizeReactive,
+    PreparedPacket.normalizeReactive_none, PreparedPacket.candidateAfter,
+    CertificateRequest.normalize_owned_nil,
     owned, verified, and_self, ↓reduceIte]
 
-def clientAction (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+def clientAction (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
     (who : Player) (event : graph.EventId)
     (action : graph.Action event) (view : PlayerView graph) :
-    (reactiveApplication timeouts leaks).Action where
+    (reactiveApplication deadlines leaks).Action where
   transmission := if who ∈ view.publicView.observation.disqualified then none else
     match nodeView graph event with
     | .sample .. => none
@@ -94,17 +94,17 @@ def clientAction (timeouts : EventTimeouts graph)
               | .success value => some ⟨payload, value⟩⟩, .none⟩
     | .resolve _owner payload binding checks outputEq _codeEq =>
         (reactiveResolutionPacket who event payload binding checks outputEq action view).map
-          fun packet => (disclosureSubmission packet).normalizeReactive who view []
+          fun packet => (attemptSubmission packet).normalizeReactive who view []
 
 /-- The prescribed ledger decision with private response aliases normalized.
 An omitted binding or withheld publication sends nothing and is settled by expiry. -/
-def clientResponse (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (who : Player) (past : List (reactiveApplication timeouts leaks).PlayerEntry)
-    (view : (reactiveApplication timeouts leaks).PlayerView)
+def clientResponse (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (who : Player) (past : List (reactiveApplication deadlines leaks).PlayerEntry)
+    (view : (reactiveApplication deadlines leaks).PlayerView)
     (event : graph.EventId) (choice : graph.Action event) :
-    (reactiveApplication timeouts leaks).Action :=
-  (reactiveNormalization timeouts leaks).action who past view
-    (clientAction timeouts leaks who event choice view.application)
+    (reactiveApplication deadlines leaks).Action :=
+  (reactiveNormalization deadlines leaks).action who past view
+    (clientAction deadlines leaks who event choice view.application)
 
 end Vegas.Ledger

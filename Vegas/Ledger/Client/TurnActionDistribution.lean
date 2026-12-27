@@ -16,10 +16,10 @@ namespace Vegas.Ledger
 open Interaction GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {graph : EventGraph Player L} (timeouts : EventTimeouts graph)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+  {graph : EventGraph Player L} (deadlines : EventDeadlines graph)
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
 
-local notation "app" => reactiveApplication timeouts leaks
+local notation "app" => reactiveApplication deadlines leaks
 
 /-- At an owner's actual turn the ledger activation implements the graph action law,
 including forced failure after a disqualification. -/
@@ -27,10 +27,10 @@ theorem referencePolicy_actionDistribution (reference : graph.BehavioralProfile)
     (current : (app).Execution) (event : graph.EventId)
     (selected : current.application.publicView.ownTurn? owner = some event)
     (owned : graph.actor? event = some owner) :
-    referencePolicy timeouts leaks reference owner (current.logs owner)
+    referencePolicy deadlines leaks reference owner (current.logs owner)
         (current.observe (app) owner) =
       (EventGraph.actionDistribution reference current.application.config event).map
-        (canonicalResponse timeouts leaks owner (current.logs owner)
+        (canonicalResponse deadlines leaks owner (current.logs owner)
           (current.observe (app) owner) event) := by
   rw [EventGraph.actionDistribution_of_actor reference current.application.config owned]
   unfold referencePolicy
@@ -40,7 +40,7 @@ theorem referencePolicy_actionDistribution (reference : graph.BehavioralProfile)
   rw [turn]
   simp only [dite_eq_left owned]
   by_cases inactive : owner ∈ current.application.config.disqualified
-  · rw [dite_eq_left inactive, PMF.pure_map, canonicalResponse_disqualified timeouts leaks
+  · rw [dite_eq_left inactive, PMF.pure_map, canonicalResponse_disqualified deadlines leaks
       owner
       (current.logs owner) (current.observe (app) owner) event _ inactive]
     exact dite_eq_left inactive
@@ -54,28 +54,28 @@ and runs the canonical response. This includes randomized reference policies. -/
 theorem turnPolicy_first_actionDistribution (reference : graph.BehavioralProfile)
     (bound : graph.EventId → Nat) (turns : Nat) (owner : Player)
     (current : (app).Execution) (event : graph.EventId)
-    (first : turnIndex timeouts leaks owner event (current.logs owner)
+    (first : turnIndex deadlines leaks owner event (current.logs owner)
       (current.observe (app) owner) = some 0)
     (owned : graph.actor? event = some owner)
-    (fresh : eventRecorded timeouts leaks (current.logs owner) event = false)
-    (fits : current.application.publicView.InclusionFitsDeadline timeouts bound event) :
-    turnPolicy timeouts leaks bound turns firstTurnTiming
+    (fresh : eventRecorded deadlines leaks (current.logs owner) event = false)
+    (fits : current.application.publicView.InclusionFitsDeadline deadlines bound event) :
+    turnPolicy deadlines leaks bound turns firstTurnTiming
         reference owner
         (current.logs owner) (current.observe (app) owner) =
       (EventGraph.actionDistribution reference current.application.config event).map
-        (canonicalResponse timeouts leaks owner (current.logs owner)
+        (canonicalResponse deadlines leaks owner (current.logs owner)
           (current.observe (app) owner) event) := by
   rw [turnPolicy_first owned first]
-  have opportunity : referenceOpportunity timeouts leaks bound reference owner event
+  have reaction : referenceTurn deadlines leaks bound reference owner event
       (current.logs owner) (current.observe (app) owner) =
-    referencePolicy timeouts leaks reference owner (current.logs owner)
+    referencePolicy deadlines leaks reference owner (current.logs owner)
         (current.observe (app) owner) := by
-    change (if eventRecorded timeouts leaks (current.logs owner) event then
+    change (if eventRecorded deadlines leaks (current.logs owner) event then
         (app).silentPolicy (current.logs owner) (current.observe (app) owner)
-      else if current.application.publicView.InclusionFitsDeadline timeouts bound event then _
+      else if current.application.publicView.InclusionFitsDeadline deadlines bound event then _
       else (app).silentPolicy (current.logs owner) (current.observe (app) owner)) = _
     simp only [fresh, Bool.false_eq_true, ite_false, ite_eq_left fits]
-    conv_rhs => rw [← PMF.bind_pure (referencePolicy timeouts leaks reference owner
+    conv_rhs => rw [← PMF.bind_pure (referencePolicy deadlines leaks reference owner
       (current.logs owner) (current.observe (app) owner))]
     apply bind_congr_on_support
     intro response _
@@ -84,7 +84,7 @@ theorem turnPolicy_first_actionDistribution (reference : graph.BehavioralProfile
       cases silent
       rfl
     · exact ite_eq_right silent
-  rw [opportunity, referencePolicy_actionDistribution timeouts leaks reference owner current event
+  rw [reaction, referencePolicy_actionDistribution deadlines leaks reference owner current event
     (turnIndex_eq_zero_iff.mp first).1 owned]
 
 end Vegas.Ledger

@@ -34,94 +34,94 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)} {deps : setup.dataflowGraph.Dependencies}
 
 /-- Actual first-turn clients have the full terminal graph configuration law of canonical execution
-under their disclosure-normalized profile. -/
+under their attempt-normalized profile. -/
 theorem compiledClient_canonicalGraph_config_distribution_eq
-    (timeouts : EventTimeouts setup.informationGraph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
-    {horizon turns : Nat} (builder : (application setup timeouts leaks).Builder)
-    (delay bound : setup.informationGraph.EventId → Nat)
+    (deadlines : EventDeadlines setup.programOrderGraph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph))
+    {horizon turns : Nat} (builder : (application setup deadlines leaks).Builder)
+    (delay bound : setup.programOrderGraph.EventId → Nat)
     (original : BehavioralProfile setup.program)
-    (timely : TimelyBuilder timeouts leaks (initialDistribution setup) horizon builder delay
+    (timely : TimelyBuilder deadlines leaks (initialDistribution setup) horizon builder delay
       bound)
-    (meets : MeetsDeadlines timeouts delay bound) :
-    ((application setup timeouts leaks).roundsFrom (initialDistribution setup) builder
-      (compiledClient setup setup.informationDependencies timeouts.duration leaks bound turns
-        firstTurnTiming (normalizeDisclosureProfile setup.program original))
+    (meets : MeetsDeadlines deadlines delay bound) :
+    ((application setup deadlines leaks).roundsFrom (initialDistribution setup) builder
+      (compiledClient setup setup.programOrderDependencies deadlines.duration leaks bound turns
+        firstTurnTiming (normalizeAttemptProfile setup.program original))
       horizon).map (fun execution => execution.application.config) =
-    ((setup.informationGraph.canonicalGame (setup.initialDistribution.map setup.eventInputs)).play
-      (compileEventProfile setup.program (normalizeDisclosureProfile setup.program original))).map
+    ((setup.programOrderGraph.canonicalGame (setup.initialDistribution.map setup.eventInputs)).play
+      (compileEventProfile setup.program (normalizeAttemptProfile setup.program original))).map
         Subtype.val := by
   unfold initialDistribution at timely ⊢
-  exact firstTurn_config_distribution timeouts leaks builder delay bound
+  exact firstTurn_config_distribution deadlines leaks builder delay bound
     (setup.initialDistribution.map setup.eventInputs) _ timely meets
     (compileEventProfile_realizable fun who =>
-      BehavioralPolicy.normalizeDisclosures_authentic setup.program (original who))
+      BehavioralPolicy.normalizeAttempts_authentic setup.program (original who))
 
 /-- Actual first-turn clients preserve every observation of the original source's
 full typed state and the record of disqualifications: the ledger-to-graph law composed with the
 canonical configuration law. -/
 theorem compiledClient_source_observation_distribution_eq
-    (timeouts : EventTimeouts setup.informationGraph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
-    {horizon turns : Nat} (builder : (application setup timeouts leaks).Builder)
-    (delay bound : setup.informationGraph.EventId → Nat)
+    (deadlines : EventDeadlines setup.programOrderGraph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph))
+    {horizon turns : Nat} (builder : (application setup deadlines leaks).Builder)
+    (delay bound : setup.programOrderGraph.EventId → Nat)
     (original : BehavioralProfile setup.program)
-    (timely : TimelyBuilder timeouts leaks (initialDistribution setup) horizon builder delay
+    (timely : TimelyBuilder deadlines leaks (initialDistribution setup) horizon builder delay
       bound)
-    (meets : MeetsDeadlines timeouts delay bound)
+    (meets : MeetsDeadlines deadlines delay bound)
     {Outcome : Type*}
     (read : State L setup.program.terminalCtx × Disqualifications Player → Outcome) :
-    ((application setup timeouts leaks).roundsFrom (initialDistribution setup) builder
-      (compiledClient setup setup.informationDependencies timeouts.duration leaks bound turns
-        firstTurnTiming (normalizeDisclosureProfile setup.program original))
+    ((application setup deadlines leaks).roundsFrom (initialDistribution setup) builder
+      (compiledClient setup setup.programOrderDependencies deadlines.duration leaks bound turns
+        firstTurnTiming (normalizeAttemptProfile setup.program original))
       horizon).map (fun execution =>
-        (sourceReadout setup timeouts leaks
-          ((application setup timeouts leaks).finished execution)).map
+        (sourceReadout setup deadlines leaks
+          ((application setup deadlines leaks).finished execution)).map
           (fun final => read (final.state, final.disqualifications))) =
       (setup.run original).map (fun final => some (read (final.state, final.disqualifications))) :=
         by
   have graph := congrArg
     (PMF.map (Option.map fun final : Config Player L setup.program.terminalCtx =>
       read (final.state, final.disqualifications)))
-    (sourceReadout_distribution_of_config_distribution setup timeouts leaks _
+    (sourceReadout_distribution_of_config_distribution setup deadlines leaks _
       (compiledClient_canonicalGraph_config_distribution_eq (horizon := horizon)
         (turns := turns)
-      timeouts leaks builder delay bound original timely meets))
+      deadlines leaks builder delay bound original timely meets))
   have source := congrArg
     (PMF.map fun final : Config Player L setup.program.terminalCtx =>
       some (read (final.state, final.disqualifications)))
-    (canonical_setup_distribution setup (normalizeDisclosureProfile setup.program original))
+    (canonical_setup_distribution setup (normalizeAttemptProfile setup.program original))
   have normalized := congrArg (PMF.map fun output => some (read output))
-    (setup.run_normalizeDisclosures_eq original)
+    (setup.run_normalizeAttempts_eq original)
   simp only [PMF.map_comp, Function.comp_def, Option.map_some] at graph source normalized
   exact graph.trans (source.trans normalized)
 
 /-- Actual clients and canonical compiled graph execution preserve the same
 typed-state observations and records of disqualifications for every source profile. -/
 theorem compiledClient_graph_observation_distribution_eq
-    (timeouts : EventTimeouts setup.informationGraph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
-    {horizon turns : Nat} (builder : (application setup timeouts leaks).Builder)
-    (delay bound : setup.informationGraph.EventId → Nat)
+    (deadlines : EventDeadlines setup.programOrderGraph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph))
+    {horizon turns : Nat} (builder : (application setup deadlines leaks).Builder)
+    (delay bound : setup.programOrderGraph.EventId → Nat)
     (original : BehavioralProfile setup.program)
-    (timely : TimelyBuilder timeouts leaks (initialDistribution setup) horizon builder delay
+    (timely : TimelyBuilder deadlines leaks (initialDistribution setup) horizon builder delay
       bound)
-    (meets : MeetsDeadlines timeouts delay bound)
+    (meets : MeetsDeadlines deadlines delay bound)
     {Outcome : Type*}
     (read : State L setup.program.terminalCtx × Disqualifications Player → Outcome) :
-    ((application setup timeouts leaks).roundsFrom (initialDistribution setup) builder
-      (compiledClient setup setup.informationDependencies timeouts.duration leaks bound turns
-        firstTurnTiming (normalizeDisclosureProfile setup.program original))
+    ((application setup deadlines leaks).roundsFrom (initialDistribution setup) builder
+      (compiledClient setup setup.programOrderDependencies deadlines.duration leaks bound turns
+        firstTurnTiming (normalizeAttemptProfile setup.program original))
       horizon).map (fun execution =>
-        (sourceReadout setup timeouts leaks
-          ((application setup timeouts leaks).finished execution)).map
+        (sourceReadout setup deadlines leaks
+          ((application setup deadlines leaks).finished execution)).map
           (fun final => read (final.state, final.disqualifications))) =
-      ((setup.informationGraph.canonicalGame
+      ((setup.programOrderGraph.canonicalGame
           (setup.initialDistribution.map setup.eventInputs)).play
         (compileEventProfile setup.program original)).map (fun terminal =>
           let final := terminalConfig setup.program terminal
           some (read (final.state, final.disqualifications))) := by
-  rw [compiledClient_source_observation_distribution_eq timeouts leaks builder delay
+  rw [compiledClient_source_observation_distribution_eq deadlines leaks builder delay
     bound original timely
     meets read]
   have law := congrArg

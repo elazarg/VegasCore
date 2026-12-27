@@ -10,7 +10,7 @@ public import Vegas.EventGraph.Information.Recall
 
 /-! # Canonical event-graph policy backtranslation
 
-An arbitrary policy of the source information graph is interpreted as a source policy
+An arbitrary policy of the program-order graph is interpreted as a source policy
 by reconstructing the canonical rank-prefix observation at each source
 decision. Malformed source views use omission or withholding choices.
 -/
@@ -63,7 +63,7 @@ def OutputEmbedding.commitHeadAction {inputCount totalCount : Nat}
   fun action => cast (congrArg Vegas.EventGraph.EventField.Action outputEq)
     (embedding.castAction index action)
 
-/-- Transport the action at an embedded resolution head to its disclosure
+/-- Transport the action at an embedded resolution head to its attempt
 Boolean. -/
 def OutputEmbedding.revealHeadAction {inputCount totalCount : Nat}
     {inputs : Fin inputCount → Vegas.EventGraph.EventField Player L}
@@ -95,9 +95,9 @@ def encodeDecisionView? {Γ₀ : SourceCtx Player L} {open₀ : Finset VarId}
     {Γ : SourceCtx Player L} (refs : ContextRefs (graphLayout whole) Γ)
     (who : Player) (event : Fin (eventCount whole))
     (view : DecisionView who Γ) :
-    Option ((toInformationGraph whole).PlayerObservation who) := do
+    Option ((toProgramOrderGraph whole).PlayerObservation who) := do
   let ownActions ← encodeCompletions? whole
-    ((toInformationGraph whole).prefixSchema.ownHistory event) view.history
+    ((toProgramOrderGraph whole).prefixSchema.ownHistory event) view.history
   pure
     { completionOrder := (List.finRange (eventCount whole)).filter
         (fun prior => prior.val < event.val)
@@ -107,7 +107,7 @@ def encodeDecisionView? {Γ₀ : SourceCtx Player L} {open₀ : Finset VarId}
 
 private theorem compiled_history_pairwise
     {Γ : SourceCtx Player L} {O : Finset VarId} (program : SourceProgram Player L Γ O)
-    {inputs : (toInformationGraph program).Inputs} {config : (toInformationGraph program).Config}
+    {inputs : (toProgramOrderGraph program).Inputs} {config : (toProgramOrderGraph program).Config}
     (reachable : config.Reachable inputs) :
     (config.history.map Vegas.EventCompletion.event).Pairwise
       (fun left right => left.val < right.val) := by
@@ -129,7 +129,7 @@ private theorem compiled_history_pairwise
 /-- The compiled sequential order determines its complete chronological prefix. -/
 private theorem compiled_history_eq_prefix
     {Γ : SourceCtx Player L} {O : Finset VarId} (program : SourceProgram Player L Γ O)
-    {inputs : (toInformationGraph program).Inputs} {config : (toInformationGraph program).Config}
+    {inputs : (toProgramOrderGraph program).Inputs} {config : (toProgramOrderGraph program).Config}
     (reachable : config.Reachable inputs) (offset : Nat) (ordered : config.cut.IsPrefix offset)
     (event : Fin (eventCount program)) (rank : event.val = offset) :
     config.history.map Vegas.EventCompletion.event =
@@ -148,24 +148,24 @@ theorem encodeDecisionView?_decodeActual_eq
     (whole : SourceProgram Player L wholeΓ wholeOpen)
     {Γ : SourceCtx Player L} (refs : ContextRefs (graphLayout whole) Γ)
     (offset : Nat) (covered : refs.CoversPrefix whole offset)
-    (inputs : (toInformationGraph whole).Inputs) (config : (toInformationGraph whole).Config)
+    (inputs : (toProgramOrderGraph whole).Inputs) (config : (toProgramOrderGraph whole).Config)
     (reachable : config.Reachable inputs) (ordered : config.cut.IsPrefix offset)
     (event : Fin (eventCount whole)) (rank : event.val = offset)
     (ready : config.cut.Ready event)
-    (who : Player) (actor : (toInformationGraph whole).actor? event = some who)
+    (who : Player) (actor : (toProgramOrderGraph whole).actor? event = some who)
     (active : who ∉ config.disqualified)
     (sourceObservation : SourceObservation L who Γ)
     (decodedStore : decodeObservation? who refs
-      ((toInformationGraph whole).playerStore who config.store) = some sourceObservation) :
+      ((toProgramOrderGraph whole).playerStore who config.store) = some sourceObservation) :
     encodeDecisionView? whole refs who event
         ⟨sourceObservation, config.disqualifications,
-          decodeCompletions whole ((toInformationGraph whole).ownCompletions who config.history)⟩ =
-      some ((toInformationGraph whole).playerObserve who config) := by
-  let graph := toInformationGraph whole
+          decodeCompletions whole ((toProgramOrderGraph whole).ownCompletions who config.history)⟩ =
+      some ((toProgramOrderGraph whole).playerObserve who config) := by
+  let graph := toProgramOrderGraph whole
   let own := graph.ownCompletions who config.history
   have ownIds : own.map Vegas.EventCompletion.event =
       graph.prefixSchema.ownHistory event :=
-    (toInformationGraph_barrierOrdered whole).informationDiscipline.ready_ownEventIds
+    (toProgramOrderGraph_barrierOrdered whole).informationDiscipline.ready_ownEventIds
       reachable ready actor active
   have strategic : ∀ completion ∈ own,
       ∃ action sourceAction, completion.decision = some action ∧
@@ -211,13 +211,13 @@ the single graph compiled from `whole`. -/
 def backtranslatePolicyTable
     {wholeΓ : SourceCtx Player L} {wholeOpen : Finset VarId}
     (whole : SourceProgram Player L wholeΓ wholeOpen)
-    (who : Player) (policy : (toInformationGraph whole).BehavioralPolicy who) :
+    (who : Player) (policy : (toProgramOrderGraph whole).BehavioralPolicy who) :
     {Γ : SourceCtx Player L} → {openNames : Finset VarId} →
     (program : SourceProgram Player L Γ openNames) →
     (refs : ContextRefs (graphLayout whole) Γ) →
     (embedding : OutputEmbedding (inputLayout wholeΓ) (outputLayout whole) program) →
     (actorEq : ∀ index,
-      (toInformationGraph whole).actor? (embedding.event index) =
+      (toProgramOrderGraph whole).actor? (embedding.event index) =
         eventOwner? program index) →
       BehavioralPolicy who program
   | _, _, .ret _, _, _, _ => PUnit.unit
@@ -243,7 +243,7 @@ def backtranslatePolicyTable
         simpa [headIndex, outputLayout, eventCount] using embedding.ref headIndex
       let tailEmbedding := embedding.tail next (by simp [eventCount]) (fun _ => rfl)
       (fun same view _active =>
-          have actor : (toInformationGraph whole).actor? event = some who := by
+          have actor : (toProgramOrderGraph whole).actor? event = some who := by
             simpa [event, headIndex, eventOwner?, same] using actorEq headIndex
           match encodeDecisionView? whole refs who event view with
           | none => PMF.pure none
@@ -267,7 +267,7 @@ def backtranslatePolicyTable
         simpa [headIndex, outputLayout, eventCount] using embedding.ref headIndex
       let tailEmbedding := embedding.tail next (by simp [eventCount]) (fun _ => rfl)
       (fun same view _active =>
-          have actor : (toInformationGraph whole).actor? event = some who := by
+          have actor : (toProgramOrderGraph whole).actor? event = some who := by
             simpa [event, headIndex, eventOwner?, same] using actorEq headIndex
           match encodeDecisionView? whole refs who event view with
           | none => PMF.pure false
@@ -287,7 +287,7 @@ def backtranslateEventPolicy
     {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames)
     (who : Player)
-    (policy : (toInformationGraph program).BehavioralPolicy who) :
+    (policy : (toProgramOrderGraph program).BehavioralPolicy who) :
     BehavioralPolicy who program :=
   backtranslatePolicyTable program who policy program
     (ContextRefs.initial Γ (outputLayout program)) (outputEmbedding program)
@@ -300,7 +300,7 @@ theorem backtranslatePolicyTable_commit_kernel
     {wholeΓ : SourceCtx Player L} {wholeOpen : Finset VarId}
     (whole : SourceProgram Player L wholeΓ wholeOpen)
     (who : Player)
-    (policy : (toInformationGraph whole).BehavioralPolicy who)
+    (policy : (toProgramOrderGraph whole).BehavioralPolicy who)
     {Γ : SourceCtx Player L} {openNames : Finset VarId}
     {name : VarId} {owner : Player} {payload : L.Ty}
     {fresh : name ∉ Γ.map Prod.fst}
@@ -311,10 +311,10 @@ theorem backtranslatePolicyTable_commit_kernel
     (embedding : OutputEmbedding (inputLayout wholeΓ) (outputLayout whole)
       (.commit name owner fresh guard next))
     (actorEq : ∀ index,
-      (toInformationGraph whole).actor? (embedding.event index) =
+      (toProgramOrderGraph whole).actor? (embedding.event index) =
         eventOwner? (.commit name owner fresh guard next) index)
     (same : owner = who) (view : DecisionView who Γ)
-    (active : who ∉ view.disqualified) (observation : (toInformationGraph whole).PlayerObservation
+    (active : who ∉ view.disqualified) (observation : (toProgramOrderGraph whole).PlayerObservation
       who)
     (encoded : encodeDecisionView? whole refs who
       (embedding.event ⟨0, by simp [eventCount]⟩) view = some observation)
@@ -333,7 +333,7 @@ theorem backtranslatePolicyTable_reveal_kernel
     {wholeΓ : SourceCtx Player L} {wholeOpen : Finset VarId}
     (whole : SourceProgram Player L wholeΓ wholeOpen)
     (who : Player)
-    (policy : (toInformationGraph whole).BehavioralPolicy who)
+    (policy : (toProgramOrderGraph whole).BehavioralPolicy who)
     {Γ : SourceCtx Player L} {openNames : Finset VarId}
     {published name : VarId} {owner : Player} {payload : L.Ty}
     {fresh : published ∉ Γ.map Prod.fst}
@@ -345,10 +345,10 @@ theorem backtranslatePolicyTable_reveal_kernel
     (embedding : OutputEmbedding (inputLayout wholeΓ) (outputLayout whole)
       (.reveal published owner name fresh selected unresolved next))
     (actorEq : ∀ index,
-      (toInformationGraph whole).actor? (embedding.event index) =
+      (toProgramOrderGraph whole).actor? (embedding.event index) =
         eventOwner? (.reveal published owner name fresh selected unresolved next) index)
     (same : owner = who) (view : DecisionView who Γ)
-    (active : who ∉ view.disqualified) (observation : (toInformationGraph whole).PlayerObservation
+    (active : who ∉ view.disqualified) (observation : (toProgramOrderGraph whole).PlayerObservation
       who)
     (encoded : encodeDecisionView? whole refs who
       (embedding.event ⟨0, by simp [eventCount]⟩) view = some observation)

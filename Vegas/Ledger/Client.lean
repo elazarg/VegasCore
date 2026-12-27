@@ -6,7 +6,7 @@ public import Vegas.Ledger.Client.CanonicalSlots
 public import Vegas.Ledger.Client.FirstTurnMixture
 public import Vegas.Ledger.Client.FixedAction
 public import Vegas.Ledger.Client.HonestHistory
-public import Vegas.Ledger.Client.OwnFreshCalls
+public import Vegas.Ledger.Client.OwnFreshPackets
 public import Vegas.Ledger.Client.RetainedResponses
 public import Vegas.Ledger.Client.TimingCoupling
 public import Vegas.Ledger.Client.Turn

@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import VegasExamples.DroppedOpening.Program
-public import Vegas.Game.Program.IntendedPreservation
+public import Vegas.Game.Program.AbstractPreservation
 public import GameTheory.Analysis.Protocol.BeliefTransport
 public import GameTheoryExtensions.Analysis.Protocol.Beliefs.ReachBounds
 public import GameTheoryExtensions.Protocol.SingleStep
@@ -24,8 +24,8 @@ namespace Vegas.Examples.DroppedOpening
 open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
   GameTheory.Protocol.InformationModel GameTheory.Math.Probability LateOpeningSource
 
-local notation "P" => setup.offeredProtocol true
-local notation "M" => setup.offeredModel true
+local notation "P" => setup.omissionProtocol
+local notation "M" => setup.omissionModel
 
 variable {bit : Bool} {label : Fin 3} {opens : Bool}
 
@@ -378,7 +378,7 @@ private theorem plan_opens {profile : (who : Player) → (M).BehavioralPolicy wh
     (h := ⟨_, trace⟩) not_false alone_sealed _)).mp reached
   refine (sealed_step _ moved).trans ?_
   rw [ExecutionProtocol.singletonJoint_self]
-  change overState bit label opens _ (OwnAction.disclosure
+  change overState bit label opens _ (OwnAction.attempt
     (betAction answer ((M).infoOf bob trace))) = _
   rw [setup.offered_info bob trace]
   cases opens <;> rfl

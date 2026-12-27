@@ -330,7 +330,7 @@ end
 
 omit [DecidableEq Player] in
 /-- The canonical selector is not merely least among ready events: it is the
-least unfinished event in the fixed numeric source order. -/
+least unfinished event in the fixed numeric program order. -/
 theorem canonical_min_ready_is_least_unfinished
     {graph : Vegas.EventGraph Player L} (cut : graph.order.Cut)
     (notTerminal : ¬ cut.Terminal) :

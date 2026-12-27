@@ -19,12 +19,12 @@ namespace Vegas.Ledger
 open Interaction GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph.sequentialize}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize)}
-  {horizon : Nat} {builder : (reactiveApplication timeouts leaks).Builder}
-  {players : Player → (reactiveApplication timeouts leaks).Policy}
+  {graph : Vegas.EventGraph Player L} {deadlines : EventDeadlines graph.sequentialize}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph.sequentialize)}
+  {horizon : Nat} {builder : (reactiveApplication deadlines leaks).Builder}
+  {players : Player → (reactiveApplication deadlines leaks).Policy}
 
-local notation "app" => reactiveApplication timeouts leaks
+local notation "app" => reactiveApplication deadlines leaks
 
 /-- Local step laws above a minimum rank determine a graph continuation from
 every reached boundary in that suffix. -/
@@ -55,8 +55,8 @@ theorem eventCompletionPreservesReadout_of_event_steps (inputs : PMF graph.seque
   have ready := boundary.ordered.ready event.isLt
   refine ⟨event, ready.1, ?_, ?_⟩
   · intro after reached done
-    obtain ⟨_, next, advances, later⟩ := PrefixBoundary.stopped timeouts leaks event before boundary
-      within after reached done
+    obtain ⟨_, next, advances, later⟩ := PrefixBoundary.stopped deadlines leaks event before
+      boundary within after reached done
     exact ⟨next, above.trans advances.le, later⟩
   · have composed := congrArg (fun law => PMF.bind law onward)
       (localStep event before boundary above within)
@@ -74,7 +74,7 @@ theorem eventCompletionPreservesReadout_of_event_steps (inputs : PMF graph.seque
 draining, the clients implement the canonical terminal graph configuration law. -/
 theorem config_distribution_of_event_steps (inputs : PMF graph.sequentialize.Inputs)
     (reference : graph.sequentialize.BehavioralProfile)
-    (completes : CompletesPlay timeouts leaks (inputs.map State.initial) horizon builder)
+    (completes : CompletesPlay deadlines leaks (inputs.map State.initial) horizon builder)
     (localStep : ∀ (event : graph.EventId) (before : (app).Execution)
       (boundary : PrefixBoundary (inputs.map State.initial) builder players event.val before),
       before.environmentRecall.length ≤ horizon →

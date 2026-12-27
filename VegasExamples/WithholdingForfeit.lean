@@ -2,9 +2,9 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.Program.Payments
-public import Vegas.Source.Intended.Forfeit
-public import Vegas.Source.Choice.Disclosure
+public import Vegas.Game.Program.Payouts
+public import Vegas.Source.Abstract.Forfeit
+public import Vegas.Source.Choice.Attempt
 public import Vegas.Expr.Simple
 
 @[expose] public section
@@ -37,7 +37,7 @@ def refusalPays : SourceProgram Unit simpleExpr [] ∅ :=
 def withholdRefusal : BehavioralPolicy (who := ()) refusalPays :=
   (fun _ _ _ => PMF.pure (some (.success false)), fun _ _ _ => PMF.pure false, PUnit.unit)
 
-/-- The sole executable payment rewards a failed opening. The same failed
+/-- The sole executable payout rewards a failed opening. The same failed
 publication contributes exactly one to the protocol's forfeit count. -/
 def refusalReward (forfeit : ℝ) (outcome : PublicOutcome refusalPays) : ℝ :=
   forfeitUtility refusalPays forfeit (fun x who => refusalPays.publicTransfers x.2 who)
@@ -48,7 +48,7 @@ theorem refusalReward_eq (forfeit : ℝ) (outcome : PublicOutcome refusalPays) :
     refusalReward forfeit outcome =
       if (outcome.values.get .here : PublicationResult Bool).isFailure then 1 - forfeit else 0 := by
   let result : PublicationResult Bool := outcome.values.get .here
-  have cash : refusalPays.publicPayoffs outcome = [((), if result.isFailure then 1 else 0)] := rfl
+  have cash : refusalPays.publicPayouts outcome = [((), if result.isFailure then 1 else 0)] := rfl
   have count : failedReveals refusalPays () outcome =
       ([()].filter fun _ => !result.isSuccess).length := by
     change (List.filter _ [_]).length = _
@@ -56,7 +56,7 @@ theorem refusalReward_eq (forfeit : ℝ) (outcome : PublicOutcome refusalPays) :
     change (if (!result.isSuccess) = true then [_] else []).length =
       (if (!result.isSuccess) = true then [()] else []).length
     split <;> rfl
-  change (GameTheory.transferAmount (refusalPays.publicPayoffs outcome) () : ℝ) -
+  change (GameTheory.transferAmount (refusalPays.publicPayouts outcome) () : ℝ) -
     forfeit * failedReveals refusalPays () outcome = _
   rw [cash, count]
   change _ = if result.isFailure then _ else _
@@ -68,7 +68,7 @@ def refusalLaw (policy : BehavioralPolicy (who := ()) refusalPays) :=
 
 private theorem refusalValue (forfeit : ℝ) :
     expect (refusalLaw withholdRefusal) (refusalReward forfeit) = 1 - forfeit ∧
-    expect (refusalLaw (BehavioralPolicy.forceDisclose refusalPays withholdRefusal))
+    expect (refusalLaw (BehavioralPolicy.forceAttempt refusalPays withholdRefusal))
       (refusalReward forfeit) = 0 := by
   simp only [refusalPays, Finset.insert_empty, gameForm, run, runFrom, Config.disqualified,
     Disqualifications.disqualified, id_eq, Config.initial, List.filterMap_nil, List.toFinset_nil,
@@ -78,14 +78,14 @@ private theorem refusalValue (forfeit : ℝ) :
     reduceCtorEq, imp_false, Decidable.not_not, List.not_mem_nil, or_false, and_true,
     revealKernel, afterCommit, refusalLaw, withholdRefusal, dite_eq_ite, ite_self,
     PMF.pure_bind, Option.getD_some, PMF.pure_map, expect_pure,
-    BehavioralPolicy.forceDisclose]
+    BehavioralPolicy.forceAttempt]
   constructor <;> rw [refusalReward_eq] <;> rfl
 
 /-- Opening is optimal among all randomized source policies exactly at forfeits of
 at least one. Below one, binding and then withholding is a strict improvement. -/
 theorem opening_optimal_iff (forfeit : ℝ) :
     (∀ policy, expect (refusalLaw policy) (refusalReward forfeit) ≤
-      expect (refusalLaw (BehavioralPolicy.forceDisclose refusalPays withholdRefusal))
+      expect (refusalLaw (BehavioralPolicy.forceAttempt refusalPays withholdRefusal))
         (refusalReward forfeit)) ↔ 1 ≤ forfeit := by
   obtain ⟨refuses, opens⟩ := refusalValue forfeit
   constructor

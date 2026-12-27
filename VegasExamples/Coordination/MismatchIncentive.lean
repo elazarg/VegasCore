@@ -16,7 +16,7 @@ namespace Vegas.Examples.CoordinationLedger
 open SourceProgram Interaction Ledger GameTheory GameTheory.Protocol
   GameTheory.Enforcement GameTheory.Math.Probability OddsEvens OddsEvensLedger
 
-local notation "rt" => OddsEvensLedger.timeouts
+local notation "rt" => OddsEvensLedger.deadlines
 local notation "raw" => OddsEvens.bounds.rawMenu rt leaks
 local notation "model" =>
   ReactiveApplication.ResponseMenu.information (raw) initial horizon builder
@@ -36,7 +36,7 @@ theorem preserving_requires_mismatch_mass (deposit : Player → ℝ) (funded : 0
       (fun i h => TerminalAudit.utility (base) app.stateTraffic (audit) deposit h.state i))
     (preserves : ((raw).run initial horizon builder a.strategy).map
       (fun h => sourceReadout setup rt leaks h.state) =
-      (setup.intendedModel.runBehavioral assessment.strategy (instructionCount program + 1)).map
+      (setup.abstractModel.runBehavioral assessment.strategy (instructionCount program + 1)).map
         (fun h => setup.protocolReadout h.state)) :
     let p := (raw).decodeProfile initial horizon builder a.strategy
     let run := app.roundsFrom initial builder (discloseAtFirst true p) horizon
@@ -81,7 +81,7 @@ theorem preserving_requires_mismatch_mass (deposit : Player → ℝ) (funded : 0
     exact ⟨right, other, paid even⟩
   have gap := expect_le_add_event_gap run contrary gross (fun _ => 16) 15
     (payoffIntegrable_of_bounded _ _ (C := 20) fun e =>
-      (abs_of_nonneg (ledger_payment_mem ..).1).trans_le (ledger_payment_mem ..).2)
+      (abs_of_nonneg (ledger_payout_mem ..).1).trans_le (ledger_payout_mem ..).2)
     (payoffIntegrable_constant ..) (fun e member different => by
       obtain ⟨b, value, paid⟩ := result e member
       rw [paid]

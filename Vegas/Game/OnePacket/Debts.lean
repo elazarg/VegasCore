@@ -5,17 +5,17 @@ module
 public import Vegas.Game.Program.AuthenticOpening
 public import Vegas.Game.OnePacket.Protocol
 public import Vegas.Game.Replay.StaticData
-public import Vegas.Source.Intended.DebtObservation
-public import Vegas.Source.Intended.Departure
+public import Vegas.Source.Abstract.DebtObservation
+public import Vegas.Source.Abstract.Departure
 
 @[expose] public section
 
-/-! # A decoded point is intended or somebody owes a failure
+/-! # A decoded point is regular or somebody owes a failure
 
-A step of the program from an intended point is intended or leaves its player owing a failure, and
-debts persist. So the decoded point of every ledger history is intended, or some player owes a
-failure (`Vegas.decodedState_intended_or_owes`). The same holds for one player
-(`Vegas.decodedState_intendedFor_or_owes`). A player that owes nothing at the end of a transition
+A step of the program from a regular point stays regular or leaves its player owing a failure, and
+debts persist. So the decoded point of every ledger history is regular, or some player owes a
+failure (`Vegas.decodedState_regular_or_owes`). The same holds for one player
+(`Vegas.decodedState_regularFor_or_owes`). A player that owes nothing at the end of a transition
 owed nothing before it (`Vegas.notOwes_of_transition`).
 -/
 
@@ -31,90 +31,90 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 section History
 
 variable {setup : Setup (Player := Player) (L := L)}
-  {timeouts : EventTimeouts setup.informationGraph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
+  {deadlines : EventDeadlines setup.programOrderGraph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph)}
 
-variable (setup timeouts) in
-/-- A point of the intended game, or one at which some player owes a failed
+variable (setup deadlines) in
+/-- A point of the abstract game, or one at which some player owes a failed
 reveal. -/
-def IntendedOrOwed (point : ProtocolState setup.program) : Prop :=
-  ProtocolState.Intended setup.program point ∨
+def RegularOrOwed (point : ProtocolState setup.program) : Prop :=
+  ProtocolState.Regular setup.program point ∨
     ∃ who, ProtocolState.OwesFailure who setup.program point
 
-theorem intendedOrOwed_stepClosed : StepClosed setup (IntendedOrOwed setup) := by
+theorem regularOrOwed_stepClosed : StepClosed setup (RegularOrOwed setup) := by
   intro state joint target holds reached
-  rcases holds with intended | ⟨who, owed⟩
-  · exact ProtocolState.intended_or_owesFailure_step setup.program state joint target intended
+  rcases holds with regular | ⟨who, owed⟩
+  · exact ProtocolState.regular_or_owesFailure_step setup.program state joint target regular
       reached
   · exact Or.inr ⟨who, ProtocolState.owesFailure_step who setup.program state joint target owed
       reached⟩
 
-/-- **Intended or owed along every history.** For a well-formed setup, along
+/-- **Regular or owed along every history.** For a well-formed setup, along
 every history of a response menu of the supplied ledger from its initial law,
-under any builder, the configuration decodes to a point of the intended game
+under any builder, the configuration decodes to a point of the abstract game
 or one at which some player owes a failed reveal. -/
-theorem decodedState_intended_or_owes (wellFormed : setup.WellFormed)
+theorem decodedState_regular_or_owes (wellFormed : setup.WellFormed)
     (profile : BehavioralProfile setup.program)
-    (menu : (application setup timeouts leaks).ResponseMenu) (horizon : Nat)
-    (builder : (application setup timeouts leaks).Builder) :
+    (menu : (application setup deadlines leaks).ResponseMenu) (horizon : Nat)
+    (builder : (application setup deadlines leaks).Builder) :
     ∀ {state} (_ : (menu.protocol (initialDistribution setup) horizon builder).Trace state)
-      (control : (application setup timeouts leaks).Control), state = some control →
-      DecodedState setup timeouts leaks profile (IntendedOrOwed setup) (some control) := by
+      (control : (application setup deadlines leaks).Control), state = some control →
+      DecodedState setup deadlines leaks profile (RegularOrOwed setup) (some control) := by
   intro state trace control current
-  refine decodedState_history_of_stepClosed intendedOrOwed_stepClosed ?_ menu
+  refine decodedState_history_of_stepClosed regularOrOwed_stepClosed ?_ menu
     horizon builder
     trace control current
   intro initial member
-  exact Or.inl (ProtocolState.intended_entry setup.program _
-    (setup.initialConfig_intended wellFormed member)
+  exact Or.inl (ProtocolState.regular_entry setup.program _
+    (setup.initialConfig_regular wellFormed member)
     (wellFormed.guardsSatisfiable initial member))
 
-/-- Being intended for a player or owing a failed reveal is closed under every
+/-- Being regular for a player or owing a failed reveal is closed under every
 source step. -/
-theorem intendedForOrOwes_stepClosed (who : Player) :
-    StepClosed setup (fun point => ProtocolState.IntendedFor who setup.program point ∨
+theorem regularForOrOwes_stepClosed (who : Player) :
+    StepClosed setup (fun point => ProtocolState.RegularFor who setup.program point ∨
       ProtocolState.OwesFailure who setup.program point) :=
   fun state joint target holds reached =>
-    ProtocolState.intendedForOrOwes_step who setup.program state joint target holds reached
+    ProtocolState.regularForOrOwes_step who setup.program state joint target holds reached
 
-/-- **Intended for a player or owing along every history.** For a well-formed
+/-- **Regular for a player or owing along every history.** For a well-formed
 setup, along every history of a response menu of the supplied ledger, under any
-builder, the configuration decodes to a point intended for the player or at
+builder, the configuration decodes to a point regular for the player or at
 which the player owes a failed reveal. -/
-theorem decodedState_intendedFor_or_owes (wellFormed : setup.WellFormed) (who : Player)
+theorem decodedState_regularFor_or_owes (wellFormed : setup.WellFormed) (who : Player)
     (profile : BehavioralProfile setup.program)
-    (menu : (application setup timeouts leaks).ResponseMenu) (horizon : Nat)
-    (builder : (application setup timeouts leaks).Builder) :
+    (menu : (application setup deadlines leaks).ResponseMenu) (horizon : Nat)
+    (builder : (application setup deadlines leaks).Builder) :
     ∀ {state} (_ : (menu.protocol (initialDistribution setup) horizon builder).Trace state)
-      (control : (application setup timeouts leaks).Control), state = some control →
-      DecodedState setup timeouts leaks profile (fun point =>
-        ProtocolState.IntendedFor who setup.program point ∨
+      (control : (application setup deadlines leaks).Control), state = some control →
+      DecodedState setup deadlines leaks profile (fun point =>
+        ProtocolState.RegularFor who setup.program point ∨
           ProtocolState.OwesFailure who setup.program point) (some control) := by
   intro state trace control current
-  refine decodedState_history_of_stepClosed (intendedForOrOwes_stepClosed
+  refine decodedState_history_of_stepClosed (regularForOrOwes_stepClosed
     who) ?_
     menu horizon builder trace control current
   intro initial member
-  exact Or.inl (ProtocolState.intendedFor_entry setup.program _
-    ((setup.initialConfig_intended wellFormed member).intendedFor who))
+  exact Or.inl (ProtocolState.regularFor_entry setup.program _
+    ((setup.initialConfig_regular wellFormed member).regularFor who))
 
 end History
 
 section Transition
 
 variable [Fintype Player] {setup : Setup (Player := Player) (L := L)}
-  {timeouts : EventTimeouts setup.informationGraph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
-  {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {builder : (application setup timeouts leaks).Builder}
+  {deadlines : EventDeadlines setup.programOrderGraph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph)}
+  {bounds : MessageBounds setup.programOrderGraph} {horizon : Nat}
+  {builder : (application setup deadlines leaks).Builder}
 
 /-- Owing no source failure reaches back along a ledger transition, including
 its complete automatic-completion path. -/
-theorem notOwes_of_transition {who : Player} {before after : (application setup timeouts
+theorem notOwes_of_transition {who : Player} {before after : (application setup deadlines
   leaks).Control}
-    (prior : (onePacketProtocol setup timeouts leaks bounds horizon builder).Trace (some before))
-    (joint : Player → Option (application setup timeouts leaks).Action)
-    (realized : some after ∈ ((application setup timeouts leaks).transition
+    (prior : (onePacketProtocol setup deadlines leaks bounds horizon builder).Trace (some before))
+    (joint : Player → Option (application setup deadlines leaks).Action)
+    (realized : some after ∈ ((application setup deadlines leaks).transition
       (initialDistribution setup)
       horizon builder (some before) joint).support)
     (notOwed : ∀ point, decodedPoint setup after.execution.application.config = some point →
@@ -122,10 +122,10 @@ theorem notOwes_of_transition {who : Player} {before after : (application setup 
     ∀ point, decodedPoint setup before.execution.application.config = some point →
       ¬ ProtocolState.OwesFailure who setup.program point := by
   intro point decoded owes
-  obtain ⟨rank, ⟨residual⟩⟩ := protocol_sourceResidual (timeouts := timeouts)
-    (failureProfile setup.program) (bounds.onePacketMenu timeouts leaks) horizon builder
+  obtain ⟨rank, ⟨residual⟩⟩ := protocol_sourceResidual (deadlines := deadlines)
+    (failureProfile setup.program) (bounds.onePacketMenu deadlines leaks) horizon builder
     prior before rfl
-  have holds : DecodedState setup timeouts leaks (failureProfile setup.program)
+  have holds : DecodedState setup deadlines leaks (failureProfile setup.program)
       (ProtocolState.OwesFailure who setup.program) (some before) := by
     refine ⟨rank, ⟨residual⟩, ?_⟩
     intro found read

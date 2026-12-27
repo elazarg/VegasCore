@@ -1,10 +1,26 @@
 # Module guide
 
 This guide says what each folder owns and where the main proofs run. It uses the
-words of the paper: a *program* and its *game*, the *ledger* and its *clients*,
-the *builder*, a *disqualified* player. A folder has an entry file of the same name,
+words of the paper, and so do the [names in the code](#names). A folder has an entry file of the same name,
 such as `Vegas/Ledger/View.lean`, which says what the folder is about and imports its
 files. A statement is owned by the folder of its subject.
+
+## Names
+
+The names in Lean use the vocabulary of the paper. The three games of a setup are the
+[abstract game](../Vegas/Source/Abstract/Game.lean) `abstractModel`, the game with
+omissions `omissionModel` beside it, and the
+[game with disqualification](../Vegas/Source/Protocol/Setup.lean) `Setup.disqualificationModel`,
+which takes an [admission rule](../Vegas/Source/Language/AdmissionRules.lean). These words differ:
+
+| Paper | Lean | Why |
+| --- | --- | --- |
+| strategy | `Policy`, `BehavioralPolicy` | The game theory library calls it so. |
+| distribution | also "law" | Shorter, and common in probability. |
+| dependency graph | `EventGraph` | The name of the layer. |
+| program | `SourceProgram`, and `source` in other names | The name of the layer. |
+| initial state $\theta$ | also `parameter`, a function of it | Payoffs may depend on a part of the inputs only. |
+| information set | `InformationSite`, or an input of the player | A site is the information of a player at a decision, not a set of histories. |
 
 ## Layers
 
@@ -36,7 +52,7 @@ A layer may import only the layers above it.
 | [Source/Language](../Vegas/Source/Language.lean) | Instructions, states and execution, and the [setup](../Vegas/Source/Language/Setup.lean) that fixes the inputs. There is one evaluator, `Vegas.SourceProgram.runFrom`. |
 | [Source/Protocol](../Vegas/Source/Protocol.lean) | The [game of a program](../Vegas/Source/Protocol/Setup.lean) in which a player that fails is disqualified. |
 | [Source/Choice](../Vegas/Source/Choice.lean) | Normal forms: choices that amount to the same. |
-| [Source/Intended](../Vegas/Source/Intended.lean) | The [game that the author has in mind](../Vegas/Source/Intended/Game.lean), in which nobody fails, the first departure from it, and the [forfeit](../Vegas/Source/Intended/Forfeit.lean) of a disqualified player. |
+| [Source/Abstract](../Vegas/Source/Abstract.lean) | The [game that the author has in mind](../Vegas/Source/Abstract/Game.lean), in which nobody fails, the first departure from it, and the [forfeit](../Vegas/Source/Abstract/Forfeit.lean) of a disqualified player. |
 | [EventGraph/Structure](../Vegas/EventGraph/Structure.lean), [Execution](../Vegas/EventGraph/Execution.lean) | Events, the order between them, and what completing an event does. |
 | [EventGraph/Information](../Vegas/EventGraph/Information.lean) | What a player sees and remembers. |
 | [EventGraph/Scheduler](../Vegas/EventGraph/Scheduler.lean) | Runs under a public scheduler, and when its choices do not matter. |
@@ -96,7 +112,7 @@ owner, for any graph that keeps the program order. The
 four events, in any order, under any rule for what players see of pending packets.
 
 A player sees pending packets through an
-[observation rule](../Interaction/Network/Basic.lean). The rule may depend on the pending
+[leak rule](../Interaction/Network/Basic.lean). The rule may depend on the pending
 packets, the traffic so far and the clock. The theorems hold for every rule unless they say
 otherwise.
 
@@ -104,7 +120,7 @@ otherwise.
 
 | Folder | Subject |
 | --- | --- |
-| [Program](../Vegas/Game/Program.lean) | The game with disqualification keeps the equilibria of the intended game. |
+| [Program](../Vegas/Game/Program.lean) | The game with disqualification keeps the equilibria of the abstract game. |
 | [Graph](../Vegas/Game/Graph.lean) | The same for the game of the event graph, also when events are concurrent. |
 | [Ledger](../Vegas/Game/Ledger.lean) | A compiled program on the ledger. [LedgerSetup](../Vegas/Game/Ledger/Setup.lean) collects the parameters: program, deadlines, builder, audit. |
 | [Nash](../Vegas/Game/Nash.lean) | Nash equilibria on the ledger, in program order. |
@@ -115,8 +131,8 @@ otherwise.
 | [Client](../Vegas/Game/Client.lean) | Sequential equilibria on the ledger and the clients that play them. |
 
 In [Ledger/Basic](../Vegas/Game/Ledger/Basic.lean) there are two groups of names.
-`Vegas.ledgerApplication`, `Vegas.ledgerTimeouts` and `Vegas.ledgerInitialDistribution` are for any
-graph that respects the reads of the program. `Vegas.application`, `Vegas.timeouts` and
+`Vegas.ledgerApplication`, `Vegas.ledgerDeadlines` and `Vegas.ledgerInitialDistribution` are for any
+graph that respects the reads of the program. `Vegas.application`, `Vegas.rankDeadlines` and
 `Vegas.initialDistribution` are the same objects in program order.
 
 ## Path of the Nash theorems
@@ -132,7 +148,7 @@ shows the client what it shows in the program. An event that the client
 result is a correspondence for
 [all ledger policies](../Vegas/Game/Nash/Unrestricted.lean). It gives the one for the
 [bounded raw ledger](../Vegas/Game/Nash/Menu.lean) and the one for the
-[intended game](../Vegas/Game/Nash/Intended.lean). Clients that defer are close to first-turn
+[abstract game](../Vegas/Game/Nash/Abstract.lean). Clients that defer are close to first-turn
 clients, which gives the approximate versions.
 
 *With concurrent events.* The [graph result](../Vegas/Game/Graph/PrefixCorrespondence.lean)
@@ -140,7 +156,7 @@ lets independent commitments and reveals run together. It uses that a player
 [gains nothing by withholding](../Vegas/EventGraph/Failure/Withholding.lean) if no result is
 worse for it than a disqualification. On the ledger, clients that follow the
 rules [have the outcomes of the graph](../Vegas/Ledger/Concurrent/HonestPlay.lean), and this gives
-the [intended law](../Vegas/Game/Concurrent/OutcomeDistribution.lean). The proof goes phase by
+the [abstract law](../Vegas/Game/Concurrent/OutcomeDistribution.lean). The proof goes phase by
 phase, and a [phase](../Vegas/Ledger/Concurrent/HonestPrefix.lean) starts when the events before
 it are complete. A
 [deviating client](../Vegas/Game/Concurrent/Deviation.lean) gains no more than a player of
@@ -207,7 +223,7 @@ listed with their reasons in the [review of standalone modules](module-review.md
 | [Coordination](../VegasExamples/Coordination.lean) | Two players who want to match, and the deposit that this needs. |
 | [Auction](../VegasExamples/Auction.lean) | Truthful bids in an auction with finitely many bids, on the ledger, for every law of the valuations. |
 | [TwoGuests](../VegasExamples/TwoGuests.lean) | A Monty Hall game with two guests, whose guard involves several reveals. |
-| [ProgramPayments](../VegasExamples/ProgramPayments.lean) | Payments made by the program and paid on the ledger. |
+| [ProgramPayouts](../VegasExamples/ProgramPayouts.lean) | Payouts computed by the program and paid on the ledger. |
 | [OffPathAudit](../VegasExamples/OffPathAudit.lean) | An equilibrium that no clients with rational probabilities play faithfully. |
 | [LateOpeningLedger](../VegasExamples/LateOpeningLedger.lean) | A late opening that others see before it counts. A deposit prevents it. |
 | [LateLeak](../VegasExamples/LateLeak.lean) | The same problem as a small game, with exact bounds. |

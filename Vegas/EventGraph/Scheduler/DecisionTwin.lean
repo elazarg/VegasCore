@@ -354,7 +354,7 @@ theorem Config.erase_complete_of_disqualifying (config : graph.Config) (event : 
   rw [ite_eq_left ⟨owner, owned, member⟩, ite_eq_left ⟨owner, owned, member⟩]
 
 omit [DecidableEq Player] in
-/-- A failed publication disqualifies its owner whatever is disclosed. -/
+/-- A failed publication disqualifies its owner whatever is attempted. -/
 theorem newlyDisqualified_of_failed_publication (event : graph.EventId) {owner : Player}
     {payload : L.Ty} {binding : FieldRef graph.layout (.binding owner payload)}
     {checks : List (GuardCheck graph.layout payload)}
@@ -364,8 +364,8 @@ theorem newlyDisqualified_of_failed_publication (event : graph.EventId) {owner :
     (action : graph.Action event) :
     (graph.nodes event).newlyDisqualified action
       (cast (congrArg EventField.Value outputEq.symm) .failure) = some owner := by
-  obtain ⟨disclose, rfl⟩ : ∃ disclose : Bool,
-      action = cast (congrArg EventField.Action outputEq.symm) disclose :=
+  obtain ⟨attempt, rfl⟩ : ∃ attempt : Bool,
+      action = cast (congrArg EventField.Action outputEq.symm) attempt :=
     ⟨cast (congrArg EventField.Action outputEq) action, by simp⟩
   have transport {output : EventField Player L} (same : graph.outputLayout event = output)
       (code : EventCode graph.layout output)
@@ -377,7 +377,7 @@ theorem newlyDisqualified_of_failed_publication (event : graph.EventId) {owner :
     cases same
     subst sameCode
     rfl
-  rw [transport outputEq _ codeEq disclose .failure]
+  rw [transport outputEq _ codeEq attempt .failure]
   rfl
 
 /-- After a publication fails, the two recorded decisions have identical continuation

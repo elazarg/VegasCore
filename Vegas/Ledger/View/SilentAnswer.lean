@@ -25,24 +25,24 @@ open Interaction GameTheory.Math.Probability
 variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L] {graph : Vegas.EventGraph Player L}
 
-theorem bindingTraffic_activation (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (left right : (reactiveApplication timeouts leaks).Execution) (viewer actor : Player)
-    (same : bindingTraffic timeouts leaks viewer left = bindingTraffic timeouts leaks viewer
+theorem bindingTraffic_activation (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (left right : (reactiveApplication deadlines leaks).Execution) (viewer actor : Player)
+    (same : bindingTraffic deadlines leaks viewer left = bindingTraffic deadlines leaks viewer
       right)
     (sample : Finset (MessageId Player)) :
-    bindingTraffic timeouts leaks viewer
-        (left.sampledActivation (reactiveApplication timeouts leaks) actor sample) =
-      bindingTraffic timeouts leaks viewer
-        (right.sampledActivation (reactiveApplication timeouts leaks) actor sample) := by
+    bindingTraffic deadlines leaks viewer
+        (left.sampledActivation (reactiveApplication deadlines leaks) actor sample) =
+      bindingTraffic deadlines leaks viewer
+        (right.sampledActivation (reactiveApplication deadlines leaks) actor sample) := by
   have networks := congrArg Prod.fst same
   have receipts := congrArg (fun value => value.2.1) same
   have environments := congrArg (fun value => value.2.2.1) same
   have privateViews := congrArg (fun value => value.2.2.2) same
   have publics := congrArg (fun value => value.2.2.2.2.2) same
   dsimp only [bindingTraffic] at networks receipts environments privateViews publics
-  have observed : left.observeEnvironment (reactiveApplication timeouts leaks) =
-      right.observeEnvironment (reactiveApplication timeouts leaks) := by
+  have observed : left.observeEnvironment (reactiveApplication deadlines leaks) =
+      right.observeEnvironment (reactiveApplication deadlines leaks) := by
     change ReactiveApplication.EnvironmentView.mk left.network.publicView
       left.application.publicView left.receipts = _
     rw [networks, publics, receipts]
@@ -54,18 +54,18 @@ theorem bindingTraffic_activation (timeouts : EventTimeouts graph)
     rw [environments, observed]
     rfl
 
-theorem bindingTraffic_silent (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (left right : (reactiveApplication timeouts leaks).Execution) (viewer actor : Player)
-    (same : bindingTraffic timeouts leaks viewer left = bindingTraffic timeouts leaks viewer
+theorem bindingTraffic_silent (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (left right : (reactiveApplication deadlines leaks).Execution) (viewer actor : Player)
+    (same : bindingTraffic deadlines leaks viewer left = bindingTraffic deadlines leaks viewer
       right)
-    (response : (reactiveApplication timeouts leaks).Action)
+    (response : (reactiveApplication deadlines leaks).Action)
     (transport : response = ⟨none⟩) :
-    bindingTraffic timeouts leaks viewer
-        (left.respond (reactiveApplication timeouts leaks) actor response) =
-      bindingTraffic timeouts leaks viewer
-        (right.respond (reactiveApplication timeouts leaks) actor response) := by
-  let app := reactiveApplication timeouts leaks
+    bindingTraffic deadlines leaks viewer
+        (left.respond (reactiveApplication deadlines leaks) actor response) =
+      bindingTraffic deadlines leaks viewer
+        (right.respond (reactiveApplication deadlines leaks) actor response) := by
+  let app := reactiveApplication deadlines leaks
   have networks := congrArg Prod.fst same
   have receipts := congrArg (fun value => value.2.1) same
   have environments := congrArg (fun value => value.2.2.1) same

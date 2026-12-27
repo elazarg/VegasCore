@@ -20,10 +20,10 @@ open Interaction GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionPro
 
 variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L] {graph : Vegas.EventGraph Player L}
-  {timeouts : EventTimeouts graph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+  {deadlines : EventDeadlines graph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)}
 
-local notation "app" => reactiveApplication timeouts leaks
+local notation "app" => reactiveApplication deadlines leaks
 
 /-- Silence preserves the sender-filtered input list under arbitrary opposing policies. -/
 theorem silent_policy_own_inputs (players : Player → (app).Policy) (who : Player)
@@ -63,7 +63,7 @@ theorem forbidden_choice_not_supported [Finite Player] (m : (app).ResponseMenu)
     (rational : assessment.IsSequentiallyRational
       (m.bounded initial horizon builder).wellFoundedHistories
       (fun i h => TerminalAudit.utility base (app).stateTraffic
-        (countAudit timeouts leaks collector.sample) deposit h.state i))
+        (countAudit deadlines leaks collector.sample) deposit h.state i))
     (site : (m.information initial horizon builder).InformationSite who)
     (past : List (app).PlayerEntry) (view : (app).PlayerView) (seen : site.1 = some (past, view))
     (clean : ∀ msg ∈ (app).outputs past, countPermits ((app).outputs past) msg = true)
@@ -71,13 +71,13 @@ theorem forbidden_choice_not_supported [Finite Player] (m : (app).ResponseMenu)
     (choice : (m.information initial horizon builder).Choice who site.1)
     (material : (app).Submission) (sent : choice.1 = some ⟨some material⟩)
     (forbidden : countPermits ((app).outputs past)
-      (localEnvelope timeouts leaks who past view material) = false) :
+      (localEnvelope deadlines leaks who past view material) = false) :
     choice ∉ (assessment.strategy who site.1).support := by
   classical
   let model := m.information initial horizon builder
   let bound := m.bounded initial horizon builder
   let certificate := bound.wellFoundedHistories
-  let audit := countAudit timeouts leaks collector.sample
+  let audit := countAudit deadlines leaks collector.sample
   let pay := fun h : (m.protocol initial horizon builder).History =>
     TerminalAudit.utility base (app).stateTraffic audit deposit h.state who
   let quiet : (app).Policy := fun _ _ => PMF.pure ⟨none⟩
@@ -182,7 +182,7 @@ theorem countPermits_of_supported_submission [Finite Player] (m : (app).Response
     (rational : assessment.IsSequentiallyRational
       (m.bounded initial horizon builder).wellFoundedHistories
       (fun i h => TerminalAudit.utility base (app).stateTraffic
-        (countAudit timeouts leaks collector.sample) deposit h.state i))
+        (countAudit deadlines leaks collector.sample) deposit h.state i))
     (site : (m.information initial horizon builder).InformationSite who)
     (past : List (app).PlayerEntry) (view : (app).PlayerView) (seen : site.1 = some (past, view))
     (clean : ∀ msg ∈ (app).outputs past, countPermits ((app).outputs past) msg = true)
@@ -190,7 +190,7 @@ theorem countPermits_of_supported_submission [Finite Player] (m : (app).Response
     (material : (app).Submission)
     (chosen : ⟨some material⟩ ∈
       (m.decodeProfile initial horizon builder assessment.strategy who past view).support) :
-    countPermits ((app).outputs past) (localEnvelope timeouts leaks who past view material) =
+    countPermits ((app).outputs past) (localEnvelope deadlines leaks who past view material) =
       true := by
   classical
   by_contra! bad

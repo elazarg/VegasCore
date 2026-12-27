@@ -33,14 +33,14 @@ private theorem interim_forbidden (view : app.PlayerView)
   let msg := localEnvelope deadlines leaks bob [] view material
   obtain ⟨valid, lawful, _⟩ :=
     (countPermits_eq_true_iff ..).mp (Bool.eq_true_of_not_eq_false permitted)
-  obtain ⟨event, named, issued⟩ := (WitnessedPacket.tokenValid_iff msg.payload).mp valid
+  obtain ⟨event, named, issued⟩ := (EnvelopeContent.credentialValid_iff msg.payload).mp valid
   have owned : ledgerGraph.actor? event = some bob := lawful.actor named
   have earlier : ∀ e : ledgerGraph.EventId, ledgerGraph.actor? e = some bob →
       ∃ pre, pre ∈ ledgerGraph.order.predecessors e := by decide
   obtain ⟨pre, required⟩ := earlier event owned
-  change view.application.publicView.tokenFor msg.payload.call = some ⟨event⟩ at issued
-  rw [PublicView.tokenFor, named, Option.bind_some] at issued
-  have done := ((view.application.publicView.readinessToken?_eq_some_iff ..).1 issued).2
+  change view.application.publicView.credentialFor msg.payload.packet = some ⟨event⟩ at issued
+  rw [PublicView.credentialFor, named, Option.bind_some] at issued
+  have done := ((view.application.publicView.readinessCredential?_eq_some_iff ..).1 issued).2
     pre required
   rw [empty] at done
   exact List.not_mem_nil done

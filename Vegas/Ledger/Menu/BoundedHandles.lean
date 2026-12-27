@@ -28,11 +28,11 @@ variable {Player : Type} [DecidableEq Player]
 def AcceptedHandles (state : State graph) : Prop :=
   ∀ field candidate, state.accepted field = some candidate → bounds.AllowsHandle candidate
 
-def ExecutionHandles (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (execution : (reactiveApplication timeouts leaks).Execution) : Prop :=
+def ExecutionHandles (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (execution : (reactiveApplication deadlines leaks).Execution) : Prop :=
   bounds.AcceptedHandles execution.application ∧
-    execution.network.Satisfies (fun message => bounds.AllowsPacket message.payload.call)
+    execution.network.Satisfies (fun message => bounds.AllowsPacket message.payload.packet)
 
 theorem acceptedHandles_initial (inputs : graph.Inputs) :
     bounds.AcceptedHandles (State.initial inputs) := by
@@ -41,14 +41,14 @@ theorem acceptedHandles_initial (inputs : graph.Inputs) :
     State.initial_accepted_eq_some inputs field candidate accepted
   trivial
 
-theorem acceptedHandles_handle (timeouts : EventTimeouts graph)
-    (state next : State graph) (message : Message Player (Payload graph))
+theorem acceptedHandles_handle (deadlines : EventDeadlines graph)
+    (state next : State graph) (message : Message Player (Packet graph))
     (valid : bounds.AcceptedHandles state) (packet : bounds.AllowsPacket message.payload)
-    (accepted : handle timeouts state message = some next) : bounds.AcceptedHandles next := by
+    (accepted : handle deadlines state message = some next) : bounds.AcceptedHandles next := by
   rcases message with ⟨id, payload⟩
   cases payload with
   | commitment event candidate =>
-      have tables := handle_commitment_tables timeouts state next id event candidate accepted
+      have tables := handle_commitment_tables deadlines state next id event candidate accepted
       intro field handle stored
       rw [tables.2.1] at stored
       by_cases current : field = .inr event
@@ -59,41 +59,42 @@ theorem acceptedHandles_handle (timeouts : EventTimeouts graph)
       · rw [Function.update_of_ne current] at stored
         exact valid field handle stored
   | opening event candidate raw =>
-      have tables := handle_resolution_tables timeouts state next _ (by intros; simp) accepted
+      have tables := handle_resolution_tables deadlines state next _ (by intros; simp) accepted
       simpa only [AcceptedHandles, tables.1] using valid
   | malformed raw => simp [handle] at accepted
 
-theorem executionHandles_respond (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (execution : (reactiveApplication timeouts leaks).Execution) (who : Player)
-    (response : (reactiveApplication timeouts leaks).Action)
-    (valid : bounds.ExecutionHandles timeouts leaks execution)
+theorem executionHandles_respond (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (execution : (reactiveApplication deadlines leaks).Execution) (who : Player)
+    (response : (reactiveApplication deadlines leaks).Action)
+    (valid : bounds.ExecutionHandles deadlines leaks execution)
     (allowed : ∀ material, response.transmission = some material →
-      bounds.AllowsPacket material.call.packet) :
-    bounds.ExecutionHandles timeouts leaks
-      (execution.respond (reactiveApplication timeouts leaks) who response) := by
+      bounds.AllowsPacket material.prepared.packet) :
+    bounds.ExecutionHandles deadlines leaks
+      (execution.respond (reactiveApplication deadlines leaks) who response) := by
   rcases response with ⟨transmission⟩
   cases transmission with
   | none => exact valid
   | some material =>
       refine ⟨?_, valid.2.submit who
-        (material.emit ((reactiveApplication timeouts leaks).submit execution.application who
+        (material.emit ((reactiveApplication deadlines leaks).submit execution.application who
           material) who (execution.network.known who)) (allowed material rfl)⟩
       change bounds.AcceptedHandles
-        (submitStep (material.call.register execution.application who) who material.call.packet)
+        (submitStep (material.prepared.register execution.application who) who
+        material.prepared.packet)
       have same := congrArg PublicView.accepted
-        (material.call.register_facts who execution.application).2
-      change (material.call.register execution.application who).accepted =
+        (material.prepared.register_facts who execution.application).2
+      change (material.prepared.register execution.application who).accepted =
         execution.application.accepted at same
       simpa only [AcceptedHandles, submitStep_accepted, same] using valid.1
 
-theorem executionHandles_environment (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (execution next : (reactiveApplication timeouts leaks).Execution)
-    (command : (reactiveApplication timeouts leaks).Command)
-    (valid : bounds.ExecutionHandles timeouts leaks execution)
-    (reached : next ∈ (execution.environmentStep (reactiveApplication timeouts leaks)
-      command).support) : bounds.ExecutionHandles timeouts leaks next := by
+theorem executionHandles_environment (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (execution next : (reactiveApplication deadlines leaks).Execution)
+    (command : (reactiveApplication deadlines leaks).Command)
+    (valid : bounds.ExecutionHandles deadlines leaks execution)
+    (reached : next ∈ (execution.environmentStep (reactiveApplication deadlines leaks)
+      command).support) : bounds.ExecutionHandles deadlines leaks next := by
   cases command with
   | wait =>
       simp only [ReactiveApplication.Execution.environmentStep, PMF.pure_map] at reached
@@ -112,20 +113,20 @@ theorem executionHandles_environment (timeouts : EventTimeouts graph)
         | none => exact valid.1
         | some message =>
             change bounds.AcceptedHandles
-              (((reactiveApplication timeouts leaks).handle execution.application
+              (((reactiveApplication deadlines leaks).handle execution.application
                 message).getD execution.application)
-            cases accepted : (reactiveApplication timeouts leaks).handle execution.application
+            cases accepted : (reactiveApplication deadlines leaks).handle execution.application
                 message with
             | none => exact valid.1
             | some state =>
                 change bounds.AcceptedHandles state
-                obtain ⟨onLedger, handled, drained⟩ := reactiveHandle_call accepted
+                obtain ⟨onLedger, handled, drained⟩ := reactiveHandle_packet accepted
                 rw [← drained]
                 simpa only [AcceptedHandles, onLedger.drain_tables.1] using
-                  bounds.acceptedHandles_handle timeouts execution.application
-                    onLedger ⟨message.id, message.payload.call⟩ valid.1
+                  bounds.acceptedHandles_handle deadlines execution.application
+                    onLedger ⟨message.id, message.payload.packet⟩ valid.1
                     (valid.2.lookup id message found) handled
-      · change (execution.includePending (reactiveApplication timeouts leaks)
+      · change (execution.includePending (reactiveApplication deadlines leaks)
         id).network.Satisfies _
         rw [ReactiveApplication.includePending_network]
         exact valid.2.includePending id
@@ -134,30 +135,30 @@ theorem executionHandles_environment (timeouts : EventTimeouts graph)
       obtain ⟨state, changed, rfl⟩ := PMF.support_map .. ▸ supported
       refine ⟨?_, valid.2⟩
       simpa only [AcceptedHandles,
-        (reactiveApplication_environment_tables timeouts leaks execution.application state command
+        (reactiveApplication_environment_tables deadlines leaks execution.application state command
           changed).1]
         using valid.1
 
 /-- The same bounds hold before normalization, for every raw response admitted
 by the complete finite menu. -/
-theorem executionHandles_raw_history [Fintype Player] (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+theorem executionHandles_raw_history [Fintype Player] (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
     (inputs : PMF graph.Inputs) (horizon : Nat)
-    (builder : (reactiveApplication timeouts leaks).Builder) :
-    ∀ {state} (_trace : ((bounds.rawMenu timeouts leaks).protocol (inputs.map State.initial)
+    (builder : (reactiveApplication deadlines leaks).Builder) :
+    ∀ {state} (_trace : ((bounds.rawMenu deadlines leaks).protocol (inputs.map State.initial)
       horizon builder).Trace state),
       ReactiveApplication.runInvariant
-        (bounds.ExecutionHandles timeouts leaks) state := by
-  have invariant : (bounds.rawMenu timeouts leaks).RunInvariant builder
-      (bounds.ExecutionHandles timeouts leaks) := {
+        (bounds.ExecutionHandles deadlines leaks) state := by
+  have invariant : (bounds.rawMenu deadlines leaks).RunInvariant builder
+      (bounds.ExecutionHandles deadlines leaks) := {
     respond := fun execution who response valid legal =>
-      bounds.executionHandles_respond timeouts leaks execution who response valid (by
+      bounds.executionHandles_respond deadlines leaks execution who response valid (by
         intro material submitted
         rw [rawMenu, ReactiveApplication.ResponseMenu.fromSubmissions_mem] at legal
         rw [submitted] at legal
         exact ((bounds.submissions_mem _ _).mp legal).1.1)
     environment := fun execution next command valid _ reached =>
-      bounds.executionHandles_environment timeouts leaks execution next command valid reached }
+      bounds.executionHandles_environment deadlines leaks execution next command valid reached }
   intro state trace
   exact invariant.history (inputs.map State.initial) horizon (by
     intro state supported

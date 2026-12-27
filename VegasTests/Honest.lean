@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Source.Intended.Honest
+public import Vegas.Source.Abstract.Honest
 public import Vegas.Expr.Simple
 
 @[expose] public section
@@ -77,7 +77,7 @@ private theorem guardsAccept :
     simpa [SourceProgram.commitKernel, honestPolicy, start, Config.initial,
       Config.disqualified, Disqualifications.disqualified] using choiceMember
   subst choice
-  refine ⟨fun value bound => ?_, fun disclose _ => trivial⟩
+  refine ⟨fun value bound => ?_, fun attempt _ => trivial⟩
   simp only [commitSuccessor, start, Config.initial, Config.disqualified,
     Disqualifications.disqualified, List.filterMap_nil, List.toFinset_nil, Finset.notMem_empty,
     ite_false, Option.getD_some, Env.cons_get_here] at bound
@@ -103,7 +103,7 @@ example : ∀ terminal ∈ (program.run (fun _ => honestPolicy)
 /-- And it pays, because the publication carries the value. -/
 example :
     (program.run (fun _ => honestPolicy) (Env.empty (CellVal simpleExpr))).map
-      (fun terminal => program.evaluatePayoffs terminal.state) = PMF.pure [((), 1)] := by
+      (fun terminal => program.evaluatePayouts terminal.state) = PMF.pure [((), 1)] := by
   simp [SourceProgram.run, program, honestPolicy, SourceProgram.runFrom,
     SourceProgram.commitKernel, SourceProgram.revealKernel, SourceProgram.afterCommit,
     Config.initial, Config.disqualified, Disqualifications.disqualified, Disqualifications.record,
@@ -121,7 +121,7 @@ example : ¬ GuardsAcceptFrom program (fun _ => rejectedPolicy) start := by
 
 example :
     (program.run (fun _ => rejectedPolicy) (Env.empty (CellVal simpleExpr))).map
-      (fun terminal => program.evaluatePayoffs terminal.state) = PMF.pure [((), 0)] := by
+      (fun terminal => program.evaluatePayouts terminal.state) = PMF.pure [((), 0)] := by
   simp [SourceProgram.run, program, rejectedPolicy, SourceProgram.runFrom,
     SourceProgram.commitKernel, SourceProgram.revealKernel, SourceProgram.afterCommit,
     Config.initial, Config.disqualified, Disqualifications.disqualified, Disqualifications.record,

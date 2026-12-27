@@ -2,12 +2,12 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.Program.IntendedPreservation
+public import Vegas.Game.Program.AbstractPreservation
 public import GameTheory.Analysis.Protocol.SequentialExistence
 
 @[expose] public section
 
-/-! # A finite intended game has a sequential equilibrium -/
+/-! # A finite abstract game has a sequential equilibrium -/
 
 noncomputable section
 
@@ -33,12 +33,12 @@ theorem Setup.exists_sequentialEquilibrium_of_payoff [Finite Player]
     (setup.offeredModel_decisionRecall omits) fallback payoff
     (setup.offered_bounded omits).wellFoundedHistories
 
-/-- The intended game of a setup with finitely many histories has a sequential equilibrium. -/
-theorem Setup.exists_intendedSequentialEquilibrium [Finite Player]
-    (setup : Setup (Player := Player) (L := L)) [Finite setup.intendedProtocol.History]
+/-- The abstract game of a setup with finitely many histories has a sequential equilibrium. -/
+theorem Setup.exists_abstractSequentialEquilibrium [Finite Player]
+    (setup : Setup (Player := Player) (L := L)) [Finite setup.abstractProtocol.History]
     {Parameter : Type} (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ) :
-    ∃ assessment, setup.IntendedSequentialEquilibrium parameter utility assessment :=
+    ∃ assessment, setup.AbstractSequentialEquilibrium parameter utility assessment :=
   setup.exists_sequentialEquilibrium_of_payoff false _
 
 end Vegas.SourceProgram

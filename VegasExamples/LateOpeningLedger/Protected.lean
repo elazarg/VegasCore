@@ -50,7 +50,7 @@ private def firstReceipt (bit : Bool) (label : Fin 3) : app.Execution :=
 
 private theorem first_packet (bit : Bool) (label : Fin 3) :
     app.packet (initialLedger bit label) alice []
-      (disclosureSubmission (.opening aliceEvent aliceCandidate ⟨.bool, bit⟩)) =
+      (attemptSubmission (.opening aliceEvent aliceCandidate ⟨.bool, bit⟩)) =
       (openingMessage bit).payload := by
   rw [windowOpening_packet deadlines leaks alice aliceEvent aliceCandidate _ _ [] rfl rfl]
   rfl
@@ -59,7 +59,7 @@ private theorem first_network (bit : Bool) (label : Fin 3) :
     (firstSent bit label).network =
       (MessageNetwork.empty.submit alice (openingMessage bit).payload).2 := by
   change (MessageNetwork.empty.submit alice (app.packet (initialLedger bit label) alice []
-    (disclosureSubmission (.opening aliceEvent aliceCandidate ⟨.bool, bit⟩)))).2 = _
+    (attemptSubmission (.opening aliceEvent aliceCandidate ⟨.bool, bit⟩)))).2 = _
   rw [first_packet]
 
 private theorem first_rounds (q : Chance) (players : Player → app.Policy)
@@ -96,7 +96,7 @@ private theorem first_stored (bit : Bool) (label : Fin 3) :
   unfold ReactiveApplication.Execution.includePending MessageNetwork.includePending
   rw [found]
   change ((app.handle s (openingMessage bit)).getD s).config.store _ = _
-  rw [reactiveApplication_handle_of_tokenValid deadlines leaks _ _ rfl]
+  rw [reactiveApplication_handle_of_credentialValid deadlines leaks _ _ rfl]
   change (((handle deadlines s ⟨(alice, 0), .opening aliceEvent aliceCandidate ⟨.bool, bit⟩⟩).map
     State.drain).getD s).config.store _ = _
   let ready : s.config.cut.Ready aliceEvent := initial_opening_ready bit label
@@ -178,7 +178,7 @@ theorem protected_payoff_nonnegative (q : Chance) (players : Player → app.Poli
   have clean := no_charge_of_single_opening q bit final raw (sender_clean q players honest bit
     label final tail)
   obtain ⟨source, read⟩ := ledgerReadout_exists_of_terminal setup
-    setup.informationDependencies deadlines.duration leaks ⟨0, none, final⟩
+    setup.programOrderDependencies deadlines.duration leaks ⟨0, none, final⟩
       (completes q _ raw ⟨rfl, rfl⟩)
   change sourceReadout setup deadlines leaks (app.finished final) = some source at read
   rw [payoff, TerminalAudit.utility, clean, zero_mul, sub_zero]

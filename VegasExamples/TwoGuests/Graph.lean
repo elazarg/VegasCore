@@ -25,7 +25,7 @@ open SourceProgram EventGraph
 abbrev dataflow : Vegas.EventGraph Player simpleExpr := (setup 3).dataflowGraph
 
 /-- The graph that keeps every earlier instruction. -/
-abbrev sourceOrder : Vegas.EventGraph Player simpleExpr := (setup 3).informationGraph
+abbrev programOrder : Vegas.EventGraph Player simpleExpr := (setup 3).programOrderGraph
 
 abbrev dependencies := dataflow.bindingDependencies (setup 3).revealDependencies
 
@@ -87,8 +87,8 @@ private theorem mem_relaxed (prior event : relaxed.EventId) :
     prior ∈ relaxed.order.predecessors event ↔
       (prior < event ∧ ¬ dataflow.IndependentReveals prior event) ∧
         ¬ dataflow.IndependentBindings prior event := by
-  exact ((sourceOrder.relaxReveals.relaxBindings_predecessors prior event).trans
-    (and_congr_left' ((sourceOrder.relaxReveals_predecessors prior event).trans
+  exact ((programOrder.relaxReveals.relaxBindings_predecessors prior event).trans
+    (and_congr_left' ((programOrder.relaxReveals_predecessors prior event).trans
       (and_congr_left' (EventOrder.sequential.mem_predecessors prior event)))))
 
 theorem layer_lt (prior event : relaxed.EventId)
@@ -136,7 +136,7 @@ theorem relaxed_waits_iff (prior event : relaxed.EventId) :
 
 /-- Source order needs twelve rounds and the relaxed graph six. -/
 theorem dependency_rounds (rounds : Nat) :
-    (sourceOrder.order.FitsRounds rounds ↔ 12 ≤ rounds) ∧
+    (programOrder.order.FitsRounds rounds ↔ 12 ≤ rounds) ∧
       (relaxed.order.FitsRounds rounds ↔ 6 ≤ rounds) := by
   refine ⟨EventOrder.sequential_fitsRounds_iff 12 rounds, ?_, ?_⟩
   · rintro ⟨time, valid⟩

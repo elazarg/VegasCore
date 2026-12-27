@@ -67,17 +67,17 @@ theorem boundedCanonicalSlot_eq (who : Player) (view : PlayerView graph) (recall
 
 /-- At every initialized ledger history, finite slot selection implements the
 canonical packet client's choice, including after arbitrary player deviations. -/
-theorem boundedCanonicalSlot_history (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+theorem boundedCanonicalSlot_history (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
     (inputs : PMF graph.Inputs) (horizon : Nat)
-    (builder : (reactiveApplication timeouts leaks).Builder)
-    (control : (reactiveApplication timeouts leaks).Control)
-    (trace : ((reactiveApplication timeouts leaks).protocol (inputs.map State.initial)
+    (builder : (reactiveApplication deadlines leaks).Builder)
+    (control : (reactiveApplication deadlines leaks).Control)
+    (trace : ((reactiveApplication deadlines leaks).protocol (inputs.map State.initial)
       horizon builder).Trace (some control)) (who : Player) :
-    let view := (control.execution.observe (reactiveApplication timeouts leaks) who).application
+    let view := (control.execution.observe (reactiveApplication deadlines leaks) who).application
     boundedCanonicalSlot (view.publicView.bindingCount who) (control.execution.logs who).length
       (preparedSlotFresh view) = canonicalFreshSlot who view := by
-  exact boundedCanonicalSlot_eq who _ _ (reactiveFreshSlot_le_recall timeouts leaks
-    control.execution who (candidateRecall_history timeouts leaks inputs horizon builder trace))
+  exact boundedCanonicalSlot_eq who _ _ (reactiveFreshSlot_le_recall deadlines leaks
+    control.execution who (candidateRecall_history deadlines leaks inputs horizon builder trace))
 
 end Vegas.Ledger

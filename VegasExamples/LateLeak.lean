@@ -7,7 +7,7 @@ public import VegasExamples.LateLeak.Consistency
 public import VegasExamples.LateLeak.Game
 public import VegasExamples.LateLeak.Impossibility
 public import VegasExamples.LateLeak.Incentives
-public import VegasExamples.LateLeak.Intended
+public import VegasExamples.LateLeak.Protected
 public import VegasExamples.LateLeak.Listener
 public import VegasExamples.LateLeak.ObservableOutcomeSeparation
 public import VegasExamples.LateLeak.OutcomeSeparation
@@ -18,7 +18,7 @@ public import VegasExamples.LateLeak.SettleLateConsistency
 public import VegasExamples.LateLeak.SettleLateDeferral
 public import VegasExamples.LateLeak.SettleLateGame
 public import VegasExamples.LateLeak.SettleLateIncentives
-public import VegasExamples.LateLeak.SettleLateIntended
+public import VegasExamples.LateLeak.SettleLateProtected
 public import VegasExamples.LateLeak.SettleLateListener
 public import VegasExamples.LateLeak.SettleLateOutcome
 public import VegasExamples.LateLeak.SettleLatePlay

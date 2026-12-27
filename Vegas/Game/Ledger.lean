@@ -14,7 +14,7 @@ public import Vegas.Game.Ledger.Continuation
 public import Vegas.Game.Ledger.DisqualificationPayoff
 public import Vegas.Game.Ledger.FirstTurnCompletion
 public import Vegas.Game.Ledger.InitialFactorization
-public import Vegas.Game.Ledger.IntendedContinuation
+public import Vegas.Game.Ledger.AbstractContinuation
 public import Vegas.Game.Ledger.Observation
 public import Vegas.Game.Ledger.Payoffs
 public import Vegas.Game.Ledger.RosterSetup

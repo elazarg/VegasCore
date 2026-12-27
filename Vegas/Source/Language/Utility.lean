@@ -9,8 +9,8 @@ public import GameTheory.Math.Probability.Expectation
 
 /-! # Fixed source utility after disqualification
 
-Exit utility is a rule of the game, rather than a hypothesis on an arbitrary
-valuation. A disqualified owner receives its declared exit value under every
+The disqualification utility is a rule of the game, rather than a hypothesis on an arbitrary
+valuation. A disqualified owner receives its declared disqualification utility under every
 continuation; the ordinary utility reads typed cells and the record of disqualifications.
 -/
 
@@ -32,7 +32,7 @@ def disqualificationUtility {Parameter : Type} (program : SourceProgram Player L
   fun outcome who =>
     if who ∈ outcome.2.disqualified then disqualifiedPayoff who else utility outcome who
 
-/-- Disqualification replaces the ordinary utility by its declared exit value. -/
+/-- Disqualification replaces the ordinary utility by its declared disqualification utility. -/
 theorem disqualificationUtility_of_disqualified {Parameter : Type}
     (program : SourceProgram Player L Γ O) (disqualifiedPayoff : Player → ℝ)
     (utility : Parameter × PublicOutcome program → Player → ℝ)

@@ -11,7 +11,7 @@ public import Vegas.EventGraph.Execution.Basic
 Actual observations retain chronological completion metadata and a player's
 original supplied actions. Store projections hide foreign bindings without
 hiding public data or publication results. Logical decision schemas are a
-separate, smaller interface used by prescribed policy compilers.
+separate, smaller structure used by prescribed policy compilers.
 -/
 
 noncomputable section
@@ -263,7 +263,7 @@ omit [DecidableEq Player] in
 @[simp] theorem playerObserve_ownActions (who : Player) (config : graph.Config) :
     (graph.playerObserve who config).ownActions = graph.ownCompletions who config.history := rfl
 
-/-- A declared logical decision interface. It deliberately omits actual
+/-- A declared set of logical decisions. It deliberately omits actual
 completion-order metadata. -/
 structure LogicalSchema where
   fields : graph.EventId → Finset graph.Field

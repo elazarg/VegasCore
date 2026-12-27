@@ -8,7 +8,7 @@ public import Vegas.Source.Language.Setup
 
 /-! # Finitely branching source runs
 
-Chance laws have finite support and disclosures are Boolean. Finite support
+Chance laws have finite support and the choice whether to attempt is Boolean. Finite support
 of every active commitment kernel therefore suffices for finite support of the
 complete run. This holds for every profile when fresh binding types are finite;
 over an infinite binding alphabet it is a property of the profile.

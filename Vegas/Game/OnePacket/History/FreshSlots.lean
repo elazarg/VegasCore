@@ -35,16 +35,16 @@ section Generic
 variable {graph : EventGraph Player L}
 
 /-- A packet of `who` among `inputs` commits to its prepared slot `serial`. -/
-def SlotCommitted (inputs : List (Message Player (WitnessedPacket graph))) (who : Player)
+def SlotCommitted (inputs : List (Message Player (EnvelopeContent graph))) (who : Player)
     (serial : Nat) : Prop :=
   ∃ message ∈ inputs, message.sender = who ∧
-    ∃ event, message.payload.call = .commitment event (who, .prepared serial)
+    ∃ event, message.payload.packet = .commitment event (who, .prepared serial)
 
 open Classical in
 /-- The canonical slot read from public data: the slot numbered by the player's
 completed bindings when no packet of the player commits to it, and otherwise
 the least such slot. -/
-def publicFreshSlot (inputs : List (Message Player (WitnessedPacket graph))) (who : Player)
+def publicFreshSlot (inputs : List (Message Player (EnvelopeContent graph))) (who : Player)
     (count : Nat) : Option Nat :=
   if ¬ SlotCommitted inputs who count then some count
   else if uncommitted : ∃ serial, ¬ SlotCommitted inputs who serial then
@@ -54,7 +54,7 @@ def publicFreshSlot (inputs : List (Message Player (WitnessedPacket graph))) (wh
 /-- Every prepared slot is fresh exactly when no submitted packet of its owner
 commits to it. -/
 def PreparedFresh (state : Ledger.State graph)
-    (inputs : List (Message Player (WitnessedPacket graph))) : Prop :=
+    (inputs : List (Message Player (EnvelopeContent graph))) : Prop :=
   ∀ who serial, state.candidates.lookup (who, .prepared serial) = .fresh ↔
     ¬ SlotCommitted inputs who serial
 
@@ -63,7 +63,7 @@ open Classical in
 canonical slot of a player's view is read from its public view and the
 inputs. -/
 theorem canonicalFreshSlot_eq_publicFreshSlot {state : Ledger.State graph}
-    {inputs : List (Message Player (WitnessedPacket graph))}
+    {inputs : List (Message Player (EnvelopeContent graph))}
     (fresh : PreparedFresh state inputs) (who : Player) :
     canonicalFreshSlot who (state.playerView who) =
       publicFreshSlot inputs who ((state.playerView who).publicView.bindingCount who) := by
@@ -93,10 +93,10 @@ theorem canonicalFreshSlot_eq_publicFreshSlot {state : Ledger.State graph}
 omit [DecidableEq Player] in
 /-- Appending a packet commits a slot of `who` exactly when an earlier packet
 did, or the new packet is `who`'s commitment to it. -/
-theorem slotCommitted_append (inputs : List (Message Player (WitnessedPacket graph)))
-    (message : Message Player (WitnessedPacket graph)) (who : Player) (serial : Nat) :
+theorem slotCommitted_append (inputs : List (Message Player (EnvelopeContent graph)))
+    (message : Message Player (EnvelopeContent graph)) (who : Player) (serial : Nat) :
     SlotCommitted (inputs ++ [message]) who serial ↔ SlotCommitted inputs who serial ∨
-      (message.sender = who ∧ ∃ event, message.payload.call = .commitment event
+      (message.sender = who ∧ ∃ event, message.payload.packet = .commitment event
         (who, .prepared serial)) := by
   unfold SlotCommitted
   constructor
@@ -114,51 +114,51 @@ end Generic
 section OnLedger
 
 variable {setup : Setup (Player := Player) (L := L)}
-  {timeouts : EventTimeouts setup.informationGraph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
+  {deadlines : EventDeadlines setup.programOrderGraph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph)}
 
 /-- A submission keeps freshness of prepared slots in step with the inputs. -/
-theorem preparedFresh_submit (state : Ledger.State setup.informationGraph)
-    (inputs : List (Message Player (WitnessedPacket setup.informationGraph))) (who : Player)
-    (material : (application setup timeouts leaks).Submission)
-    (message : Message Player (WitnessedPacket setup.informationGraph))
-    (sender : message.sender = who) (call : message.payload.call = material.call.packet)
+theorem preparedFresh_submit (state : Ledger.State setup.programOrderGraph)
+    (inputs : List (Message Player (EnvelopeContent setup.programOrderGraph))) (who : Player)
+    (material : (application setup deadlines leaks).Submission)
+    (message : Message Player (EnvelopeContent setup.programOrderGraph))
+    (sender : message.sender = who) (call : message.payload.packet = material.prepared.packet)
     (fresh : PreparedFresh state inputs) :
-    PreparedFresh ((application setup timeouts leaks).submit state who material) (inputs ++
+    PreparedFresh ((application setup deadlines leaks).submit state who material) (inputs ++
       [message]) := by
   intro owner serial
   rw [slotCommitted_append]
   by_cases same : owner = who
   · subst same
-    change (submitStep (material.call.register state owner) owner
-      material.call.packet).candidates.lookup (owner, .prepared serial) = .fresh ↔ _
-    rw [Submission.candidateAfter_eq]
-    unfold Submission.candidateAfter
+    change (submitStep (material.prepared.register state owner) owner
+      material.prepared.packet).candidates.lookup (owner, .prepared serial) = .fresh ↔ _
+    rw [PreparedPacket.candidateAfter_eq]
+    unfold PreparedPacket.candidateAfter
     have old := fresh owner serial
-    cases packet : material.call.packet with
+    cases packet : material.prepared.packet with
     | commitment event handle =>
         rcases handle with ⟨handleOwner, slot⟩
         by_cases target : handleOwner = owner ∧ (Slot.prepared serial :
-            CandidateSlot setup.informationGraph) = slot
+            CandidateSlot setup.programOrderGraph) = slot
         · obtain ⟨rfl, rfl⟩ := target
           have newCommitted : message.sender = handleOwner ∧ ∃ event',
-              message.payload.call = .commitment event' (handleOwner, .prepared serial) :=
+              message.payload.packet = .commitment event' (handleOwner, .prepared serial) :=
             ⟨sender, event, call.trans packet⟩
           refine ⟨fun isFresh => ?_, fun uncommitted => (uncommitted (Or.inr newCommitted)).elim⟩
           exfalso
           simp only [true_and, ↓reduceIte] at isFresh
           cases meaning : state.candidates.lookup (handleOwner, Slot.prepared serial) <;>
             rw [meaning] at isFresh
-          · cases opening : material.call.opening <;> simp [opening] at isFresh
+          · cases opening : material.prepared.opening <;> simp [opening] at isFresh
           · cases isFresh
           · cases isFresh
         · simp only [target, ↓reduceIte, old]
           constructor
           · intro uncommitted committed
-            rcases committed with committed | ⟨_, otherEvent, otherCall⟩
+            rcases committed with committed | ⟨_, otherEvent, otherPacket⟩
             · exact uncommitted committed
-            · rw [call, packet] at otherCall
-              cases otherCall
+            · rw [call, packet] at otherPacket
+              cases otherPacket
               exact target ⟨rfl, rfl⟩
           · intro uncommitted committed
             exact uncommitted (Or.inl committed)
@@ -166,29 +166,29 @@ theorem preparedFresh_submit (state : Ledger.State setup.informationGraph)
         simp only [old]
         constructor
         · intro uncommitted committed
-          rcases committed with committed | ⟨_, otherEvent, otherCall⟩
+          rcases committed with committed | ⟨_, otherEvent, otherPacket⟩
           · exact uncommitted committed
-          · rw [call, packet] at otherCall
-            cases otherCall
+          · rw [call, packet] at otherPacket
+            cases otherPacket
         · intro uncommitted committed
           exact uncommitted (Or.inl committed)
     | malformed raw =>
         simp only [old]
         constructor
         · intro uncommitted committed
-          rcases committed with committed | ⟨_, otherEvent, otherCall⟩
+          rcases committed with committed | ⟨_, otherEvent, otherPacket⟩
           · exact uncommitted committed
-          · rw [call, packet] at otherCall
-            cases otherCall
+          · rw [call, packet] at otherPacket
+            cases otherPacket
         · intro uncommitted committed
           exact uncommitted (Or.inl committed)
-  · have unchanged : ((application setup timeouts leaks).submit state who
+  · have unchanged : ((application setup deadlines leaks).submit state who
     material).candidates.lookup
         (owner, .prepared serial) = state.candidates.lookup (owner, .prepared serial) := by
-      change (submitStep (material.call.register state who) who
-        material.call.packet).candidates.lookup (owner, .prepared serial) = _
+      change (submitStep (material.prepared.register state who) who
+        material.prepared.packet).candidates.lookup (owner, .prepared serial) = _
       rw [submitStep_lookup_other _ who owner same]
-      rw [Submission.register_eq]
+      rw [PreparedPacket.register_eq]
       split
       · rfl
       · rename_i command _
@@ -205,18 +205,18 @@ theorem preparedFresh_submit (state : Ledger.State setup.informationGraph)
 
 /-- A builder command keeps every prepared slot's meaning: inclusion freezes
 only the handle of a commitment already submitted, which is no longer fresh. -/
-theorem environment_lookup_prepared (execution next : (application setup timeouts leaks).Execution)
-    (command : (application setup timeouts leaks).Command)
-    (reached : next ∈ (execution.environmentStep (application setup timeouts leaks)
+theorem environment_lookup_prepared (execution next : (application setup deadlines leaks).Execution)
+    (command : (application setup deadlines leaks).Command)
+    (reached : next ∈ (execution.environmentStep (application setup deadlines leaks)
       command).support)
     (facts : SettledFacts execution)
     (fresh : PreparedFresh execution.application execution.network.inputs)
     (owner : Player) (serial : Nat) :
     next.application.candidates.lookup (owner, .prepared serial) =
       execution.application.candidates.lookup (owner, .prepared serial) := by
-  apply environment_lookup_of_freeze timeouts leaks execution next command reached
+  apply environment_lookup_of_freeze deadlines leaks execution next command reached
   intro message present event handle packet handleOwner
-  by_cases same : (owner, (Slot.prepared serial : CandidateSlot setup.informationGraph)) = handle
+  by_cases same : (owner, (Slot.prepared serial : CandidateSlot setup.programOrderGraph)) = handle
   · subst same
     apply CommitmentCandidates.lookup_freeze_eq_of_not_fresh
     intro isFresh
@@ -225,27 +225,27 @@ theorem environment_lookup_prepared (execution next : (application setup timeout
   · exact CommitmentCandidates.lookup_freeze_other _ _ _ same
 
 /-- Prepared freshness, with the settled facts it rests on. -/
-def FreshFacts (execution : (application setup timeouts leaks).Execution) : Prop :=
+def FreshFacts (execution : (application setup deadlines leaks).Execution) : Prop :=
   SettledFacts execution ∧
     PreparedFresh execution.application execution.network.inputs
 
-theorem freshFacts_runInvariant (builder : (application setup timeouts leaks).Builder) :
-    (application setup timeouts leaks).RunInvariant builder
-      (FreshFacts (timeouts := timeouts)) where
+theorem freshFacts_runInvariant (builder : (application setup deadlines leaks).Builder) :
+    (application setup deadlines leaks).RunInvariant builder
+      (FreshFacts (deadlines := deadlines)) where
   respond execution who action valid := by
     refine ⟨settledFacts_respond execution valid.1 who action, ?_⟩
     rcases action with ⟨transmission⟩
     cases transmission with
     | none => exact valid.2
     | some material =>
-        exact preparedFresh_submit (timeouts := timeouts) execution.application
+        exact preparedFresh_submit (deadlines := deadlines) execution.application
           execution.network.inputs who material _
           rfl rfl valid.2
   environment execution next command valid _ reached := by
-    refine ⟨settledFacts_environment ((toInformationGraph_barrierOrdered
+    refine ⟨settledFacts_environment ((toProgramOrderGraph_barrierOrdered
       setup.program).revealRelaxedOrdered.actorSerial) execution next command valid.1 reached, ?_⟩
     intro owner serial
-    rw [environment_lookup_prepared (timeouts := timeouts) execution next command reached valid.1
+    rw [environment_lookup_prepared (deadlines := deadlines) execution next command reached valid.1
       valid.2 owner serial,
       (environmentStep_shape execution next command reached).1]
     exact valid.2 owner serial
@@ -254,108 +254,109 @@ theorem freshFacts_runInvariant (builder : (application setup timeouts leaks).Bu
 supplied ledger from its initial law, under arbitrary responses and every
 builder, a prepared slot is fresh exactly when no submitted packet of its
 owner commits to it. -/
-theorem preparedFresh_history (horizon : Nat) (builder : (application setup timeouts
+theorem preparedFresh_history (horizon : Nat) (builder : (application setup deadlines
   leaks).Builder)
-    {control : (application setup timeouts leaks).Control}
-    (trace : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
+    {control : (application setup deadlines leaks).Control}
+    (trace : ((application setup deadlines leaks).protocol (initialDistribution setup) horizon
       builder).Trace
       (some control)) :
     PreparedFresh control.execution.application control.execution.network.inputs :=
-  ((freshFacts_runInvariant (timeouts := timeouts) builder).history
+  ((freshFacts_runInvariant (deadlines := deadlines) builder).history
     (initialDistribution setup) horizon
     (fun state supported => by
       obtain ⟨initial, _, rfl⟩ := PMF.support_map .. ▸ supported
       refine ⟨settledFacts_initial _, fun owner serial => ?_⟩
-      change (Ledger.State.initial (graph := setup.informationGraph) _).candidates.lookup
+      change (Ledger.State.initial (graph := setup.programOrderGraph) _).candidates.lookup
         (owner, .prepared serial) = .fresh ↔ ¬ SlotCommitted [] owner serial
       rw [Ledger.State.initial_candidate]
       simp [SlotCommitted])
     trace).2
 
 variable [Fintype Player]
-  {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {builder : (application setup timeouts leaks).Builder}
+  {bounds : MessageBounds setup.programOrderGraph} {horizon : Nat}
+  {builder : (application setup deadlines leaks).Builder}
 
 /-- **One-packet commitments use fresh slots.** At a history of the one-packet
 game, a transmission of the one-packet menu committing an event to a prepared
-slot of the player carries no evidence, and the slot is fresh before the
+slot of the player carries no certificate, and the slot is fresh before the
 response. -/
-theorem onePacket_commitment_fresh {control : (application setup timeouts leaks).Control}
-    (trace : ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon
+theorem onePacket_commitment_fresh {control : (application setup deadlines leaks).Control}
+    (trace : ((bounds.onePacketMenu deadlines leaks).protocol (initialDistribution setup) horizon
       builder).Trace (some control))
-    (who : Player) (response : (application setup timeouts leaks).Action)
-    (member : response ∈ bounds.onePacketActions timeouts leaks who
-      (control.execution.logs who) (control.execution.observe (application setup timeouts leaks)
+    (who : Player) (response : (application setup deadlines leaks).Action)
+    (member : response ∈ bounds.onePacketActions deadlines leaks who
+      (control.execution.logs who) (control.execution.observe (application setup deadlines leaks)
         who))
-    (material : (application setup timeouts leaks).Submission)
-    (sends : response.transmission = some material) {event : setup.informationGraph.EventId}
-    {serial : Nat} (packet : material.call.packet = .commitment event (who, .prepared serial)) :
+    (material : (application setup deadlines leaks).Submission)
+    (sends : response.transmission = some material) {event : setup.programOrderGraph.EventId}
+    {serial : Nat} (packet : material.prepared.packet = .commitment event (who, .prepared serial)) :
     control.execution.application.candidates.lookup (who, .prepared serial) = .fresh ∧
-      material.evidence = .none := by
-  have rawTrace : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
+      material.certificate = .none := by
+  have rawTrace : ((application setup deadlines leaks).protocol (initialDistribution setup) horizon
     builder).Trace
       (some control) :=
-    (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup) horizon builder
+    (bounds.onePacketMenu deadlines leaks).toRawTrace (initialDistribution setup) horizon builder
       trace
-  have recalled := countRecall_history timeouts leaks rawTrace
-  obtain ⟨effective, permitted⟩ := (bounds.mem_onePacketActions timeouts leaks who _ _
+  have recalled := countRecall_history deadlines leaks rawTrace
+  obtain ⟨effective, permitted⟩ := (bounds.mem_onePacketActions deadlines leaks who _ _
     response).mp member
-  have verdict : CountPermits ((application setup timeouts leaks).outputs (control.execution.logs
+  have verdict : CountPermits ((application setup deadlines leaks).outputs (control.execution.logs
     who))
-      (localEnvelope timeouts leaks who (control.execution.logs who)
-        (control.execution.observe (application setup timeouts leaks) who) material) := by
+      (localEnvelope deadlines leaks who (control.execution.logs who)
+        (control.execution.observe (application setup deadlines leaks) who) material) := by
     rcases permitted with silent | ⟨other, otherSends, counted⟩
     · rw [sends] at silent
       cases silent
     · rw [sends] at otherSends
       cases Option.some.inj otherSends
       exact (countPermits_eq_true_iff _ _).mp counted
-  have callEq : (localEnvelope timeouts leaks who (control.execution.logs who)
-      (control.execution.observe (application setup timeouts leaks) who) material).payload.call =
-      material.call.packet := rfl
+  have packetEq : (localEnvelope deadlines leaks who (control.execution.logs who)
+      (control.execution.observe (application setup deadlines leaks) who) material).payload.packet =
+      material.prepared.packet := rfl
   have correct := verdict.2.1
-  unfold CountCallCorrect at correct
-  rw [callEq, packet] at correct
+  unfold CountPacketCorrect at correct
+  rw [packetEq, packet] at correct
   obtain ⟨_, evidenceNone, _, _, unused⟩ := correct
   refine ⟨?_, ?_⟩
-  · refine ((preparedFresh_history (timeouts := timeouts) horizon builder rawTrace) who
+  · refine ((preparedFresh_history (deadlines := deadlines) horizon builder rawTrace) who
       serial).mpr ?_
     rintro ⟨message, input, sender, committed, call⟩
-    have output : message ∈ (application setup timeouts leaks).outputs (control.execution.logs
+    have output : message ∈ (application setup deadlines leaks).outputs (control.execution.logs
       who) := by
       rw [← recalled.1 who]
       exact List.mem_filter.mpr ⟨input, by simp [sender]⟩
     have earlier := earlierOwnPacket_of_output rawTrace who
-      ((application setup timeouts leaks).packet ((application setup timeouts leaks).submit
+      ((application setup deadlines leaks).packet ((application setup deadlines leaks).submit
         control.execution.application who material) who (control.execution.network.known who)
           material) message output
-    rw [← localEnvelope_eq_of_recall timeouts leaks control.execution recalled.1
+    rw [← localEnvelope_eq_of_recall deadlines leaks control.execution recalled.1
       recalled.2.1 who material] at earlier
     exact unused message earlier committed call
-  · have normal := (reactiveNormalization timeouts leaks).menu_normal
-      (bounds.rawMenu timeouts leaks) who _ _ response effective
+  · have normal := (reactiveNormalization deadlines leaks).menu_normal
+      (bounds.rawMenu deadlines leaks) who _ _ response effective
     have materialNormal : material.normalizeReactive who
-        (control.execution.observe (application setup timeouts leaks) who).application
+        (control.execution.observe (application setup deadlines leaks) who).application
         (ReactiveApplication.ResponseMenu.knownPackets (control.execution.logs who)
-          (control.execution.observe (application setup timeouts leaks) who)) = material := by
+          (control.execution.observe (application setup deadlines leaks) who)) = material := by
       have transmitted := congrArg ReactiveApplication.Action.transmission normal
       rcases response with ⟨transmission⟩
       change transmission = some material at sends
       subst sends
       exact Option.some.inj transmitted
-    have evidence := congrArg WitnessedSubmission.evidence materialNormal
-    change EvidenceRequest.canonical (ReactiveApplication.ResponseMenu.knownPackets
-      (control.execution.logs who) (control.execution.observe (application setup timeouts leaks)
+    have evidence := congrArg Submission.certificate materialNormal
+    change CertificateRequest.canonical (ReactiveApplication.ResponseMenu.knownPackets
+      (control.execution.logs who) (control.execution.observe (application setup deadlines leaks)
         who))
-      (material.evidence.resolve who (material.call.candidateAfter who
-        (control.execution.observe (application setup timeouts leaks) who).application.candidates)
+      (material.certificate.resolve who (material.prepared.candidateAfter who
+        (control.execution.observe (application setup deadlines leaks) who).application.candidates)
         (ReactiveApplication.ResponseMenu.knownPackets (control.execution.logs who)
-          (control.execution.observe (application setup timeouts leaks) who))) = material.evidence
+          (control.execution.observe (application setup deadlines leaks) who))) =
+          material.certificate
       at evidence
-    rw [show material.evidence.resolve who (material.call.candidateAfter who
-        (control.execution.observe (application setup timeouts leaks) who).application.candidates)
+    rw [show material.certificate.resolve who (material.prepared.candidateAfter who
+        (control.execution.observe (application setup deadlines leaks) who).application.candidates)
         (ReactiveApplication.ResponseMenu.knownPackets (control.execution.logs who)
-          (control.execution.observe (application setup timeouts leaks) who)) = none
+          (control.execution.observe (application setup deadlines leaks) who)) = none
       from evidenceNone] at evidence
     exact evidence.symm
 

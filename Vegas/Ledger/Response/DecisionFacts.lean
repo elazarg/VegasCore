@@ -18,19 +18,19 @@ variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L] {graph : Vegas.EventGraph Player L}
 
 /-- A binding at a fresh owned slot is already in response normal form. -/
-theorem reactiveBinding_normal_of_fresh (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (who : Player) (past : List (reactiveApplication timeouts leaks).PlayerEntry)
-    (view : (reactiveApplication timeouts leaks).PlayerView)
+theorem reactiveBinding_normal_of_fresh (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (who : Player) (past : List (reactiveApplication deadlines leaks).PlayerEntry)
+    (view : (reactiveApplication deadlines leaks).PlayerView)
     (event : graph.EventId) (payload : L.Ty) (result : PublicationResult (L.Val payload))
     (serial : Nat) (fresh : view.application.candidates (.prepared serial) = .fresh) :
-    (reactiveNormalization timeouts leaks).action who past view
-      (reactiveBinding timeouts leaks who event payload result serial) =
-      reactiveBinding timeouts leaks who event payload result serial := by
+    (reactiveNormalization deadlines leaks).action who past view
+      (reactiveBinding deadlines leaks who event payload result serial) =
+      reactiveBinding deadlines leaks who event payload result serial := by
   simp only [ReactiveApplication.SubmissionNormalization.action, reactiveBinding,
-    reactiveNormalization, WitnessedSubmission.normalizeReactive,
-    Submission.normalizeReactive, openingEffective, fresh, and_self, ↓reduceIte,
-    EvidenceRequest.normalize_none]
+    reactiveNormalization, Submission.normalizeReactive,
+    PreparedPacket.normalizeReactive, openingEffective, fresh, and_self, ↓reduceIte,
+    CertificateRequest.normalize_none]
 
 /-- A resolution sends an opening of its event or nothing. -/
 theorem reactiveResolutionPacket_shape {owner : Player} (who : Player)
@@ -53,7 +53,7 @@ theorem reactiveResolutionPacket_event {owner : Player} (who : Player) (event : 
     (payload : L.Ty) (binding : FieldRef graph.layout (.binding owner payload))
     (checks : List (GuardCheck graph.layout payload))
     (outputEq : graph.outputLayout event = .publication payload)
-    (action : graph.Action event) (view : PlayerView graph) (packet : Payload graph)
+    (action : graph.Action event) (view : PlayerView graph) (packet : Packet graph)
     (sent : reactiveResolutionPacket who event payload binding checks outputEq action view =
       some packet) :
     packet.event? graph = some event := by
@@ -102,7 +102,7 @@ theorem reactiveResolutionPacket_opening_spec {owner : Player} (who : Player)
   · cases opened
   · rename_i active
     split at opened
-    · rename_i disclose
+    · rename_i attempt
       split at opened
       · rename_i value stored
         split at opened
@@ -110,7 +110,7 @@ theorem reactiveResolutionPacket_opening_spec {owner : Player} (who : Player)
           split at opened
           · rename_i owned
             cases opened
-            exact ⟨active, disclose, rfl, value, stored, associated, owned, rfl⟩
+            exact ⟨active, attempt, rfl, value, stored, associated, owned, rfl⟩
           · cases opened
         · cases opened
       · cases opened

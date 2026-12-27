@@ -4,14 +4,14 @@ module
 
 public import Vegas.Game.Client.Correctness
 public import Vegas.Game.Program.ProtocolNash
-public import VegasExamples.ProgramPayments.Ledger
+public import VegasExamples.ProgramPayouts.Ledger
 
 @[expose] public section
 
 /-! # Failed binding and withholding on the actual bounded ledger
 
 The clients execute omission, opaque admission, Boolean value bindings and
-disclosure choices in the same checked payment ledger. The exact readout
+attempt choices in the same checked payout ledger. The exact readout
 retains typed cells, public disqualification timing and executable payouts jointly.
 -/
 
@@ -21,21 +21,21 @@ namespace VegasTests.CompilerCorrectness
 
 open Vegas Vegas.SourceProgram Vegas.Ledger Interaction
   GameTheory GameTheory.Protocol GameTheory.Math.Probability
-open Vegas.Examples.ProgramPayments
-open Vegas.Examples.ProgramPaymentsLedger
+open Vegas.Examples.ProgramPayouts
+open Vegas.Examples.ProgramPayoutsLedger
 
 def chosenProfile (bonus : Int) (binding : Option (PublicationResult Bool))
-    (disclose : Bool) :
+    (attempt : Bool) :
     BehavioralProfile (program bonus) := fun _ =>
-  (fun _ _ _ => PMF.pure binding, (fun _ _ _ => PMF.pure disclose, PUnit.unit))
+  (fun _ _ _ => PMF.pure binding, (fun _ _ _ => PMF.pure attempt, PUnit.unit))
 
-def fullAdmission (bonus : Int) : CommitmentInterface (program bonus) :=
-  CommitmentInterface.forfeiture (program bonus)
+def fullRules (bonus : Int) : AdmissionRules (program bonus) :=
+  AdmissionRules.full (program bonus)
 
 private theorem permitted (bonus : Int) (binding : Option (PublicationResult Bool))
-    (disclose : Bool)
+    (attempt : Bool)
     (who : Player) :
-    (chosenProfile bonus binding disclose who).Admitted (program bonus) (fullAdmission bonus) := by
+    (chosenProfile bonus binding attempt who).Admitted (program bonus) (fullRules bonus) := by
   constructor
   · intro _ _ _ selected _
     cases selected with
@@ -43,46 +43,46 @@ private theorem permitted (bonus : Int) (binding : Option (PublicationResult Boo
     | some result => cases result <;> trivial
   · trivial
 
-def terminal (bonus : Int) (binding : Option (PublicationResult Bool)) (disclose : Bool) :
+def terminal (bonus : Int) (binding : Option (PublicationResult Bool)) (attempt : Bool) :
     State simpleExpr (program bonus).terminalCtx × Disqualifications Player :=
-  (Env.cons (if disclose then binding.getD .failure else .failure)
+  (Env.cons (if attempt then binding.getD .failure else .failure)
       (Env.cons (binding.getD .failure) initial),
     ⟨[if binding.isNone then none else
-        if disclose && (binding.getD .failure).isSuccess then none else some .alice,
+        if attempt && (binding.getD .failure).isSuccess then none else some .alice,
       if binding.isNone then some .alice else none]⟩)
 
 /-- Includes successful bindings, omission, opaque admission, and voluntary withholding,
-with their full typed output and executable payout on the bounded raw interface. -/
-example (bonus : Int) (binding : Option (PublicationResult Bool)) (disclose : Bool) :
-    let source := (setup bonus).encodeBehavioralProfile (fullAdmission bonus)
-      (chosenProfile bonus binding disclose) (permitted bonus binding disclose)
+with their full typed output and executable payout in the bounded raw menu. -/
+example (bonus : Int) (binding : Option (PublicationResult Bool)) (attempt : Bool) :
+    let source := (setup bonus).encodeBehavioralProfile (fullRules bonus)
+      (chosenProfile bonus binding attempt) (permitted bonus binding attempt)
     ((ledger bonus).rawMenu.information (ledgerInitialDistribution (setup bonus) (setup
-      bonus).informationDependencies)
+      bonus).programOrderDependencies)
       (ledger bonus).horizon (ledger bonus).builder).runBehavioral
-      ((ledger bonus).clientProfile (fullAdmission bonus) (ledger bonus).rawMenu
+      ((ledger bonus).clientProfile (fullRules bonus) (ledger bonus).rawMenu
         (firstTurnTiming (turns := 1)) source)
       (2 * (ledger bonus).horizon + 1) |>.map
-        (fun history => (ledgerReadout (setup bonus) (setup bonus).informationDependencies
+        (fun history => (ledgerReadout (setup bonus) (setup bonus).programOrderDependencies
           (ledger bonus).duration (leaks bonus) history.state).map fun output =>
             ((output.state, output.disqualifications),
-              (program bonus).evaluatePayoffs output.state)) =
-      PMF.pure (some (terminal bonus binding disclose,
-        (program bonus).evaluatePayoffs (terminal bonus binding disclose).1)) := by
+              (program bonus).evaluatePayouts output.state)) =
+      PMF.pure (some (terminal bonus binding attempt,
+        (program bonus).evaluatePayouts (terminal bonus binding attempt).1)) := by
   dsimp only
-  have law := (ledger bonus).firstTurnClientProfile_outcome_distribution (fullAdmission bonus)
+  have law := (ledger bonus).firstTurnClientProfile_outcome_distribution (fullRules bonus)
     1
-    ((setup bonus).encodeBehavioralProfile (fullAdmission bonus)
-      (chosenProfile bonus binding disclose) (permitted bonus binding disclose))
-    (fun output => (output, (program bonus).evaluatePayoffs output.1))
-  change _ = ((setup bonus).run ((setup bonus).decodeBehavioralProfile (fullAdmission bonus)
-    ((setup bonus).encodeBehavioralProfile (fullAdmission bonus)
-      (chosenProfile bonus binding disclose) (permitted bonus binding disclose)))).map
+    ((setup bonus).encodeBehavioralProfile (fullRules bonus)
+      (chosenProfile bonus binding attempt) (permitted bonus binding attempt))
+    (fun output => (output, (program bonus).evaluatePayouts output.1))
+  change _ = ((setup bonus).run ((setup bonus).decodeBehavioralProfile (fullRules bonus)
+    ((setup bonus).encodeBehavioralProfile (fullRules bonus)
+      (chosenProfile bonus binding attempt) (permitted bonus binding attempt)))).map
       (fun output => some ((output.state, output.disqualifications),
-        (program bonus).evaluatePayoffs output.state)) at law
+        (program bonus).evaluatePayouts output.state)) at law
   rw [Setup.decodeBehavioralProfile_encodeBehavioralProfile] at law
-  have run : ((setup bonus).run (chosenProfile bonus binding disclose)).map
+  have run : ((setup bonus).run (chosenProfile bonus binding attempt)).map
       (fun final => (final.state, final.disqualifications)) =
-        PMF.pure (terminal bonus binding disclose) := by
+        PMF.pure (terminal bonus binding attempt) := by
     change ((PMF.pure initial).bind _).map _ = _
     rw [PMF.pure_bind]
     change ((PMF.pure binding).bind _).map _ = _
@@ -93,17 +93,17 @@ example (bonus : Int) (binding : Option (PublicationResult Bool)) (disclose : Bo
         rw [PMF.pure_bind]
         change (PMF.pure _).map _ = _
         rw [PMF.pure_map]
-        cases disclose <;> rfl
+        cases attempt <;> rfl
     | some result =>
-        change ((PMF.pure disclose).bind _).map _ = _
+        change ((PMF.pure attempt).bind _).map _ = _
         rw [PMF.pure_bind]
         change (PMF.pure _).map _ = _
         rw [PMF.pure_map]
         cases result with
-        | failure => cases disclose <;> rfl
-        | success value => cases value <;> cases disclose <;> rfl
+        | failure => cases attempt <;> rfl
+        | success value => cases value <;> cases attempt <;> rfl
   have projected := congrArg (PMF.map (fun output =>
-    some (output, (program bonus).evaluatePayoffs output.1))) run
+    some (output, (program bonus).evaluatePayouts output.1))) run
   simp only [PMF.map_comp, Function.comp_def, PMF.pure_map] at projected
   rw [projected] at law
   exact law

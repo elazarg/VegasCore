@@ -38,9 +38,9 @@ theorem silent_member (who : Player) (past : List (app leaks).PlayerEntry)
 
 theorem packet_member (who : Player) (past : List (app leaks).PlayerEntry)
     (view : (app leaks).PlayerView) (material : (app leaks).Submission)
-    (allowed : (bounds.AllowsPacket material.call.packet ∧
-      bounds.AllowsOpening material.call.opening) ∧ bounds.AllowsEvidence
-        (ReactiveApplication.ResponseMenu.knownPackets past view) material.evidence) :
+    (allowed : (bounds.AllowsPacket material.prepared.packet ∧
+      bounds.AllowsOpening material.prepared.opening) ∧ bounds.AllowsCertificate
+        (ReactiveApplication.ResponseMenu.knownPackets past view) material.certificate) :
     ⟨some material⟩ ∈ (menu leaks).actions who past view := by
   rw [menu, MessageBounds.rawMenu, ReactiveApplication.ResponseMenu.fromSubmissions_mem]
   change material ∈ bounds.submissions (ReactiveApplication.ResponseMenu.knownPackets past view)
@@ -148,7 +148,7 @@ theorem open_turn {who : Player} {e : (app leaks).Execution}
       (reveal who) = some (.success value) := by
   refine settled_open valid.kept valid.quiet valid.books known (fun p => valid.committed p ?_) open_
     ?_
-  · change bindingCall p ≤ e.environmentRecall.length
+  · change bindingPacket p ≤ e.environmentRecall.length
     rw [valid.place]
     cases p <;> cases who <;> decide
   · rw [clock_eq valid]
@@ -204,7 +204,7 @@ theorem publishes {who : Player} (opens : Opens risk who (players who)) {count :
       cases result_ with
       | failure =>
           have failed := valid.early who (by
-            change last.environmentRecall.length < lastCall who
+            change last.environmentRecall.length < lastPacket who
             rw [valid.place]
             cases who <;> decide) status
           cases failed.symm.trans still

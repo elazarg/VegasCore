@@ -105,17 +105,17 @@ private theorem expiry_idle (bit : Bool) (state : Ledger.State compiled)
     (config : state.config = afterFirstCommitment bit) (clock : state.clock = 2)
     (event : compiled.EventId) :
     app.environment state (.expire event) = PMF.pure state := by
-  change (environmentStep timeouts state (.expire event)).map State.drain = _
-  have same : environmentStep timeouts state (.expire event) = PMF.pure state := by
+  change (environmentStep deadlines state (.expire event)).map State.drain = _
+  have same : environmentStep deadlines state (.expire event) = PMF.pure state := by
     by_cases ready : state.config.cut.Ready event
     · cases entered : state.readySince event with
-      | none => exact environmentStep_expire_of_readySince_none timeouts state event ready entered
+      | none => exact environmentStep_expire_of_readySince_none deadlines state event ready entered
       | some current =>
-        apply environmentStep_expire_of_not_due timeouts state event ready current entered
+        apply environmentStep_expire_of_not_due deadlines state event ready current entered
         apply Nat.not_le.mpr
         change state.clock - current < 6
         omega
-    · exact environmentStep_expire_of_not_ready timeouts state event ready
+    · exact environmentStep_expire_of_not_ready deadlines state event ready
   rw [same, PMF.pure_map, state.drain_eq_of_clear (quiet bit state config)]
 
 private theorem even_silent (bit : Bool) (execution : app.Execution)
@@ -212,7 +212,7 @@ theorem before_ready_activation (bit : Bool) (origin : app.Execution) (start : N
       refine ⟨next, ?_, stamp _, ?_, network, logs⟩
       · intro players
         rw [step, environment_round _ _ _ _ selected
-          (reactiveApplication_tick_eq_pure timeouts leakRule e.application (quiet bit _ state))]
+          (reactiveApplication_tick_eq_pure deadlines leakRule e.application (quiet bit _ state))]
       · change {e.application with clock := e.application.clock + 1} = _
         rw [now, appEq, ite_eq_left (show 212 < start + (count + 1) by omega)]
     · omega
@@ -261,12 +261,12 @@ private theorem interval_traffic (leftBit rightBit : Bool) (left right : app.Exe
     (rs : right.application.config = afterFirstCommitment rightBit)
     (lt : left.application.clock = 2) (rt : right.application.clock = 2)
     (lp : left.network.pending = []) (rp : right.network.pending = [])
-    (equal : bindingTraffic timeouts leakRule odd left =
-      bindingTraffic timeouts leakRule odd right)
+    (equal : bindingTraffic deadlines leakRule odd left =
+      bindingTraffic deadlines leakRule odd right)
     (count : Nat) (bound : count ≤ 135) :
-    (app.runRounds schedule quietPlayers count left).map (bindingTraffic timeouts leakRule odd) =
+    (app.runRounds schedule quietPlayers count left).map (bindingTraffic deadlines leakRule odd) =
       (app.runRounds schedule quietPlayers count right).map
-        (bindingTraffic timeouts leakRule odd) := by
+        (bindingTraffic deadlines leakRule odd) := by
   induction count with
   | zero =>
     simpa only [ReactiveApplication.runRounds, PMF.pure_map] using congrArg PMF.pure equal
@@ -280,10 +280,10 @@ private theorem interval_traffic (leftBit rightBit : Bool) (left right : app.Exe
     have rightPure := rightLaw quietPlayers
     have paired := ih (by omega)
     rw [leftPure, rightPure, PMF.pure_map, PMF.pure_map] at paired
-    have same : bindingTraffic timeouts leakRule odd next =
-        bindingTraffic timeouts leakRule odd other := by
-      have member : bindingTraffic timeouts leakRule odd next ∈
-          (PMF.pure (bindingTraffic timeouts leakRule odd next)).support :=
+    have same : bindingTraffic deadlines leakRule odd next =
+        bindingTraffic deadlines leakRule odd other := by
+      have member : bindingTraffic deadlines leakRule odd next ∈
+          (PMF.pure (bindingTraffic deadlines leakRule odd next)).support :=
         (PMF.mem_support_pure_iff _ _).mpr rfl
       rwa [paired, PMF.mem_support_pure_iff] at member
     rw [app.runRounds_add schedule quietPlayers count 1 left,
@@ -332,9 +332,9 @@ private theorem readyRun_map_traffic (metadata : ∀ bit execution,
     execution ∈ (fixedFirstCommitmentRun bit).support →
       execution.environmentRecall.length = 143 ∧ execution.application.clock = 2 ∧
         execution.network.pending = []) :
-    (oddReadyCommitmentRun false).map (bindingTraffic timeouts leakRule odd) =
-      (oddReadyCommitmentRun true).map (bindingTraffic timeouts leakRule odd) := by
-  let traffic := bindingTraffic timeouts leakRule odd
+    (oddReadyCommitmentRun false).map (bindingTraffic deadlines leakRule odd) =
+      (oddReadyCommitmentRun true).map (bindingTraffic deadlines leakRule odd) := by
+  let traffic := bindingTraffic deadlines leakRule odd
   unfold oddReadyCommitmentRun
   simp only [PMF.map_bind]
   apply bind_eq_of_map_eq _ _ traffic traffic fixedFirstCommitmentRun_traffic
@@ -356,7 +356,7 @@ theorem oddReadyCommitmentRun_observation (metadata : ∀ bit execution,
         execution.network.pending = []) :
     (oddReadyCommitmentRun false).map oddObservation =
       (oddReadyCommitmentRun true).map oddObservation := by
-  let observeTraffic := fun read : BindingTraffic timeouts leakRule => (read.2.2.2.1,
+  let observeTraffic := fun read : BindingTraffic deadlines leakRule => (read.2.2.2.1,
     (⟨read.1.observe odd, read.2.2.2.2.1, read.2.1⟩ : app.PlayerView))
   have projected := congrArg (PMF.map observeTraffic) (readyRun_map_traffic metadata)
   rw [PMF.map_comp, PMF.map_comp] at projected

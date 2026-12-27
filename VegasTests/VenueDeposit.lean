@@ -15,7 +15,7 @@ open Vegas Vegas.SourceProgram Vegas.Ledger Vegas.Examples
   Vegas.Examples.CoordinationLedger Vegas.Examples.OddsEvens Vegas.Examples.OddsEvensLedger
   Interaction GameTheory GameTheory.Enforcement
 
-local notation "rt" => OddsEvensLedger.timeouts
+local notation "rt" => OddsEvensLedger.deadlines
 local notation "raw" => OddsEvens.bounds.rawMenu rt leaks
 local notation "model" =>
   ReactiveApplication.ResponseMenu.information (raw) initial horizon builder
@@ -34,7 +34,7 @@ theorem zero_sender_excludes_selected_law (receiver : ℝ) (funded : 0 ≤ recei
           (fun who => if who = even then 0 else receiver) h.state i)) :
     ((raw).run initial horizon builder a.strategy).map
       (fun h => sourceReadout setup rt leaks h.state) ≠
-      (setup.intendedModel.runBehavioral assessment.strategy (instructionCount program + 1)).map
+      (setup.abstractModel.runBehavioral assessment.strategy (instructionCount program + 1)).map
         (fun h => setup.protocolReadout h.state) := by
   intro preserves
   have impossible := sender_deposit_ge_of_preserving

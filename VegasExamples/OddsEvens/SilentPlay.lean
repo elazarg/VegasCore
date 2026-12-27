@@ -17,7 +17,7 @@ namespace Vegas.Examples.OddsEvensRaw
 open SourceProgram Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability OddsEvens OddsEvensLedger
 
-local notation "rt" => OddsEvensLedger.timeouts
+local notation "rt" => OddsEvensLedger.deadlines
 local notation "wire" => OddsEvensLedger.builder
 local notation "raw" => OddsEvens.bounds.rawMenu rt leaks
 local notation "pay" => disqualificationBase setup rt (fun _ => ()) sourceUtility (fun _ => 0) leaks

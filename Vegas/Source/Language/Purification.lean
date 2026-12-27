@@ -28,7 +28,7 @@ many reachable views, whose marginal at the view actually read is the law there
 The induction runs over a list of configurations rather than one, so that a
 single mixture serves every branch created before the point reached. That list
 stays finite because every step branches finitely: chance laws are exact finite
-tables, commitment kernels have finite support at every view, disclosures are
+tables, commitment kernels have finite support at every view, attempts are
 Boolean, and a setup's initial law is assumed finitely supported. Binding payload
 types may be infinite. Finite binding types imply the kernel condition, but
 infinite-support action kernels are outside this finite-mixture construction.
@@ -53,7 +53,7 @@ private theorem mem_supportList {α : Type*} {law : PMF α} (finite : law.suppor
   Finset.mem_toList.mpr (finite.mem_toFinset.mpr supported)
 
 /-- Each commitment kernel has finite support at every view. Payload types may
-be infinite; Boolean disclosure kernels are automatically finitely supported. -/
+be infinite; Boolean attempt kernels are automatically finitely supported. -/
 def BehavioralPolicy.HasFiniteSupport {who : Player} :
     {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → BehavioralPolicy who program → Prop
@@ -221,12 +221,12 @@ private theorem realizesPureMixtures_reveal {who : Player} {Γ : SourceCtx Playe
       fun config hconfig => ?_⟩
     have hview : config.view owner ∈ configs.map (Config.view owner) :=
       List.mem_map.mpr ⟨config, hconfig, rfl⟩
-    have hmember : ∀ disclose ∈ (choose (config.view owner)).support,
-        revealSuccessor published source config disclose ∈ configs.flatMap fun other =>
+    have hmember : ∀ attempt ∈ (choose (config.view owner)).support,
+        revealSuccessor published source config attempt ∈ configs.flatMap fun other =>
           (supportList (choose (other.view owner)) (Set.toFinite _)).map
-            (revealSuccessor published source other) := fun disclose hdisclose =>
+            (revealSuccessor published source other) := fun attempt hattempt =>
       List.mem_flatMap.mpr ⟨config, hconfig,
-        List.mem_map.mpr ⟨disclose, mem_supportList _ hdisclose, rfl⟩⟩
+        List.mem_map.mpr ⟨attempt, mem_supportList _ hattempt, rfl⟩⟩
     have hkernel : revealKernel (Function.update profile owner policy) = policy.1 rfl := by
       simp [revealKernel]
     have hpure : ∀ choice :
@@ -249,13 +249,13 @@ private theorem realizesPureMixtures_reveal {who : Player} {Γ : SourceCtx Playe
         dite_false, PMF.bind_bind, PMF.pure_bind]
       rw [drawAtSites_bind_apply choose (configs.map (Config.view owner)).toFinset
         (fun _ => false) (List.mem_toFinset.mpr hview)
-        (fun disclose => tail.bind fun rest =>
+        (fun attempt => tail.bind fun rest =>
           runFrom next (Function.update (afterReveal profile) owner
             (PurePolicy.toBehavioral next rest))
-            (revealSuccessor published source config disclose))]
+            (revealSuccessor published source config attempt))]
       simp only [choose, Config.view_disqualified, inactive, dite_false]
-      exact bind_congr_on_support _ fun disclose hdisclose =>
-        htail _ (hmember disclose (by simpa [choose, inactive] using hdisclose))
+      exact bind_congr_on_support _ fun attempt hattempt =>
+        htail _ (hmember attempt (by simpa [choose, inactive] using hattempt))
   · let choose (config : Config Player L Γ) :=
       if inactive : owner ∈ config.disqualified then PMF.pure false
       else revealKernel profile (config.view owner) inactive
@@ -265,12 +265,12 @@ private theorem realizesPureMixtures_reveal {who : Player} {Γ : SourceCtx Playe
           (revealSuccessor published source config))
     refine ⟨tail.bind fun rest => PMF.pure (fun own => absurd own hown, rest),
       bind_support_finite tailFinite fun _ _ => by simp, fun config hconfig => ?_⟩
-    have hmember : ∀ disclose ∈ (choose config).support,
-        revealSuccessor published source config disclose ∈ configs.flatMap fun other =>
+    have hmember : ∀ attempt ∈ (choose config).support,
+        revealSuccessor published source config attempt ∈ configs.flatMap fun other =>
           (supportList (choose other) (Set.toFinite _)).map
-            (revealSuccessor published source other) := fun disclose hdisclose =>
+            (revealSuccessor published source other) := fun attempt hattempt =>
       List.mem_flatMap.mpr ⟨config, hconfig,
-        List.mem_map.mpr ⟨disclose, mem_supportList _ hdisclose, rfl⟩⟩
+        List.mem_map.mpr ⟨attempt, mem_supportList _ hattempt, rfl⟩⟩
     have hkernel : ∀ replacement : BehavioralPolicy who
           (.reveal published owner name fresh source unresolved next),
         revealKernel (Function.update profile who replacement) = revealKernel profile := by
@@ -284,7 +284,7 @@ private theorem realizesPureMixtures_reveal {who : Player} {Γ : SourceCtx Playe
     simp only [runFrom_reveal, hkernel, hsnd, afterReveal_update, PMF.bind_bind,
       PMF.pure_bind]
     change (choose config).bind _ = tail.bind _
-    rw [bind_congr_on_support _ fun disclose hdisclose => htail _ (hmember disclose hdisclose),
+    rw [bind_congr_on_support _ fun attempt hattempt => htail _ (hmember attempt hattempt),
       PMF.bind_comm]
 
 /-- One mixture of pure policies reproduces a behavioral policy's law from every

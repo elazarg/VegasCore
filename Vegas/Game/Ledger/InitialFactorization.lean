@@ -52,18 +52,18 @@ supplied initial law, without an independence assumption on private types. -/
 theorem source_initial_traffic_factorization
     (setup : Setup (Player := Player) (L := L)) {deps : setup.dataflowGraph.Dependencies}
     {duration : (compiledGraph setup deps).EventId → Nat}
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (compiledGraph setup deps)))
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent (compiledGraph setup deps)))
     (deviator : Player) :
     ∃ noise : DecisionView deviator setup.context → PMF _,
       setup.initialDistribution.map (fun initial =>
         (Config.initial initial,
-          (bindingTraffic (ledgerTimeouts setup deps duration)) leaks deviator
+          (bindingTraffic (ledgerDeadlines setup deps duration)) leaks deviator
             (ReactiveApplication.Execution.initial (ledgerApplication setup deps duration leaks)
               (Ledger.State.initial (graph := compiledGraph setup deps)
                 (setup.eventInputs initial))))) =
       (setup.initialDistribution.map Config.initial).bind fun source =>
         (noise (source.view deviator)).map fun extra => (source, extra) := by
-  exact initial_bindingTraffic_factorization_of_view (ledgerTimeouts setup deps duration)
+  exact initial_bindingTraffic_factorization_of_view (ledgerDeadlines setup deps duration)
     leaks deviator setup.initialDistribution setup.eventInputs Config.initial
       (fun config => config.view deviator)
     (fun left _ right _ same => source_initial_playerObservation_eq setup deviator left right same)

@@ -85,8 +85,8 @@ omit [IExpr.ResultTypes L] in
 @[simp] theorem back_reveal_view {Γ : SourceCtx Player L} {name : VarId}
     {owner : Player} {payload : L.Ty} (who : Player) (published : VarId)
     (selected : HasVar Γ name (.commitment owner payload))
-    (config : Config Player L Γ) (disclose : Bool) :
-    ((revealSuccessor published selected config disclose).view who).back
+    (config : Config Player L Γ) (attempt : Bool) :
+    ((revealSuccessor published selected config attempt).view who).back
         (decide (owner = who)) = config.view who := by
   by_cases own : owner = who
   · subst who

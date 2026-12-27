@@ -22,18 +22,18 @@ open GameTheory.Math.Probability Interaction Ledger
 variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)}
-  {timeouts : EventTimeouts setup.informationGraph}
+  {deadlines : EventDeadlines setup.programOrderGraph}
   {profile : BehavioralProfile setup.program}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph)}
 
 /-- A property of decoded source prefixes holds at the source point read from a complete
 ledger configuration. -/
 theorem decoded_terminal_readout
-    (control : (application setup timeouts leaks).Control)
+    (control : (application setup deadlines leaks).Control)
     {property : ProtocolState setup.program → Prop}
-    (holds : DecodedState setup timeouts leaks profile property (some control))
+    (holds : DecodedState setup deadlines leaks profile property (some control))
     (terminal : Config Player L setup.program.terminalCtx)
-    (readout : sourceReadout setup timeouts leaks (some control) = some terminal) :
+    (readout : sourceReadout setup deadlines leaks (some control) = some terminal) :
     ∃ point, control.execution.application.config.cut.IsPrefix (eventCount setup.program) ∧
       orderedPrefix? setup (eventCount setup.program)
         control.execution.application.config = some point ∧
@@ -64,13 +64,13 @@ theorem decoded_terminal_readout
 /-- At an initialized ledger history, an owed failure in a complete readout
 publicly disqualifies its owner. The publication provenance is derived from the history. -/
 theorem decoded_owesFailure_disqualified_of_readout
-    {menu : (application setup timeouts leaks).ResponseMenu} {horizon : Nat}
-    {builder : (application setup timeouts leaks).Builder}
+    {menu : (application setup deadlines leaks).ResponseMenu} {horizon : Nat}
+    {builder : (application setup deadlines leaks).Builder}
     (who : Player) (history : (menu.protocol (initialDistribution setup) horizon builder).History)
-    (owed : DecodedState setup timeouts leaks profile (ProtocolState.OwesFailure
+    (owed : DecodedState setup deadlines leaks profile (ProtocolState.OwesFailure
       who setup.program) history.state)
     (terminal : Config Player L setup.program.terminalCtx)
-    (readout : sourceReadout setup timeouts leaks history.state = some terminal) :
+    (readout : sourceReadout setup deadlines leaks history.state = some terminal) :
     who ∈ terminal.disqualified := by
   cases current : history.state with
   | none => rw [current] at owed; exact owed.elim
@@ -82,21 +82,21 @@ theorem decoded_owesFailure_disqualified_of_readout
         point (publicationsDisqualified_of_decode history control current ordered decoded)
         hasDebt pointRead
 
-/-- A completed ledger continuation with source debt has the declared exit
+/-- A completed ledger continuation with source debt has the declared disqualification
 utility, using the same set of disqualified players as the source readout. -/
 theorem decoded_owesFailure_disqualificationBase_of_readout {Parameter : Type}
     (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
     (disqualifiedPayoff : Player → ℝ)
-    {menu : (application setup timeouts leaks).ResponseMenu} {horizon : Nat}
-    {builder : (application setup timeouts leaks).Builder}
+    {menu : (application setup deadlines leaks).ResponseMenu} {horizon : Nat}
+    {builder : (application setup deadlines leaks).Builder}
     (who : Player) (history : (menu.protocol (initialDistribution setup) horizon builder).History)
-    (owed : DecodedState setup timeouts leaks profile (ProtocolState.OwesFailure
+    (owed : DecodedState setup deadlines leaks profile (ProtocolState.OwesFailure
       who setup.program) history.state)
     (terminal : Config Player L setup.program.terminalCtx)
-    (readout : sourceReadout setup timeouts leaks history.state = some terminal) :
-    disqualificationBase setup timeouts parameter utility disqualifiedPayoff leaks history.state who
-      =
+    (readout : sourceReadout setup deadlines leaks history.state = some terminal) :
+    disqualificationBase setup deadlines parameter utility disqualifiedPayoff
+      leaks history.state who =
       disqualifiedPayoff who := by
   have disqualified := decoded_owesFailure_disqualified_of_readout who history owed terminal readout
   cases current : history.state with
@@ -105,38 +105,38 @@ theorem decoded_owesFailure_disqualificationBase_of_readout {Parameter : Type}
       rw [current] at readout
       apply disqualificationBase_of_disqualified
       change who ∈ control.execution.application.config.disqualifications.disqualified
-      rw [← ledgerReadout_disqualifications setup setup.informationDependencies
-        timeouts.duration
+      rw [← ledgerReadout_disqualifications setup setup.programOrderDependencies
+        deadlines.duration
         leaks control
         terminal readout]
       exact disqualified
 
-/-! ## Fixed exit utility for continuations carrying source debt
+/-! ## Fixed disqualification utility for continuations carrying source debt
 
 Debt follows the ordinary source decoder through every ledger transition.
 At completed initialized histories, source publication provenance turns that
 debt into the same record of disqualificationsed by the ledger.
 -/
 
-/-- Once a ledger history completes, latent source debt has the declared exit
+/-- Once a ledger history completes, latent source debt has the declared disqualification
 utility. Publication provenance is obtained from the initialized history. -/
 theorem decoded_owesFailure_disqualificationBase_of_complete {Parameter : Type}
     (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
     (disqualifiedPayoff : Player → ℝ)
-    {menu : (application setup timeouts leaks).ResponseMenu} {horizon : Nat}
-    {builder : (application setup timeouts leaks).Builder}
+    {menu : (application setup deadlines leaks).ResponseMenu} {horizon : Nat}
+    {builder : (application setup deadlines leaks).Builder}
     (who : Player) (history : (menu.protocol (initialDistribution setup) horizon builder).History)
-    (owed : DecodedState setup timeouts leaks profile (ProtocolState.OwesFailure
+    (owed : DecodedState setup deadlines leaks profile (ProtocolState.OwesFailure
       who setup.program) history.state)
-    (control : (application setup timeouts leaks).Control) (current : history.state = some control)
+    (control : (application setup deadlines leaks).Control) (current : history.state = some control)
     (complete : control.execution.application.config.cut.Terminal) :
-    disqualificationBase setup timeouts parameter utility disqualifiedPayoff leaks history.state who
-      =
+    disqualificationBase setup deadlines parameter utility disqualifiedPayoff
+      leaks history.state who =
       disqualifiedPayoff who := by
   obtain ⟨terminal, readout⟩ := ledgerReadout_exists_of_terminal setup
-    setup.informationDependencies
-    timeouts.duration leaks control complete
+    setup.programOrderDependencies
+    deadlines.duration leaks control complete
   exact decoded_owesFailure_disqualificationBase_of_readout parameter utility disqualifiedPayoff who
     history
     owed terminal (current ▸ readout)

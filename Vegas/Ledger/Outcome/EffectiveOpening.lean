@@ -156,7 +156,7 @@ theorem effectiveOpening_footprint (base : graph.BehavioralProfile) :
     effectiveOpening_of_resolve base node actor right rightActive,
     openingAccepted_congr event agree]
 
-/-- A rejected opening publishes a failure whatever is disclosed. -/
+/-- A rejected opening publishes a failure whatever is attempted. -/
 theorem step_of_opening_rejected (config : graph.Config) (event : graph.EventId)
     (ready : config.cut.Ready event) {owner : Player} {payload : L.Ty}
     {binding : FieldRef graph.layout (.binding owner payload)}
@@ -187,16 +187,16 @@ theorem step_of_opening_rejected (config : graph.Config) (event : graph.EventId)
         cases output with
         | failure => rfl
         | success value => rw [result] at rejected; cases rejected
-  have anyDisclose (disclose : Bool) :
-      EventCode.resolveOutput? binding checks disclose config.store = some .failure := by
-    cases disclose
+  have anyAttempt (attempt : Bool) :
+      EventCode.resolveOutput? binding checks attempt config.store = some .failure := by
+    cases attempt
     · exact EventCode.resolveOutput?_false_eq_failure binding checks config.store available
     · exact opened
-  obtain ⟨disclose, rfl⟩ : ∃ disclose : Bool,
-      action = cast (congrArg EventField.Action outputEq.symm) disclose :=
+  obtain ⟨attempt, rfl⟩ : ∃ attempt : Bool,
+      action = cast (congrArg EventField.Action outputEq.symm) attempt :=
     ⟨cast (congrArg EventField.Action outputEq) action, by simp⟩
   rw [config.step_eq_map_of_code event ready outputEq (.resolve owner payload binding checks)
-    codeEq disclose (PMF.pure .failure) (by rw [EventCode.resolve_eval?, anyDisclose]; rfl),
+    codeEq attempt (PMF.pure .failure) (by rw [EventCode.resolve_eval?, anyAttempt]; rfl),
     PMF.pure_map]
 
 /-- Effective opening and an always-open base have the same erased event laws,

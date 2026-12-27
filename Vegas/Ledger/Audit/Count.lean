@@ -42,23 +42,23 @@ variable {Player : Type} [DecidableEq Player]
 
 /-- Count evidence: the signed envelopes of the traffic and one packet. -/
 abbrev CountEvidence (graph : Vegas.EventGraph Player L) :=
-  List (Message Player (WitnessedPacket graph)) × Message Player (WitnessedPacket graph)
+  List (Message Player (EnvelopeContent graph)) × Message Player (EnvelopeContent graph)
 
-variable (timeouts : EventTimeouts graph)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+variable (deadlines : EventDeadlines graph)
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
 
 /-- The count evidence of one traffic record: all signed envelopes of the
 traffic and the record's packet. -/
-def countEvidence (traffic : List (reactiveApplication timeouts leaks).TrafficRecord)
-    (record : (reactiveApplication timeouts leaks).TrafficRecord) : CountEvidence graph :=
+def countEvidence (traffic : List (reactiveApplication deadlines leaks).TrafficRecord)
+    (record : (reactiveApplication deadlines leaks).TrafficRecord) : CountEvidence graph :=
   (traffic.map ReactiveApplication.TrafficRecord.envelope, record.envelope)
 
 /-- **The count audit.** A sample of count evidence is drawn from the actual
 traffic; a player is charged once if some sampled packet of theirs is forbidden
 by the count verdict. -/
 def countAudit (sample : List (CountEvidence graph) → PMF (List (CountEvidence graph)))
-    (traffic : List (reactiveApplication timeouts leaks).TrafficRecord) : PMF (Player → Bool) :=
-  (reactiveApplication timeouts leaks).sampledTrafficAudit (countEvidence timeouts leaks
+    (traffic : List (reactiveApplication deadlines leaks).TrafficRecord) : PMF (Player → Bool) :=
+  (reactiveApplication deadlines leaks).sampledTrafficAudit (countEvidence deadlines leaks
     traffic)
     (fun evidence => evidence.2.sender) (fun evidence => countPermits evidence.1 evidence.2)
     sample traffic
@@ -114,17 +114,17 @@ theorem countAudit_collection (collector : EvidenceCollector (CountEvidence grap
     (observationRate deliveryRate : Player → ℝ)
     (delivery_nonnegative : ∀ who, 0 ≤ deliveryRate who)
     (coverage : CountEvidenceCoverage collector observationRate deliveryRate)
-    (traffic : List (reactiveApplication timeouts leaks).TrafficRecord)
-    (record : (reactiveApplication timeouts leaks).TrafficRecord) (present : record ∈ traffic)
+    (traffic : List (reactiveApplication deadlines leaks).TrafficRecord)
+    (record : (reactiveApplication deadlines leaks).TrafficRecord) (present : record ∈ traffic)
     (forbidden : countPermits (traffic.map ReactiveApplication.TrafficRecord.envelope)
       record.envelope = false) :
     observationRate record.envelope.sender * deliveryRate record.envelope.sender ≤
-      (((countAudit timeouts leaks collector.sample traffic).map
+      (((countAudit deadlines leaks collector.sample traffic).map
         (fun verdict => verdict record.envelope.sender)) true).toReal := by
   unfold countAudit
   rw [ReactiveApplication.sampledTrafficAudit_collection]
-  have member : countEvidence timeouts leaks traffic record ∈
-      traffic.map (countEvidence timeouts leaks traffic) := List.mem_map_of_mem present
+  have member : countEvidence deadlines leaks traffic record ∈
+      traffic.map (countEvidence deadlines leaks traffic) := List.mem_map_of_mem present
   obtain ⟨observed, delivered⟩ := coverage _ record.envelope.sender
     ⟨_, member, rfl, forbidden⟩
   apply collector.sample_coverage _ (countViolation record.envelope.sender) _ _ _
@@ -135,25 +135,25 @@ theorem countAudit_collection (collector : EvidenceCollector (CountEvidence grap
 /-- The count audit never charges a player whose own packets are permitted. -/
 theorem countAudit_charge_zero_of_own_permitted
     (collector : EvidenceCollector (CountEvidence graph))
-    (traffic : List (reactiveApplication timeouts leaks).TrafficRecord) (who : Player)
+    (traffic : List (reactiveApplication deadlines leaks).TrafficRecord) (who : Player)
     (clean : ∀ record ∈ traffic, record.envelope.sender = who →
       countPermits (traffic.map ReactiveApplication.TrafficRecord.envelope) record.envelope =
         true) :
-    (((countAudit timeouts leaks collector.sample traffic).map
+    (((countAudit deadlines leaks collector.sample traffic).map
       (fun verdict => verdict who)) true).toReal = 0 :=
-  (reactiveApplication timeouts leaks).sampledTrafficAudit_sound _ _ _ _ traffic who
+  (reactiveApplication deadlines leaks).sampledTrafficAudit_sound _ _ _ _ traffic who
     (fun observed supported => collector.sample_authentic _ observed supported) clean
 
 /-- Traffic whose packets the count verdict all permits is charged to nobody. -/
 theorem countAudit_charge_zero (collector : EvidenceCollector (CountEvidence graph))
-    (traffic : List (reactiveApplication timeouts leaks).TrafficRecord)
+    (traffic : List (reactiveApplication deadlines leaks).TrafficRecord)
     (clean : ∀ record ∈ traffic,
       countPermits (traffic.map ReactiveApplication.TrafficRecord.envelope) record.envelope =
         true)
     (who : Player) :
-    (((countAudit timeouts leaks collector.sample traffic).map
+    (((countAudit deadlines leaks collector.sample traffic).map
       (fun verdict => verdict who)) true).toReal = 0 :=
-  countAudit_charge_zero_of_own_permitted timeouts leaks collector traffic who
+  countAudit_charge_zero_of_own_permitted deadlines leaks collector traffic who
     (fun record present _ => clean record present)
 
 end Vegas.Ledger

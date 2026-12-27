@@ -18,7 +18,7 @@ namespace Vegas.Examples.CoordinationLedger
 open SourceProgram Interaction Ledger GameTheory GameTheory.Protocol
   GameTheory.Enforcement GameTheory.Math.Probability OddsEvens OddsEvensLedger
 
-local notation "rt" => OddsEvensLedger.timeouts
+local notation "rt" => OddsEvensLedger.deadlines
 local notation "raw" => OddsEvens.bounds.rawMenu rt leaks
 local notation "model" =>
   ReactiveApplication.ResponseMenu.information (raw) initial horizon builder
@@ -116,7 +116,7 @@ theorem certified_match_gain_le_charge
       (disqualificationBase setup rt (fun _ => ()) (publicationUtility cash) (fun _ => 0) leaks))
     (receiver : ∀ s, disqualificationBase setup rt (fun _ => ()) (publicationUtility cash)
       (fun _ => 0) leaks s odd = base s odd)
-    (intended : setup.intendedModel.BehavioralAssessment) (deposit : Player → ℝ)
+    (abstract : setup.abstractModel.BehavioralAssessment) (deposit : Player → ℝ)
     (funded : ∀ i, 0 ≤ deposit i) (a : (model).BehavioralAssessment)
     (equilibrium : a.IsSequentialEquilibrium (recall).decisionInformationAntichain
       (bound).wellFoundedHistories (fun i h => TerminalAudit.utility
@@ -124,10 +124,10 @@ theorem certified_match_gain_le_charge
         app.stateTraffic (audit) deposit h.state i))
     (preserves : ((raw).run initial horizon builder a.strategy).map
       (fun h => sourceReadout setup rt leaks h.state) =
-      (setup.intendedModel.runBehavioral intended.strategy (instructionCount program + 1)).map
+      (setup.abstractModel.runBehavioral abstract.strategy (instructionCount program + 1)).map
         (fun h => setup.protocolReadout h.state)) :
     cash (.success true) (.success true) even -
-      expect (setup.intendedModel.runBehavioral intended.strategy (instructionCount program + 1))
+      expect (setup.abstractModel.runBehavioral abstract.strategy (instructionCount program + 1))
         (publicationReward cash · even) ≤ deposit even / 4 := by
   classical
   let := specification.finiteNature
@@ -155,10 +155,10 @@ theorem certified_match_gain_le_charge
       run.map app.finished := by
     rw [update]
     simp only [run, ReactiveApplication.finish, ReactiveApplication.roundsFrom, PMF.map_bind]
-  have compared := ledger_deviation_gain_le_audit wellFormed intended a.strategy
+  have compared := ledger_deviation_gain_le_audit wellFormed abstract a.strategy
     (audit) deposit 0 ((isNash_iff_isεNash_zero _ _).mp nash) preserves even (q even)
     (disclose_admitted true p admitted even)
-  let mean := expect (setup.intendedModel.runBehavioral intended.strategy
+  let mean := expect (setup.abstractModel.runBehavioral abstract.strategy
     (instructionCount program + 1)) (publicationReward cash · even)
   let prior := expect ((raw).run initial horizon builder a.strategy) (fun h => bill h.state)
   change expect (app.finish initial horizon builder (Function.update p even (q even)) none)
@@ -166,7 +166,7 @@ theorem certified_match_gain_le_charge
     (expect (app.finish initial horizon builder (Function.update p even (q even)) none) bill -
       prior) * deposit even + 0 at compared
   rw [onLedger, expect_map, expect_map, add_zero] at compared
-  have payment (e : app.Execution) (reached : e ∈ run.support) :
+  have payout (e : app.Execution) (reached : e ∈ run.support) :
       gross (app.finished e) even = cash (.success true) (.success true) even := by
     dsimp only [run, q] at reached
     have sender := disclosed_sender_publishes true opening deposit a equilibrium.1 p admitted rfl
@@ -186,7 +186,7 @@ theorem certified_match_gain_le_charge
     exact paid even
   have paid : expect run (fun e => gross (app.finished e) even) =
       cash (.success true) (.success true) even := by
-    rw [expect_congr_on_support payment, expect_constant]
+    rw [expect_congr_on_support payout, expect_constant]
   have charged : expect run (fun e => bill (app.finished e)) = 1/4 := by
     rw [expect_congr_on_support (fun e member => disclosure_terminal_charge true p e member),
       expect_constant]
@@ -206,12 +206,12 @@ theorem sender_deposit_ge_of_preserving (deposit : Player → ℝ) (funded : ∀
       (fun i h => TerminalAudit.utility (base) app.stateTraffic (audit) deposit h.state i))
     (preserves : ((raw).run initial horizon builder a.strategy).map
       (fun h => sourceReadout setup rt leaks h.state) =
-      (setup.intendedModel.runBehavioral assessment.strategy (instructionCount program + 1)).map
+      (setup.abstractModel.runBehavioral assessment.strategy (instructionCount program + 1)).map
         (fun h => setup.protocolReadout h.state)) :
     50 ≤ deposit even := by
   have gain := certified_match_gain_le_charge publicationCash publicationCash_default
     venueOpeningPayoff (fun _ => rfl) assessment deposit funded a equilibrium preserves
-  have mean := intended_expected_payoff even
+  have mean := abstract_expected_payoff even
   change expect _ (publicationReward publicationCash · even) = 7 / 2 at mean
   rw [mean] at gain
   change 16 - 7 / 2 ≤ deposit even / 4 at gain

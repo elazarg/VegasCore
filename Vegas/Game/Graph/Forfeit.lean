@@ -7,7 +7,7 @@ public import Vegas.Game.Graph.UnprofitableFailures
 
 @[expose] public section
 
-/-! # Forfeiture payoffs for compiled graphs
+/-! # Forfeits in compiled graphs
 
 A forfeit is a charge for each failed reveal. When it covers the utility spread,
 a player that fails a reveal receives at most its payoff in any completed play

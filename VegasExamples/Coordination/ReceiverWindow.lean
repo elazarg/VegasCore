@@ -16,7 +16,7 @@ namespace Vegas.Examples.CoordinationLedger
 open Interaction Ledger GameTheory GameTheory.Protocol GameTheory.Enforcement
   OddsEvens OddsEvensLedger
 
-local notation "rt" => OddsEvensLedger.timeouts
+local notation "rt" => OddsEvensLedger.deadlines
 local notation "raw" => OddsEvens.bounds.rawMenu rt leaks
 local notation "model" =>
   ReactiveApplication.ResponseMenu.information (raw) initial horizon builder

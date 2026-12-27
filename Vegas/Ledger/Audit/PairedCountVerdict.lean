@@ -16,24 +16,24 @@ open Interaction EventGraph
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L}
 
-theorem count_permits_single_binding (m : Message Player (WitnessedPacket graph))
+theorem count_permits_single_binding (m : Message Player (EnvelopeContent graph))
     (event : graph.EventId) (serial : Nat)
     (owned : bindingOwnedBy graph m.sender event = true)
     (packet : m.payload = ⟨.commitment event (m.sender, .prepared serial), none, some ⟨event⟩⟩) :
     countPermits [m] m = true := by
-  have absent (other : Message Player (WitnessedPacket graph)) :
+  have absent (other : Message Player (EnvelopeContent graph)) :
       ¬ EarlierOwnPacket [m] m other := by
     rintro ⟨mem, _, lt⟩
     cases List.mem_singleton.mp mem
     exact (Nat.lt_irrefl _) lt
   apply (countPermits_eq_true_iff ..).mpr
   refine ⟨by rw [packet]; simp, ?_, fun other early => (absent other early).elim⟩
-  simp only [CountCallCorrect, packet]
+  simp only [CountPacketCorrect, packet]
   exact ⟨owned, trivial, trivial, ⟨_, rfl⟩, fun other early => (absent other early).elim⟩
 
 /-- One evidence-free commitment and its matching certified opening are both
 count-permitted. The two own serials need only be in increasing order. -/
-theorem count_permits_binding_and_opening (b o : Message Player (WitnessedPacket graph))
+theorem count_permits_binding_and_opening (b o : Message Player (EnvelopeContent graph))
     (bind reveal : graph.EventId) (distinct : bind ≠ reveal) (serial : Nat)
     (owned : bindingOwnedBy graph b.sender bind = true)
     (committed : b.payload =
@@ -63,10 +63,10 @@ theorem count_permits_binding_and_opening (b o : Message Player (WitnessedPacket
       exact ((Nat.lt_irrefl _) earlier.2.2).elim
   apply (countPermits_eq_true_iff ..).mpr
   refine ⟨by rw [opened]; simp, ?_, ?_⟩
-  · simp only [CountCallCorrect, opened, nodeView_eq_resolve layout code]
+  · simp only [CountPacketCorrect, opened, nodeView_eq_resolve layout code]
     refine ⟨by simp [certifiedOpening], same, trivial, ?_⟩
     rw [field]
-    exact ⟨b, ⟨List.mem_cons_self, same.symm, ordered⟩, congrArg WitnessedPacket.call committed⟩
+    exact ⟨b, ⟨List.mem_cons_self, same.symm, ordered⟩, congrArg EnvelopeContent.packet committed⟩
   · intro other earlier
     rw [only other earlier, committed, opened]
     exact fun eq => distinct (Option.some.inj eq)

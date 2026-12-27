@@ -17,18 +17,18 @@ def firstPass (x y c d : app.Action) :=
   respondAt (respondAt (respondAt (respondAt start first x) second y) productCheck c)
     equalityCheck d
 
-def Markers (inputs : List (Message Player (WitnessedPacket graph))) : Prop :=
-  inputs.length = 4 ∧ (inputs.take 4).map (fun m => if isMarker m.sender m.payload.call then
+def Markers (inputs : List (Message Player (EnvelopeContent graph))) : Prop :=
+  inputs.length = 4 ∧ (inputs.take 4).map (fun m => if isMarker m.sender m.payload.packet then
     some m.sender else none) = order.map some
 
-private theorem call_of_test (i : Player) (s : WitnessedSubmission graph)
-    (h : (if isMarker i s.call.packet then some i else none) = some i) :
-    s.call.packet = marker i := by
+private theorem packet_of_test (i : Player) (s : Submission graph)
+    (h : (if isMarker i s.prepared.packet then some i else none) = some i) :
+    s.prepared.packet = marker i := by
   split at h
   · exact (isMarker_iff ..).mp ‹_›
   · cases h
 
-/-- Four admissions require an actual packet at every call. The signed calls and
+/-- Four admissions require an actual packet at every activation. The signed packets and
 the empty first-pass evidence catalogue then identify all four raw actions. -/
 theorem actions_of_markers (x y c d : app.Action)
     (legal : ∀ a ∈ [x, y, c, d], ∀ s, a.transmission = some s → s ∈ bounds.submissions [])
@@ -38,17 +38,17 @@ theorem actions_of_markers (x y c d : app.Action)
   obtain ⟨card, wire⟩ := good
   rcases x with ⟨_ | x⟩ <;> rcases y with ⟨_ | y⟩ <;>
     rcases c with ⟨_ | c⟩ <;> rcases d with ⟨_ | d⟩ <;> cases card
-  change [if isMarker first x.call.packet then some first else none,
-    if isMarker second y.call.packet then some second else none,
-    if isMarker productCheck c.call.packet then some productCheck else none,
-    if isMarker equalityCheck d.call.packet then some equalityCheck else none] = _ at wire
+  change [if isMarker first x.prepared.packet then some first else none,
+    if isMarker second y.prepared.packet then some second else none,
+    if isMarker productCheck c.prepared.packet then some productCheck else none,
+    if isMarker equalityCheck d.prepared.packet then some equalityCheck else none] = _ at wire
   change _ = [some first, some second, some productCheck, some equalityCheck] at wire
   simp only [List.cons.injEq, and_true] at wire
   obtain ⟨hx,hy,hc,hd⟩ := wire
-  have unique (i : Player) (s : WitnessedSubmission graph)
+  have unique (i : Player) (s : Submission graph)
       (mem : (⟨some s⟩ : app.Action) ∈ [⟨some x⟩, ⟨some y⟩, ⟨some c⟩, ⟨some d⟩])
-      (test : (if isMarker i s.call.packet then some i else none) = some i) :
-      s = mark i := unique_mark i s (legal _ mem _ rfl) (call_of_test i s test)
+      (test : (if isMarker i s.prepared.packet then some i else none) = some i) :
+      s = mark i := unique_mark i s (legal _ mem _ rfl) (packet_of_test i s test)
   rw [unique _ x (by simp) hx, unique _ y (by simp) hy, unique _ c (by simp) hc,
     unique _ d (by simp) hd]
   exact ⟨rfl, rfl, rfl, rfl⟩
@@ -78,7 +78,7 @@ theorem rejected_announcement (ex : app.Execution) (rejected : Rejected ex) :
     have take : entry.beforeView.network.inputs.take 4 = entry.beforeView.network.inputs :=
       List.take_of_length_le snap.le
     exact (congrArg (List.map (fun m : Message Player app.Payload =>
-      if isMarker m.sender m.payload.call then some m.sender else none)) take).trans calls
+      if isMarker m.sender m.payload.packet then some m.sender else none)) take).trans calls
   · rfl
 
 theorem Rejected.extends {a b : app.Execution} (bad : Rejected a)

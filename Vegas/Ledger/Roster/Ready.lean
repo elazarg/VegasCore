@@ -16,14 +16,14 @@ open Interaction Ledger GameTheory.Math.Probability GameTheory.Protocol
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   (graph : EventGraph Player L)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize))
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph.sequentialize))
   (rosters : graph.EventId → List Player)
 
 local notation "app" => rosterApplication graph leaks
 
 /-- Execute the public calendar, skipping a roster entry when its tagged event
 is no longer ready. -/
-def readyRosterBuilder (network : (NetworkPolicy (rosterTimeouts graph)) leaks) :
+def readyRosterBuilder (network : (NetworkPolicy (rosterDeadlines graph)) leaks) :
     (app).Builder :=
   fun past view => match (rosterPlan graph rosters)[past.length]? with
     | some (event, .player who) => PMF.pure
@@ -32,7 +32,7 @@ def readyRosterBuilder (network : (NetworkPolicy (rosterTimeouts graph)) leaks) 
 
 instance readyRoster_finiteNature (inputs : PMF graph.Inputs) [Fact inputs.support.Finite]
     [leaks.FiniteSupport]
-    (network : (NetworkPolicy (rosterTimeouts graph)) leaks) :
+    (network : (NetworkPolicy (rosterDeadlines graph)) leaks) :
     (app).FiniteNature (rosterInitialDistribution graph inputs)
       (readyRosterBuilder graph leaks rosters network) where
   toFiniteEnvironment := inferInstance
@@ -87,7 +87,7 @@ private theorem skippedRosterEntry {event : graph.EventId}
     entered := phase.entered
     future := phase.future
     future_started := phase.future_started
-    opportunity := fun _ _ _ _ ready _ => (unready
+    reaction := fun _ _ _ _ ready _ => (unready
       ((control.execution.application.publicView_eventReady event).mpr ready)).elim
     responses := phase.responses
     activation := by intros; contradiction
@@ -95,11 +95,11 @@ private theorem skippedRosterEntry {event : graph.EventId}
 
 private theorem readyRoster_environment {event : graph.EventId}
     {offset entryClock : Nat} {obsolete : Bool} {control : (app).Control}
-    (network : (NetworkPolicy (rosterTimeouts graph)) leaks)
+    (network : (NetworkPolicy (rosterDeadlines graph)) leaks)
     (phase : RosterCalendarPhase graph leaks rosters event offset entryClock obsolete control)
     {inputs : graph.sequentialize.Inputs} (invariant : control.execution.application.Invariant
       inputs)
-    (stable : EntryEventStable (rosterTimeouts graph) leaks control.execution)
+    (stable : EntryEventStable (rosterDeadlines graph) leaks control.execution)
     (quiescent : ∀ query, ¬ control.execution.application.AutomaticReady query)
     (origins : control.execution.Provenance app)
     (recalled : control.execution.InputRecall app)
@@ -160,9 +160,9 @@ private theorem readyRoster_environment {event : graph.EventId}
 variable (graph leaks rosters)
 theorem readyRoster_transition
     (graph : EventGraph Player L) (inputs : PMF graph.Inputs)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize))
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph.sequentialize))
     (rosters : graph.EventId → List Player)
-    (network : (NetworkPolicy (rosterTimeouts graph)) leaks)
+    (network : (NetworkPolicy (rosterDeadlines graph)) leaks)
     (before after : (rosterApplication graph leaks).ProtocolState)
     (prior : ((rosterApplication graph leaks).protocol (rosterInitialDistribution graph inputs)
       (rosterPlan graph rosters).length (readyRosterBuilder graph leaks rosters network)).Trace
@@ -180,8 +180,8 @@ theorem readyRoster_transition
       exact RosterCalendarInvariant.initial graph inputs leaks rosters state supported
   | some control =>
       obtain ⟨⟨_, invariant⟩, origins, recalled, retained, sound⟩ :=
-        roster_trace_facts (rosterTimeouts graph) leaks inputs _ _ prior
-      have facts := Ledger.legalFacts (rosterTimeouts graph) leaks inputs
+        roster_trace_facts (rosterDeadlines graph) leaks inputs _ _ prior
+      have facts := Ledger.legalFacts (rosterDeadlines graph) leaks inputs
         (rosterPlan graph rosters).length
         (readyRosterBuilder graph leaks rosters network) control prior
       rcases control with ⟨remaining, actor, execution⟩
@@ -209,9 +209,9 @@ theorem readyRoster_transition
 /-- Every initialized raw history retains the public roster calendar certificate. -/
 theorem readyRoster_history
     (graph : EventGraph Player L) (inputs : PMF graph.Inputs)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize))
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph.sequentialize))
     (rosters : graph.EventId → List Player)
-    (network : (NetworkPolicy (rosterTimeouts graph)) leaks) :
+    (network : (NetworkPolicy (rosterDeadlines graph)) leaks) :
     ∀ {state} (_trace : ((rosterApplication graph leaks).protocol
       (rosterInitialDistribution graph inputs)
       (rosterPlan graph rosters).length (readyRosterBuilder graph leaks rosters network)).Trace
@@ -223,22 +223,22 @@ theorem readyRoster_history
         (readyRoster_history graph inputs leaks rosters network prior) joint reached
 
 theorem readyRoster_timely (inputs : PMF graph.Inputs)
-    (network : (NetworkPolicy (rosterTimeouts graph)) leaks)
+    (network : (NetworkPolicy (rosterDeadlines graph)) leaks)
     (opportunities : ActorOpportunities graph rosters) :
-    TimelyBuilder (rosterTimeouts graph) leaks (rosterInitialDistribution graph inputs)
+    TimelyBuilder (rosterDeadlines graph) leaks (rosterInitialDistribution graph inputs)
       (rosterPlan graph rosters).length
       (readyRosterBuilder graph leaks rosters network) (fun event => event.val) (fun _ => 0) where
-  opportunity := RosterCalendarInvariant.opportunity graph inputs leaks rosters _
+  reaction := RosterCalendarInvariant.reaction graph inputs leaks rosters _
     (fun _ trace => readyRoster_history graph inputs leaks rosters network trace) opportunities
   inclusion := RosterCalendarInvariant.protectedInclusion graph inputs leaks rosters _
     (fun _ trace => readyRoster_history graph inputs leaks rosters network trace)
   completes := RosterCalendarInvariant.completesPlay graph inputs leaks rosters _
     (fun _ trace => readyRoster_history graph inputs leaks rosters network trace)
 
-/-- The graph's owner roster supplies a timeliness contract for every typed input law. -/
+/-- The graph's owner roster supplies a timeliness conditions for every typed input law. -/
 theorem readyRoster_owner_timely (inputs : PMF graph.Inputs)
-    (network : (NetworkPolicy (rosterTimeouts graph)) leaks) :
-    TimelyBuilder (rosterTimeouts graph) leaks (rosterInitialDistribution graph inputs)
+    (network : (NetworkPolicy (rosterDeadlines graph)) leaks) :
+    TimelyBuilder (rosterDeadlines graph) leaks (rosterInitialDistribution graph inputs)
       (rosterPlan graph (ownerRoster graph)).length
       (readyRosterBuilder graph leaks (ownerRoster graph) network)
       (fun event => event.val) (fun _ => 0) :=

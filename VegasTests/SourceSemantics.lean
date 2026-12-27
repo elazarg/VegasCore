@@ -88,7 +88,7 @@ def payoff : Expr TerminalPublicCtx .int :=
       (.constInt (-5))
       (.constInt 10))
 
-/-- Reverse disclosure is intentional: `choiceOut` becomes public before the
+/-- The reverse order of the reveals is intentional: `choiceOut` becomes public before the
 guard's input `seed`, so the guard is checked later, at the reveal of `seed`. -/
 def mixedProgram : SourceProgram Player simpleExpr InitialCtx {seed} :=
   .commit choice .alice (by decide) choiceGuard <|
@@ -147,10 +147,10 @@ def mixedSetup : SourceProgram.Setup (Player := Player) (L := simpleExpr) where
   context := InitialCtx
   namesNodup := by decide
   initialDistribution := PMF.pure mixedState
-  obligations := {seed}
+  sealedInputs := {seed}
   program := mixedProgram
-  accounts := rfl
-  exitTransfers := fun _ => 0
+  sealedInputs_eq := rfl
+  disqualificationTransfers := fun _ => 0
 
 abbrev doomed : VarId := 20
 abbrev doomedOut : VarId := 21
@@ -303,7 +303,7 @@ example (value : Bool) :
 example :
     ((mixedProgram.run (mixedProfile (.success Option.none) true) mixedState).map
       SourceProgram.Config.state).map
-      mixedProgram.evaluatePayoffs = PMF.pure [(.alice, 10)] := by
+      mixedProgram.evaluatePayouts = PMF.pure [(.alice, 10)] := by
   rw [successful_run, PMF.map_comp]
   change fairBool.denote.map (fun _ => ([(Player.alice, 10)] : List (Player × Int))) = _
   exact PMF.map_const _ _
@@ -311,21 +311,21 @@ example :
 example :
     ((mixedProgram.run (mixedProfile (.success (some false)) true) mixedState).map
       SourceProgram.Config.state).map
-      mixedProgram.evaluatePayoffs = PMF.pure [(.alice, -5)] := by
+      mixedProgram.evaluatePayouts = PMF.pure [(.alice, -5)] := by
   rw [invalid_run, PMF.pure_map]
   rfl
 
 example :
     ((mixedProgram.run (mixedProfile .failure true) mixedState).map
       SourceProgram.Config.state).map
-      mixedProgram.evaluatePayoffs = PMF.pure [(.alice, -10)] := by
+      mixedProgram.evaluatePayouts = PMF.pure [(.alice, -10)] := by
   rw [unopenable_run, PMF.pure_map]
   rfl
 
 example :
     ((mixedProgram.run (mixedProfile (.success Option.none) false) mixedState).map
       SourceProgram.Config.state).map
-      mixedProgram.evaluatePayoffs = PMF.pure [(.alice, -10)] := by
+      mixedProgram.evaluatePayouts = PMF.pure [(.alice, -10)] := by
   rw [withholding_run, PMF.pure_map]
   rfl
 
@@ -355,7 +355,7 @@ private theorem false_guard_run : (falseGuardProgram.run falseProfile
 
 example : ((falseGuardProgram.run falseProfile
       (Env.empty (CellVal simpleExpr))).map
-      SourceProgram.Config.state).map falseGuardProgram.evaluatePayoffs =
+      SourceProgram.Config.state).map falseGuardProgram.evaluatePayouts =
       PMF.pure [(.alice, -1)] := by
   rw [false_guard_run, PMF.pure_map]
   rfl

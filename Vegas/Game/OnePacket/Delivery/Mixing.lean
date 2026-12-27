@@ -25,18 +25,18 @@ open scoped ENNReal
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)} {omits : Bool} {O : ProgramOutline setup omits}
-  {timeouts : EventTimeouts setup.informationGraph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
-  {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {builder : (application setup timeouts leaks).Builder}
-  {h : (onePacketProtocol setup timeouts leaks bounds horizon builder).History}
+  {deadlines : EventDeadlines setup.programOrderGraph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph)}
+  {bounds : MessageBounds setup.programOrderGraph} {horizon : Nat}
+  {builder : (application setup deadlines leaks).Builder}
+  {h : (onePacketProtocol setup deadlines leaks bounds horizon builder).History}
   {x x' y : (setup.offeredProtocol omits).History} {who : Player}
-  {d : DeliveryRecord setup timeouts leaks}
-  {p : Passage (setup.offeredProtocol omits) (DeliveryRecord setup timeouts leaks)}
+  {d : DeliveryRecord setup deadlines leaks}
+  {p : Passage (setup.offeredProtocol omits) (DeliveryRecord setup deadlines leaks)}
   {back : (setup.offeredProtocol omits).History → (setup.offeredProtocol omits).History}
-  {next : (setup.offeredProtocol omits).History → DeliveryRecord setup timeouts leaks}
+  {next : (setup.offeredProtocol omits).History → DeliveryRecord setup deadlines leaks}
 
-local notation "D" => delivery O timeouts leaks bounds horizon builder
+local notation "D" => delivery O deadlines leaks bounds horizon builder
 local notation "M" => setup.offeredModel omits
 
 section Weights
@@ -46,7 +46,7 @@ variable (program : (i : Player) → (setup.offeredModel omits).BehavioralPolicy
 /-- A step of the program carries the weight along. -/
 theorem delivery_flows (possible : (D).Possible x' d (.moves next))
     (same : O.outline.spot x' = O.outline.spot x)
-    (place : (D).Spot × DeliveryRecord setup timeouts leaks) :
+    (place : (D).Spot × DeliveryRecord setup deadlines leaks) :
     (M).historyReachWeight program x * (D).flow program rest d x place (.moves next) =
       ∑' y, {y | O.Moves x y ∧ ((D).spot y, next y) = place}.indicator
         ((M).historyReachWeight program) y := by
@@ -106,7 +106,7 @@ theorem delivery_flows (possible : (D).Possible x' d (.moves next))
 private theorem mixes_moves
     (occurs : ∀ x, (D).Fits x d → ∃ x', (D).Possible x' d (.moves next) ∧
       O.outline.spot x' = O.outline.spot x)
-    (d' : DeliveryRecord setup timeouts leaks) :
+    (d' : DeliveryRecord setup deadlines leaks) :
     ∃ share, ∀ y, (D).Fits y d' → ∑' x, {x | (D).Fits x d}.indicator (fun x =>
       (M).historyReachWeight program x *
         (D).flow program rest d x ((D).spot y, d') (.moves next)) x =
@@ -149,7 +149,7 @@ open Classical in
 private theorem mixes_drops
     (mixed : ∀ i (site : (M).InformationSite i), FullSupport (program i site.1))
     (possible : (D).Possible x d (.drops back next)) (whole : d.waited = [] → rest = 1)
-    (d' : DeliveryRecord setup timeouts leaks) :
+    (d' : DeliveryRecord setup deadlines leaks) :
     ∃ share, ∀ y, (D).Fits y d' → ∑' x, {x | (D).Fits x d}.indicator (fun x =>
       (M).historyReachWeight program x *
         (D).flow program rest d x ((D).spot y, d') (.drops back next)) x =
@@ -168,7 +168,7 @@ private theorem mixes_drops
   let sends (info : (M).InfoState who) : ℝ≥0∞ :=
     if d.Sent then 1 - omitting info else
       Delivery.unsent rest (d.late.elim 0 fun _ => omitting info)
-  have collected (place : (D).Spot × DeliveryRecord setup timeouts leaks) :
+  have collected (place : (D).Spot × DeliveryRecord setup deadlines leaks) :
       ∑' x, {x | (D).Fits x d}.indicator (fun x => (M).historyReachWeight program x *
         (D).flow program rest d x place (.drops (fun x => O.left (if d.Sent then O.before x else x))
           (reaching r))) x =
@@ -269,7 +269,7 @@ theorem delivery_mixes
     (possible : (D).Possible x d p)
     (occurs : ∀ x, (D).Fits x d → ∃ x', (D).Possible x' d p ∧
       O.outline.spot x' = O.outline.spot x) (moves : ∀ next, p ≠ .stays next)
-    (whole : d.waited = [] → rest = 1) (d' : DeliveryRecord setup timeouts leaks) :
+    (whole : d.waited = [] → rest = 1) (d' : DeliveryRecord setup deadlines leaks) :
     ∃ share, ∀ y, (D).Fits y d' → ∑' x, {x | (D).Fits x d}.indicator (fun x =>
       (M).historyReachWeight program x * (D).flow program rest d x ((D).spot y, d') p) x =
         (D).reach program ((D).spot y) * share := by

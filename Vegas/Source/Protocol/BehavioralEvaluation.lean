@@ -71,11 +71,11 @@ theorem continuationDistribution_behavioral_step : {Γ : SourceCtx Player L} →
       profile, state, running, joint, marginal => by
       cases state with
       | inl config =>
-          have ownerLaw := congrArg (fun law => law.map OwnAction.disclosure) (marginal owner)
+          have ownerLaw := congrArg (fun law => law.map OwnAction.attempt) (marginal owner)
           simp only [observe, Sum.elim_inl] at ownerLaw
-          rw [BehavioralPolicy.protocolAction_reveal_disclosure] at ownerLaw
-          have law := congrArg (fun law => law.bind fun disclose =>
-            runFrom next (afterReveal profile) (revealSuccessor published source config disclose))
+          rw [BehavioralPolicy.protocolAction_reveal_attempt] at ownerLaw
+          have law := congrArg (fun law => law.bind fun attempt =>
+            runFrom next (afterReveal profile) (revealSuccessor published source config attempt))
             ownerLaw
           simp only [PMF.bind_map, PMF.map_comp, Function.comp_def, step,
             Sum.elim_inl, Sum.elim_inr,

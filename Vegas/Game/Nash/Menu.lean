@@ -51,8 +51,8 @@ theorem isεNash_restrict (utility : ledger.app.ProtocolState → Player → ℝ
   simpa only [UtilityHasExpectation, extendedExpectedUtility, extendedExpect_map,
     hasExpectation_map_iff, Function.comp_def] using compared
 
-variable (admission : CommitmentInterface ledger.setup.program)
-  {turns : Nat} (timing : TurnTiming ledger.setup.informationGraph turns)
+variable (admission : AdmissionRules ledger.setup.program)
+  {turns : Nat} (timing : TurnTiming ledger.setup.programOrderGraph turns)
   (covered : ledger.AdmitsClients admission menu timing)
 
 variable {Parameter : Type} (parameter : State L ledger.setup.context → Parameter)
@@ -74,12 +74,12 @@ private theorem source_of_clientProfile (settled : ledger.app.ProtocolState → 
     (value : ∀ source who,
       |expect (ledger.unrestrictedGame.play (ledger.clients admission timing source))
           (settled · who) -
-        expect ((ledger.sourceGame admission).play source)
-          (ledger.sourcePayoff admission parameter utility · who)| ≤ error)
-    {ε : ℝ} (source : Profile (ledger.sourceModel admission).behavioralSignature)
+        expect ((ledger.disqualificationGame admission).play source)
+          (ledger.disqualificationGamePayoff admission parameter utility · who)| ≤ error)
+    {ε : ℝ} (source : Profile (ledger.disqualificationModel admission).behavioralSignature)
     (equilibrium : IsεNash (ledger.gameForm menu) (fun final => settled final.state) ε
       (ledger.clientProfile admission menu timing source)) :
-    ledger.SourceNash admission parameter utility (ε + 2 * error) source := by
+    ledger.DisqualificationNash admission parameter utility (ε + 2 * error) source := by
   have run (strategies) : ((ledger.gameForm menu).play
       (ledger.clientProfile admission menu timing strategies)).map
         ExecutionProtocol.History.state =
@@ -98,12 +98,13 @@ private theorem source_of_clientProfile (settled : ledger.app.ProtocolState → 
         (settled · who) := by
     rw [← run, expect_map]
     rfl
-  exact GameForm.isεNash_of_compiled (form := ledger.sourceGame admission)
-    (target := ledger.gameForm menu) (upper := ledger.sourcePayoff admission parameter utility)
-    (targetUtility := fun final => settled final.state)
+  exact GameForm.isεNash_of_compiled (form := ledger.disqualificationGame admission)
+    (target := ledger.gameForm menu) (upper := ledger.disqualificationGamePayoff admission parameter
+    utility) (targetUtility := fun final => settled final.state)
     (ledger.clientProfile admission menu timing)
     (ledger.clientProfile_update admission menu timing source)
-    (fun who _ => ledger.sourcePayoff_integrable admission parameter utility _ who) inMenu
+    (fun who _ => ledger.disqualificationGamePayoff_integrable admission parameter
+      utility _ who) inMenu
     (fun strategies who => (congrArg (|· - _|) (worth strategies who)).trans_le
       (value strategies who)) equilibrium
 
@@ -112,10 +113,10 @@ include authentic nonnegative in
 profile. -/
 theorem isεNash_firstTurnClientProfile_iff (turns : Nat)
     (covered : ledger.AdmitsClients admission menu (firstTurnTiming (turns := turns))) (ε : ℝ)
-    (source : Profile (ledger.sourceModel admission).behavioralSignature) :
+    (source : Profile (ledger.disqualificationModel admission).behavioralSignature) :
     IsεNash (ledger.gameForm menu) (fun final => payoff final.state) ε
         (ledger.clientProfile admission menu (firstTurnTiming (turns := turns)) source) ↔
-      ledger.SourceNash admission parameter utility ε source := by
+      ledger.DisqualificationNash admission parameter utility ε source := by
   constructor
   · intro inMenu
     have reflected := ledger.source_of_clientProfile menu admission _ covered
@@ -136,13 +137,13 @@ include authentic nonnegative covered in
 error `δ` and settled payoffs in an interval of length `R`. -/
 theorem isεNash_clientProfile_approximate (low : Player → ℝ) (width : ℝ)
     (within : ledger.SettlementRange parameter utility sample deposit low (fun _ => width))
-    (ε : ℝ) (source : Profile (ledger.sourceModel admission).behavioralSignature) :
+    (ε : ℝ) (source : Profile (ledger.disqualificationModel admission).behavioralSignature) :
     let clients := ledger.clientProfile admission menu timing source
-    (ledger.SourceNash admission parameter utility ε source →
+    (ledger.DisqualificationNash admission parameter utility ε source →
       IsεNash (ledger.gameForm menu) (fun final => payoff final.state)
         (ε + 2 * timing.deferralError * width) clients) ∧
     (IsεNash (ledger.gameForm menu) (fun final => payoff final.state) ε clients →
-      ledger.SourceNash admission parameter utility (ε + 2 * timing.deferralError * width)
+      ledger.DisqualificationNash admission parameter utility (ε + 2 * timing.deferralError * width)
         source) := by
   refine ⟨fun inProgram => ledger.isεNash_restrict menu payoff _ (covered source)
     (ledger.isεNash_clients_of_source admission parameter utility sample authentic deposit

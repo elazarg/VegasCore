@@ -39,7 +39,7 @@ def bitConfig (e o : Bool) : Config Player simpleExpr program.terminalCtx :=
 
 theorem bitConfig_state (e o : Bool) : (bitConfig e o).state = bitTerminal e o := rfl
 
-/-- Independent commitment laws and compulsory disclosure in the source evaluator. -/
+/-- Independent commitment laws and compulsory attempts in the source evaluator. -/
 def sourceBitProfile (first second : PMF Bool) : BehavioralProfile program := fun _ =>
   ⟨fun _ _ _ => first.map (some ∘ PublicationResult.success),
     ⟨fun _ _ _ => second.map (some ∘ PublicationResult.success),
@@ -55,7 +55,7 @@ theorem secondConfig_view (bit : Bool) :
     cases present with
     | there absent => cases absent
 
-/-- Source semantics factors through the two commitment laws when disclosure
+/-- Source semantics factors through the two commitment laws when the attempt
 is compulsory. Odd's commitment kernel is evaluated at its actual masked view. -/
 theorem source_run_of_commitKernels (profile : BehavioralProfile program)
     (first second : PMF Bool)
@@ -63,14 +63,14 @@ theorem source_run_of_commitKernels (profile : BehavioralProfile program)
       first.map (some ∘ PublicationResult.success))
     (secondLaw : commitKernel (afterCommit profile) ((secondConfig false).view odd) (by decide) =
       second.map (some ∘ PublicationResult.success))
-    (disclosing : ∀ who, Disclosing program (profile who)) :
+    (attempting : ∀ who, Attempting program (profile who)) :
     setup.run profile = first.bind (fun e => second.map (bitConfig e)) := by
   have evenOpen (view) (active) :
       revealKernel (afterCommit (afterCommit profile)) view active = PMF.pure true :=
-    eq_pure_true_of_false_not_mem ((disclosing even).1 rfl view active)
+    eq_pure_true_of_false_not_mem ((attempting even).1 rfl view active)
   have oddOpen (view) (active) :
       revealKernel (afterReveal (afterCommit (afterCommit profile))) view active = PMF.pure true :=
-    eq_pure_true_of_false_not_mem ((disclosing odd).2.1 rfl view active)
+    eq_pure_true_of_false_not_mem ((attempting odd).2.1 rfl view active)
   change (PMF.pure (Env.empty (CellVal simpleExpr))).bind
     (fun initial => SourceProgram.run program profile initial) = _
   rw [PMF.pure_bind]
@@ -104,7 +104,7 @@ theorem sourceBitProfile_run (first second : PMF Bool) :
       first.bind (fun e => second.map (bitConfig e)) := by
   apply source_run_of_commitKernels _ _ _ rfl rfl
   intro who
-  simp [program, Disclosing, sourceBitProfile]
+  simp [program, Attempting, sourceBitProfile]
 
 theorem sourceUtility_bitConfig (e o : Bool) (who : Player) :
     sourceUtility (setup.parameterOutcome (fun _ => ()) (bitConfig e o)) who =
@@ -170,20 +170,20 @@ theorem sourceBitProfile_uniform_first_value (own : PMF Bool) (who : Player) :
       (setup.parameterOutcome (fun _ => ()) terminal) who
     rwa [abs_of_nonneg lower]
 
-/-- All intended behavioral profiles reduce to the two actual private
+/-- All abstract behavioral profiles reduce to the two actual private
 commitment laws. In particular, Odd cannot condition its bit on Even's bit. -/
-theorem sourceDecoded_bitRun (profile : ∀ who, setup.intendedModel.BehavioralPolicy who) :
+theorem sourceDecoded_bitRun (profile : ∀ who, setup.abstractModel.BehavioralPolicy who) :
     setup.run (sourceDecoded profile) =
       (firstBitDistribution profile).bind (fun e => (secondBitDistribution profile).map
         (bitConfig e)) :=
   source_run_of_commitKernels _ _ _ (first_commit_bitDistribution profile)
-    (second_commit_bitDistribution profile) (sourceDecoded_disclosing profile)
+    (second_commit_bitDistribution profile) (sourceDecoded_attempting profile)
 
-theorem uniform_root_value (who : Player) (deviation : setup.intendedModel.BehavioralPolicy who) :
-    expect (setup.intendedModel.runBehavioral
-      (Profile.update (sig := setup.intendedModel.behavioralSignature) uniformProfile who deviation)
+theorem uniform_root_value (who : Player) (deviation : setup.abstractModel.BehavioralPolicy who) :
+    expect (setup.abstractModel.runBehavioral
+      (Profile.update (sig := setup.abstractModel.behavioralSignature) uniformProfile who deviation)
         (instructionCount setup.program + 1)) (terminalUtility who) = 100 := by
-  let changed := Profile.update (sig := setup.intendedModel.behavioralSignature)
+  let changed := Profile.update (sig := setup.abstractModel.behavioralSignature)
     uniformProfile who deviation
   let payoff : Config Player simpleExpr program.terminalCtx → ℝ := fun terminal =>
     sourceUtility (setup.parameterOutcome (fun _ => ()) terminal) who
@@ -191,9 +191,9 @@ theorem uniform_root_value (who : Player) (deviation : setup.intendedModel.Behav
     (fun law : PMF (Option (Config Player simpleExpr program.terminalCtx)) =>
       expect law (fun terminal => terminal.elim 0 payoff)) (sourceDecoded_run changed)
   simp only [expect_map] at expected
-  change expect (setup.intendedModel.runBehavioral changed _)
+  change expect (setup.abstractModel.runBehavioral changed _)
     (terminalUtility who) = 100
-  rw [show expect (setup.intendedModel.runBehavioral changed _)
+  rw [show expect (setup.abstractModel.runBehavioral changed _)
       (terminalUtility who) = expect (setup.run (sourceDecoded changed)) payoff from expected]
   rw [sourceDecoded_bitRun, ← sourceBitProfile_run]
   cases who with
@@ -211,16 +211,16 @@ theorem uniform_root_value (who : Player) (deviation : setup.intendedModel.Behav
       exact sourceBitProfile_uniform_first_value (secondBitDistribution changed) odd
 
 /-- The explicit uniform-bit assessment, with its consistent Bayesian beliefs,
-is a sequential equilibrium of the actual intended source program. -/
+is a sequential equilibrium of the actual abstract source program. -/
 theorem uniformAssessment_equilibrium :
-    uniformAssessment.IsSequentialEquilibrium setup.intended_decision_antichain
-      setup.intended_bounded.wellFoundedHistories terminalUtility :=
+    uniformAssessment.IsSequentialEquilibrium setup.abstract_decision_antichain
+      setup.abstract_bounded.wellFoundedHistories terminalUtility :=
   bayesAssessment_equilibrium_of_rootValue uniformProfile
     (fun who site => uniformProfile_fullSupport who site.1) terminalUtility (fun _ => 100)
     uniform_root_value
 
 theorem uniform_expected_payoff (who : Player) :
-    expect (setup.intendedModel.runBehavioral uniformProfile (instructionCount setup.program + 1))
+    expect (setup.abstractModel.runBehavioral uniformProfile (instructionCount setup.program + 1))
       (terminalUtility who) = 100 := by
   simpa only [Profile.update_eq_self] using uniform_root_value who (uniformProfile who)
 

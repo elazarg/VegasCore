@@ -8,7 +8,7 @@ public import Vegas.Source.Language.Setup
 
 /-! # Binding policies without opaque unusable candidates
 
-The value interface permits public omission and successful value bindings.
+The value rule permits public omission and successful value bindings.
 It excludes an accepted unusable binding. Its behavioral policies and game
 presentation use the sole source evaluator and public outcome.
 -/
@@ -32,7 +32,7 @@ def ValueBinding {who : Player} : {Γ : SourceCtx Player L} → {O : Finset VarI
         ValueBinding k policy.2
   | _, _, .reveal _ _ _ _ _ _ k, policy => ValueBinding k policy.2
 
-/-- Bind the canonical value of every payload and disclose nothing. -/
+/-- Bind the canonical value of every payload and attempt nothing. -/
 def bindingPolicy (who : Player) : {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (p : SourceProgram Player L Γ O) → BehavioralPolicy who p
   | _, _, .ret _ => PUnit.unit

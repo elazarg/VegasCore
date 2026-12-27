@@ -41,16 +41,16 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 the full ledger execution. Its advanced graph configuration drains to the
 same ledger configuration, even if the ledger consumed several events. -/
 theorem automatic_checkpoint_ledger_stutter
-    (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (builder : (reactiveApplication timeouts leaks).Builder)
-    (players : Player → (reactiveApplication timeouts leaks).Policy)
-    (horizon : Nat) (execution : (reactiveApplication timeouts leaks).Execution)
+    (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (builder : (reactiveApplication deadlines leaks).Builder)
+    (players : Player → (reactiveApplication deadlines leaks).Policy)
+    (horizon : Nat) (execution : (reactiveApplication deadlines leaks).Execution)
     (config : graph.Config) (aligned : execution.application.config = State.drainConfig config)
     (event : graph.EventId) (eligible : (State.ofConfig config).AutomaticReady event)
     (unique : ∀ other, config.cut.Ready other → other = event) :
     let next := ((State.ofConfig config).completeAutomatic event eligible).config
-    (reactiveApplication timeouts leaks).runUntilHorizon builder players
+    (reactiveApplication deadlines leaks).runUntilHorizon builder players
       (fun final => event ∈ final.application.config.cut.completed) horizon execution =
       PMF.pure execution ∧
     execution.application.config = State.drainConfig next := by
@@ -60,7 +60,7 @@ theorem automatic_checkpoint_ledger_stutter
     exact State.drainConfig_completed_of_disqualified config event eligible.1 unique owner owned
       inactive
   refine ⟨?_, ?_⟩
-  · exact (reactiveApplication timeouts leaks).runUntil_of_stop builder players _ _ execution
+  · exact (reactiveApplication deadlines leaks).runUntil_of_stop builder players _ _ execution
       completed
   · rw [aligned, ← State.drain_config_eq ((State.ofConfig config).completeAutomatic event eligible)]
     change (State.ofConfig config).drain.config =
@@ -74,11 +74,11 @@ namespace Vegas
 open EventGraph Ledger Interaction GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+  {graph : Vegas.EventGraph Player L} {deadlines : EventDeadlines graph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)}
   {inputs : PMF graph.Inputs}
 
-local notation "app" => reactiveApplication timeouts leaks
+local notation "app" => reactiveApplication deadlines leaks
 
 /-- A player whose action shows nothing sends nothing at its turn for the event. -/
 private theorem turnPolicy_of_shown_none (bound : graph.EventId → Nat) (turns : Nat)
@@ -87,17 +87,17 @@ private theorem turnPolicy_of_shown_none (bound : graph.EventId → Nat) (turns 
     (turn : current.application.publicView.ownTurn? owner = some event)
     (chosen : actionDistribution reference current.application.config event = PMF.pure action)
     (shown : shownAction current.application.config.store event action = none) :
-    turnPolicy timeouts leaks bound turns firstTurnTiming reference owner (current.logs owner)
+    turnPolicy deadlines leaks bound turns firstTurnTiming reference owner (current.logs owner)
         (current.observe (app) owner) = PMF.pure ⟨none⟩ := by
   have owned := (current.application.publicView.ownTurn?_spec owner event turn).2
-  by_cases first : turnIndex timeouts leaks owner event (current.logs owner)
+  by_cases first : turnIndex deadlines leaks owner event (current.logs owner)
       (current.observe (app) owner) = some 0
-  · have silent := referencePolicy_actionDistribution timeouts leaks reference owner current event
+  · have silent := referencePolicy_actionDistribution deadlines leaks reference owner current event
       turn owned
     rw [chosen, PMF.pure_map, canonicalResponse_of_shown_none current owner event owned
       action shown] at silent
     rw [turnPolicy_first owned first]
-    unfold referenceOpportunity
+    unfold referenceTurn
     simp only [silent, PMF.pure_bind, ReactiveApplication.silentPolicy_apply, ite_self]
   · exact turnPolicy_later owned turn first
 
@@ -105,17 +105,17 @@ private theorem turnPolicy_of_shown_none (bound : graph.EventId → Nat) (turns 
 private theorem eventRecorded_round_of_shown_none {builder : (app).Builder}
     {players : Player → (app).Policy} {bound : graph.EventId → Nat} {turns : Nat}
     {reference : graph.BehavioralProfile} {owner : Player}
-    (follows : players owner = turnPolicy timeouts leaks bound turns firstTurnTiming reference
+    (follows : players owner = turnPolicy deadlines leaks bound turns firstTurnTiming reference
       owner) {event : graph.EventId} {action : graph.Action event}
     {before after : (app).Execution}
     (chosen : actionDistribution reference before.application.config event = PMF.pure action)
     (shown : shownAction before.application.config.store event action = none)
-    (unsent : eventRecorded timeouts leaks (before.logs owner) event = false)
+    (unsent : eventRecorded deadlines leaks (before.logs owner) event = false)
     (reached : after ∈ ((app).round builder players before).support) :
-    eventRecorded timeouts leaks (after.logs owner) event = false := by
-  obtain ⟨command, _, middle, moved, cases⟩ := round_cases timeouts leaks reached
+    eventRecorded deadlines leaks (after.logs owner) event = false := by
+  obtain ⟨command, _, middle, moved, cases⟩ := round_cases deadlines leaks reached
   have recalled := (app).environmentStep_recall before middle command moved
-  have kept : eventRecorded timeouts leaks (middle.logs owner) event = false := by
+  have kept : eventRecorded deadlines leaks (middle.logs owner) event = false := by
     rw [recalled]
     exact unsent
   rcases cases with ⟨_, rfl⟩ | ⟨actor, active, response, responded, rfl⟩
@@ -125,18 +125,19 @@ private theorem eventRecorded_round_of_shown_none {builder : (app).Builder}
     have commandEq : command = .activate owner := by
       cases command <;> simp_all [ReactiveApplication.Command.actor?]
     subst command
-    have application := activation_application timeouts leaks before middle owner moved
+    have application := activation_application deadlines leaks before middle owner moved
     rw [follows] at responded
-    have quiet : submittedEvent? timeouts leaks response ≠ some event := by
+    have quiet : submittedEvent? deadlines leaks response ≠ some event := by
       intro named
-      have turn := (turnPolicy_submission timeouts leaks bound turns firstTurnTiming reference owner
+      have turn := (turnPolicy_submission deadlines leaks bound turns firstTurnTiming
+        reference owner
         _ _ response responded event named).1
       rw [turnPolicy_of_shown_none bound turns reference middle turn
         (by rw [application]; exact chosen) (by rw [application]; exact shown),
         PMF.mem_support_pure_iff] at responded
       subst response
       cases named
-    rw [respond_recall timeouts leaks middle owner owner response, ite_eq_left rfl]
+    rw [respond_recall deadlines leaks middle owner owner response, ite_eq_left rfl]
     simp only [eventRecorded, List.any_append, List.any_cons, List.any_nil, quiet, decide_false,
       Bool.or_false]
     exact kept
@@ -156,25 +157,25 @@ theorem event_traffic_congr (serial : graph.ActorSerial) {horizon : Nat}
     (ready : event ∉ left.application.config.cut.completed →
       left.application.config.cut.Ready event)
     (determined : ∀ owner, graph.actor? event = some owner → owner ≠ who →
-      eventRecorded timeouts leaks (left.logs owner) event = false ∧
+      eventRecorded deadlines leaks (left.logs owner) event = false ∧
       ∃ leftAction rightAction,
         actionDistribution leftReference left.application.config event = PMF.pure leftAction ∧
         actionDistribution rightReference right.application.config event = PMF.pure rightAction ∧
         shownAction left.application.config.store event leftAction =
           shownAction right.application.config.store event rightAction)
-    (same : bindingTraffic timeouts leaks who left = bindingTraffic timeouts leaks who right) :
+    (same : bindingTraffic deadlines leaks who left = bindingTraffic deadlines leaks who right) :
     let players := fun reference => Function.update
-      (turnPolicy timeouts leaks bound turns firstTurnTiming reference) who deviation
+      (turnPolicy deadlines leaks bound turns firstTurnTiming reference) who deviation
     let complete := fun current : (app).Execution =>
       event ∈ current.application.config.cut.completed
     ((app).runUntilHorizon builder (players leftReference) complete horizon left).map
-        (bindingTraffic timeouts leaks who) =
+        (bindingTraffic deadlines leaks who) =
       ((app).runUntilHorizon builder (players rightReference) complete horizon right).map
-        (bindingTraffic timeouts leaks who) := by
+        (bindingTraffic deadlines leaks who) := by
   intro players complete
   have cuts {first second : (app).Execution}
-      (equal : bindingTraffic timeouts leaks who first = bindingTraffic timeouts leaks who second) :
-      first.application.config.cut = second.application.config.cut :=
+      (equal : bindingTraffic deadlines leaks who first = bindingTraffic deadlines leaks who second)
+      : first.application.config.cut = second.application.config.cut :=
     cut_eq_of_publicView_eq (congrArg (fun value => value.2.2.2.2.2) equal)
   have rightReady : event ∉ right.application.config.cut.completed →
       right.application.config.cut.Ready event := by
@@ -185,7 +186,7 @@ theorem event_traffic_congr (serial : graph.ActorSerial) {horizon : Nat}
       ∀ owner, graph.actor? event = some owner → owner ≠ who → ∀ action,
         actionDistribution reference start.application.config event = PMF.pure action →
         shownAction start.application.config.store event action = none →
-        eventRecorded timeouts leaks (current.logs owner) event = false
+        eventRecorded deadlines leaks (current.logs owner) event = false
   have keeps (reference : graph.BehavioralProfile) (start : (app).Execution)
       (available : ¬ complete start → start.application.config.cut.Ready event)
       (current : (app).Execution) (valid : holds reference start current)
@@ -197,7 +198,7 @@ theorem event_traffic_congr (serial : graph.ActorSerial) {horizon : Nat}
       available fun done => running (by
         change event ∈ current.application.config.cut.completed
         rwa [config])
-    refine ⟨fun pending => (reactive_round_config_eq_of_pending timeouts leaks builder _ event
+    refine ⟨fun pending => (reactive_round_config_eq_of_pending deadlines leaks builder _ event
         current next (fun other otherReady => solitary _ (config ▸ otherReady) atStart) pending
         reached).trans config, ?_⟩
     intro owner owned other action chosen shown

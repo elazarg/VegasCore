@@ -35,11 +35,11 @@ namespace Vegas
 open Interaction Ledger EventGraph GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+  {graph : Vegas.EventGraph Player L} {deadlines : EventDeadlines graph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)}
   {inputs : PMF graph.Inputs}
 
-local notation "app" => reactiveApplication timeouts leaks
+local notation "app" => reactiveApplication deadlines leaks
 
 /-- No recorded response has seen `event` ready. -/
 def Untouched (event : graph.EventId)
@@ -69,7 +69,7 @@ theorem round_seenOnly {allowed : graph.EventId → Prop}
     (readyAllowed : ∀ event, execution.application.config.cut.Ready event → allowed event)
     (reached : next ∈ ((app).round builder players execution).support) :
     SeenOnly allowed next := by
-  obtain ⟨command, _, middle, moved, cases⟩ := round_cases (timeouts := timeouts) leaks reached
+  obtain ⟨command, _, middle, moved, cases⟩ := round_cases (deadlines := deadlines) leaks reached
   have recallEq := (app).environmentStep_recall execution middle command moved
   intro who entry member event readyView
   rcases cases with ⟨_, rfl⟩ | ⟨actor, active, response, _, rfl⟩
@@ -82,7 +82,7 @@ theorem round_seenOnly {allowed : graph.EventId → Prop}
     · have commandEq : command = .activate actor := by
         cases command <;> simp_all [ReactiveApplication.Command.actor?]
       subst command
-      have sameApp := activation_application (timeouts := timeouts) leaks execution middle actor
+      have sameApp := activation_application (deadlines := deadlines) leaks execution middle actor
           moved
       rw [fresh] at readyView
       change middle.application.publicView.EventReady event at readyView
@@ -136,7 +136,7 @@ theorem blockRun_untouched
       ∀ next ∈ ((app).round builder players current).support, holds next := by
     intro current valid running next moved unfinished
     exact (valid running).path shaped
-      (reactive_round_graph_steps timeouts leaks builder players
+      (reactive_round_graph_steps deadlines leaks builder players
         current next moved) (fun done => unfinished (completed next done))
   have allowed : ∀ current, holds current → ¬ stop current →
       ∀ event, current.application.config.cut.Ready event → event.val < finish := by
@@ -164,12 +164,12 @@ theorem roundsFrom_support_of_untouched
     (unseen : ∀ event, changed event → Untouched event after)
     (reached : after ∈ ((app).roundsFrom
       (inputs.map State.initial) builder
-      (Function.update (turnPolicy timeouts leaks bound turns
+      (Function.update (turnPolicy deadlines leaks bound turns
         firstTurnTiming (graph.prefixProfile left))
           deviator deviation) count).support) :
     after ∈ ((app).roundsFrom
       (inputs.map State.initial) builder
-      (Function.update (turnPolicy timeouts leaks bound turns
+      (Function.update (turnPolicy deadlines leaks bound turns
         firstTurnTiming (graph.prefixProfile right))
           deviator deviation) count).support := by
   classical

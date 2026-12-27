@@ -19,10 +19,10 @@ namespace Vegas.Examples.OddsEvensExecutableClient
 open OddsEvens OddsEvensLedgerClient Ledger EventGraph Interaction
 open GameTheory.Math.Probability
 
-local notation "limits" => OddsEvensLedger.timeouts
+local notation "limits" => OddsEvensLedger.deadlines
 local notation "leaks" => OddsEvensLedger.leaks
 local notation "alphabet" => OddsEvens.bounds
-local notation "menu" => OddsEvens.bounds.rawMenu OddsEvensLedger.timeouts OddsEvensLedger.leaks
+local notation "menu" => OddsEvens.bounds.rawMenu OddsEvensLedger.deadlines OddsEvensLedger.leaks
 
 def ownBinding (who : Player) : Fin 4 := if who then 1 else 0
 
@@ -118,12 +118,12 @@ private theorem opening_mem (who : Player) (past : List app.PlayerEntry) (view :
         have allowed := (alphabet).resolutionPacket_allowed who event BaseTy.bool binding checks
           outputEq choice view.application
           (fun bit => Finset.mem_image.mpr ⟨bit, Finset.mem_univ _, rfl⟩) handles packet sent
-        have before := (alphabet).disclosureSubmission_allowed packet [] allowed
+        have before := (alphabet).attemptSubmission_allowed packet [] allowed
         have after := ((alphabet).submissions_mem _ _).mp
           ((alphabet).normalize_submission_mem who view.application [] _
             (((alphabet).submissions_mem _ _).mpr before))
         exact ((alphabet).submissions_mem _ _).mpr
-          ⟨after.1, (alphabet).allowsEvidence_mono (List.nil_subset _) _ after.2⟩
+          ⟨after.1, (alphabet).allowsCertificate_mono (List.nil_subset _) _ after.2⟩
 
 private theorem ledgerRaw_mem (who : Player) (past : List app.PlayerEntry)
     (view : app.PlayerView)
@@ -143,7 +143,7 @@ private theorem ledgerRaw_mem (who : Player) (past : List app.PlayerEntry)
       change submission ∈ (alphabet).submissions
         (ReactiveApplication.ResponseMenu.knownPackets past view)
       rw [MessageBounds.submissions_mem] at allowed ⊢
-      refine ⟨allowed.1, (alphabet).allowsEvidence_mono ?_ _ allowed.2⟩
+      refine ⟨allowed.1, (alphabet).allowsCertificate_mono ?_ _ allowed.2⟩
       unfold ReactiveApplication.ResponseMenu.knownPackets ReactiveApplication.outputs
       simp only [ReactiveApplication.PlayerEntry.ledgerOnly,
         ReactiveApplication.PlayerView.ledgerOnly, List.filterMap_map, Function.comp_def,

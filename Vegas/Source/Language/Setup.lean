@@ -6,10 +6,11 @@ public import Vegas.Source.Language.Semantics
 
 @[expose] public section
 
-/-! # Distributed initial setup for source games
+/-! # Setups
 
-An initial setup samples a finite law of public and private source states before
-play, while the players use one behavioral profile across the whole law.
+A setup is a program with the distribution of its inputs and the disqualification transfers. The
+inputs are public, private to a player, or sealed. The players use one behavioral profile for all
+inputs.
 -/
 
 noncomputable section
@@ -34,12 +35,12 @@ structure Setup where
   context : SourceCtx Player L
   namesNodup : (context.map Prod.fst).Nodup
   initialDistribution : PMF (State L context)
-  obligations : Finset VarId
-  program : SourceProgram Player L context obligations
-  accounts : obligations = commitmentNames context
-  /-- The declared integer receipt replaces ordinary terminal payments after
-  this player's permanent exit. -/
-  exitTransfers : Player → Int
+  /-- The commitments that are already made when the play starts. -/
+  sealedInputs : Finset VarId
+  program : SourceProgram Player L context sealedInputs
+  sealedInputs_eq : sealedInputs = commitmentNames context
+  /-- The money that replaces all payouts of a player that is disqualified. -/
+  disqualificationTransfers : Player → Int
 
 namespace Setup
 

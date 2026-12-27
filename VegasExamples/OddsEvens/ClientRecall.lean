@@ -20,7 +20,7 @@ private theorem responseCandidateSlot_of_publication (who : Player)
     (past : List app.PlayerEntry) (view : app.PlayerView) (event : compiled.EventId)
     (choice : compiled.Action event)
     (publication : compiled.outputLayout event = .publication BaseTy.bool) :
-    responseCandidateSlot timeouts OddsEvensLedger.leaks
+    responseCandidateSlot deadlines OddsEvensLedger.leaks
       (ordinaryResponse who past view event choice) = none := by
   by_cases inactive : who ∈ view.application.publicView.observation.disqualified
   · rw [ordinaryResponse, canonicalResponse_disqualified _ _ _ _ _ _ _ inactive]
@@ -43,8 +43,8 @@ private theorem responseCandidateSlot_of_publication (who : Player)
 private theorem candidate_slot_names_binding (who : Player)
     (past : List app.PlayerEntry) (view : app.PlayerView) (action : app.Action)
     (supported : action ∈ (policy who past view).support) (serial : Nat)
-    (reserved : responseCandidateSlot timeouts OddsEvensLedger.leaks action = some serial) :
-    submittedEvent? timeouts OddsEvensLedger.leaks action =
+    (reserved : responseCandidateSlot deadlines OddsEvensLedger.leaks action = some serial) :
+    submittedEvent? deadlines OddsEvensLedger.leaks action =
       some (eventId (if who then 1 else 0)) := by
   let retainedPast := past.map (ReactiveApplication.PlayerEntry.ledgerOnly app)
   let retainedView := view.ledgerOnly app
@@ -60,7 +60,7 @@ private theorem candidate_slot_names_binding (who : Player)
     cases reserved
   | some event =>
     have owner := (retainedView.application.publicView.ownTurn?_spec who event turn).2
-    cases recorded : eventRecorded timeouts OddsEvensLedger.leaks retainedPast event with
+    cases recorded : eventRecorded deadlines OddsEvensLedger.leaks retainedPast event with
     | true =>
       simp only [respond, ite_eq_right inactive, turn, recorded, ↓reduceIte,
         PMF.mem_support_pure_iff] at supported
@@ -71,12 +71,12 @@ private theorem candidate_slot_names_binding (who : Player)
         ↓reduceIte] at supported
       have named (event : compiled.EventId) (choice : compiled.Action event)
           (chosen : action = ordinaryResponse who retainedPast retainedView event choice) :
-          submittedEvent? timeouts OddsEvensLedger.leaks action = some event := by
+          submittedEvent? deadlines OddsEvensLedger.leaks action = some event := by
         rw [chosen] at reserved ⊢
-        rcases canonicalResponse_cases timeouts OddsEvensLedger.leaks who retainedPast
+        rcases canonicalResponse_cases deadlines OddsEvensLedger.leaks who retainedPast
           retainedView event choice with silent | addressed
-        · change responseCandidateSlot timeouts OddsEvensLedger.leaks
-            (canonicalResponse timeouts OddsEvensLedger.leaks who retainedPast retainedView
+        · change responseCandidateSlot deadlines OddsEvensLedger.leaks
+            (canonicalResponse deadlines OddsEvensLedger.leaks who retainedPast retainedView
               event choice) = some serial at reserved
           rw [silent] at reserved
           cases reserved
@@ -105,9 +105,9 @@ its own binding submission is recorded. This holds even if the opponent's
 behavior is arbitrary. -/
 theorem submittedCandidateSlots_eq_nil_of_compatible (who : Player)
     (past : List app.PlayerEntry) (compatible : (policy who).Consistent past)
-    (unrecorded : eventRecorded timeouts OddsEvensLedger.leaks past
+    (unrecorded : eventRecorded deadlines OddsEvensLedger.leaks past
       (eventId (if who then 1 else 0)) = false) :
-    submittedCandidateSlots timeouts OddsEvensLedger.leaks past = [] := by
+    submittedCandidateSlots deadlines OddsEvensLedger.leaks past = [] := by
   apply List.eq_nil_iff_forall_not_mem.mpr
   intro serial member
   obtain ⟨action, actionMember, reserved⟩ := List.mem_filterMap.mp member
@@ -119,7 +119,7 @@ theorem submittedCandidateSlots_eq_nil_of_compatible (who : Player)
     prior entry).mp consistent.of_append).2
   have named := candidate_slot_names_binding who prior entry.beforeView entry.action
     supported serial reserved
-  have recorded := (eventRecorded_iff timeouts OddsEvensLedger.leaks past _).mpr
+  have recorded := (eventRecorded_iff deadlines OddsEvensLedger.leaks past _).mpr
     ⟨entry, entryMember, named⟩
   rw [unrecorded] at recorded
   cases recorded

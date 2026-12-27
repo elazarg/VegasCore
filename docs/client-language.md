@@ -1,9 +1,9 @@
-# Clients with holes
+# Clients with a filling
 
 A client is the strategy that a player runs on the ledger. There is one definition of a client for the
 whole [tower](tower-roadmap.md). It says what each action of the program becomes at each
-step, and it keeps the choices that the compiler cannot compute in a few named holes. The results differ only in
-how the holes are filled.
+step. The choices that the compiler cannot compute are a parameter of the client, its *filling*. The results differ
+only in the filling.
 
 "By hand" marks an argument that is not checked in Lean, and "guess" marks a
 claim without a complete argument.
@@ -77,17 +77,17 @@ else:
             choice:   send the packet that carries it
 ```
 
-Each step of the tower adds one hole.
+Each step of the tower adds one part to the filling.
 
-| Step adds | `choose` and `open` become | Hole | What the hole may read |
+| Step adds | `choose` and `open` become | Part of the filling | What this part may read |
 | --- | --- | --- | --- |
 | late messages | at each chance, send now or wait | `?late`: when and how to send after a missed chance | the traffic it has seen, its own earlier turns, and the value it is about to open |
 | failures the program does not have | | `?unplanned`: everything after such a failure | everything the player sees |
 | raw ledger | a packet with a handle, and a certificate if it opens | `?violation`: everything at an input that the one-packet game does not have | everything the player sees |
 
-The last column is the type of the hole. For `?late` it says something: the hole does not read the
-other private values of the player (`GameTheory.Protocol.InformationModel.Delivery.Follows`, where the
-hole is called `lottery` and its argument is `Vegas.TurnKey`).
+The last column is the type of the part. For `?late` it says something: this part does not read the
+other private values of the player (`GameTheory.Protocol.InformationModel.Delivery.Follows`, where it
+is called `lottery` and its argument is `Vegas.TurnKey`).
 
 A client that omits an action remembers this for the rest of the turn. A behavioral strategy has no
 such memory, so in Lean it draws from the conditional distribution instead
@@ -98,8 +98,8 @@ such memory, so in Lean it draws from the conditional distribution instead
 | Game | Definition |
 | --- | --- |
 | one-packet game | `GameTheory.Protocol.InformationModel.Delivery.client`, a function of the strategy, `?late` and `?unplanned` |
-| bounded raw ledger | `Vegas.rawClient`, a function of the strategy and of all three holes (`Vegas.ClientHoles`) |
-| ledger with every possible packet | `Vegas.compiledClient`, with fixed holes: silence for `?late`, and go on with the program for the other two |
+| bounded raw ledger | `Vegas.rawClient`, a function of the strategy and of the whole filling (`Vegas.ClientFilling`) |
+| ledger with every possible packet | `Vegas.compiledClient`, with a fixed filling: silence for `?late`, and go on with the program for the other two |
 
 To go on with the program means to apply its rules, with any answers to failures, wherever it is the player's
 turn. This client does not have to know in which row of the first table its input is, so it can be defined
@@ -146,7 +146,7 @@ this never happens (`Vegas.Ledger.inclusionFitsDeadline_of_unrecalled_turn`).
    `Vegas.ClientCompilation.keeps_decisions_and_beliefs`). If players may omit actions, the same holds under the
    hypotheses about private inputs (`Vegas.offered_raw_sequentialEquilibrium_preserved`). The proof does not
    compute the filling, and it does not say that another one works.
-2. **If nobody deviates, the holes do not matter.** Everyone sends or omits at a first chance, nobody breaks the
+2. **If nobody deviates, the filling does not matter.** Everyone sends or omits at a first chance, nobody breaks the
    rules, and a player that has omitted an action stays silent
    (`GameTheory.Protocol.InformationModel.Delivery.Laws.runBehavioral_client`). So on the bounded raw ledger the
    results and settled payoffs are those of the program for every filling, and the audit charges nobody
@@ -160,9 +160,9 @@ this never happens (`Vegas.Ledger.inclusionFitsDeadline_of_unrecalled_turn`).
    `?unplanned` only after the deviator has failed, and then its payoff is fixed
    (`GameTheory.Protocol.InformationModel.Delivery.Laws.deviation_value`). The theorem depends on the program.
    * *Everyone has to act, and nobody prefers to fail.* A profile is a Nash equilibrium of the program if and only if
-     its clients are one of the one-packet game (`Vegas.LedgerSetup.isεNash_client_iff_intended`).
+     its clients are one of the one-packet game (`Vegas.LedgerSetup.isεNash_client_iff_abstract`).
    * *Players may omit actions.* The theorem (`Vegas.LedgerSetup.isεNash_client`) does not start from an arbitrary Nash
-     equilibrium of this program. The profile has to extend to a Nash equilibrium of the larger source game, in which players
+     equilibrium of this program. The profile has to extend to a Nash equilibrium of the larger game with disqualification, in which players
      may also bind values that must fail. In addition, private inputs have to be independent, and those of a failed
      player irrelevant to the payoffs of the others.
 4. **The same on the bounded raw ledger**, under a funded count audit
@@ -180,8 +180,8 @@ wins 200 for certain, instead of 100 on average. Nobody is charged, so no deposi
 of the paper is not affected (`Vegas.Paper.audited_ledger_nash_iff`): its clients go on with the program, and its
 audit is another one, which forbids this handle.
 
-So for Nash equilibrium the holes are free within the bounds, and beyond them the clients should go on with the
-program. For sequential equilibrium the holes have to be filled well, and here the hypotheses about private inputs
+So for Nash equilibrium the filling is free within the bounds, and beyond them the clients should go on with the
+program. For sequential equilibrium the filling has to be chosen well, and here the hypotheses about private inputs
 and late messages are used. Going on with the program is then not always right. After a violation this can depend on
 the audit, as the [Odds–Evens client](ledger-client-correctness.md) shows by hand.
 

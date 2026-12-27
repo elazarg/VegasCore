@@ -37,7 +37,7 @@ import header and pristine import environment, before validator declarations.
 Before auditing, `lake --wfail build --no-build Paper Tools` rejects missing or
 stale proof artifacts and cached warnings. The isolated driver uses no loader overrides and never
 rebuilds those artifacts. Every Lean
-subprocess has a visible 180-second timeout; no cross-process mutex is needed.
+subprocess has a visible 180-second deadline; no cross-process mutex is needed.
 Native mutation fixtures check coverage, adjacency and explicit statements
 independently. CI runs ordinary script tests before the Lean build and the
 native audit tests afterward.

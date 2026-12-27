@@ -168,15 +168,15 @@ theorem thinnedFirstCountReports_coverage (capture delivery : Set.Icc (0 : ℝ) 
 
 /-- With the same capture and batch delivery rates, sending only one report
 per sender preserves the joint distribution of all deposit charges. -/
-theorem thinnedFirstCountReports_audit (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+theorem thinnedFirstCountReports_audit (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
     (capture delivery : Set.Icc (0 : ℝ) 1)
-    (traffic : List (reactiveApplication timeouts leaks).TrafficRecord) :
-    countAudit timeouts leaks (thinnedFirstCountReports capture delivery).sample traffic =
-      countAudit timeouts leaks (EvidenceCollector.thinned capture delivery).sample
+    (traffic : List (reactiveApplication deadlines leaks).TrafficRecord) :
+    countAudit deadlines leaks (thinnedFirstCountReports capture delivery).sample traffic =
+      countAudit deadlines leaks (EvidenceCollector.thinned capture delivery).sample
         traffic := by
   classical
-  let actual := traffic.map (countEvidence timeouts leaks traffic)
+  let actual := traffic.map (countEvidence deadlines leaks traffic)
   let charge := fun (items : List (CountEvidence graph)) (who : Player) =>
     decide (∃ item ∈ items, item.2.sender = who ∧ countPermits item.1 item.2 = false)
   let batch := EvidenceCollector.thinned (Evidence := CountEvidence graph) capture delivery

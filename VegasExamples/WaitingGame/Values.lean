@@ -28,7 +28,7 @@ theorem published_outcome (outcome : graph.gameSignature.Outcome) (who : Player)
     result outcome.1 who = some (published (setup.eventParameterOutcome (fun _ => ())
       ⟨rankedConfig (graph := graph) outcome.1 outcome.2,
         rankedConfig_terminal (graph := graph) outcome.1 outcome.2⟩).2 who) := by
-  let ranked : {config : (toInformationGraph program).Config // config.cut.Terminal} :=
+  let ranked : {config : (toProgramOrderGraph program).Config // config.cut.Terminal} :=
     ⟨rankedConfig (graph := graph) outcome.1 outcome.2,
       rankedConfig_terminal (graph := graph) outcome.1 outcome.2⟩
   obtain ⟨state, _, agree⟩ := exists_decodeState_agrees (terminalRefs program) ranked.1.store

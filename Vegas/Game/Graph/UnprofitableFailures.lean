@@ -3,8 +3,8 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.Graph.Charge
-public import Vegas.Game.Program.IntendedNash
-public import Vegas.Game.Program.Payments
+public import Vegas.Game.Program.AbstractNash
+public import Vegas.Game.Program.Payouts
 
 @[expose] public section
 
@@ -12,10 +12,11 @@ public import Vegas.Game.Program.Payments
 
 Failed reveals are unprofitable when a player that was disqualified with one receives at
 most its payoff in every completed play from the same initial state in which no
-reveal failed. A low exit transfer, a forfeit or a fixed exit payoff ensures it.
+reveal failed. A low disqualification transfer, a forfeit or a fixed disqualification utility
+ensures it.
 
 A value fixed by the initial state then separates the two kinds of
-payoff. Subtracting it gives a payoff that charges failures with exit value zero.
+payoff. Subtracting it gives a payoff that charges failures with disqualification utility zero.
 -/
 
 noncomputable section
@@ -43,24 +44,25 @@ variable {parameter utility} in
 /-- Unprofitable failures make disqualifications unprofitable in every play. -/
 theorem FailuresUnprofitable.disqualificationUnprofitable
     (unprofitable : setup.FailuresUnprofitable parameter utility) (wellFormed : setup.WellFormed)
-    (admission : CommitmentInterface setup.program) :
+    (admission : AdmissionRules setup.program) :
     setup.DisqualificationUnprofitable admission parameter utility :=
   fun _ completing failed completed _ readCompleted start who disqualified count =>
     unprofitable failed completed start who disqualified count
-      (setup.intended_no_failed_reveals wellFormed completing readCompleted)
+      (setup.abstract_no_failed_reveals wellFormed completing readCompleted)
 
-/-- When utility is the money received, an exit transfer no larger than the payouts of any
-outcome without failed reveals makes failures unprofitable. -/
-theorem failuresUnprofitable_of_exitTransfers
+/-- When utility is the money received, a disqualification transfer no larger than the payouts of
+any outcome without failed reveals makes failures unprofitable. -/
+theorem failuresUnprofitable_of_disqualificationTransfers
     (below : ∀ outcome, (∀ other, failedReveals setup.program other outcome = 0) →
-      ∀ who, (setup.exitTransfers who : ℝ) ≤ setup.program.publicTransfers outcome who) :
+      ∀ who, (setup.disqualificationTransfers who : ℝ) ≤ setup.program.publicTransfers
+        outcome who) :
     setup.FailuresUnprofitable parameter (fun outcome who => setup.transfers outcome.2 who) := by
   intro failing completing _ who disqualified _ clean
-  have exit : setup.transfers (publicOutcome setup.program failing) who =
-      setup.exitTransfers who := ite_eq_left disqualified
+  have disqualifiedPayoff : setup.transfers (publicOutcome setup.program failing) who =
+      setup.disqualificationTransfers who := ite_eq_left disqualified
   change setup.transfers (publicOutcome setup.program failing) who ≤
     setup.transfers (publicOutcome setup.program completing) who
-  rw [exit]
+  rw [disqualifiedPayoff]
   unfold Setup.transfers
   split_ifs
   · exact le_rfl
@@ -68,11 +70,12 @@ theorem failuresUnprofitable_of_exitTransfers
 
 /-- A fixed payoff for every player with a failed reveal, no larger than any payoff without
 one, makes failures unprofitable. -/
-theorem failuresUnprofitable_of_exit (exit : Player → ℝ)
+theorem failuresUnprofitable_of_disqualifiedPayoff (disqualifiedPayoff : Player → ℝ)
     (below : ∀ outcome, (∀ other, failedReveals setup.program other outcome.2 = 0) →
-      ∀ who, exit who ≤ utility outcome who) :
+      ∀ who, disqualifiedPayoff who ≤ utility outcome who) :
     setup.FailuresUnprofitable parameter (fun outcome who =>
-      if failedReveals setup.program who outcome.2 = 0 then utility outcome who else exit who) := by
+      if failedReveals setup.program who outcome.2 = 0 then utility outcome who else
+        disqualifiedPayoff who) := by
   intro failing completing _ who _ failed clean
   have positive : failedReveals setup.program who
       (setup.parameterOutcome parameter failing).2 ≠ 0 := Nat.one_le_iff_ne_zero.mp failed
@@ -89,8 +92,8 @@ def netUtility (value : State L setup.context → Player → ℝ)
 
 variable {parameter utility}
 
-/-- Bounded payoffs with unprofitable failures charge failures, with exit value zero, once a
-bounded value fixed by the initial state is subtracted. -/
+/-- Bounded payoffs with unprofitable failures charge failures, with disqualification utility zero,
+once a bounded value fixed by the initial state is subtracted. -/
 theorem FailuresUnprofitable.exists_charge
     (unprofitable : setup.FailuresUnprofitable parameter utility)
     (bounded : ∀ who, ∃ bound, ∀ outcome, |utility outcome who| ≤ bound) :

@@ -6,11 +6,11 @@ public import VegasExamples.LateLeak.Consistency
 
 @[expose] public section
 
-/-! # No sequential equilibrium of the late-turn game has the intended outcome
+/-! # No sequential equilibrium of the late-turn game has the safe distribution
 
-Suppose a sequential equilibrium of the late-turn game has the intended
-outcome: every type opens at the protected turn and the listener answers
-safely. Each step uses only part of the hypothesis that deferring pays.
+Suppose a sequential equilibrium of the late-turn game has the safe distribution: every type opens
+at the protected turn and the listener answers safely. Each step uses only part of the hypothesis
+that deferring pays.
 
 * Every answer after a success acts on the sender along one direction, so the
   sender's late-turn values depend on the listener only through its safe
@@ -46,9 +46,9 @@ def lateLeakOutcomeDistribution (G : LateLeakParameters) (late : Bool)
   ((lateLeakModel G late).runBehavioralTerminalFrom (lateLeak_terminates G late) profile
     (lateLeakExecution G late).initHistory).map ExecutionProtocol.History.state
 
-/-- The intended outcome: every type opens at the protected turn and the
+/-- The safe distribution: every type opens at the protected turn and the
 listener gives the safe answer. -/
-def lateLeakIntendedOutcome : PMF LateLeakState :=
+def lateLeakSafeDistribution : PMF LateLeakState :=
   lateLeakPrior.map fun secret => .finished secret .protectedOpen .safe
 
 theorem lateLeakOutcomeDistribution_eq (G : LateLeakParameters) (late : Bool)
@@ -56,8 +56,8 @@ theorem lateLeakOutcomeDistribution_eq (G : LateLeakParameters) (late : Bool)
     lateLeakOutcomeDistribution G late profile = (lateLeakFlow profile)^[5] (PMF.pure .initial) :=
   lateLeak_terminal_map_state _ profile _
 
-theorem lateLeakIntendedOutcome_apply (secret : LateLeakType) :
-    lateLeakIntendedOutcome (.finished secret .protectedOpen .safe) = lateLeakPrior secret :=
+theorem lateLeakSafeDistribution_apply (secret : LateLeakType) :
+    lateLeakSafeDistribution (.finished secret .protectedOpen .safe) = lateLeakPrior secret :=
   pmf_map_apply_of_injective lateLeakPrior
     (f := fun secret => LateLeakState.finished secret .protectedOpen .safe)
     (fun _ _ same => (LateLeakState.finished.inj same).1) secret
@@ -114,15 +114,15 @@ theorem lateLeakOutcomeDistribution_protected_safe (profile : LateLeakProfile G 
   simp only [protectedValue]
   rw [expect_ite_eq]
 
-/-- An outcome law equal to the intended one forces opening at the protected
+/-- An outcome law equal to the safe distribution forces opening at the protected
 turn and the safe answer there. -/
-theorem lateLeak_intended_distribution_forces (profile : LateLeakProfile G late)
-    (same : lateLeakOutcomeDistribution G late profile = lateLeakIntendedOutcome)
+theorem lateLeak_safe_distribution_forces (profile : LateLeakProfile G late)
+    (same : lateLeakOutcomeDistribution G late profile = lateLeakSafeDistribution)
       (secret : LateLeakType) :
     lateLeakOpenProb profile (.protectedTurn secret) = 1 ∧
       lateLeakSafeProb profile (.protectedSuccess secret.1) = 1 := by
   have mass := lateLeakOutcomeDistribution_protected_safe profile secret
-  rw [same, lateLeakIntendedOutcome_apply] at mass
+  rw [same, lateLeakSafeDistribution_apply] at mass
   have positive : 0 < (lateLeakPrior secret).toReal :=
     ENNReal.toReal_pos (lateLeakPrior_ne_zero secret) (PMF.apply_ne_top _ _)
   have product : lateLeakOpenProb profile (.protectedTurn secret) *
@@ -289,10 +289,10 @@ by deferring to the first late turn. -/
 theorem lateLeak_defer_first (pays : G.DeferralPays)
     {A : (lateLeakModel G true).BehavioralAssessment}
     (rational : A.IsSequentiallyRational (lateLeak_terminates G true) (lateLeakPayoff G true))
-    (same : lateLeakOutcomeDistribution G true A.strategy = lateLeakIntendedOutcome) (bit : Bool)
+    (same : lateLeakOutcomeDistribution G true A.strategy = lateLeakSafeDistribution) (bit : Bool)
     (guessing : lateLeakSafeProb A.strategy (.firstSuccess bit) = 0) : False := by
   let secret : LateLeakType := (bit, .a)
-  obtain ⟨opens, safe⟩ := lateLeak_intended_distribution_forces A.strategy same secret
+  obtain ⟨opens, safe⟩ := lateLeak_safe_distribution_forces A.strategy same secret
   let wait := lateLeakCommitOpen (A.strategy .sender) (.protectedTurn secret) false
     ⟨false, rfl, rfl⟩
   let deviation := lateLeakCommitOpen wait (.firstLate secret) true ⟨true, rfl⟩
@@ -318,10 +318,10 @@ by deferring to the second late turn. -/
 theorem lateLeak_defer_second (pays : G.DeferralPays)
     {A : (lateLeakModel G true).BehavioralAssessment}
     (rational : A.IsSequentiallyRational (lateLeak_terminates G true) (lateLeakPayoff G true))
-    (same : lateLeakOutcomeDistribution G true A.strategy = lateLeakIntendedOutcome) (bit : Bool)
+    (same : lateLeakOutcomeDistribution G true A.strategy = lateLeakSafeDistribution) (bit : Bool)
     (guessing : lateLeakSafeProb A.strategy (.secondSuccess bit) = 0) : False := by
   let secret : LateLeakType := (bit, .a)
-  obtain ⟨opens, safe⟩ := lateLeak_intended_distribution_forces A.strategy same secret
+  obtain ⟨opens, safe⟩ := lateLeak_safe_distribution_forces A.strategy same secret
   let wait := lateLeakCommitOpen (A.strategy .sender) (.protectedTurn secret) false
     ⟨false, rfl, rfl⟩
   let hold := lateLeakCommitOpen wait (.firstLate secret) false ⟨false, rfl⟩
@@ -347,14 +347,13 @@ theorem lateLeak_defer_second (pays : G.DeferralPays)
   have gain := deferral_pays pays A.strategy bit .silentFailure safe
   linarith
 
-/-- **No sequential equilibrium of the late-turn game has the intended
-outcome law**, when deferring pays: `R > 0`, `q (D - R) > (1 - q) c` and
-`q R - (1 - q) (D + c) > R/2`. -/
-theorem lateLeak_no_intended_equilibrium (pays : G.DeferralPays)
+/-- **No sequential equilibrium of the late-turn game has the safe distribution**, when deferring
+pays: `R > 0`, `q (D - R) > (1 - q) c` and `q R - (1 - q) (D + c) > R/2`. -/
+theorem lateLeak_no_safe_equilibrium (pays : G.DeferralPays)
     (A : (lateLeakModel G true).BehavioralAssessment)
     (equilibrium : A.IsSequentialEquilibrium (lateLeak_antichain G true)
       (lateLeak_terminates G true) (lateLeakPayoff G true)) :
-    lateLeakOutcomeDistribution G true A.strategy ≠ lateLeakIntendedOutcome := by
+    lateLeakOutcomeDistribution G true A.strategy ≠ lateLeakSafeDistribution := by
   intro same
   obtain ⟨rational, consistent⟩ := equilibrium
   obtain ⟨bit, sender, holder, senderPrefers, holderPrefers⟩ :=

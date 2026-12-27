@@ -54,10 +54,10 @@ theorem drainConfig_rankPrefix_succ (graph : Vegas.EventGraph Player L)
 
 section StoppedAt
 
-variable {timeouts : EventTimeouts graph.sequentialize}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize)}
+variable {deadlines : EventDeadlines graph.sequentialize}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph.sequentialize)}
 
-local notation "app" => reactiveApplication timeouts leaks
+local notation "app" => reactiveApplication deadlines leaks
 
 /-- What is known about an execution that is stopped at a rank. The ledger may already have
 completed later events for disqualified players, so the completed events may reach further than the
@@ -75,9 +75,9 @@ structure StoppedAt (inputs : PMF graph.sequentialize.Inputs) (horizon : Nat)
 namespace StoppedAt
 
 variable {inputs : PMF graph.sequentialize.Inputs} {horizon : Nat}
-  {builder : (reactiveApplication timeouts leaks).Builder}
-  {players : Player → (reactiveApplication timeouts leaks).Policy}
-  {execution : (reactiveApplication timeouts leaks).Execution}
+  {builder : (reactiveApplication deadlines leaks).Builder}
+  {players : Player → (reactiveApplication deadlines leaks).Policy}
+  {execution : (reactiveApplication deadlines leaks).Execution}
 
 theorem supported {rank : Nat}
     (stopped : StoppedAt inputs horizon builder players rank execution) :
@@ -123,10 +123,10 @@ end StoppedAt
 
 end StoppedAt
 
-variable (timeouts : EventTimeouts graph.sequentialize)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize))
+variable (deadlines : EventDeadlines graph.sequentialize)
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph.sequentialize))
 
-local notation "app" => reactiveApplication timeouts leaks
+local notation "app" => reactiveApplication deadlines leaks
 
 /-- Run the ledger until the next event has completed or the horizon is reached. -/
 def boundaryStep (builder : (app).Builder) (players : Player → (app).Policy)
@@ -143,14 +143,14 @@ def ledgerPrefix (builder : (app).Builder) (players : Player → (app).Policy)
   | 0 => inputs.map fun seed => ReactiveApplication.Execution.initial app (State.initial seed)
   | rank + 1 =>
       (ledgerPrefix builder players inputs horizon rank).bind
-        (boundaryStep timeouts leaks builder players horizon rank)
+        (boundaryStep deadlines leaks builder players horizon rank)
 
 /-- Advancing an in-range rank is one actual stopped ledger phase. -/
 theorem ledgerPrefix_succ (builder : (app).Builder) (players : Player → (app).Policy)
     (inputs : PMF graph.sequentialize.Inputs) (horizon : Nat)
     (event : graph.sequentialize.EventId) :
-    ledgerPrefix timeouts leaks builder players inputs horizon (event.val + 1) =
-      (ledgerPrefix timeouts leaks builder players inputs horizon event.val).bind
+    ledgerPrefix deadlines leaks builder players inputs horizon (event.val + 1) =
+      (ledgerPrefix deadlines leaks builder players inputs horizon event.val).bind
         (fun before => (app).runUntilHorizon builder players
           (fun final => event ∈ final.application.config.cut.completed) horizon before) := by
   have inside : event.val < graph.order.eventCount := event.isLt
@@ -164,9 +164,9 @@ theorem ledgerPrefix_succ (builder : (app).Builder) (players : Player → (app).
 /-- Every execution in the law of a rank is stopped at this rank. -/
 theorem ledgerPrefix_supported (builder : (app).Builder) (players : Player → (app).Policy)
     (inputs : PMF graph.sequentialize.Inputs) (horizon : Nat)
-    (completes : CompletesPlay timeouts leaks (inputs.map State.initial) horizon builder)
+    (completes : CompletesPlay deadlines leaks (inputs.map State.initial) horizon builder)
     (rank : Nat) (bounded : rank ≤ graph.order.eventCount) (execution : (app).Execution)
-    (member : execution ∈ (ledgerPrefix timeouts leaks builder players inputs
+    (member : execution ∈ (ledgerPrefix deadlines leaks builder players inputs
       horizon rank).support) :
     StoppedAt inputs horizon builder players rank execution := by
   classical
@@ -191,7 +191,7 @@ theorem ledgerPrefix_supported (builder : (app).Builder) (players : Player → (
       have inside : rank < graph.order.eventCount := by omega
       let event : graph.sequentialize.EventId := ⟨rank, inside⟩
       let stop := fun final : (app).Execution => event ∈ final.application.config.cut.completed
-      change execution ∈ (ledgerPrefix timeouts leaks builder players inputs horizon
+      change execution ∈ (ledgerPrefix deadlines leaks builder players inputs horizon
         (event.val + 1)).support at member
       rw [ledgerPrefix_succ] at member
       obtain ⟨before, seen, stopped⟩ := (PMF.mem_support_bind_iff _ _ _).mp member
@@ -217,12 +217,12 @@ theorem ledgerPrefix_supported (builder : (app).Builder) (players : Player → (
         have ready : before.application.config.cut.Ready event := boundary.ordered.ready inside
         have progress := runUntilHorizon_event_progress completes event before execution
           boundary.supported within done stopped
-        obtain ⟨within', nextRank, advances, nextBoundary⟩ := PrefixBoundary.stopped timeouts leaks
+        obtain ⟨within', nextRank, advances, nextBoundary⟩ := PrefixBoundary.stopped deadlines leaks
           event before boundary within execution stopped progress.2.2.1
         obtain ⟨trace⟩ := (app).raw_trace_roundsFrom (inputs.map State.initial) horizon builder
           players before.environmentRecall.length within before boundary.supported
-        have quiescent := reactive_history_quiescent timeouts leaks inputs horizon builder trace
-        obtain ⟨action, onLedger, moved, completed⟩ := runUntil_completed_primary_drain timeouts
+        have quiescent := reactive_history_quiescent deadlines leaks inputs horizon builder trace
+        obtain ⟨action, onLedger, moved, completed⟩ := runUntil_completed_primary_drain deadlines
           leaks builder players event (horizon - before.environmentRecall.length) before execution
           ready (fun _ enabled => graph.sequentialize_ready_unique _ enabled ready)
           quiescent stopped progress.2.2.1
@@ -239,22 +239,22 @@ readout. The equality also holds when automatic completion has passed that rank.
 theorem ledgerPrefix_rankPrefix_eq_runToHorizon
     (builder : (app).Builder) (players : Player → (app).Policy)
     (inputs : PMF graph.sequentialize.Inputs) (horizon : Nat)
-    (completes : CompletesPlay timeouts leaks (inputs.map State.initial) horizon builder)
+    (completes : CompletesPlay deadlines leaks (inputs.map State.initial) horizon builder)
     (rank : Nat) (bounded : rank ≤ graph.order.eventCount)
     (stopped : (app).Execution)
-    (reached : stopped ∈ (ledgerPrefix timeouts leaks builder players inputs horizon
+    (reached : stopped ∈ (ledgerPrefix deadlines leaks builder players inputs horizon
       rank).support)
     (final : (app).Execution)
     (continued : final ∈ ((app).runToHorizon builder players horizon stopped).support) :
     Config.rankPrefix rank stopped.application.config =
       Config.rankPrefix rank final.application.config := by
-  obtain ⟨_, _, ordered, drained⟩ := ledgerPrefix_supported timeouts leaks builder
+  obtain ⟨_, _, ordered, drained⟩ := ledgerPrefix_supported deadlines leaks builder
     players inputs horizon completes rank bounded stopped reached
   let checkpoint := Config.rankPrefix rank stopped.application.config
   have toStop : Relation.ReflTransGen Config.Step checkpoint stopped.application.config := by
     rw [drained]
     exact (State.ofConfig checkpoint).drain_graph_steps
-  have toFinal := reactive_runRounds_graph_steps timeouts leaks builder players _ stopped final
+  have toFinal := reactive_runRounds_graph_steps deadlines leaks builder players _ stopped final
     continued
   exact (Config.rankPrefix_of_path ordered (toStop.trans toFinal)).symm
 
@@ -263,7 +263,7 @@ entire ledger execution law, for every rank. -/
 theorem ledgerPrefix_bind_runToHorizon (builder : (app).Builder)
     (players : Player → (app).Policy) (inputs : PMF graph.sequentialize.Inputs)
     (horizon rank : Nat) :
-    (ledgerPrefix timeouts leaks builder players inputs horizon rank).bind
+    (ledgerPrefix deadlines leaks builder players inputs horizon rank).bind
       ((app).runToHorizon builder players horizon) =
       (app).roundsFrom (inputs.map State.initial) builder players horizon := by
   induction rank with
@@ -283,18 +283,18 @@ theorem ledgerPrefix_bind_runToHorizon (builder : (app).Builder)
 further ledger traffic has no effect on the completed graph configuration. -/
 theorem roundsFrom_config_eq_ledgerPrefix (builder : (app).Builder)
     (players : Player → (app).Policy) (inputs : PMF graph.sequentialize.Inputs) (horizon : Nat)
-    (completes : CompletesPlay timeouts leaks (inputs.map State.initial) horizon builder) :
+    (completes : CompletesPlay deadlines leaks (inputs.map State.initial) horizon builder) :
     ((app).roundsFrom (inputs.map State.initial) builder players horizon).map
         (fun final => final.application.config) =
-      (ledgerPrefix timeouts leaks builder players inputs horizon graph.order.eventCount).map
+      (ledgerPrefix deadlines leaks builder players inputs horizon graph.order.eventCount).map
         (fun final => final.application.config) := by
-  rw [← ledgerPrefix_bind_runToHorizon timeouts leaks builder players inputs horizon
+  rw [← ledgerPrefix_bind_runToHorizon deadlines leaks builder players inputs horizon
     graph.order.eventCount,
     PMF.map_bind, ← PMF.bind_pure_comp]
   apply bind_congr_on_support _
   intro before present
   obtain ⟨⟨actual, lower, boundary⟩, _⟩ :=
-    ledgerPrefix_supported timeouts leaks builder players inputs horizon completes
+    ledgerPrefix_supported deadlines leaks builder players inputs horizon completes
       graph.order.eventCount le_rfl before present
   have equal : actual = graph.order.eventCount := le_antisymm boundary.ordered.1 lower
   have terminal := (equal ▸ boundary.ordered).terminal
@@ -303,7 +303,7 @@ theorem roundsFrom_config_eq_ledgerPrefix (builder : (app).Builder)
   rw [map_congr_on_support _ (g := fun _ => before.application.config) ?_, pmf_map_fun_const]
   intro final reached
   exact Config.Step.path_eq_of_terminal
-    (reactive_runRounds_graph_steps timeouts leaks builder players _ before final reached)
+    (reactive_runRounds_graph_steps deadlines leaks builder players _ before final reached)
     terminal
 
 end Vegas.Ledger

@@ -107,13 +107,13 @@ private theorem disqualified_silent {bit : Bool} {choice other : Option (Publica
     decide +revert
 
 private theorem run_report (profile : BehavioralProfile program)
-    (disclosing : ∀ who, Disclosing program (profile who)) (bit : Bool) :
+    (attempting : ∀ who, Attempting program (profile who)) (bit : Bool) :
     (SourceProgram.run program profile (draw bit)).map report =
       (commitKernel profile (firstView false) (by decide)).map fun choice =>
         (bit, meaning choice) := by
   have opens (view) (active) :
       revealKernel (afterCommit (afterCommit profile)) view active = PMF.pure true :=
-    eq_pure_true_of_false_not_mem ((disclosing alice).1 rfl view active)
+    eq_pure_true_of_false_not_mem ((attempting alice).1 rfl view active)
   have active : alice ∉ (Config.initial (draw bit)).disqualified := Finset.notMem_empty _
   have kernel : commitKernel profile (firstView bit) active =
       commitKernel profile (firstView false) (by decide) := by
@@ -143,34 +143,34 @@ private theorem run_report (profile : BehavioralProfile program)
   · rcases choice with _ | _ | _ <;> rcases other with _ | _ | _ <;> cases last <;> rfl
 
 /-- What a history of the program tells about the guess. -/
-def programReport (final : setup.intendedProtocol.History) : Option Report :=
+def programReport (final : setup.abstractProtocol.History) : Option Report :=
   (setup.protocolReadout final.state).map report
 
 /-- The histories that a profile of the program produces. -/
-abbrev programRun (profile : Profile setup.intendedModel.behavioralSignature) :
-    PMF setup.intendedProtocol.History :=
-  setup.intendedModel.runBehavioral profile (instructionCount setup.program + 1)
+abbrev programRun (profile : Profile setup.abstractModel.behavioralSignature) :
+    PMF setup.abstractProtocol.History :=
+  setup.abstractModel.runBehavioral profile (instructionCount setup.program + 1)
 
-theorem programRun_readout (profile : Profile setup.intendedModel.behavioralSignature) :
+theorem programRun_readout (profile : Profile setup.abstractModel.behavioralSignature) :
     (programRun profile).map (fun final => setup.protocolReadout final.state) =
-      (setup.run (setup.decodeBehavioralProfile (CommitmentInterface.values setup.program)
-        (setup.intendedSourceProfile (CommitmentInterface.values setup.program) profile))).map
+      (setup.run (setup.decodeBehavioralProfile (AdmissionRules.values setup.program)
+        (setup.abstractSourceProfile (AdmissionRules.values setup.program) profile))).map
         some := by
-  have law := setup.intendedOpeningProfile_runFrom wellFormed profile
-    (instructionCount setup.program + 1) setup.intendedProtocol.initHistory le_rfl
-  have same := setup.continuationDistribution_eq_of_intended_extension wellFormed
-    (CommitmentInterface.values setup.program) profile _
-    (setup.intendedSourceProfile_extends _ _) setup.intendedProtocol.initHistory
+  have law := setup.abstractOpeningProfile_runFrom wellFormed profile
+    (instructionCount setup.program + 1) setup.abstractProtocol.initHistory le_rfl
+  have same := setup.continuationDistribution_eq_of_abstract_extension wellFormed
+    (AdmissionRules.values setup.program) profile _
+    (setup.abstractSourceProfile_extends _ _) setup.abstractProtocol.initHistory
   rw [← same] at law
   exact law
 
 /-- A history that ends the program tells a guess, since nobody can fail. -/
-theorem programReport_success {final : setup.intendedProtocol.History} {bit : Bool}
+theorem programReport_success {final : setup.abstractProtocol.History} {bit : Bool}
     {result_ : PublicationResult Bool} (known : programReport final = some (bit, result_)) :
     ∃ value, result_ = .success value := by
   obtain ⟨terminal, read, same⟩ := Option.map_eq_some_iff.mp known
   obtain ⟨value, success⟩ :=
-    published_of_clean (setup.intended_no_failed_reveals wellFormed final read) alice
+    published_of_clean (setup.abstract_no_failed_reveals wellFormed final read) alice
   exact ⟨value, (congrArg Prod.snd same).symm.trans success⟩
 
 /-- The law of a guess that is independent of the bit. -/
@@ -178,17 +178,17 @@ def blind (guess : PMF Bool) : PMF (Option Report) :=
   (uniformLaw Bool).bind fun bit => guess.map fun value => some (bit, .success value)
 
 /-- What Alice commits to in a play of the program. -/
-private def committed (profile : Profile setup.intendedModel.behavioralSignature) :
+private def committed (profile : Profile setup.abstractModel.behavioralSignature) :
     PMF (PublicationResult Bool) :=
-  (commitKernel (setup.decodeBehavioralProfile (CommitmentInterface.values setup.program)
-    (setup.intendedSourceProfile (CommitmentInterface.values setup.program) profile))
+  (commitKernel (setup.decodeBehavioralProfile (AdmissionRules.values setup.program)
+    (setup.abstractSourceProfile (AdmissionRules.values setup.program) profile))
       (firstView false) (by decide)).map meaning
 
-private theorem program_law (profile : Profile setup.intendedModel.behavioralSignature) :
+private theorem program_law (profile : Profile setup.abstractModel.behavioralSignature) :
     (programRun profile).map programReport = (uniformLaw Bool).bind fun bit =>
       (committed profile).map fun result_ => some (bit, result_) := by
-  have disclosing := setup.intendedSourceProfile_disclosing
-    (CommitmentInterface.values setup.program) profile
+  have attempting := setup.abstractSourceProfile_attempting
+    (AdmissionRules.values setup.program) profile
   have read := congrArg (PMF.map (Option.map report)) (programRun_readout profile)
   rw [PMF.map_comp, PMF.map_comp] at read
   refine read.trans ?_
@@ -196,12 +196,12 @@ private theorem program_law (profile : Profile setup.intendedModel.behavioralSig
   rw [PMF.bind_map, PMF.map_bind]
   refine congrArg (PMF.bind _) (funext fun bit => ?_)
   rw [← PMF.map_comp]
-  refine (congrArg (PMF.map some) (run_report _ disclosing bit)).trans ?_
+  refine (congrArg (PMF.map some) (run_report _ attempting bit)).trans ?_
   rw [committed, PMF.map_comp, PMF.map_comp]
   rfl
 
 /-- **In the program the guess is independent of the bit**, whatever the players do. -/
-theorem program_report (profile : Profile setup.intendedModel.behavioralSignature) :
+theorem program_report (profile : Profile setup.abstractModel.behavioralSignature) :
     ∃ guess, (programRun profile).map programReport = blind guess := by
   have law := program_law profile
   refine ⟨(committed profile).map fun result_ => match result_ with
@@ -221,7 +221,7 @@ theorem program_report (profile : Profile setup.intendedModel.behavioralSignatur
 /-- What Alice knows when it commits. -/
 private def firstInfo : setup.ProtocolView alice := some (.inl (firstView false))
 
-private def commitTo (value : Bool) : setup.intendedModel.Choice alice firstInfo :=
+private def commitTo (value : Bool) : setup.abstractModel.Choice alice firstInfo :=
   ⟨some (.commit alice 1 .bool (some (.success value))),
     ⟨rfl, some value, fun _ _ _ => rfl, nofun, rfl⟩⟩
 
@@ -229,10 +229,10 @@ private def commitTo (value : Bool) : setup.intendedModel.Choice alice firstInfo
 theorem program_guess (guess : PMF Bool) : ∃ profile, (programRun profile).map programReport =
     blind guess := by
   classical
-  let fallback (who : Player) : setup.intendedModel.Policy who
+  let fallback (who : Player) : setup.abstractModel.Policy who
     | none => ⟨none, rfl⟩
     | some view => ⟨_, (ProtocolView.offeredMenu_nonempty false who setup.program view).choose_spec⟩
-  let profile : Profile setup.intendedModel.behavioralSignature :=
+  let profile : Profile setup.abstractModel.behavioralSignature :=
     Function.update (fun who view => PMF.pure (fallback who view)) alice fun view =>
       if first : view = firstInfo then first ▸ guess.map commitTo
       else PMF.pure (fallback alice view)
@@ -271,7 +271,7 @@ def missed : Option Report → ℝ
   | _ => 0
 
 /-- **In the program the guess is wrong with probability one half.** -/
-theorem program_missed (profile : Profile setup.intendedModel.behavioralSignature) :
+theorem program_missed (profile : Profile setup.abstractModel.behavioralSignature) :
     expect ((programRun profile).map programReport) missed = 1 / 2 := by
   obtain ⟨guess, law⟩ := program_report profile
   rw [law]
@@ -280,12 +280,12 @@ theorem program_missed (profile : Profile setup.intendedModel.behavioralSignatur
 /-! ## The payoffs of the program -/
 
 /-- What a history of the program is worth. -/
-def programPayoff (loss : ℝ) (final : setup.intendedProtocol.History) (who : Player) : ℝ :=
+def programPayoff (loss : ℝ) (final : setup.abstractProtocol.History) (who : Player) : ℝ :=
   (setup.protocolReadout final.state).elim 0 fun terminal =>
     utility loss (setup.parameterOutcome secret terminal) who
 
 /-- Alice's payoff can be read from the report, and Bob gets nothing. -/
-theorem programPayoff_eq (loss : ℝ) (final : setup.intendedProtocol.History) (who : Player) :
+theorem programPayoff_eq (loss : ℝ) (final : setup.abstractProtocol.History) (who : Player) :
     programPayoff loss final who = if who = alice then
       (programReport final).elim 0 fun told => worth loss told.1 (fun _ => told.2) alice
         else 0 := by
@@ -297,10 +297,10 @@ theorem programPayoff_eq (loss : ℝ) (final : setup.intendedProtocol.History) (
       | false => rfl
       | true =>
           exact worth_of_success loss _
-            (published_of_clean (setup.intended_no_failed_reveals wellFormed final read))
+            (published_of_clean (setup.abstract_no_failed_reveals wellFormed final read))
 
 /-- What a player gets in the program does not depend on what the players do. -/
-theorem program_value (loss : ℝ) (profile : Profile setup.intendedModel.behavioralSignature)
+theorem program_value (loss : ℝ) (profile : Profile setup.abstractModel.behavioralSignature)
     (who : Player) : expect (programRun profile) (programPayoff loss · who) =
       if who = alice then 1 / 2 else 0 := by
   rw [show (programPayoff loss · who) = _ from funext fun final => programPayoff_eq loss final who]
@@ -314,10 +314,10 @@ theorem program_value (loss : ℝ) (profile : Profile setup.intendedModel.behavi
   · exact expect_constant _ _
 
 /-- **Every profile of the program is a Nash equilibrium.** -/
-theorem program_nash (loss : ℝ) (profile : Profile setup.intendedModel.behavioralSignature) :
-    IsεNash (setup.intendedModel.toBehavioralGameForm (instructionCount setup.program + 1))
+theorem program_nash (loss : ℝ) (profile : Profile setup.abstractModel.behavioralSignature) :
+    IsεNash (setup.abstractModel.toBehavioralGameForm (instructionCount setup.program + 1))
       (programPayoff loss) 0 profile := by
-  have bounded (final : setup.intendedProtocol.History) (who : Player) :
+  have bounded (final : setup.abstractProtocol.History) (who : Player) :
       |programPayoff loss final who| ≤ 1 + |loss| := by
     unfold programPayoff
     cases setup.protocolReadout final.state with

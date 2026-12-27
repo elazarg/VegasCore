@@ -23,7 +23,7 @@ def win (car pick : Door) (switch : Bool) : ℝ :=
   if decide (pick ≠ car) == switch then 1 else 0
 
 /-- With a fresh uniform pick the switching guarantee holds for *every* host placement law.
-The tie rule for opening a legal goat door cannot change this payment. -/
+The tie rule for opening a legal goat door cannot change this payout. -/
 theorem uniform_pick_switch (placement : PMF Door) :
     expect (placement.bind fun car => (uniformLaw Door).map fun pick => win car pick true)
       id = 2 / 3 := by

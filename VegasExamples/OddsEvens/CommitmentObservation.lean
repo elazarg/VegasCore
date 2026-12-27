@@ -64,8 +64,8 @@ of Odd's preceding recall and view at its first ready commitment activation. -/
 theorem oddCommitmentWindow_firstReadyOddObservation :
     (oddCommitmentWindow false).map firstReadyOddObservation =
       (oddCommitmentWindow true).map firstReadyOddObservation := by
-  let traffic := bindingTraffic timeouts leaks odd
-  let observeTraffic := fun read : BindingTraffic timeouts leaks =>
+  let traffic := bindingTraffic deadlines leaks odd
+  let observeTraffic := fun read : BindingTraffic deadlines leaks =>
     firstReadyOddObservationOfRecall read.2.2.2.1
   have same :
       (oddCommitmentWindow false).map traffic = (oddCommitmentWindow true).map traffic := by
@@ -87,7 +87,7 @@ private theorem oddCommitmentWindow_stored (bit : Bool) (final : app.Execution)
     evenBinding.get? final.application.config.store = some (.success bit) := by
   obtain ⟨start, startReached, moved⟩ := (PMF.mem_support_bind_iff _ _ _).mp reached
   have stored := fixedFirstCommitmentRun_stored bit start startReached
-  have path := reactive_runUntil_graph_steps timeouts leaks schedule (fixedPlayers bit)
+  have path := reactive_runUntil_graph_steps deadlines leaks schedule (fixedPlayers bit)
     (fun execution => oddEvent ∈ execution.application.config.cut.completed)
     _ start final moved
   exact evenBinding.get?_preserved _ _

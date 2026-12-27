@@ -115,7 +115,8 @@ theorem terminal_utility (annReveals : Bool) (opened : Fin 4) (wrong : opened = 
   generalize (program 3).publicOutcome (terminal annReveals opened) = outcome at disqualified shown
   simp only [results, Prod.mk.injEq] at shown
   obtain ⟨-, annFinal, bobFinal, car⟩ := shown
-  have exited (member : who ∈ outcome.disqualified) : utility ((), outcome) who = 0 := by
+  have disqualified_utility (member : who ∈ outcome.disqualified) :
+    utility ((), outcome) who = 0 := by
     unfold utility Setup.transfers
     exact (ite_eq_left member).trans (by simp [setup])
   have paid (active : who ∉ outcome.disqualified) :
@@ -124,7 +125,7 @@ theorem terminal_utility (annReveals : Bool) (opened : Fin 4) (wrong : opened = 
     unfold utility Setup.transfers
     exact (ite_eq_right active).trans (publicTransfers_eq outcome who)
   rw [annFinal, bobFinal, car] at paid
-  rw [disqualified] at exited paid
+  rw [disqualified] at disqualified_utility paid
   cases who <;> cases annReveals <;>
     simp_all [pay, guestPay, PublicationResult.isFailure]
 

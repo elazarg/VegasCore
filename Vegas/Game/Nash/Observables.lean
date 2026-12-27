@@ -27,12 +27,12 @@ open Vegas.SourceProgram GameTheory GameTheory.Protocol GameTheory.Math.Probabil
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player]
   {L : IExpr} [IExpr.ResultTypes L] (ledger : LedgerSetup Player L)
-  (admission : CommitmentInterface ledger.setup.program)
+  (admission : AdmissionRules ledger.setup.program)
 
 /-- The actual raw client's common terminal observation, including realized audit settlement. -/
 def clientSettlementDistribution {turns : Nat}
-    (timing : TurnTiming ledger.setup.informationGraph turns)
-    (source : Profile (ledger.sourceModel admission).behavioralSignature)
+    (timing : TurnTiming ledger.setup.programOrderGraph turns)
+    (source : Profile (ledger.disqualificationModel admission).behavioralSignature)
     (sample : List (SettledEvidence ledger.setup) → PMF (List (SettledEvidence ledger.setup)))
     (utility : State L ledger.setup.program.terminalCtx × Disqualifications Player → Player → ℝ)
     (deposit : Player → ℝ) : PMF (TerminalObservation ledger.setup) :=
@@ -43,7 +43,7 @@ def clientSettlementDistribution {turns : Nat}
 
 /-- The source law uses the same fixed terminal-input and public-result reader. -/
 def sourceSettlementDistribution
-    (source : Profile (ledger.sourceModel admission).behavioralSignature)
+    (source : Profile (ledger.disqualificationModel admission).behavioralSignature)
     (utility : State L ledger.setup.program.terminalCtx × Disqualifications Player → Player → ℝ) :
     PMF (TerminalObservation ledger.setup) :=
   (ledger.setup.run (ledger.setup.decodeBehavioralProfile admission source)).map
@@ -54,8 +54,8 @@ def sourceSettlementDistribution
 /-- Every source profile's raw clients reproduce its joint law within the
 product deferral error. Neither rationality nor a payoff-range premise is needed. -/
 theorem clientSettlementDistribution_withinTV
-    {turns : Nat} (timing : TurnTiming ledger.setup.informationGraph turns)
-    (source : Profile (ledger.sourceModel admission).behavioralSignature)
+    {turns : Nat} (timing : TurnTiming ledger.setup.programOrderGraph turns)
+    (source : Profile (ledger.disqualificationModel admission).behavioralSignature)
     (sample : List (SettledEvidence ledger.setup) → PMF (List (SettledEvidence ledger.setup)))
     (authentic : ∀ actual observed, observed ∈ (sample actual).support → observed ⊆ actual)
     (utility : State L ledger.setup.program.terminalCtx × Disqualifications Player → Player → ℝ)

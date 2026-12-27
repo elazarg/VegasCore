@@ -52,14 +52,14 @@ private theorem commitPacket_eq (who : Bool) (past : List app.PlayerEntry)
       prepareBindingPacket who past view 1 bit =
         ordinaryResponse who past view (eventId 1) (some (PublicationResult.success bit)) := by
   simp only [prepareBindingPacket, bindingSlotFresh_eq, slot]
-  have sourceFirst : (canonicalAction OddsEvensLedgerClient.timeouts
+  have sourceFirst : (canonicalAction OddsEvensLedgerClient.deadlines
       OddsEvensLedger.leaks who (eventId 0) (some (PublicationResult.success bit))
       view.application) = ⟨(canonicalFreshSlot who view.application).map fun serial =>
         ⟨⟨.commitment (eventId 0) (who, .prepared serial), some ⟨.bool, bit⟩⟩, .none⟩⟩ := by
     unfold canonicalAction
     simp only [ite_eq_right active]
     rfl
-  have sourceSecond : (canonicalAction OddsEvensLedgerClient.timeouts
+  have sourceSecond : (canonicalAction OddsEvensLedgerClient.deadlines
       OddsEvensLedger.leaks who (eventId 1) (some (PublicationResult.success bit))
       view.application) = ⟨(canonicalFreshSlot who view.application).map fun serial =>
         ⟨⟨.commitment (eventId 1) (who, .prepared serial), some ⟨.bool, bit⟩⟩, .none⟩⟩ := by
@@ -73,12 +73,12 @@ private theorem commitPacket_eq (who : Bool) (past : List app.PlayerEntry)
   | some serial =>
       have fresh := canonicalFreshSlot_spec who view.application serial chosen
       have finish (event : Fin 4) :
-          (WitnessedSubmission.mk
+          (Submission.mk
             ⟨.commitment event (who, .prepared serial), some ⟨.bool, bit⟩⟩ .none :
-              WitnessedSubmission compiled).normalizeReactive who view.application
+              Submission compiled).normalizeReactive who view.application
                   (ReactiveApplication.ResponseMenu.knownPackets past view) =
             ⟨⟨.commitment event (who, .prepared serial), some ⟨.bool, bit⟩⟩, .none⟩ := by
-        simp [WitnessedSubmission.normalizeReactive, Submission.normalizeReactive,
+        simp [Submission.normalizeReactive, PreparedPacket.normalizeReactive,
           openingEffective, fresh]
       constructor <;>
         simp only [Option.map_some, ReactiveApplication.SubmissionNormalization.action,
@@ -128,7 +128,7 @@ theorem writeBinding_history (inputs : PMF compiled.Inputs) (horizon : Nat)
   dsimp only
   apply writeBinding_eq
   rw [countCompletedBindings_eq, List.length_map]
-  exact boundedCanonicalSlot_history OddsEvensLedgerClient.timeouts OddsEvensLedger.leaks
+  exact boundedCanonicalSlot_history OddsEvensLedgerClient.deadlines OddsEvensLedger.leaks
     inputs horizon builder control trace who
 
 /-- Write the ledger packet for the concrete decision on an activation view. -/
@@ -216,7 +216,7 @@ theorem respondWithCoin_distribution_history (inputs : PMF compiled.Inputs) (hor
   dsimp only
   apply respondWithCoin_distribution_of_slot
   rw [countCompletedBindings_eq, bindingSlotFresh_eq]
-  exact boundedCanonicalSlot_history OddsEvensLedgerClient.timeouts OddsEvensLedger.leaks
+  exact boundedCanonicalSlot_history OddsEvensLedgerClient.deadlines OddsEvensLedger.leaks
     inputs horizon builder control trace who
 
 end Vegas.Examples.OddsEvensExecutableClient

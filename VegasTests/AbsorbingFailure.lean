@@ -42,7 +42,7 @@ def initialBindings : State simpleExpr sourceBindings :=
 def openingSummary (final : Config Unit simpleExpr twoOpenings.terminalCtx) :=
   (final.state.get (.there .here), final.state.get .here, final.disqualified, final.history ())
 
-/-- A second prescribed disclosure never runs after the first public failure. -/
+/-- A second prescribed attempt never runs after the first public failure. -/
 private theorem withholding_run :
     (twoOpenings.run withholdThenOpen initialBindings).map openingSummary =
     PMF.pure (PublicationResult.failure, PublicationResult.failure, ({()} : Finset Unit),
@@ -119,8 +119,8 @@ example : (commitSuccessor 0 (openGuard 0)
 
 /-- Every public schedule of the compiled program suppresses the later opening
 after public withholding, with exactly the source's actual-choice history. -/
-example (scheduler : (toInformationGraph twoOpenings).PublicScheduler) :
-    ((toInformationGraph twoOpenings).terminalOutcomes scheduler
+example (scheduler : (toProgramOrderGraph twoOpenings).PublicScheduler) :
+    ((toProgramOrderGraph twoOpenings).terminalOutcomes scheduler
       (compileEventProfile twoOpenings withholdThenOpen) (encodeInputs initialBindings)).map
         (openingSummary ∘ terminalConfig twoOpenings) =
       PMF.pure (PublicationResult.failure, PublicationResult.failure, ({()} : Finset Unit),
@@ -132,8 +132,8 @@ example (scheduler : (toInformationGraph twoOpenings).PublicScheduler) :
 
 /-- Binding omission is compiled to disqualification and later automatic failure,
 under every public scheduler. -/
-example (scheduler : (toInformationGraph twoBindings).PublicScheduler) :
-    ((toInformationGraph twoBindings).terminalOutcomes scheduler
+example (scheduler : (toProgramOrderGraph twoBindings).PublicScheduler) :
+    ((toProgramOrderGraph twoBindings).terminalOutcomes scheduler
       (compileEventProfile twoBindings omitThenBind)
       (encodeInputs (Env.empty (CellVal simpleExpr)))).map
         (bindingSummary ∘ terminalConfig twoBindings) =
@@ -147,8 +147,8 @@ example (scheduler : (toInformationGraph twoBindings).PublicScheduler) :
 
 /-- An accepted unopenable binding remains active through the next compiled
 binding, and disqualifications only at its failed opening. -/
-example (scheduler : (toInformationGraph twoBindings).PublicScheduler) :
-    ((toInformationGraph twoBindings).terminalOutcomes scheduler
+example (scheduler : (toProgramOrderGraph twoBindings).PublicScheduler) :
+    ((toProgramOrderGraph twoBindings).terminalOutcomes scheduler
       (compileEventProfile twoBindings unusableThenBind)
       (encodeInputs (Env.empty (CellVal simpleExpr)))).map
         (bindingSummary ∘ terminalConfig twoBindings) =
@@ -273,8 +273,8 @@ private theorem source_bob_observes_omission :
 /-- Even the greatest-enabled builder preserves Bob's reaction to a foreign
 binding omission, because information dependencies retain its public observation. -/
 example :
-    ((toInformationGraph foreignOmission).terminalOutcomes
-        (toInformationGraph foreignOmission).greatestScheduler
+    ((toProgramOrderGraph foreignOmission).terminalOutcomes
+        (toProgramOrderGraph foreignOmission).greatestScheduler
         (compileEventProfile foreignOmission respondToOmission)
         (encodeInputs (Env.empty (CellVal simpleExpr)))).map
       (bobChosenBinding ∘ terminalConfig foreignOmission) =

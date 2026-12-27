@@ -18,7 +18,7 @@ open GameTheory.Math.Probability
 /-! # Decisions of a client after irregular traffic
 
 The actual Odds–Evens application rejects a premature certified opening while
-retaining its evidence in the recipient's ledger view. Subsequent ledger
+retaining its certificate in the recipient's ledger view. Subsequent ledger
 commitment and opening handlers admit either response bit. Opposite-bit play
 earns 126 against successful disclosure, compared with the fair response's
 expected 100, and both of the recipient's packets satisfy the count verdict.
@@ -27,7 +27,7 @@ Relative expiry is inert before six ticks and excludes the missing owner at
 six. The survivor can still open and collect 200; automatic completion fails the
 disqualified owner's later opening. The disqualified owner's base utility is fixed.
 These are checked operations and payoff comparisons. A builder realizing
-every prefix under an all-history timeliness contract and a complete sequentially
+every prefix under an all-history timeliness conditions and a complete sequentially
 rational client require separate results.
 -/
 
@@ -38,7 +38,7 @@ namespace VegasTests.TrafficScenarios
 open Vegas Vegas.Ledger Vegas.Examples.OddsEvens Interaction
   GameTheory.Math.Probability
 
-abbrev timeouts := Vegas.Examples.OddsEvensLedger.timeouts
+abbrev deadlines := Vegas.Examples.OddsEvensLedger.deadlines
 abbrev app := Vegas.Examples.OddsEvensLedger.app
 abbrev event (n : Fin 4) : compiled.EventId := n
 def initial : app.Execution :=
@@ -75,10 +75,10 @@ def bound (bit : Bool) : Ledger.State compiled :=
     candidates := (submitted bit).candidates.freeze (candidate even) }
 
 private theorem firstAccepted (bit : Bool) :
-    Ledger.handle timeouts (submitted bit)
+    Ledger.handle deadlines (submitted bit)
       ⟨(even, 0), .commitment (event 0) (candidate even)⟩ =
       some (bound bit) := by
-  rw [Ledger.handle_commitment_eq timeouts (submitted bit) (even, 0) (event 0)
+  rw [Ledger.handle_commitment_eq deadlines (submitted bit) (even, 0) (event 0)
     (candidate even) even .bool rfl rfl rfl (firstReady bit) (by change 0 < 6; decide) (by
       change even ∉ (∅ : Finset Player); simp)
     rfl rfl rfl (firstUnused bit)]
@@ -91,12 +91,12 @@ private theorem boundDrain (bit : Bool) : (bound bit).drain = bound bit := by
   have empty : (bound bit).config.disqualified = ∅ := by rfl
   simp [empty] at inactive
 
-private theorem firstLedgerAccepted (bit : Bool) (evidence : Option (OpeningFact compiled)) :
+private theorem firstLedgerAccepted (bit : Bool) (evidence : Option (OpeningCertificate compiled)) :
     app.handle (initial.respond app even (commit even 0 bit)).application
       ⟨(even, 0), ⟨.commitment (event 0) (candidate even), evidence, some ⟨event 0⟩⟩⟩ =
         some (bound bit) := by
   rw [Ledger.reactiveApplication_handle]
-  simp only [WitnessedPacket.tokenValid_commitment, ↓reduceIte, firstAccepted, Option.map_some]
+  simp only [EnvelopeContent.credentialValid_commitment, ↓reduceIte, firstAccepted, Option.map_some]
   exact congrArg some (boundDrain bit)
 
 private theorem first_receipts (bit : Bool) : (firstCommit bit).receipts = [((even, 0), true)] := by
@@ -116,13 +116,14 @@ def earlyOpening (bit : Bool) : app.Execution :=
   (firstCommit bit).respond app even (opening even 2 bit)
 
 example (bit : Bool) :
-    ((earlyOpening bit).network.pending.head?).map (fun msg => msg.payload.token) = some none := by
+    ((earlyOpening bit).network.pending.head?).map (fun msg => msg.payload.credential) = some
+    none := by
   cases bit <;>
     simp only [earlyOpening, ReactiveApplication.Execution.respond, first_application]
   all_goals decide
 
 example (bit : Bool) :
-    ((earlyOpening bit).network.pending.head?).map (fun msg => msg.payload.evidence) =
+    ((earlyOpening bit).network.pending.head?).map (fun msg => msg.payload.certificate) =
       some (some ⟨candidate even, raw bit⟩) := by
   cases bit <;>
     simp only [earlyOpening, ReactiveApplication.Execution.respond, first_application]
@@ -131,11 +132,11 @@ example (bit : Bool) :
 def rejectedOpening (bit : Bool) : app.Execution :=
   (earlyOpening bit).includePending app (even, 1)
 
-private theorem rejection (state : app.State) (call : Payload compiled)
-    (fact : Option (OpeningFact compiled)) :
-    app.handle state ⟨(even, 1), ⟨call, fact, none⟩⟩ = none := by
+private theorem rejection (state : app.State) (packet : Packet compiled)
+    (fact : Option (OpeningCertificate compiled)) :
+    app.handle state ⟨(even, 1), ⟨packet, fact, none⟩⟩ = none := by
   rw [Ledger.reactiveApplication_handle]
-  simp only [WitnessedPacket.tokenValid_none, Bool.false_eq_true, ↓reduceIte]
+  simp only [EnvelopeContent.credentialValid_none, Bool.false_eq_true, ↓reduceIte]
 
 example (bit : Bool) : (rejectedOpening bit).receipts =
     [((even, 0), true), ((even, 1), false)] := by
@@ -162,7 +163,7 @@ private theorem rejected_application (bit : Bool) :
 
 example (bit : Bool) :
     (((rejectedOpening bit).observe app odd).messages.ledger[1]?).map
-      (fun msg => msg.payload.evidence) = some (some ⟨candidate even, raw bit⟩) := by
+      (fun msg => msg.payload.certificate) = some (some ⟨candidate even, raw bit⟩) := by
   cases bit <;>
     simp only [rejectedOpening, earlyOpening, ReactiveApplication.Execution.includePending,
       ReactiveApplication.Execution.respond, ReactiveApplication.Execution.observe,
@@ -198,9 +199,9 @@ def bothBound (e o : Bool) : Ledger.State compiled :=
       (some (candidate odd))
     candidates := (secondSubmitted e o).candidates.freeze (candidate odd) }
 
-example (e o : Bool) : Ledger.handle timeouts (secondSubmitted e o)
+example (e o : Bool) : Ledger.handle deadlines (secondSubmitted e o)
     ⟨(odd, 0), .commitment (event 1) (candidate odd)⟩ = some (bothBound e o) := by
-  rw [Ledger.handle_commitment_eq timeouts (secondSubmitted e o) (odd, 0) (event 1)
+  rw [Ledger.handle_commitment_eq deadlines (secondSubmitted e o) (odd, 0) (event 1)
     (candidate odd) odd .bool rfl rfl rfl (secondReady e o) (by change 0 < 6; decide)
     (by cases e <;> cases o <;> decide)
     rfl rfl rfl (secondUnused e o)]
@@ -213,10 +214,10 @@ theorem evenOpeningReady (e o : Bool) :
 def evenOpened (e o : Bool) : Ledger.State compiled :=
   (bothBound e o).complete (event 2) (evenOpeningReady e o) true (.success e)
 
-example (e o : Bool) : Ledger.handle timeouts (bothBound e o)
+example (e o : Bool) : Ledger.handle deadlines (bothBound e o)
     ⟨(even, 2), .opening (event 2) (candidate even) (raw e)⟩ = some (evenOpened e o) := by
   unfold raw
-  rw [Ledger.handle_opening_eq timeouts (bothBound e o) (even, 2) (event 2)
+  rw [Ledger.handle_opening_eq deadlines (bothBound e o) (even, 2) (event 2)
     (candidate even) even .bool _ _ rfl rfl rfl (evenOpeningReady e o)
     (by change 0 < 6; decide) (by cases e <;> cases o <;> decide)
     rfl rfl rfl e rfl rfl (.success e) rfl]
@@ -229,10 +230,10 @@ theorem oddOpeningReady (e o : Bool) :
 def finished (e o : Bool) : Ledger.State compiled :=
   (evenOpened e o).complete (event 3) (oddOpeningReady e o) true (.success o)
 
-example (e o : Bool) : Ledger.handle timeouts (evenOpened e o)
+example (e o : Bool) : Ledger.handle deadlines (evenOpened e o)
     ⟨(odd, 1), .opening (event 3) (candidate odd) (raw o)⟩ = some (finished e o) := by
   unfold raw
-  rw [Ledger.handle_opening_eq timeouts (evenOpened e o) (odd, 1) (event 3)
+  rw [Ledger.handle_opening_eq deadlines (evenOpened e o) (odd, 1) (event 3)
     (candidate odd) odd .bool _ _ rfl rfl rfl (oddOpeningReady e o)
     (by change 0 < 6; decide) (by cases e <;> cases o <;> decide)
     rfl rfl rfl o rfl rfl (.success o) rfl]
@@ -296,45 +297,45 @@ example (other : PublicationResult Bool) (own : Bool) :
   | failure => cases own <;> decide
   | success bit => cases bit <;> cases own <;> decide
 
-def beforeTimeout (e : Bool) (clock : Nat) : Ledger.State compiled :=
+def beforeExpiry (e : Bool) (clock : Nat) : Ledger.State compiled :=
   { bound e with clock }
 
-private theorem beforeTimeoutDrain (e : Bool) (clock : Nat) :
-    (beforeTimeout e clock).drain = beforeTimeout e clock := by
+private theorem beforeExpiryDrain (e : Bool) (clock : Nat) :
+    (beforeExpiry e clock).drain = beforeExpiry e clock := by
   apply State.drain_eq_of_clear
   intro named eligible
   obtain ⟨owner, _acting, inactive⟩ := eligible.owned
-  have empty : (beforeTimeout e clock).config.disqualified = ∅ := by rfl
+  have empty : (beforeExpiry e clock).config.disqualified = ∅ := by rfl
   simp [empty] at inactive
 
 example (e : Bool) (clock : Nat) :
-    app.environment (beforeTimeout e clock) .advanceClock =
-      PMF.pure (beforeTimeout e (clock + 1)) := by
-  change (environmentStep timeouts (beforeTimeout e clock) .advanceClock).map State.drain = _
+    app.environment (beforeExpiry e clock) .advanceClock =
+      PMF.pure (beforeExpiry e (clock + 1)) := by
+  change (environmentStep deadlines (beforeExpiry e clock) .advanceClock).map State.drain = _
   simp only [environmentStep, PMF.pure_map]
-  exact congrArg PMF.pure (beforeTimeoutDrain e (clock + 1))
+  exact congrArg PMF.pure (beforeExpiryDrain e (clock + 1))
 
-theorem timeoutReady (e : Bool) :
-    (beforeTimeout e 6).config.cut.Ready (event 1) := by
+theorem deadlineReady (e : Bool) :
+    (beforeExpiry e 6).config.cut.Ready (event 1) := by
   cases e <;> decide
 
 example (e : Bool) (clock : Nat) (before : clock < 6) :
-    app.environment (beforeTimeout e clock) (.expire (event 1)) =
-      PMF.pure (beforeTimeout e clock) := by
-  change (environmentStep timeouts (beforeTimeout e clock) (.expire (event 1))).map State.drain = _
-  rw [environmentStep_expire_of_not_due timeouts
-    (beforeTimeout e clock) (event 1) (timeoutReady e) 0 rfl
+    app.environment (beforeExpiry e clock) (.expire (event 1)) =
+      PMF.pure (beforeExpiry e clock) := by
+  change (environmentStep deadlines (beforeExpiry e clock) (.expire (event 1))).map State.drain = _
+  rw [environmentStep_expire_of_not_due deadlines
+    (beforeExpiry e clock) (event 1) (deadlineReady e) 0 rfl
     (by change ¬ 6 ≤ clock - 0; omega), PMF.pure_map]
-  exact congrArg PMF.pure (beforeTimeoutDrain e clock)
+  exact congrArg PMF.pure (beforeExpiryDrain e clock)
 
 def timedOut (e : Bool) : Ledger.State compiled :=
-  (beforeTimeout e 6).complete (event 1) (timeoutReady e) none .failure
+  (beforeExpiry e 6).complete (event 1) (deadlineReady e) none .failure
 
-example (e : Bool) : app.environment (beforeTimeout e 6) (.expire (event 1)) =
+example (e : Bool) : app.environment (beforeExpiry e 6) (.expire (event 1)) =
     PMF.pure (timedOut e) := by
-  change (environmentStep timeouts (beforeTimeout e 6) (.expire (event 1))).map State.drain = _
-  rw [environmentStep_expire_bind_eq timeouts _ (event 1)
-    (timeoutReady e) 0 rfl (by change 6 ≤ 6; decide) odd .bool rfl rfl rfl, PMF.pure_map]
+  change (environmentStep deadlines (beforeExpiry e 6) (.expire (event 1))).map State.drain = _
+  rw [environmentStep_expire_bind_eq deadlines _ (event 1)
+    (deadlineReady e) 0 rfl (by change 6 ≤ 6; decide) odd .bool rfl rfl rfl, PMF.pure_map]
   apply congrArg PMF.pure
   change (timedOut e).drain = timedOut e
   apply State.drain_eq_of_clear
@@ -357,7 +358,7 @@ private theorem survivorDrain (e : Bool) : (survivorOpened e).drain = survivorFi
   have eligible : ∃ named, (survivorOpened e).AutomaticReady named := ⟨event 3, automaticReady e⟩
   have unique (witness : ∃ named, (survivorOpened e).AutomaticReady named) :
       Classical.choose witness = event 3 :=
-    setup.informationGraph.sequentialize_ready_unique _ (Classical.choose_spec witness).1
+    setup.programOrderGraph.sequentialize_ready_unique _ (Classical.choose_spec witness).1
       (automaticReady e).1
   change State.drainFuel 1 (survivorOpened e) = _
   simp only [State.drainFuel, eligible, ↓reduceDIte, unique]
@@ -367,9 +368,9 @@ example (e : Bool) : app.handle (timedOut e)
     ⟨(even, 1), ⟨.opening (event 2) (candidate even) (raw e),
       some ⟨candidate even, raw e⟩, some ⟨event 2⟩⟩⟩ = some (survivorFinished e) := by
   rw [Ledger.reactiveApplication_handle]
-  simp only [WitnessedPacket.tokenValid_opening, ↓reduceIte]
+  simp only [EnvelopeContent.credentialValid_opening, ↓reduceIte]
   unfold raw
-  rw [Ledger.handle_opening_eq timeouts (timedOut e) (even, 1) (event 2)
+  rw [Ledger.handle_opening_eq deadlines (timedOut e) (even, 1) (event 2)
     (candidate even) even .bool _ _ rfl rfl rfl (survivorReady e)
     (by change 0 < 6; decide) (by cases e <;> decide)
     rfl rfl rfl e rfl rfl (.success e) rfl, Option.map_some]
@@ -385,19 +386,19 @@ example (e : Bool) :
   refine ⟨rfl, rfl, ?_, ?_⟩ <;> cases e <;> decide
 
 example (e : Bool) (remaining : Nat) (actor : Option Player) :
-    disqualificationBase setup timeouts (fun _ => ()) sourceUtility (fun _ => 0)
+    disqualificationBase setup deadlines (fun _ => ()) sourceUtility (fun _ => 0)
       Vegas.Examples.OddsEvensLedger.leaks
       (some ⟨remaining, actor, {initial with application := timedOut e}⟩) odd = 0 := by
   apply disqualificationBase_of_disqualified
   change odd ∈ (timedOut e).config.disqualified
   cases e <;> decide
 
-def oddCommitPacket : Message Player (WitnessedPacket compiled) :=
+def oddCommitPacket : Message Player (EnvelopeContent compiled) :=
   ⟨(odd, 0), ⟨.commitment (event 1) (candidate odd), none, some ⟨event 1⟩⟩⟩
 
-example (traffic : List (Message Player (WitnessedPacket compiled))) :
+example (traffic : List (Message Player (EnvelopeContent compiled))) :
     CountPermits traffic oddCommitPacket := by
-  have noEarlier (other : Message Player (WitnessedPacket compiled)) :
+  have noEarlier (other : Message Player (EnvelopeContent compiled)) :
       ¬ EarlierOwnPacket traffic oddCommitPacket other := by
     intro earlier
     exact Nat.not_lt_zero _ earlier.2.2
@@ -407,11 +408,11 @@ example (traffic : List (Message Player (WitnessedPacket compiled))) :
   · intro other earlier
     exact (noEarlier other earlier).elim
 
-def oddOpeningPacket (o : Bool) : Message Player (WitnessedPacket compiled) :=
+def oddOpeningPacket (o : Bool) : Message Player (EnvelopeContent compiled) :=
   ⟨(odd, 1), ⟨.opening (event 3) (candidate odd) (raw o),
     some ⟨candidate odd, raw o⟩, some ⟨event 3⟩⟩⟩
 
-def traffic (e o : Bool) : List (Message Player (WitnessedPacket compiled)) :=
+def traffic (e o : Bool) : List (Message Player (EnvelopeContent compiled)) :=
   [⟨(even, 0), ⟨.commitment (event 0) (candidate even), none, some ⟨event 0⟩⟩⟩,
     ⟨(even, 1), ⟨.opening (event 2) (candidate even) (raw e),
       some ⟨candidate even, raw e⟩, none⟩⟩,
@@ -421,7 +422,7 @@ def traffic (e o : Bool) : List (Message Player (WitnessedPacket compiled)) :=
     oddOpeningPacket o]
 
 example (e o : Bool) : CountPermits (traffic e o) (oddOpeningPacket o) := by
-  have earlier (other : Message Player (WitnessedPacket compiled)) :
+  have earlier (other : Message Player (EnvelopeContent compiled)) :
       EarlierOwnPacket (traffic e o) (oddOpeningPacket o) other ↔ other = oddCommitPacket := by
     constructor
     · intro ⟨member, own, serial⟩
@@ -434,7 +435,7 @@ example (e o : Bool) : CountPermits (traffic e o) (oddOpeningPacket o) := by
   · change certifiedOpening (oddOpeningPacket o).payload = true ∧ odd = odd ∧
       (raw o).ty = .bool ∧
       ∃ other, EarlierOwnPacket (traffic e o) (oddOpeningPacket o) other ∧
-        other.payload.call = .commitment (event 1) (candidate odd)
+        other.payload.packet = .commitment (event 1) (candidate odd)
     refine ⟨?_, rfl, rfl, oddCommitPacket, (earlier _).mpr rfl, rfl⟩
     cases o <;> decide
   · intro other before
@@ -551,7 +552,7 @@ example (bit choice : Bool) : Vegas.Examples.OddsEvensLedgerClient.ordinaryRespo
     change odd ∉ (disclosedIncluded bit).application.config.disqualified
     rw [disclosed_application]
     cases bit <;> decide
-  have correct := (canonicalResponse_binding timeouts)
+  have correct := (canonicalResponse_binding deadlines)
     Vegas.Examples.OddsEvensLedger.leaks odd [] ledgerView (event 1) .bool
     rfl rfl rfl active 0 selected (PublicationResult.success choice)
   exact correct

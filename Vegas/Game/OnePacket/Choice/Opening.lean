@@ -6,11 +6,11 @@ public import Vegas.Game.OnePacket.Choice.CanonicalPermits
 
 @[expose] public section
 
-/-! # The offered opening at a reveal is the canonical disclosure
+/-! # The offered opening at a reveal is the canonical attempt
 
-At a reveal of the player's turn, along every history, a canonical disclosure that transmits opens
-the accepted handle at the value of the binding (`Vegas.disclosure_normal_form`). No other
-opening is offered (`Vegas.onePacket_opening_eq_disclosure`).
+At a reveal of the player's turn, along every history, a canonical attempt that transmits opens
+the accepted handle at the value of the binding (`Vegas.attempt_normal_form`). No other
+opening is offered (`Vegas.onePacket_opening_eq_attempt`).
 -/
 
 noncomputable section
@@ -24,30 +24,30 @@ open GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)}
-  {timeouts : EventTimeouts setup.informationGraph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
-  {horizon : Nat} {builder : (application setup timeouts leaks).Builder}
+  {deadlines : EventDeadlines setup.programOrderGraph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph)}
+  {horizon : Nat} {builder : (application setup deadlines leaks).Builder}
 
 /-- A resolved opening fact holds at the state: an owned fact opens the
-player's own candidate, and a forwarded fact is sound evidence of the
+player's own candidate, and a forwarded certificate is sound evidence of the
 network. -/
-theorem resolved_fact_holds {control : (application setup timeouts leaks).Control}
-    (trace : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
+theorem resolved_fact_holds {control : (application setup deadlines leaks).Control}
+    (trace : ((application setup deadlines leaks).protocol (initialDistribution setup) horizon
       builder).Trace
       (some control))
-    (who : Player) (request : EvidenceRequest setup.informationGraph) (fact : OpeningFact
-      setup.informationGraph)
+    (who : Player) (request : CertificateRequest setup.programOrderGraph) (fact : OpeningCertificate
+      setup.programOrderGraph)
     (resolved : request.resolve who
-      (control.execution.observe (application setup timeouts leaks) who).application.candidates
+      (control.execution.observe (application setup deadlines leaks) who).application.candidates
       (ReactiveApplication.ResponseMenu.knownPackets (control.execution.logs who)
-        (control.execution.observe (application setup timeouts leaks) who)) = some fact) :
+        (control.execution.observe (application setup deadlines leaks) who)) = some fact) :
     control.execution.application.candidates.lookup fact.handle = .openable fact.raw := by
   classical
   have facts := legalFacts _ leaks _ horizon builder control trace
   cases request with
   | none => cases resolved
   | owned owned =>
-      simp only [EvidenceRequest.resolve] at resolved
+      simp only [CertificateRequest.resolve] at resolved
       split_ifs at resolved with available
       obtain rfl := Option.some.inj resolved
       obtain ⟨owner, openable⟩ := available
@@ -55,20 +55,20 @@ theorem resolved_fact_holds {control : (application setup timeouts leaks).Contro
       rw [handleEq]
       exact openable
   | forward id =>
-      simp only [EvidenceRequest.resolve, EvidenceRequest.forwardedEvidence] at resolved
+      simp only [CertificateRequest.resolve, CertificateRequest.forwardedCertificate] at resolved
       obtain ⟨message, found, carried⟩ := Option.bind_eq_some_iff.mp resolved
       have member : message ∈ ReactiveApplication.ResponseMenu.knownPackets
           (control.execution.logs who)
-          (control.execution.observe (application setup timeouts leaks) who) :=
+          (control.execution.observe (application setup deadlines leaks) who) :=
         List.mem_of_find?_eq_some found
       have knownEq : ReactiveApplication.ResponseMenu.knownPackets (control.execution.logs who)
-          (control.execution.observe (application setup timeouts leaks) who) =
+          (control.execution.observe (application setup deadlines leaks) who) =
           control.execution.network.known who :=
-        ((application setup timeouts leaks).known_from_recall control.execution who
+        ((application setup deadlines leaks).known_from_recall control.execution who
           facts.inputs).symm
-      rw [knownEq, (application setup timeouts leaks).known_from_recall control.execution who
+      rw [knownEq, (application setup deadlines leaks).known_from_recall control.execution who
         facts.inputs] at member
-      have sound : ∀ held ∈ message.payload.evidence.toList,
+      have sound : ∀ held ∈ message.payload.certificate.toList,
           held.Holds control.execution.application := by
         rcases List.mem_append.mp member with front | ledger
         · rcases List.mem_append.mp front with output | leaked
@@ -78,53 +78,53 @@ theorem resolved_fact_holds {control : (application setup timeouts leaks).Contro
         · exact facts.evidence.ledger message ledger
       exact sound fact (by rw [carried]; simp)
 
-section Disclosure
+section Attempt
 
-variable {control : (application setup timeouts leaks).Control}
-    (trace : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
+variable {control : (application setup deadlines leaks).Control}
+    (trace : ((application setup deadlines leaks).protocol (initialDistribution setup) horizon
       builder).Trace
       (some control))
-    (who : Player) (event : setup.informationGraph.EventId)
-    {payload : L.Ty} {binding : EventGraph.FieldRef setup.informationGraph.layout (.binding who
+    (who : Player) (event : setup.programOrderGraph.EventId)
+    {payload : L.Ty} {binding : EventGraph.FieldRef setup.programOrderGraph.layout (.binding who
       payload)}
-    {checks : List (EventGraph.GuardCheck setup.informationGraph.layout payload)}
-    {outputEq : setup.informationGraph.outputLayout event = .publication payload}
-    {codeEq : cast (congrArg (EventGraph.EventCode setup.informationGraph.layout) outputEq)
-      (setup.informationGraph.nodes event) = .resolve who payload binding checks}
-    (node : nodeView setup.informationGraph event = .resolve who payload binding checks outputEq
+    {checks : List (EventGraph.GuardCheck setup.programOrderGraph.layout payload)}
+    {outputEq : setup.programOrderGraph.outputLayout event = .publication payload}
+    {codeEq : cast (congrArg (EventGraph.EventCode setup.programOrderGraph.layout) outputEq)
+      (setup.programOrderGraph.nodes event) = .resolve who payload binding checks}
+    (node : nodeView setup.programOrderGraph event = .resolve who payload binding checks outputEq
       codeEq)
-    (material : (application setup timeouts leaks).Submission)
-    (sends : (canonicalResponse timeouts leaks who (control.execution.logs who)
-      (control.execution.observe (application setup timeouts leaks) who) event
+    (material : (application setup deadlines leaks).Submission)
+    (sends : (canonicalResponse deadlines leaks who (control.execution.logs who)
+      (control.execution.observe (application setup deadlines leaks) who) event
       (cast (congrArg EventGraph.EventField.Action outputEq.symm) true)).transmission =
         some material)
 
 include trace node sends
 
-/-- A transmitting disclosure opens the accepted handle of the revealed binding. The player owns the
+/-- A transmitting attempt opens the accepted handle of the revealed binding. The player owns the
 handle, and it opens to the stored value of the binding. -/
-private theorem disclosure_transmits_form :
-    ∃ (handle : Handle setup.informationGraph) (value : L.Val payload),
+private theorem attempt_transmits_form :
+    ∃ (handle : Handle setup.programOrderGraph) (value : L.Val payload),
       control.execution.application.accepted binding.field = some handle ∧ handle.1 = who ∧
       control.execution.application.candidates.lookup handle = .openable ⟨payload, value⟩ ∧
       reactiveResolutionPacket who event payload binding checks outputEq
         (cast (congrArg EventGraph.EventField.Action outputEq.symm) true)
-        (control.execution.observe (application setup timeouts leaks) who).application =
+        (control.execution.observe (application setup deadlines leaks) who).application =
           some (.opening event handle ⟨payload, value⟩) := by
   have facts := legalFacts _ leaks _ horizon builder control trace
-  have active := canonicalResponse_active timeouts leaks who
-    (control.execution.logs who) (control.execution.observe (application setup timeouts leaks) who)
+  have active := canonicalResponse_active deadlines leaks who
+    (control.execution.logs who) (control.execution.observe (application setup deadlines leaks) who)
     event _ material sends
   rcases reactiveResolutionPacket_shape who event payload binding checks outputEq
       (cast (congrArg EventGraph.EventField.Action outputEq.symm) true)
-      (control.execution.observe (application setup timeouts leaks) who).application with
+      (control.execution.observe (application setup deadlines leaks) who).application with
     ⟨handle, raw, packet⟩ | silent
   · obtain ⟨_, _, _, value, stored, accepted, owned, rawEq⟩ :=
       reactiveResolutionPacket_opening_spec who event payload binding checks outputEq _
-        (control.execution.observe (application setup timeouts leaks) who).application
+        (control.execution.observe (application setup deadlines leaks) who).application
         event handle raw packet
     subst rawEq
-    change binding.get? (setup.informationGraph.playerStore who
+    change binding.get? (setup.programOrderGraph.playerStore who
       control.execution.application.config.store) = some (.success value) at stored
     rw [EventGraph.FieldRef.get?_playerStore binding who _ rfl] at stored
     obtain ⟨provenance, acceptedProvenance, _, openable⟩ :=
@@ -138,29 +138,29 @@ private theorem disclosure_transmits_form :
       Option.map_none, ReactiveApplication.SubmissionNormalization.action] at sends
     cases sends
 
-/-- **The normal form of the disclosure.** A transmitting canonical disclosure
+/-- **The normal form of the attempt.** A transmitting canonical attempt
 is the opening of its handle at its value, with the canonical certificate of
 that opening. -/
-theorem disclosure_normal_form :
-    ∃ (handle : Handle setup.informationGraph) (value : L.Val payload),
+theorem attempt_normal_form :
+    ∃ (handle : Handle setup.programOrderGraph) (value : L.Val payload),
       control.execution.application.accepted binding.field = some handle ∧ handle.1 = who ∧
       control.execution.application.candidates.lookup handle = .openable ⟨payload, value⟩ ∧
-      canonicalResponse timeouts leaks who (control.execution.logs who)
-          (control.execution.observe (application setup timeouts leaks) who) event
+      canonicalResponse deadlines leaks who (control.execution.logs who)
+          (control.execution.observe (application setup deadlines leaks) who) event
           (cast (congrArg EventGraph.EventField.Action outputEq.symm) true) =
         ⟨some ⟨⟨.opening event handle ⟨payload, value⟩, none⟩,
-          EvidenceRequest.canonical (ReactiveApplication.ResponseMenu.knownPackets
+          CertificateRequest.canonical (ReactiveApplication.ResponseMenu.knownPackets
             (control.execution.logs who)
-            (control.execution.observe (application setup timeouts leaks) who))
+            (control.execution.observe (application setup deadlines leaks) who))
             (some ⟨handle, ⟨payload, value⟩⟩)⟩⟩ := by
   classical
-  have active := canonicalResponse_active timeouts leaks who
-    (control.execution.logs who) (control.execution.observe (application setup timeouts leaks) who)
+  have active := canonicalResponse_active deadlines leaks who
+    (control.execution.logs who) (control.execution.observe (application setup deadlines leaks) who)
     event _ material sends
   obtain ⟨handle, value, accepted, owner, openable, packetEq⟩ :=
-    disclosure_transmits_form (timeouts := timeouts) trace who event node material sends
+    attempt_transmits_form (deadlines := deadlines) trace who event node material sends
   refine ⟨handle, value, accepted, owner, openable, ?_⟩
-  have verified : (control.execution.observe (application setup timeouts leaks)
+  have verified : (control.execution.observe (application setup deadlines leaks)
     who).application.candidates
       handle.2 = .openable ⟨payload, value⟩ := by
     change control.execution.application.candidates.lookup (who, handle.2) = _
@@ -169,76 +169,76 @@ theorem disclosure_normal_form :
   unfold Ledger.canonicalResponse
   simp only [Ledger.canonicalAction, ite_eq_right active, node, packetEq,
     Option.map_some]
-  rw [disclosureSubmission_normalize_opening who _ event handle _ owner verified]
+  rw [attemptSubmission_normalize_opening who _ event handle _ owner verified]
   simp only [ReactiveApplication.SubmissionNormalization.action,
-    Ledger.reactiveNormalization, WitnessedSubmission.normalizeReactive,
-    disclosureSubmission, Submission.normalizeReactive_none, EvidenceRequest.normalize,
-    EvidenceRequest.resolve, Submission.candidateAfter, owner, verified, and_self,
+    Ledger.reactiveNormalization, Submission.normalizeReactive,
+    attemptSubmission, PreparedPacket.normalizeReactive_none, CertificateRequest.normalize,
+    CertificateRequest.resolve, PreparedPacket.candidateAfter, owner, verified, and_self,
     ↓reduceIte]
 
-end Disclosure
+end Attempt
 
-variable [Fintype Player] {bounds : MessageBounds setup.informationGraph}
+variable [Fintype Player] {bounds : MessageBounds setup.programOrderGraph}
 
-/-- **The offered opening is the disclosure.** Along every history of the
+/-- **The offered opening is the attempt.** Along every history of the
 one-packet game, at a reveal of the player's turn, when its canonical
-disclosure transmits, every transmission naming the reveal that the one-packet
-menu offers is that disclosure: the count verdict certifies its opening and
+attempt transmits, every transmission naming the reveal that the one-packet
+menu offers is that attempt: the count verdict certifies its opening and
 signs its handle by the player's single commitment for the binding, which is
 the accepted handle, and the certificate opens that handle to its stored
 value. -/
-theorem onePacket_opening_eq_disclosure {control : (application setup timeouts leaks).Control}
-    (trace : ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon
+theorem onePacket_opening_eq_attempt {control : (application setup deadlines leaks).Control}
+    (trace : ((bounds.onePacketMenu deadlines leaks).protocol (initialDistribution setup) horizon
       builder).Trace (some control))
-    (who : Player) (event : setup.informationGraph.EventId)
-    {payload : L.Ty} {binding : EventGraph.FieldRef setup.informationGraph.layout (.binding who
+    (who : Player) (event : setup.programOrderGraph.EventId)
+    {payload : L.Ty} {binding : EventGraph.FieldRef setup.programOrderGraph.layout (.binding who
       payload)}
-    {checks : List (EventGraph.GuardCheck setup.informationGraph.layout payload)}
-    {outputEq : setup.informationGraph.outputLayout event = .publication payload}
-    {codeEq : cast (congrArg (EventGraph.EventCode setup.informationGraph.layout) outputEq)
-      (setup.informationGraph.nodes event) = .resolve who payload binding checks}
-    (node : nodeView setup.informationGraph event = .resolve who payload binding checks outputEq
+    {checks : List (EventGraph.GuardCheck setup.programOrderGraph.layout payload)}
+    {outputEq : setup.programOrderGraph.outputLayout event = .publication payload}
+    {codeEq : cast (congrArg (EventGraph.EventCode setup.programOrderGraph.layout) outputEq)
+      (setup.programOrderGraph.nodes event) = .resolve who payload binding checks}
+    (node : nodeView setup.programOrderGraph event = .resolve who payload binding checks outputEq
       codeEq)
-    (disclosed : (application setup timeouts leaks).Submission)
-    (sendsDisclosure : (canonicalResponse timeouts leaks who
-      (control.execution.logs who) (control.execution.observe (application setup timeouts leaks)
+    (attempted : (application setup deadlines leaks).Submission)
+    (sendsAttempt : (canonicalResponse deadlines leaks who
+      (control.execution.logs who) (control.execution.observe (application setup deadlines leaks)
         who)
       event (cast (congrArg EventGraph.EventField.Action outputEq.symm) true)).transmission =
-        some disclosed)
-    (response : (application setup timeouts leaks).Action)
-    (member : response ∈ bounds.onePacketActions timeouts leaks who
-      (control.execution.logs who) (control.execution.observe (application setup timeouts leaks)
+        some attempted)
+    (response : (application setup deadlines leaks).Action)
+    (member : response ∈ bounds.onePacketActions deadlines leaks who
+      (control.execution.logs who) (control.execution.observe (application setup deadlines leaks)
         who))
-    (material : (application setup timeouts leaks).Submission)
+    (material : (application setup deadlines leaks).Submission)
     (sends : response.transmission = some material)
-    (named : material.call.packet.event? setup.informationGraph = some event) :
-    response = canonicalResponse timeouts leaks who (control.execution.logs who)
-      (control.execution.observe (application setup timeouts leaks) who) event
+    (named : material.prepared.packet.event? setup.programOrderGraph = some event) :
+    response = canonicalResponse deadlines leaks who (control.execution.logs who)
+      (control.execution.observe (application setup deadlines leaks) who) event
       (cast (congrArg EventGraph.EventField.Action outputEq.symm) true) := by
   classical
-  have rawTrace : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
+  have rawTrace : ((application setup deadlines leaks).protocol (initialDistribution setup) horizon
     builder).Trace
       (some control) :=
-    (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup) horizon builder
+    (bounds.onePacketMenu deadlines leaks).toRawTrace (initialDistribution setup) horizon builder
       trace
   have facts := legalFacts _ leaks _ horizon builder control rawTrace
-  have recalled := countRecall_history timeouts leaks rawTrace
-  have clean := (bounds.onePacketMenu_countClean timeouts leaks builder).history
-    (initialDistribution setup) horizon (fun state _ => countClean_initial timeouts leaks state)
+  have recalled := countRecall_history deadlines leaks rawTrace
+  have clean := (bounds.onePacketMenu_countClean deadlines leaks builder).history
+    (initialDistribution setup) horizon (fun state _ => countClean_initial deadlines leaks state)
       trace
-  have signed := signedCommitments_history timeouts leaks (initialDistribution setup)
+  have signed := signedCommitments_history deadlines leaks (initialDistribution setup)
     (ledgerInitialDistribution_initialized setup) horizon builder rawTrace
-  obtain ⟨handle, value, accepted, owner, openable, disclosureEq⟩ :=
-    disclosure_normal_form (timeouts := timeouts) rawTrace who event node disclosed sendsDisclosure
-  rw [disclosureEq]
-  obtain ⟨effective, permitted⟩ := (bounds.mem_onePacketActions timeouts leaks who _ _
+  obtain ⟨handle, value, accepted, owner, openable, attemptEq⟩ :=
+    attempt_normal_form (deadlines := deadlines) rawTrace who event node attempted sendsAttempt
+  rw [attemptEq]
+  obtain ⟨effective, permitted⟩ := (bounds.mem_onePacketActions deadlines leaks who _ _
     response).mp member
-  have normal := (reactiveNormalization timeouts leaks).menu_normal
-    (bounds.rawMenu timeouts leaks) who _ _ response effective
-  have verdict : CountPermits ((application setup timeouts leaks).outputs (control.execution.logs
+  have normal := (reactiveNormalization deadlines leaks).menu_normal
+    (bounds.rawMenu deadlines leaks) who _ _ response effective
+  have verdict : CountPermits ((application setup deadlines leaks).outputs (control.execution.logs
     who))
-      (localEnvelope timeouts leaks who (control.execution.logs who)
-        (control.execution.observe (application setup timeouts leaks) who) material) := by
+      (localEnvelope deadlines leaks who (control.execution.logs who)
+        (control.execution.observe (application setup deadlines leaks) who) material) := by
     rcases permitted with silent | ⟨other, otherSends, counted⟩
     · rw [sends] at silent
       cases silent
@@ -246,16 +246,16 @@ theorem onePacket_opening_eq_disclosure {control : (application setup timeouts l
       cases Option.some.inj otherSends
       exact (countPermits_eq_true_iff _ _).mp counted
   have correct := verdict.2.1
-  unfold CountCallCorrect at correct
-  have callEq : (localEnvelope timeouts leaks who (control.execution.logs who)
-      (control.execution.observe (application setup timeouts leaks) who) material).payload.call =
-      material.call.packet := rfl
-  rw [callEq] at correct
+  unfold CountPacketCorrect at correct
+  have sentPacket : (localEnvelope deadlines leaks who (control.execution.logs who)
+      (control.execution.observe (application setup deadlines leaks) who) material).payload.packet =
+      material.prepared.packet := rfl
+  rw [sentPacket] at correct
   -- The packet opens a candidate at the reveal.
   obtain ⟨candidate, raw, packetIs⟩ : ∃ candidate raw,
-      material.call.packet = .opening event candidate raw := by
+      material.prepared.packet = .opening event candidate raw := by
     revert correct named
-    cases material.call.packet with
+    cases material.prepared.packet with
     | malformed => intro _ correct; exact correct.elim
     | commitment other selected =>
         intro named correct
@@ -273,28 +273,28 @@ theorem onePacket_opening_eq_disclosure {control : (application setup timeouts l
   rw [node] at resolves
   obtain ⟨_, _, signedBinding⟩ := resolves
   -- The certificate resolves to the opened fact.
-  obtain ⟨_, _, _, token, envelopeEq⟩ := (certifiedOpening_iff _).mp certified
-  have resolvedEq : material.evidence.resolve who
-      (material.call.candidateAfter who
-        (control.execution.observe (application setup timeouts leaks) who).application.candidates)
+  obtain ⟨_, _, _, credential, envelopeEq⟩ := (certifiedOpening_iff _).mp certified
+  have resolvedEq : material.certificate.resolve who
+      (material.prepared.candidateAfter who
+        (control.execution.observe (application setup deadlines leaks) who).application.candidates)
       (ReactiveApplication.ResponseMenu.knownPackets (control.execution.logs who)
-        (control.execution.observe (application setup timeouts leaks) who)) = some ⟨candidate, raw⟩
+        (control.execution.observe (application setup deadlines leaks) who)) = some ⟨candidate, raw⟩
           := by
-    have evidence := congrArg WitnessedPacket.evidence envelopeEq
-    have call := congrArg WitnessedPacket.call envelopeEq
-    change material.call.packet = _ at call
+    have evidence := congrArg EnvelopeContent.certificate envelopeEq
+    have call := congrArg EnvelopeContent.packet envelopeEq
+    change material.prepared.packet = _ at call
     rw [packetIs] at call
     cases call
     exact evidence
-  have afterEq : material.call.candidateAfter who
-      (control.execution.observe (application setup timeouts leaks) who).application.candidates =
-      (control.execution.observe (application setup timeouts leaks) who).application.candidates
+  have afterEq : material.prepared.candidateAfter who
+      (control.execution.observe (application setup deadlines leaks) who).application.candidates =
+      (control.execution.observe (application setup deadlines leaks) who).application.candidates
         := by
     funext query
-    unfold Submission.candidateAfter
+    unfold PreparedPacket.candidateAfter
     rw [packetIs]
   rw [afterEq] at resolvedEq
-  have holds := resolved_fact_holds (timeouts := timeouts) rawTrace who material.evidence _
+  have holds := resolved_fact_holds (deadlines := deadlines) rawTrace who material.certificate _
     resolvedEq
   -- The signed candidate is the accepted handle.
   have candidateEq : candidate = handle := by
@@ -307,14 +307,14 @@ theorem onePacket_opening_eq_disclosure {control : (application setup timeouts l
         exact Prod.ext owner.symm initialHandle.symm
     | inr bindingEvent =>
         rw [fieldEq] at signedBinding accepted
-        obtain ⟨other, ⟨otherOutput, otherSender, _⟩, otherCall⟩ := signedBinding
-        obtain ⟨message, messageOutput, messageCall⟩ :=
+        obtain ⟨other, ⟨otherOutput, otherSender, _⟩, otherPacket⟩ := signedBinding
+        obtain ⟨message, messageOutput, messagePacket⟩ :=
           signed.acceptedSigned bindingEvent handle accepted
         rw [owner] at messageOutput
         by_cases same : other = message
         · subst same
-          rw [otherCall] at messageCall
-          exact (Payload.commitment.inj messageCall).2
+          rw [otherPacket] at messagePacket
+          exact (Packet.commitment.inj messagePacket).2
         · exfalso
           have otherInput : other ∈ control.execution.network.inputs := by
             rw [← recalled.1 who] at otherOutput
@@ -334,11 +334,11 @@ theorem onePacket_opening_eq_disclosure {control : (application setup timeouts l
           · have fresh := ((countPermits_eq_true_iff _ _).mp
               (clean.2 message messageInput)).2.2
             apply fresh other ⟨otherInput, otherSenderWho.trans messageSender.symm, earlier⟩
-            rw [otherCall, messageCall]
+            rw [otherPacket, messagePacket]
             rfl
           · have fresh := ((countPermits_eq_true_iff _ _).mp (clean.2 other otherInput)).2.2
             apply fresh message ⟨messageInput, messageSender.trans otherSenderWho.symm, later⟩
-            rw [otherCall, messageCall]
+            rw [otherPacket, messagePacket]
             rfl
   subst candidateEq
   have rawEq : raw = ⟨payload, value⟩ := by
@@ -352,12 +352,12 @@ theorem onePacket_opening_eq_disclosure {control : (application setup timeouts l
   subst sends
   have materialNormal := congrArg ReactiveApplication.Action.transmission normal
   change some (material.normalizeReactive who
-    (control.execution.observe (application setup timeouts leaks) who).application
+    (control.execution.observe (application setup deadlines leaks) who).application
     (ReactiveApplication.ResponseMenu.knownPackets (control.execution.logs who)
-      (control.execution.observe (application setup timeouts leaks) who))) = some material
+      (control.execution.observe (application setup deadlines leaks) who))) = some material
     at materialNormal
   rw [← Option.some.inj materialNormal]
-  simp only [WitnessedSubmission.normalizeReactive, Submission.normalizeReactive, packetIs,
-    openingEffective, EvidenceRequest.normalize, afterEq, resolvedEq, ↓reduceIte]
+  simp only [Submission.normalizeReactive, PreparedPacket.normalizeReactive, packetIs,
+    openingEffective, CertificateRequest.normalize, afterEq, resolvedEq, ↓reduceIte]
 
 end Vegas

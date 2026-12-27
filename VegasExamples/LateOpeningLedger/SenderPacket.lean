@@ -14,21 +14,21 @@ namespace Vegas.Examples.LateOpeningLedger
 open SourceProgram EventGraph Ledger Interaction GameTheory.Protocol
   GameTheory.Math.Probability LateOpeningSource
 
-private theorem sender_names_event {traffic : List (Message Player (WitnessedPacket ledgerGraph))}
-    {msg : Message Player (WitnessedPacket ledgerGraph)} (sender : msg.sender = alice)
+private theorem sender_names_event {traffic : List (Message Player (EnvelopeContent ledgerGraph))}
+    {msg : Message Player (EnvelopeContent ledgerGraph)} (sender : msg.sender = alice)
     (allowed : CountPermits traffic msg) :
-    msg.payload.call.event? ledgerGraph = some aliceEvent ∧
-      msg.payload.token = some ⟨aliceEvent⟩ := by
-  obtain ⟨event, named, token⟩ := (WitnessedPacket.tokenValid_iff _).1 allowed.1
+    msg.payload.packet.event? ledgerGraph = some aliceEvent ∧
+      msg.payload.credential = some ⟨aliceEvent⟩ := by
+  obtain ⟨event, named, credential⟩ := (EnvelopeContent.credentialValid_iff _).1 allowed.1
   have own := (allowed.2.1.actor named).trans (congrArg some sender)
   have only : ∀ e : ledgerGraph.EventId, ledgerGraph.actor? e = some alice → e = aliceEvent := by
     decide
   obtain rfl := only event own
-  exact ⟨named, token⟩
+  exact ⟨named, credential⟩
 
 /-- With no known packets and her initial candidate still available, the sender can
 transmit only its authentic bit under the count verdict. The raw private opening
-field, which is discarded on an opening call, can have any admissible value. -/
+field, which is discarded for an opening, can have any admissible value. -/
 theorem sender_packet_of_empty_recall (past : List app.PlayerEntry) (view : app.PlayerView)
     (bit : Bool) (fresh : app.submissionCount past = 0)
     (unknown : ReactiveApplication.ResponseMenu.knownPackets past view = [])
@@ -39,11 +39,11 @@ theorem sender_packet_of_empty_recall (past : List app.PlayerEntry) (view : app.
     localEnvelope deadlines leaks alice past view material = openingMessage bit := by
   let msg := localEnvelope deadlines leaks alice past view material
   have allowed : CountPermits (app.outputs past) msg := (countPermits_eq_true_iff ..).1 permits
-  obtain ⟨named, token⟩ := sender_names_event rfl allowed
+  obtain ⟨named, credential⟩ := sender_names_event rfl allowed
   have lawful := allowed.2.1
   obtain ⟨⟨packet, privateValue⟩, request⟩ := material
   change packet.event? ledgerGraph = some aliceEvent at named
-  unfold CountCallCorrect at lawful
+  unfold CountPacketCorrect at lawful
   cases packet with
   | malformed => cases named
   | commitment event candidate =>
@@ -54,22 +54,22 @@ theorem sender_packet_of_empty_recall (past : List app.PlayerEntry) (view : app.
     have correct : candidate = aliceCandidate := lawful.2.2.2
     subst candidate
     obtain ⟨e, handle, value, _, eq⟩ := (certifiedOpening_iff _).1 lawful.1
-    have call := congrArg WitnessedPacket.call eq
-    change Payload.opening aliceEvent aliceCandidate raw = .opening e handle value at call
+    have call := congrArg EnvelopeContent.packet eq
+    change Packet.opening aliceEvent aliceCandidate raw = .opening e handle value at call
     cases call
-    have resolved := congrArg WitnessedPacket.evidence eq
+    have resolved := congrArg EnvelopeContent.certificate eq
     change request.resolve alice _ (ReactiveApplication.ResponseMenu.knownPackets past view) =
       some ⟨aliceCandidate, raw⟩ at resolved
-    rw [unknown, Submission.candidateAfter_opening] at resolved
-    have owned := EvidenceRequest.resolve_owned_of_no_forward alice
+    rw [unknown, PreparedPacket.candidateAfter_opening] at resolved
+    have owned := CertificateRequest.resolve_owned_of_no_forward alice
       view.application.candidates [] request _ resolved rfl
     have same := owned.2.2
     change view.application.candidates (.initial aliceInput) = .openable raw at same
     cases CommitmentCandidate.openable.inj (same.symm.trans fixed)
-    change view.application.publicView.tokenFor (.opening aliceEvent aliceCandidate ⟨.bool, bit⟩) =
-      some ⟨aliceEvent⟩ at token
+    change view.application.publicView.credentialFor (.opening aliceEvent aliceCandidate
+      ⟨.bool, bit⟩) = some ⟨aliceEvent⟩ at credential
     unfold localEnvelope openingMessage
-    simp only [fresh, unknown, Submission.candidateAfter_opening, resolved, token]
+    simp only [fresh, unknown, PreparedPacket.candidateAfter_opening, resolved, credential]
 
 /-- Once the authentic packet is in the sender's own record, every subsequent
 transmission violates the count verdict, regardless of the view or private alias. -/
@@ -90,7 +90,7 @@ local notation "model" q => menu.information initial horizon (builder q)
 
 /-- After protected silence, every supported transmission at the actual first late
 turn has exactly the canonical envelope. In particular Alice cannot also signal her
-private label through a choice of evidence, identifier or token. -/
+private label through a choice of certificate, identifier or credential. -/
 theorem first_late_equilibrium_packet (q : Chance) (reward forfeit : ℝ) (deposit : Player → ℝ)
     (positive : 0 ≤ reward) (penalty : 0 ≤ forfeit) (strict : reward + 2 * forfeit < deposit alice)
     (a : (model q).BehavioralAssessment)

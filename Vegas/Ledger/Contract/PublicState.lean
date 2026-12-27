@@ -33,14 +33,14 @@ instance (view : PublicView graph) (event : graph.EventId) :
 
 /-- Commitment acceptance depends only on public metadata, including for
 unopenable handles. This test does not inspect a candidate's hidden meaning. -/
-def BindingIncludable (timeouts : EventTimeouts graph) (view : PublicView graph)
-    (message : Message Player (Payload graph)) : Prop :=
+def BindingIncludable (deadlines : EventDeadlines graph) (view : PublicView graph)
+    (message : Message Player (Packet graph)) : Prop :=
   message.sender ∉ view.observation.disqualified ∧ match message.payload with
   | .commitment event candidate =>
       view.EventReady event ∧
       (match view.readySince event with
         | none => False
-        | some entered => view.clock - entered < timeouts.duration event) ∧
+        | some entered => view.clock - entered < deadlines.duration event) ∧
       (match nodeView graph event with
         | .bind owner _ _ _ => message.sender = owner ∧ candidate.1 = owner ∧
             view.accepted (.inr event) = none ∧ ∀ field, view.accepted field ≠ some candidate
@@ -118,36 +118,36 @@ theorem State.ownTurn?_of_ready (state : State graph) {event : graph.EventId}
       actor)
 
 omit [DecidableEq Player] in
-/-- A sender whose contract state has the event ready attaches its token. -/
-theorem State.publicView_tokenFor_of_ready (state : State graph) (packet : Payload graph)
+/-- A sender whose contract state has the event ready attaches its credential. -/
+theorem State.publicView_credentialFor_of_ready (state : State graph) (packet : Packet graph)
     (event : graph.EventId) (named : packet.event? graph = some event)
     (ready : state.config.cut.Ready event) :
-    state.publicView.tokenFor packet = some ⟨event⟩ :=
-  state.publicView.tokenFor_eq_some packet event named
+    state.publicView.credentialFor packet = some ⟨event⟩ :=
+  state.publicView.credentialFor_eq_some packet event named
     ((state.publicView_eventReady event).mpr ready).2
 
 omit [DecidableEq Player] in
-/-- A publicly ready event has its token issued. -/
-theorem PublicView.tokenFor_of_eventReady (view : PublicView graph) (packet : Payload graph)
+/-- A publicly ready event has its credential issued. -/
+theorem PublicView.credentialFor_of_eventReady (view : PublicView graph) (packet : Packet graph)
     (event : graph.EventId) (named : packet.event? graph = some event)
     (ready : view.EventReady event) :
-    view.tokenFor packet = some ⟨event⟩ :=
-  view.tokenFor_eq_some packet event named ready.2
+    view.credentialFor packet = some ⟨event⟩ :=
+  view.credentialFor_eq_some packet event named ready.2
 
-theorem State.publicView_bindingIncludable (timeouts : EventTimeouts graph)
+theorem State.publicView_bindingIncludable (deadlines : EventDeadlines graph)
     (state : State graph) (id : MessageId Player) (event : graph.EventId)
     (candidate : Handle graph) :
-    state.publicView.BindingIncludable timeouts ⟨id, .commitment event candidate⟩ ↔
-      (handle timeouts state ⟨id, .commitment event candidate⟩).isSome := by
+    state.publicView.BindingIncludable deadlines ⟨id, .commitment event candidate⟩ ↔
+      (handle deadlines state ⟨id, .commitment event candidate⟩).isSome := by
   classical
   simp only [PublicView.BindingIncludable, state.publicView_eventReady]
   change (id.1 ∉ state.config.disqualified ∧ state.config.cut.Ready event ∧
-    state.WithinDeadline timeouts event ∧ _) ↔ _
+    state.WithinDeadline deadlines event ∧ _) ↔ _
   by_cases inactive : id.1 ∈ state.config.disqualified
   · simp [inactive, handle, Message.sender]
   simp only [inactive, not_false_eq_true, true_and]
   by_cases ready : state.config.cut.Ready event
-  · by_cases meets : state.WithinDeadline timeouts event
+  · by_cases meets : state.WithinDeadline deadlines event
     · cases view : nodeView graph event <;>
         simp [handle, Message.sender, inactive, ready, meets, view,
           State.publicView, State.HandleUnused]

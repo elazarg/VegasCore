@@ -19,7 +19,7 @@ namespace Vegas.Examples.CoordinationLedger
 
 open Ledger Interaction OddsEvens OddsEvensLedger
 
-local notation "rt" => OddsEvensLedger.timeouts
+local notation "rt" => OddsEvensLedger.deadlines
 local notation "raw" => OddsEvens.bounds.rawMenu rt leaks
 local notation "model" =>
   ReactiveApplication.ResponseMenu.information (raw) initial horizon builder
@@ -95,12 +95,12 @@ theorem first_action_of_posted_certificate (bit : Bool) (c : app.Control)
     | none => cases emitted
     | some material =>
       have packet := Option.some.inj emitted.symm
-      have call := congrArg (fun m : Message Player app.Payload => m.payload.call) packet
-      have proof := congrArg (fun m : Message Player app.Payload => m.payload.evidence) packet
+      have call := congrArg (fun m : Message Player app.Payload => m.payload.packet) packet
+      have proof := congrArg (fun m : Message Player app.Payload => m.payload.certificate) packet
       change ((reactiveApplication rt leaks).packet _ even (origin.execution.network.known even)
-        material).evidence = _ at proof
+        material).certificate = _ at proof
       rw [known] at proof
-      have unique := submission_of_fresh_binding_certificate (timeouts := rt) (leaks := leaks)
+      have unique := submission_of_fresh_binding_certificate (deadlines := rt) (leaks := leaks)
         origin.execution.application even (OddsEvensLedgerClient.eventId 0) 0 ⟨.bool, bit⟩
         material fresh call proof
       cases unique

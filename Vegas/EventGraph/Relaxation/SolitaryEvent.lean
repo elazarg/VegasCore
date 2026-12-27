@@ -10,7 +10,7 @@ public import Vegas.EventGraph.Relaxation.Reveal
 /-! # Solitary and leading events
 
 An event is solitary when no other event is ready together with it, and leading
-when every unfinished event comes no earlier than it in source order whenever it
+when every unfinished event comes no earlier than it in program order whenever it
 is ready. Every event of a sequential graph is both. On a graph where only
 independent reveals are concurrent, every event that is not a publication is
 solitary, and leading when the graph is obtained by relaxing reveals in a total order.

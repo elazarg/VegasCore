@@ -549,7 +549,7 @@ theorem silent_of_reaches {fuel : ℕ} {h target : (tree leaks).History}
 theorem silentHistory_silent : SilentAt (silentHistory leaks) :=
   ⟨_, rfl, _, _, rfl, rfl⟩
 
-/-- **Alice's silence starts a subgame**, for every observation rule of the network. -/
+/-- **Alice's silence starts a subgame**, for every leak rule of the network. -/
 theorem silence_subgame :
     ((menu leaks).information (initial leaks) horizon (builder leaks)).IsSubgameRoot
       (silentHistory leaks) := by

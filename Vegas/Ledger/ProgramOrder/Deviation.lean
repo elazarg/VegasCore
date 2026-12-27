@@ -17,11 +17,11 @@ open Interaction EventGraph GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L}
-  (timeouts : EventTimeouts graph.sequentialize)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize))
+  (deadlines : EventDeadlines graph.sequentialize)
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph.sequentialize))
 
 local notation "G" => graph.sequentialize
-local notation "app" => reactiveApplication timeouts leaks
+local notation "app" => reactiveApplication deadlines leaks
 
 /-- From a supported input, no player other than `deviator` opens a value that will be rejected. It
 may still refuse to open a value that would be accepted. -/
@@ -33,20 +33,20 @@ def SafeForeignPublications {g : Vegas.EventGraph Player L} (inputs : PMF g.Inpu
       ∀ action ∈ (actionDistribution reference config event).support,
         AcceptedAction config event action
 
-/-- If the other players disclose only accepted openings, every raw unilateral
+/-- If the other players attempt only accepted openings, every raw unilateral
 ledger deviation has one behavioral graph policy with the same configuration
 law at all canonical prefixes and at the terminal stop. -/
 theorem safePublication_deviation_config_distribution {horizon turns : Nat}
     (builder : (app).Builder) (delay bound : (G).EventId → Nat)
     (inputs : PMF (G).Inputs) (reference : (G).BehavioralProfile)
-    (timely : TimelyBuilder timeouts leaks (inputs.map State.initial) horizon builder
+    (timely : TimelyBuilder deadlines leaks (inputs.map State.initial) horizon builder
       delay bound)
-    (meets : MeetsDeadlines timeouts delay bound)
+    (meets : MeetsDeadlines deadlines delay bound)
     (deviator : Player) (deviation : (app).Policy)
     (safe : SafeForeignPublications inputs reference deviator) :
-    let players := Function.update (turnPolicy timeouts leaks bound turns
+    let players := Function.update (turnPolicy deadlines leaks bound turns
       firstTurnTiming reference) deviator deviation
-    let boundary := ledgerPrefix timeouts leaks builder players inputs horizon
+    let boundary := ledgerPrefix deadlines leaks builder players inputs horizon
     ∃ policy : (G).BehavioralPolicy deviator,
       (∀ rank, rank ≤ (G).order.eventCount →
         (boundary rank).map (fun execution => Config.rankPrefix rank execution.application.config) =

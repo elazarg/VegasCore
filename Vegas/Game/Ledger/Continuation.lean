@@ -6,11 +6,11 @@ public import Vegas.Compile.Point.Residual
 public import Vegas.Ledger.Contract.AutomaticCompletion
 public import Vegas.Game.Program.Continuation
 public import Vegas.EventGraph.Information.OwnedStep
-public import Vegas.Game.Program.IntendedProfile
+public import Vegas.Game.Program.AbstractProfile
 public import Vegas.Compile.Correctness.Distribution
 public import Vegas.Game.Ledger.Basic
 public import Vegas.Compile.Correctness.Canonical
-public import Vegas.Source.Choice.DisclosureBehavioral
+public import Vegas.Source.Choice.AttemptBehavioral
 public import Vegas.Game.Ledger.Payoffs
 
 @[expose] public section
@@ -36,7 +36,7 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 and take the result of the state of the whole. -/
 theorem ProgramPoint.terminal_readout {Γ : SourceCtx Player L} {names : Finset VarId}
     {rest : SourceProgram Player L Γ names} {rank : Nat}
-    (point : ProgramPoint setup profile rest rank) (final : setup.informationGraph.Config) :
+    (point : ProgramPoint setup profile rest rank) (final : setup.programOrderGraph.Config) :
     setup.protocolReadout (orderedPrefix? setup (eventCount setup.program) final) =
       (decodeConfig? setup.program rest point.refs point.revelations point.registry
         point.embedding final.store final.history).bind fun terminal =>
@@ -58,23 +58,23 @@ variable [Finite Player]
 /-- Finishing the ordinary compiled graph has exactly the full source
 continuation law at its actual decoded source position. -/
 theorem SourceResidual.runPlan_readout_distribution {rank : Nat}
-    {config : setup.informationGraph.Config}
+    {config : setup.programOrderGraph.Config}
     (residual : SourceResidual setup profile rank config) :
-    (setup.informationGraph.runPlan
-      (setup.informationGraph.policyPlan (compileEventProfile setup.program profile)
-        setup.informationGraph.canonicalScheduler) config.remaining config).map
+    (setup.programOrderGraph.runPlan
+      (setup.programOrderGraph.policyPlan (compileEventProfile setup.program profile)
+        setup.programOrderGraph.canonicalScheduler) config.remaining config).map
       (fun final => decodeConfig? setup.program setup.program
         (ContextRefs.initial setup.context (outputLayout setup.program))
         (Revelations.initial setup.context) [] (outputEmbedding setup.program)
         final.store final.history) = sourceContinuation setup profile rank config := by
   let := Fintype.ofFinite Player
-  let run := setup.informationGraph.runPlan
-    (setup.informationGraph.policyPlan (compileEventProfile setup.program profile)
-      setup.informationGraph.canonicalScheduler) config.remaining config
-  let read := fun final : setup.informationGraph.Config => decodeConfig? setup.program setup.program
-    (ContextRefs.initial setup.context (outputLayout setup.program))
+  let run := setup.programOrderGraph.runPlan
+    (setup.programOrderGraph.policyPlan (compileEventProfile setup.program profile)
+      setup.programOrderGraph.canonicalScheduler) config.remaining config
+  let read := fun final : setup.programOrderGraph.Config => decodeConfig? setup.program
+    setup.program (ContextRefs.initial setup.context (outputLayout setup.program))
     (Revelations.initial setup.context) [] (outputEmbedding setup.program) final.store final.history
-  let tailRead := fun final : setup.informationGraph.Config =>
+  let tailRead := fun final : setup.programOrderGraph.Config =>
     decodeConfig? setup.program residual.program residual.point.refs residual.source.revelations
       residual.source.registry residual.point.embedding final.store final.history
   let law := fun point : ProtocolState residual.program =>
@@ -115,7 +115,7 @@ theorem SourceResidual.runPlan_readout_distribution {rank : Nat}
         (residual.point.lift (ProtocolState.terminalState residual.program terminal))) :=
     ProtocolState.continuationDistribution_terminal setup.program profile _
       (residual.lift_terminal _ (ProtocolState.terminal_terminalState _ terminal))
-  have readEq (final : setup.informationGraph.Config) : read final = (tailRead final).bind fun
+  have readEq (final : setup.programOrderGraph.Config) : read final = (tailRead final).bind fun
     terminal =>
       ProtocolState.readout setup.program
         (residual.point.lift (ProtocolState.terminalState residual.program terminal)) := by
@@ -146,24 +146,24 @@ theorem SourceResidual.runPlan_readout_distribution {rank : Nat}
 
 end Finite
 
-/-- A supported residual source step at a genuine intended prefix retains a genuine history. -/
-theorem SourceResidual.intendedHistory_of_step
-    [Fintype Player] (intended : Profile setup.intendedModel.behavioralSignature)
-    (target : Profile (setup.informationModel
-      (CommitmentInterface.forfeiture setup.program)).behavioralSignature)
-    (agrees : (setup.intendedRestriction
-      (CommitmentInterface.forfeiture setup.program)).ExtendsProfile intended target)
-    {rank : Nat} {ghost : setup.informationGraph.Config}
+/-- A supported residual source step at a genuine regular prefix retains a genuine history. -/
+theorem SourceResidual.abstractHistory_of_step
+    [Fintype Player] (abstract : Profile setup.abstractModel.behavioralSignature)
+    (target : Profile (setup.disqualificationModel
+      (AdmissionRules.full setup.program)).behavioralSignature)
+    (agrees : (setup.abstractRestriction
+      (AdmissionRules.full setup.program)).ExtendsProfile abstract target)
+    {rank : Nat} {ghost : setup.programOrderGraph.Config}
     (residual : SourceResidual setup (setup.decodeBehavioralProfile
-      (CommitmentInterface.forfeiture setup.program) target) rank ghost)
-    (history : setup.intendedProtocol.History)
+      (AdmissionRules.full setup.program) target) rank ghost)
+    (history : setup.abstractProtocol.History)
     (historyAt : history.state = orderedPrefix? setup rank ghost)
     (after : ProtocolState residual.program)
     (selected : after ∈ (ProtocolState.behavioralStateStep residual.program
       residual.point.restProfile (ProtocolState.entry residual.program residual.source)).support) :
-    ∃ next : setup.intendedProtocol.History, next.state = some (residual.point.lift after) := by
+    ∃ next : setup.abstractProtocol.History, next.state = some (residual.point.lift after) := by
   classical
-  let admission := CommitmentInterface.forfeiture setup.program
+  let admission := AdmissionRules.full setup.program
   let profile := setup.decodeBehavioralProfile admission target
   have permitted (who : Player) : (profile who).Admitted setup.program admission :=
     ((setup.behavioralPolicyEquiv admission who).symm (target who)).2
@@ -180,21 +180,21 @@ theorem SourceResidual.intendedHistory_of_step
       (setup.behavioralStateStep admission target history.state).support := by
     rw [original, kernel, residual.point.commutes, PMF.map_comp]
     exact (PMF.mem_support_map_iff _ _ _).mpr ⟨after, selected, rfl⟩
-  exact setup.intendedHistory_of_extending_step admission intended target agrees history
+  exact setup.abstractHistory_of_extending_step admission abstract target agrees history
     (some (residual.point.lift after)) wholeSelected
 
-/-- Any legal intended joint step retains a genuine history, including off-support choices. -/
-theorem SourceResidual.intendedHistory_of_legal_step {rank : Nat}
-    {ghost : setup.informationGraph.Config}
+/-- Any legal abstract joint step retains a genuine history, including off-support choices. -/
+theorem SourceResidual.abstractHistory_of_legal_step {rank : Nat}
+    {ghost : setup.programOrderGraph.Config}
     (residual : SourceResidual setup profile rank ghost)
-    (history : setup.intendedProtocol.History)
+    (history : setup.abstractProtocol.History)
     (historyAt : history.state = orderedPrefix? setup rank ghost)
     (joint : Player → Option (OwnAction Player L))
-    (legal : setup.intendedProtocol.Legal history.state joint)
+    (legal : setup.abstractProtocol.Legal history.state joint)
     (after : ProtocolState residual.program)
     (selected : after ∈ (ProtocolState.step residual.program
       (ProtocolState.entry residual.program residual.source) joint).support) :
-    ∃ next : setup.intendedProtocol.History, next.state = some (residual.point.lift after) := by
+    ∃ next : setup.abstractProtocol.History, next.state = some (residual.point.lift after) := by
   have original : history.state =
       some (residual.point.lift (ProtocolState.entry residual.program residual.source)) :=
     historyAt.trans residual.decode
@@ -214,41 +214,42 @@ An equality of graph configuration laws gives one of typed readouts
 (`Vegas.sourceReadout_distribution_of_config_distribution`).
 -/
 
-variable (setup) (timeouts : EventTimeouts setup.informationGraph)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
+variable (setup) (deadlines : EventDeadlines setup.programOrderGraph)
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph))
 
 /-- Project a full ledger-to-graph configuration law through the typed terminal decoder.
 The ledger clients and the reference graph profile can be arbitrary. -/
 theorem sourceReadout_distribution_of_config_distribution
-    {horizon : Nat} {builder : (application setup timeouts leaks).Builder}
-    {players : Player → (application setup timeouts leaks).Policy}
-    (reference : setup.informationGraph.BehavioralProfile)
-    (law : ((application setup timeouts leaks).roundsFrom (initialDistribution setup) builder
+    {horizon : Nat} {builder : (application setup deadlines leaks).Builder}
+    {players : Player → (application setup deadlines leaks).Policy}
+    (reference : setup.programOrderGraph.BehavioralProfile)
+    (law : ((application setup deadlines leaks).roundsFrom (initialDistribution setup) builder
       players
       horizon).map (fun final => final.application.config) =
-        ((setup.informationGraph.canonicalGame (setup.initialDistribution.map
+        ((setup.programOrderGraph.canonicalGame (setup.initialDistribution.map
           setup.eventInputs)).play
           reference).map Subtype.val) :
-    ((application setup timeouts leaks).roundsFrom (initialDistribution setup) builder players
+    ((application setup deadlines leaks).roundsFrom (initialDistribution setup) builder players
       horizon).map
-        (fun final => sourceReadout setup timeouts leaks
-          ((application setup timeouts leaks).finished final)) =
-      ((setup.informationGraph.canonicalGame (setup.initialDistribution.map setup.eventInputs)).play
-        reference).map (fun final => some (terminalConfig setup.program final)) := by
-  let read := fun config : setup.informationGraph.Config => decodeConfig? setup.program
+        (fun final => sourceReadout setup deadlines leaks
+          ((application setup deadlines leaks).finished final)) =
+      ((setup.programOrderGraph.canonicalGame (setup.initialDistribution.map
+        setup.eventInputs)).play reference).map (fun final => some (terminalConfig setup.program
+        final)) := by
+  let read := fun config : setup.programOrderGraph.Config => decodeConfig? setup.program
     setup.program (ContextRefs.initial setup.context (outputLayout setup.program))
     (Revelations.initial setup.context) [] (outputEmbedding setup.program) config.store
     config.history
-  have onLedger (final : (application setup timeouts leaks).Execution) :
-      sourceReadout setup timeouts leaks ((application setup timeouts leaks).finished final) =
+  have onLedger (final : (application setup deadlines leaks).Execution) :
+      sourceReadout setup deadlines leaks ((application setup deadlines leaks).finished final) =
         read final.application.config := by
-    change ledgerReadout setup setup.informationDependencies timeouts.duration leaks (some
+    change ledgerReadout setup setup.programOrderDependencies deadlines.duration leaks (some
       ⟨0, none, final⟩) = _
     rw [ledgerReadout_eq_decode]
   have mapped := (PMF.map_comp _ _ _).symm.trans
     ((congrArg (PMF.map read) law).trans (PMF.map_comp _ _ _))
   refine (map_congr_on_support _ fun final _ => onLedger final).trans (mapped.trans ?_)
-  let graphLaw := (setup.informationGraph.canonicalGame (setup.initialDistribution.map
+  let graphLaw := (setup.programOrderGraph.canonicalGame (setup.initialDistribution.map
     setup.eventInputs)).play reference
   exact map_congr_on_support graphLaw fun final _ => decodeConfig?_terminal setup.program final
 

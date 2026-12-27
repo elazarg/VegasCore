@@ -18,7 +18,7 @@ open SourceProgram EventGraph Ledger Interaction GameTheory.Protocol
 local notation "model" q => menu.information initial horizon (builder q)
 
 theorem submitted_opening (e : app.Execution) (material : app.Submission) (bit : Bool)
-    (call : material.call.packet = .opening aliceEvent aliceCandidate ⟨.bool, bit⟩) :
+    (call : material.prepared.packet = .opening aliceEvent aliceCandidate ⟨.bool, bit⟩) :
     app.submit e.application alice material = e.application := by
   rcases material with ⟨⟨packet, privateValue⟩, request⟩
   cases call
@@ -41,7 +41,7 @@ theorem first_late_submission_rounds (q : Chance) (reward forfeit : ℝ) (deposi
       ((app.runRounds (builder q) (Function.update p alice app.silentPolicy) count
         (beforeBob bit label 0)).map (ReactiveApplication.Execution.hideRecall app alice)) := by
   intro e p chosen
-  let canonical := disclosureSubmission (.opening aliceEvent aliceCandidate ⟨.bool, bit⟩)
+  let canonical := attemptSubmission (.opening aliceEvent aliceCandidate ⟨.bool, bit⟩)
   let quiet := Function.update p alice app.silentPolicy
   let next := e.respond app alice ⟨some material⟩
   obtain ⟨site, info⟩ := first_late_site q bit label
@@ -55,7 +55,7 @@ theorem first_late_submission_rounds (q : Chance) (reward forfeit : ℝ) (deposi
   have recalled :=  countRecall_history deadlines leaks (menu.toRawTrace _ _ _ trace)
   have packet := first_late_equilibrium_packet q reward forfeit deposit positive penalty strict a
     equilibrium bit label material chosen
-  have call := congrArg (fun msg : Message Player app.Payload => msg.payload.call) packet
+  have call := congrArg (fun msg : Message Player app.Payload => msg.payload.packet) packet
   have submit := submitted_opening e material bit call
   have emitted := (localEnvelope_eq_of_recall deadlines leaks e recalled.1 recalled.2.1
     alice material).symm.trans packet

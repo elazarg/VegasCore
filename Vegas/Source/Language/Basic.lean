@@ -33,7 +33,7 @@ inductive CellTy (Player : Type) (L : IExpr) where
 abbrev SourceCtx (Player : Type) (L : IExpr) := Ctx (CellTy Player L)
 
 /-- Private inputs hold ordinary values. Commitments retain the result their
-owner's disclosure would publish; a `.failure` binding is unopenable. -/
+owner's attempt would publish; a `.failure` binding is unopenable. -/
 abbrev CellVal {Player : Type} (L : IExpr) : CellTy Player L → Type
   | .publicData τ => L.Val τ
   | .privateInput _ τ => L.Val τ

@@ -9,9 +9,8 @@ public import VegasExamples.LateLeak.SettleLateRecall
 
 /-! # The settle-late ledger breaks sequential-equilibrium preservation
 
-Suppose a sequential equilibrium of the settle-late game has the intended
-outcome: every type opens at the protected turn, emits nothing more, and the
-listener answers safely.
+Suppose a sequential equilibrium of the settle-late game has the safe distribution: every type opens
+at the protected turn, emits nothing more, and the listener answers safely.
 
 * After a silent deferral the sender plays the core packet at the second late
   turn, since raw signals and second openings are charged surely and never
@@ -123,16 +122,16 @@ theorem settleLateEmitValue_silent_guessed {late : Bool} (profile : SettleLatePr
   nlinarith [mul_le_mul_of_nonneg_left (quiet true) p0,
     mul_le_mul_of_nonneg_left (quiet false) (sub_nonneg.mpr p1)]
 
-/-- Under the intended outcome, type `(v, A)` cannot gain by deferring silently
+/-- Under the safe distribution, type `(v, A)` cannot gain by deferring silently
 and emitting one first-turn packet. -/
 theorem settleLate_deferral_bounded
     {A : (settleLateModel G true).BehavioralAssessment}
     (rational : A.IsSequentiallyRational (settleLate_terminates G true) (settleLatePayoff G true))
-    (same : settleLateOutcomeDistribution G true A.strategy = settleLateIntendedOutcome)
+    (same : settleLateOutcomeDistribution G true A.strategy = settleLateSafeDistribution)
     (secret : LateLeakType) (packet : SettleLatePacket) :
     settleLateEmitValue A.strategy (settleLateStatePayoff G .sender) secret none packet ≤
       G.reward / 2 := by
-  obtain ⟨opens, quiet, safe⟩ := settleLate_intended_distribution_forces A.strategy same secret
+  obtain ⟨opens, quiet, safe⟩ := settleLate_safe_distribution_forces A.strategy same secret
   have optimal := settleLate_rational_at_state rational (settleLateProtectedSite G true secret)
     (fun history => settleLate_protectedTurn_fiber history)
     (settleLateDeferral G (A.strategy .sender) secret packet)
@@ -142,13 +141,13 @@ theorem settleLate_deferral_bounded
 
 /-! ## No preserving equilibrium -/
 
-/-- **No sequential equilibrium of the settle-late game has the intended
-outcome law**, when deferring pays. -/
-theorem settleLate_no_intended_equilibrium (pays : G.DeferralPays)
+/-- **No sequential equilibrium of the settle-late game has the safe distribution**, when deferring
+pays. -/
+theorem settleLate_no_safe_equilibrium (pays : G.DeferralPays)
     (A : (settleLateModel G true).BehavioralAssessment)
     (equilibrium : A.IsSequentialEquilibrium (settleLate_antichain G true)
       (settleLate_terminates G true) (settleLatePayoff G true)) :
-    settleLateOutcomeDistribution G true A.strategy ≠ settleLateIntendedOutcome := by
+    settleLateOutcomeDistribution G true A.strategy ≠ settleLateSafeDistribution := by
   intro same
   obtain ⟨rational, consistent⟩ := equilibrium
   have R0 := pays.reward_pos.le
@@ -183,11 +182,11 @@ theorem settleLate_no_intended_equilibrium (pays : G.DeferralPays)
         G.reward := by nlinarith
     nlinarith [mul_le_mul_of_nonneg_left mix q0]
 
-/-- **No sequential equilibrium of the settle-late game preserves the intended
-outcome when deferring pays.** The intended game has a sequential equilibrium;
-each of its sequential equilibria has the intended outcome law; the settle-late
-game has a sequential equilibrium; and none of them has that law. -/
-theorem settleLate_intended_outcome_not_preserved (G : SettleLateParameters)
+/-- **No sequential equilibrium of the settle-late game preserves the safe distribution when
+deferring pays.** The protected version has a sequential equilibrium; each of its sequential
+equilibria has the safe distribution; the settle-late game has a sequential equilibrium; and none of
+them has that law. -/
+theorem settleLate_safe_distribution_not_preserved (G : SettleLateParameters)
     (pays : G.DeferralPays) :
     (∃ A : (settleLateModel G false).BehavioralAssessment,
       A.IsSequentialEquilibrium (settleLate_antichain G false) (settleLate_terminates G false)
@@ -195,16 +194,16 @@ theorem settleLate_intended_outcome_not_preserved (G : SettleLateParameters)
     (∀ A : (settleLateModel G false).BehavioralAssessment,
       A.IsSequentialEquilibrium (settleLate_antichain G false) (settleLate_terminates G false)
           (settleLatePayoff G false) →
-        settleLateOutcomeDistribution G false A.strategy = settleLateIntendedOutcome) ∧
+        settleLateOutcomeDistribution G false A.strategy = settleLateSafeDistribution) ∧
     (∃ A : (settleLateModel G true).BehavioralAssessment,
       A.IsSequentialEquilibrium (settleLate_antichain G true) (settleLate_terminates G true)
         (settleLatePayoff G true)) ∧
     ∀ A : (settleLateModel G true).BehavioralAssessment,
       A.IsSequentialEquilibrium (settleLate_antichain G true) (settleLate_terminates G true)
           (settleLatePayoff G true) →
-        settleLateOutcomeDistribution G true A.strategy ≠ settleLateIntendedOutcome :=
-  ⟨(settleLate_intended_equilibria G).1, (settleLate_intended_equilibria G).2,
-    settleLate_exists_sequentialEquilibrium G true, settleLate_no_intended_equilibrium pays⟩
+        settleLateOutcomeDistribution G true A.strategy ≠ settleLateSafeDistribution :=
+  ⟨(settleLate_protected_equilibria G).1, (settleLate_protected_equilibria G).2,
+    settleLate_exists_sequentialEquilibrium G true, settleLate_no_safe_equilibrium pays⟩
 
 /-! ## Every margin -/
 
@@ -244,8 +243,8 @@ theorem settleLate_deferralPays_of_threshold {R D c : ℝ} (reward_pos : 0 < R) 
 settle-late ledger.** For every reward scale `R > 0`, forfeit `D > R`, charge
 `c > R/2`, leak probability `λ` in `(0, 1)` and listener packet cost c_L, the
 inclusion threshold is below one, and for every inclusion probability `q`
-above it the intended game has a sequential equilibrium, all its sequential
-equilibria have the intended outcome law, and no sequential equilibrium of the
+above it the protected version has a sequential equilibrium, all its sequential
+equilibria have the safe distribution, and no sequential equilibrium of the
 settle-late game with these parameters has that law. -/
 theorem settleLate_not_preserved_for_every_margin (R D c : ℝ) (reward_pos : 0 < R)
     (margin : R < D) (charge : R / 2 < c) (leak : Set.Ioo (0 : ℝ) 1) (packetCost : ℝ) :
@@ -260,7 +259,7 @@ theorem settleLate_not_preserved_for_every_margin (R D c : ℝ) (reward_pos : 0 
             (settleLate_terminates ⟨⟨R, D, c, q⟩, leak, packetCost⟩ false)
             (settleLatePayoff ⟨⟨R, D, c, q⟩, leak, packetCost⟩ false) →
           settleLateOutcomeDistribution ⟨⟨R, D, c, q⟩, leak, packetCost⟩ false A.strategy =
-            settleLateIntendedOutcome) ∧
+            settleLateSafeDistribution) ∧
       (∃ A : (settleLateModel ⟨⟨R, D, c, q⟩, leak, packetCost⟩ true).BehavioralAssessment,
         A.IsSequentialEquilibrium (settleLate_antichain ⟨⟨R, D, c, q⟩, leak, packetCost⟩ true)
           (settleLate_terminates ⟨⟨R, D, c, q⟩, leak, packetCost⟩ true)
@@ -270,9 +269,9 @@ theorem settleLate_not_preserved_for_every_margin (R D c : ℝ) (reward_pos : 0 
             (settleLate_terminates ⟨⟨R, D, c, q⟩, leak, packetCost⟩ true)
             (settleLatePayoff ⟨⟨R, D, c, q⟩, leak, packetCost⟩ true) →
           settleLateOutcomeDistribution ⟨⟨R, D, c, q⟩, leak, packetCost⟩ true A.strategy ≠
-            settleLateIntendedOutcome :=
+            settleLateSafeDistribution :=
   ⟨settleLateInclusionThreshold_lt_one reward_pos margin charge leak.2.1, fun q above =>
-    settleLate_intended_outcome_not_preserved _
+    settleLate_safe_distribution_not_preserved _
       (settleLate_deferralPays_of_threshold reward_pos margin charge leak packetCost q above)⟩
 
 end Vegas

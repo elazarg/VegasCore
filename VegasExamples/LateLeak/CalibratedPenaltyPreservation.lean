@@ -143,7 +143,7 @@ theorem lateLeak_rational_protected_opens_of_half_reward (reward : 0 ≤ G.rewar
     linarith
   · exact equal
 
-/-- Sequential rationality and on-path Bayes consistency force the intended law
+/-- Sequential rationality and on-path Bayes consistency force the safe distribution
 under the type-specific failure bounds, without off-path consistency requirements. -/
 theorem lateLeak_outcome_preserved_of_rational_bayes (reward : 0 ≤ G.reward)
     (never : G.reward / 2 < G.forfeit)
@@ -153,12 +153,12 @@ theorem lateLeak_outcome_preserved_of_rational_bayes (reward : 0 ≤ G.reward)
     (rational : A.IsSequentiallyRational (lateLeak_terminates G true) (lateLeakPayoff G true))
     (bayes : InformationModel.BehavioralAssessment.IsBayesConsistent
       (lateLeakModel G true) A (lateLeak_antichain G true)) :
-    lateLeakOutcomeDistribution G true A.strategy = lateLeakIntendedOutcome := by
+    lateLeakOutcomeDistribution G true A.strategy = lateLeakSafeDistribution := by
   have opens := lateLeak_rational_protected_opens_of_half_reward reward never attempt rational
-  exact lateLeak_intended_distribution_of_protected A.strategy opens
+  exact lateLeak_safe_distribution_of_protected A.strategy opens
     (lateLeak_rational_bayes_protected_safe rational bayes opens)
 
-/-- Costs above half the reward force the intended law in every sequential equilibrium. -/
+/-- Costs above half the reward force the safe distribution in every sequential equilibrium. -/
 theorem lateLeak_outcome_preserved_of_half_reward_costs (reward : 0 ≤ G.reward)
     (never : G.reward / 2 < G.forfeit)
     (attempt : G.reward / 2 <
@@ -166,7 +166,7 @@ theorem lateLeak_outcome_preserved_of_half_reward_costs (reward : 0 ≤ G.reward
     (A : (lateLeakModel G true).BehavioralAssessment)
     (equilibrium : A.IsSequentialEquilibrium (lateLeak_antichain G true)
       (lateLeak_terminates G true) (lateLeakPayoff G true)) :
-    lateLeakOutcomeDistribution G true A.strategy = lateLeakIntendedOutcome := by
+    lateLeakOutcomeDistribution G true A.strategy = lateLeakSafeDistribution := by
   exact lateLeak_outcome_preserved_of_rational_bayes reward never attempt A equilibrium.1
     (equilibrium.2.isBayesConsistent (lateLeak_antichain G true))
 
@@ -178,12 +178,12 @@ theorem lateLeak_preserving_equilibrium_of_half_reward_costs (reward : 0 ≤ G.r
     ∃ A : (lateLeakModel G true).BehavioralAssessment,
       A.IsSequentialEquilibrium (lateLeak_antichain G true)
         (lateLeak_terminates G true) (lateLeakPayoff G true) ∧
-      lateLeakOutcomeDistribution G true A.strategy = lateLeakIntendedOutcome := by
+      lateLeakOutcomeDistribution G true A.strategy = lateLeakSafeDistribution := by
   obtain ⟨A, equilibrium⟩ := lateLeak_exists_sequentialEquilibrium G true
   exact ⟨A, equilibrium,
     lateLeak_outcome_preserved_of_half_reward_costs reward never attempt A equilibrium⟩
 
-/-- Every equilibrium of the intended game has a late-turn sequential
+/-- Every equilibrium of the protected version has a late-turn sequential
 equilibrium realizing exactly the same full terminal-state law. -/
 theorem lateLeak_sequentialEquilibrium_preserved_of_half_reward_costs
     (reward : 0 ≤ G.reward) (never : G.reward / 2 < G.forfeit)
@@ -200,7 +200,7 @@ theorem lateLeak_sequentialEquilibrium_preserved_of_half_reward_costs
   obtain ⟨target, targetEquilibrium, outcome⟩ :=
     lateLeak_preserving_equilibrium_of_half_reward_costs reward never attempt
   exact ⟨target, targetEquilibrium,
-    outcome.trans (lateLeak_intended_outcome source equilibrium).symm⟩
+    outcome.trans (lateLeak_protected_distribution_eq source equilibrium).symm⟩
 
 /-- A finite charge restores preservation for every fixed inclusion probability below one. -/
 theorem lateLeak_preserving_equilibrium_of_half_reward_dropCharge_bound
@@ -209,7 +209,7 @@ theorem lateLeak_preserving_equilibrium_of_half_reward_dropCharge_bound
     ∃ A : (lateLeakModel G true).BehavioralAssessment,
       A.IsSequentialEquilibrium (lateLeak_antichain G true)
         (lateLeak_terminates G true) (lateLeakPayoff G true) ∧
-      lateLeakOutcomeDistribution G true A.strategy = lateLeakIntendedOutcome := by
+      lateLeakOutcomeDistribution G true A.strategy = lateLeakSafeDistribution := by
   have delta : 0 < 1 - lateLeakInclusionProb G := sub_pos.mpr (lateLeakInclusionProb_lt_one G)
   have collected : G.reward / 2 ≤ (1 - lateLeakInclusionProb G) * G.dropCharge := by
     have bound := (div_le_iff₀ delta).mp charge
@@ -226,7 +226,7 @@ theorem lateLeak_exists_preserving_dropCharge_of_half_reward (G : LateLeakParame
           (lateLeak_terminates { G with dropCharge := charge } true)
           (lateLeakPayoff { G with dropCharge := charge } true) ∧
         lateLeakOutcomeDistribution { G with dropCharge := charge } true A.strategy =
-          lateLeakIntendedOutcome := by
+          lateLeakSafeDistribution := by
   refine ⟨(G.reward / 2) / (1 - lateLeakInclusionProb G), div_nonneg (by linarith)
     (sub_pos.mpr (lateLeakInclusionProb_lt_one G)).le, ?_⟩
   exact lateLeak_preserving_equilibrium_of_half_reward_dropCharge_bound
@@ -244,7 +244,7 @@ theorem lateLeak_exists_preserving_forfeit_without_dropCharge (G : LateLeakParam
           (lateLeak_terminates { G with forfeit := forfeit, dropCharge := 0 } true)
           (lateLeakPayoff { G with forfeit := forfeit, dropCharge := 0 } true) ∧
         lateLeakOutcomeDistribution { G with forfeit := forfeit, dropCharge := 0 } true A.strategy =
-          lateLeakIntendedOutcome := by
+          lateLeakSafeDistribution := by
   let delta := 1 - lateLeakInclusionProb G
   have delta_pos : 0 < delta := sub_pos.mpr (lateLeakInclusionProb_lt_one G)
   have delta_le_one : delta ≤ 1 := by

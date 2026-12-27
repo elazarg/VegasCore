@@ -5,7 +5,7 @@ module
 public import Vegas.Compile.Policy.ActionBacktranslation
 public import Vegas.Compile.Readout.Prefix
 public import Vegas.Game.Ledger.Basic
-public import Vegas.Source.Intended.Omission
+public import Vegas.Source.Abstract.Omission
 
 @[expose] public section
 
@@ -111,8 +111,8 @@ theorem encodeEventAction?_omits {action : OwnAction Player L} (fails : action.s
           cases publication
           cases action with
           | commit => cases encodes
-          | reveal actionOwner actionName disclose =>
-              cases disclose with
+          | reveal actionOwner actionName attempt =>
+              cases attempt with
               | true => cases fails
               | false =>
                   simp only [encodeEventAction?, Fin.cases_zero] at encodes
@@ -221,7 +221,7 @@ theorem decodeViewPrefix?_offered {omits : Bool} (who : Player) :
             simp only [eventOwner?, Fin.cases_succ]
             exact actorEq tail (by simpa using named)
 
-/-- An offered action that omits nothing commits a successful value or discloses. -/
+/-- An offered action that omits nothing commits a successful value or attempts the reveal. -/
 theorem commitsValue_of_offered {omits : Bool} {who : Player} {action : OwnAction Player L}
     (sends : action.sent ≠ none) : ∀ {Γ : SourceCtx Player L}
     {O : Finset VarId} (program : SourceProgram Player L Γ O) (view : ProtocolView who program),
@@ -252,33 +252,33 @@ end View
 section Ledger
 
 variable {setup : Setup (Player := Player) (L := L)}
-  {timeouts : EventTimeouts setup.informationGraph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
+  {deadlines : EventDeadlines setup.programOrderGraph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph)}
 
 /-- The view of a decoded point is the view decoded at its rank. -/
 private theorem decodeViewPrefix?_rank (who : Player)
-    (execution : (application setup timeouts leaks).Execution) (rank : Nat)
+    (execution : (application setup deadlines leaks).Execution) (rank : Nat)
     (point : ProtocolState setup.program)
     (decoded : orderedPrefix? setup rank execution.application.config = some point) :
     decodeViewPrefix? who setup.program
       (ContextRefs.initial setup.context (outputLayout setup.program)) (outputRef setup.program)
-      rank (setup.informationGraph.playerStore who execution.application.config.store)
+      rank (setup.programOrderGraph.playerStore who execution.application.config.store)
       (decodeCompletions setup.program
-        ((setup.informationGraph.ownCompletions who execution.application.config.history)))
+        ((setup.programOrderGraph.ownCompletions who execution.application.config.history)))
       execution.application.config.disqualifications =
       some (ProtocolState.observe who setup.program point) := by
-  refine (decodeViewPrefix?_playerStore (graph := setup.informationGraph) who rank setup.program _
+  refine (decodeViewPrefix?_playerStore (graph := setup.programOrderGraph) who rank setup.program _
     _ _
     _ _).trans ?_
   exact decodeViewPrefix?_eq_observe who rank setup.program _ [] _ _ _ _ _ point decoded
 
 /-- At a player's turn, every offered action encodes at the open event. -/
 theorem encodeEventAction?_isSome_of_offered {omits : Bool} (who : Player)
-    (execution : (application setup timeouts leaks).Execution) (rank : Nat)
+    (execution : (application setup deadlines leaks).Execution) (rank : Nat)
     (ordered : execution.application.config.cut.IsPrefix rank)
     (point : ProtocolState setup.program)
     (decoded : orderedPrefix? setup rank execution.application.config = some point)
-    (event : setup.informationGraph.EventId)
+    (event : setup.programOrderGraph.EventId)
     (turn : execution.application.publicView.ownTurn? who = some event)
     (action : OwnAction Player L)
     (offered : action ∈ ProtocolView.offered omits who setup.program
@@ -293,7 +293,7 @@ theorem encodeEventAction?_isSome_of_offered {omits : Bool} (who : Player)
         execution.application.config.cut.mem_completed_iff_lt_of_ready ready⟩).unique ordered
   obtain ⟨available, _, _⟩ := decodeViewPrefix?_offered who rank setup.program _ _ _ _
     execution.application.config.disqualifications _
-    (decodeViewPrefix?_rank (timeouts := timeouts) who execution rank point decoded)
+    (decodeViewPrefix?_rank (deadlines := deadlines) who execution rank point decoded)
   obtain ⟨site, named, encoded⟩ := available action offered
   obtain rfl : site = event := Fin.ext (named.trans atRank.symm)
   exact encoded

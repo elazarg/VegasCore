@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.Ledger.Basic
-public import Vegas.Ledger.Response.EvidenceNormalization
+public import Vegas.Ledger.Response.CertificateNormalization
 public import Vegas.Ledger.Execution.AcceptedOutput
 
 @[expose] public section
@@ -14,7 +14,7 @@ A player `who` compares two states of the application in which it has the same v
 handles have the same meanings. Take an earlier state of each, with the same public view, by
 which the player had sent the same packets (`Vegas.OwnerEarlier`). Then the player saw the
 same at both (`Vegas.playerView_eq_of_settled`). A stored value stays, a used handle keeps its
-meaning, and a completed event of the player records the stored value or a disclosure, if
+meaning, and a completed event of the player records the stored value or an attempt, if
 nothing of the player has failed (`Vegas.OwnerSettled`).
 
 A response is recorded with the packet that it emitted (`Vegas.RecordedResponse`). So equal
@@ -29,20 +29,20 @@ open SourceProgram GameTheory GameTheory.Protocol Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)}
-  {timeouts : EventTimeouts setup.informationGraph}
+  {deadlines : EventDeadlines setup.programOrderGraph}
 
 section States
 
 variable (who : Player)
 
 /-- A field is private to `who`: `who` sees it and it is not public. -/
-def PrivateTo (field : setup.informationGraph.Field) : Prop :=
-  setup.informationGraph.fieldVisibleTo who field ∧ ¬ setup.informationGraph.fieldPublic field
+def PrivateTo (field : setup.programOrderGraph.Field) : Prop :=
+  setup.programOrderGraph.fieldVisibleTo who field ∧ ¬ setup.programOrderGraph.fieldPublic field
 
 variable {who} in
 /-- A binding field of `who` is private to `who`. -/
-theorem privateTo_of_binding {field : setup.informationGraph.Field} {payload : L.Ty}
-    (layoutEq : setup.informationGraph.layout field = .binding who payload) :
+theorem privateTo_of_binding {field : setup.programOrderGraph.Field} {payload : L.Ty}
+    (layoutEq : setup.programOrderGraph.layout field = .binding who payload) :
     PrivateTo who field := by
   refine ⟨?_, ?_⟩
   · unfold EventGraph.fieldVisibleTo
@@ -53,30 +53,30 @@ theorem privateTo_of_binding {field : setup.informationGraph.Field} {payload : L
     exact id
 
 /-- The prepared slots of `who` named by commitments among some packets. -/
-def NamedSlot (packets : List (Message Player (WitnessedPacket setup.informationGraph)))
+def NamedSlot (packets : List (Message Player (EnvelopeContent setup.programOrderGraph)))
     (serial : Nat) : Prop :=
   ∃ message ∈ packets, ∃ event,
-    message.payload.call = .commitment event (who, .prepared serial)
+    message.payload.packet = .commitment event (who, .prepared serial)
 
 variable (setup) in
 /-- Every initial handle carries the meaning of its input. -/
-def InitialCandidates (state : Ledger.State setup.informationGraph) : Prop :=
+def InitialCandidates (state : Ledger.State setup.programOrderGraph) : Prop :=
   ∀ player input, state.candidates.lookup (player, .initial input) =
-    State.candidateOfValue player (setup.informationGraph.inputLayout input)
+    State.candidateOfValue player (setup.programOrderGraph.inputLayout input)
       (state.config.inputs input)
 
 variable (setup) in
 /-- An application state grows into another: stored fields stay stored, fixed
 meanings stay, and the history only grows. -/
-def StateGrows (before after : Ledger.State setup.informationGraph) : Prop :=
+def StateGrows (before after : Ledger.State setup.programOrderGraph) : Prop :=
   KeepsStore before after ∧ KeepsFixedCandidates before after ∧
     before.config.history <+: after.config.history
 
-theorem StateGrows.refl (state : Ledger.State setup.informationGraph) :
+theorem StateGrows.refl (state : Ledger.State setup.programOrderGraph) :
     StateGrows setup state state :=
   ⟨fun _ _ stored => stored, fun _ _ => rfl, List.prefix_refl _⟩
 
-theorem StateGrows.trans {first second third : Ledger.State setup.informationGraph}
+theorem StateGrows.trans {first second third : Ledger.State setup.programOrderGraph}
     (left : StateGrows setup first second) (right : StateGrows setup second third) :
     StateGrows setup first third := by
   refine ⟨fun field value stored => right.1 field value (left.1 field value stored),
@@ -86,28 +86,28 @@ theorem StateGrows.trans {first second third : Ledger.State setup.informationGra
 
 /-- **An earlier state**, by which `who` had sent some packets: the later state has grown from
 it, and there exactly the slots that the packets do not name were fresh. -/
-structure OwnerEarlier (packets : List (Message Player (WitnessedPacket setup.informationGraph)))
-    (before current : Ledger.State setup.informationGraph) : Prop where
+structure OwnerEarlier (packets : List (Message Player (EnvelopeContent setup.programOrderGraph)))
+    (before current : Ledger.State setup.programOrderGraph) : Prop where
   grows : StateGrows setup before current
   fresh : ∀ serial, before.candidates.lookup (who, .prepared serial) = .fresh ↔
     ¬ NamedSlot who packets serial
   initial : InitialCandidates setup before
 
 /-- **A settled state of `who`.** No field private to `who` stores a failure, every completed
-binding stores the value its action binds, and every completed reveal of `who` disclosed. -/
-structure OwnerSettled (state : Ledger.State setup.informationGraph) : Prop where
+binding stores the value its action binds, and `who` attempted every completed reveal. -/
+structure OwnerSettled (state : Ledger.State setup.programOrderGraph) : Prop where
   noFailure : ∀ field, PrivateTo who field → ∀ value, state.config.store field = some value →
-    ¬ (setup.informationGraph.layout field).IsFailure value
+    ¬ (setup.programOrderGraph.layout field).IsFailure value
   bindAction : ∀ completion ∈ state.config.history, ∀ owner payload
-    (outputEq : setup.informationGraph.outputLayout completion.event = .binding owner payload),
-    cast (congrArg (EventGraph.EventCode setup.informationGraph.layout) outputEq)
-        (setup.informationGraph.nodes completion.event) = .bind owner payload →
+    (outputEq : setup.programOrderGraph.outputLayout completion.event = .binding owner payload),
+    cast (congrArg (EventGraph.EventCode setup.programOrderGraph.layout) outputEq)
+        (setup.programOrderGraph.nodes completion.event) = .bind owner payload →
       state.config.outputs completion.event = some (cast (congrArg EventGraph.EventField.Value
         outputEq.symm) ((completion.decision.bind fun action =>
           cast (congrArg EventGraph.EventField.Action outputEq) action).getD .failure))
-  disclosed : ∀ completion ∈ state.config.history,
-    setup.informationGraph.actor? completion.event = some who → ∀ payload
-    (outputEq : setup.informationGraph.outputLayout completion.event = .publication payload),
+  attempted : ∀ completion ∈ state.config.history,
+    setup.programOrderGraph.actor? completion.event = some who → ∀ payload
+    (outputEq : setup.programOrderGraph.outputLayout completion.event = .publication payload),
       completion.decision.map (cast (congrArg EventGraph.EventField.Action outputEq)) = some true
 
 omit [IExpr.ResultTypes L] in
@@ -122,14 +122,14 @@ theorem candidateOfValue_congr (kind : EventGraph.EventField Player L) (left rig
       · rw [same owned]
       · simp only [State.candidateOfValue, owned, ↓reduceIte]
 
-variable {who} {state first second before after : Ledger.State setup.informationGraph}
+variable {who} {state first second before after : Ledger.State setup.programOrderGraph}
 
 private theorem OwnerSettled.binding_decision (settled : OwnerSettled who state)
-    (record : setup.informationGraph.Completion) (member : record ∈ state.config.history)
+    (record : setup.programOrderGraph.Completion) (member : record ∈ state.config.history)
     (payload : L.Ty)
-    (outputEq : setup.informationGraph.outputLayout record.event = .binding who payload)
-    (codeEq : cast (congrArg (EventGraph.EventCode setup.informationGraph.layout) outputEq)
-      (setup.informationGraph.nodes record.event) = .bind who payload) :
+    (outputEq : setup.programOrderGraph.outputLayout record.event = .binding who payload)
+    (codeEq : cast (congrArg (EventGraph.EventCode setup.programOrderGraph.layout) outputEq)
+      (setup.programOrderGraph.nodes record.event) = .bind who payload) :
     ∃ value, record.decision = some (cast (congrArg EventGraph.EventField.Action outputEq.symm)
       (some (.success value))) ∧ state.config.outputs record.event =
         some (cast (congrArg EventGraph.EventField.Value outputEq.symm) (.success value)) := by
@@ -162,10 +162,10 @@ private theorem OwnerSettled.binding_decision (settled : OwnerSettled who state)
           · simpa only [chosen, Option.getD_some] using output
 
 private theorem OwnerSettled.decision_isSome (settled : OwnerSettled who state)
-    (record : setup.informationGraph.Completion) (member : record ∈ state.config.history)
-    (owned : setup.informationGraph.actor? record.event = some who) :
+    (record : setup.programOrderGraph.Completion) (member : record ∈ state.config.history)
+    (owned : setup.programOrderGraph.actor? record.event = some who) :
     record.decision.isSome := by
-  cases view : nodeView setup.informationGraph record.event with
+  cases view : nodeView setup.programOrderGraph record.event with
   | sample payload law outputEq codeEq =>
       rw [nodeView_sample_actor outputEq codeEq] at owned
       cases owned
@@ -175,7 +175,7 @@ private theorem OwnerSettled.decision_isSome (settled : OwnerSettled who state)
       rw [selected]
       rfl
   | resolve owner payload binding checks outputEq codeEq =>
-      have selected := settled.disclosed record member owned payload outputEq
+      have selected := settled.attempted record member owned payload outputEq
       cases absent : record.decision with
       | none => simp [absent] at selected
       | some action => rfl
@@ -183,16 +183,16 @@ private theorem OwnerSettled.decision_isSome (settled : OwnerSettled who state)
 /-- Two own completions of the same event are equal if the player's values are. -/
 private theorem OwnerSettled.completion_eq (settled : OwnerSettled who first)
     (settled' : OwnerSettled who second)
-    (store : ∀ field, setup.informationGraph.fieldVisibleTo who field →
+    (store : ∀ field, setup.programOrderGraph.fieldVisibleTo who field →
       first.config.store field = second.config.store field)
-    {left right : setup.informationGraph.Completion} (member : left ∈ first.config.history)
+    {left right : setup.programOrderGraph.Completion} (member : left ∈ first.config.history)
     (member' : right ∈ second.config.history) (same : left.publicEvent = right.publicEvent)
-    (own : setup.informationGraph.actor? left.event = some who) : left = right := by
+    (own : setup.programOrderGraph.actor? left.event = some who) : left = right := by
   rcases left with ⟨event, decision, default⟩
   rcases right with ⟨event', decision', default'⟩
   obtain ⟨rfl, rfl⟩ : event = event' ∧ default = default' := Prod.mk.inj same
   suffices decision = decision' by rw [this]
-  cases view : nodeView setup.informationGraph event with
+  cases view : nodeView setup.programOrderGraph event with
   | bind owner payload outputEq codeEq =>
       obtain rfl : owner = who :=
         Option.some.inj ((nodeView_bind_actor outputEq codeEq).symm.trans own)
@@ -205,8 +205,8 @@ private theorem OwnerSettled.completion_eq (settled : OwnerSettled who first)
       exact chosen.trans chosen'.symm
   | resolve owner payload binding checks outputEq codeEq =>
       exact Option.map_injective (fun _ _ same => (cast_inj _).mp same)
-        ((settled.disclosed _ member own payload outputEq).trans
-          (settled'.disclosed _ member' own payload outputEq).symm)
+        ((settled.attempted _ member own payload outputEq).trans
+          (settled'.attempted _ member' own payload outputEq).symm)
   | sample payload law outputEq codeEq =>
       rw [nodeView_sample_actor outputEq codeEq] at own
       cases own
@@ -236,10 +236,10 @@ private theorem filter_eq_of_keys {α β : Type} (test : α → Bool) (key : α 
 
 /-- **The player saw the same** at two earlier states with the same public view, if it had
 sent the same packets, and if it ends with the same values and the same meanings. -/
-theorem playerView_eq_of_settled {packets : List (Message Player (WitnessedPacket
-      setup.informationGraph))}
+theorem playerView_eq_of_settled {packets : List (Message Player (EnvelopeContent
+      setup.programOrderGraph))}
     (settled : OwnerSettled who first) (settled' : OwnerSettled who second)
-    (store : ∀ field, setup.informationGraph.fieldVisibleTo who field →
+    (store : ∀ field, setup.programOrderGraph.fieldVisibleTo who field →
       first.config.store field = second.config.store field)
     (candidates : ∀ slot, first.candidates.lookup (who, slot) =
       second.candidates.lookup (who, slot))
@@ -249,10 +249,10 @@ theorem playerView_eq_of_settled {packets : List (Message Player (WitnessedPacke
     before.playerView who = after.playerView who := by
   have orders : before.config.history.map EventCompletion.event =
       after.config.history.map EventCompletion.event :=
-    congrArg (fun view : PublicView setup.informationGraph => view.observation.completionOrder)
+    congrArg (fun view : PublicView setup.programOrderGraph => view.observation.completionOrder)
       publicEq
   have disqualifications : before.config.disqualifications = after.config.disqualifications :=
-    congrArg (fun view : PublicView setup.informationGraph => view.observation.disqualifications)
+    congrArg (fun view : PublicView setup.programOrderGraph => view.observation.disqualifications)
       publicEq
   have keys : before.config.history.map EventCompletion.publicEvent =
       after.config.history.map EventCompletion.publicEvent := by
@@ -264,14 +264,14 @@ theorem playerView_eq_of_settled {packets : List (Message Player (WitnessedPacke
     change before.config.history.map (fun x => (x.event, x.newlyDisqualified)) =
       after.config.history.map (fun x => (x.event, x.newlyDisqualified))
     rw [← List.zip_map', ← List.zip_map', orders, events]
-  have inputs : ∀ input, setup.informationGraph.fieldVisibleTo who (.inl input) →
+  have inputs : ∀ input, setup.programOrderGraph.fieldVisibleTo who (.inl input) →
       before.config.inputs input = after.config.inputs input := fun input visible =>
     Option.some.inj ((earlier.grows.1 (.inl input) _ rfl).symm.trans
       ((store (.inl input) visible).trans (earlier'.grows.1 (.inl input) _ rfl)))
-  have stores : setup.informationGraph.playerStore who before.config.store =
-      setup.informationGraph.playerStore who after.config.store := by
+  have stores : setup.programOrderGraph.playerStore who before.config.store =
+      setup.programOrderGraph.playerStore who after.config.store := by
     funext field
-    by_cases visible : setup.informationGraph.fieldVisibleTo who field
+    by_cases visible : setup.programOrderGraph.fieldVisibleTo who field
     · rw [EventGraph.playerStore_of_visible _ _ _ _ visible,
         EventGraph.playerStore_of_visible _ _ _ _ visible]
       cases field with
@@ -294,12 +294,12 @@ theorem playerView_eq_of_settled {packets : List (Message Player (WitnessedPacke
                 ((store (.inr event) visible).trans (earlier'.grows.1 (.inr event) value' right))
     · rw [EventGraph.playerStore_of_hidden _ _ _ _ visible,
         EventGraph.playerStore_of_hidden _ _ _ _ visible]
-  have own : setup.informationGraph.ownCompletions who before.config.history =
-      setup.informationGraph.ownCompletions who after.config.history := by
+  have own : setup.programOrderGraph.ownCompletions who before.config.history =
+      setup.programOrderGraph.ownCompletions who after.config.history := by
     refine filter_eq_of_keys _ EventCompletion.publicEvent _ _ keys ?_ ?_
     · intro left member right member' same
       have events : left.event = right.event := congrArg Prod.fst same
-      by_cases owned : setup.informationGraph.actor? left.event = some who
+      by_cases owned : setup.programOrderGraph.actor? left.event = some who
       · have here := settled.decision_isSome left (earlier.grows.2.2.subset member) owned
         have there := settled'.decision_isSome right (earlier'.grows.2.2.subset member')
           (events ▸ owned)
@@ -328,42 +328,42 @@ end States
 
 section Responses
 
-variable {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
+variable {leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph)}
 variable (who : Player)
 
 /-- **A recorded preparation.** A commitment names a prepared handle of `who`
-whose meaning is the supplied value, or unopenable without one; any other call
+whose meaning is the supplied value, or unopenable without one; any other packet
 supplies no value. -/
-def PreparationRecorded (state : Ledger.State setup.informationGraph)
-    (call : Submission setup.informationGraph) : Prop :=
+def PreparationRecorded (state : Ledger.State setup.programOrderGraph)
+    (call : PreparedPacket setup.programOrderGraph) : Prop :=
   match call.packet with
   | .commitment _ handle => ∃ serial, handle = (who, .prepared serial) ∧
       state.candidates.lookup handle = call.opening.elim .unopenable .openable
   | .opening .. | .malformed _ => call.opening = none
 
 /-- **A recorded response.** Silence emits nothing; a transmission emits an
-envelope carrying its call, its evidence request is the canonical request of the
-emitted evidence among the known packets, and its preparation is recorded. -/
-def RecordedResponse (state : Ledger.State setup.informationGraph)
-    (known : List (Message Player (WitnessedPacket setup.informationGraph)))
-    (entry : (application setup timeouts leaks).PlayerEntry) : Prop :=
+envelope carrying its packet, its certificate request is the canonical request of the
+emitted certificate among the known packets, and its preparation is recorded. -/
+def RecordedResponse (state : Ledger.State setup.programOrderGraph)
+    (known : List (Message Player (EnvelopeContent setup.programOrderGraph)))
+    (entry : (application setup deadlines leaks).PlayerEntry) : Prop :=
   match entry.action.transmission with
   | none => entry.emitted = none
   | some submission => ∃ message, entry.emitted = some message ∧
-      message.payload.call = submission.call.packet ∧
-      submission.evidence = EvidenceRequest.canonical known message.payload.evidence ∧
-      PreparationRecorded who state submission.call
+      message.payload.packet = submission.prepared.packet ∧
+      submission.certificate = CertificateRequest.canonical known message.payload.certificate ∧
+      PreparationRecorded who state submission.prepared
 
 variable {who} in
 /-- **Equal packets come from equal responses**, if the handles of the player end with equal
 meanings. -/
-theorem RecordedResponse.action_eq {first second : Ledger.State setup.informationGraph}
+theorem RecordedResponse.action_eq {first second : Ledger.State setup.programOrderGraph}
     (candidates : ∀ slot, first.candidates.lookup (who, slot) =
       second.candidates.lookup (who, slot))
-    {known : List (Message Player (WitnessedPacket setup.informationGraph))}
-    {left right : (application setup timeouts leaks).PlayerEntry}
-    (recorded : RecordedResponse (timeouts := timeouts) who first known left)
-    (recorded' : RecordedResponse (timeouts := timeouts) who second known right)
+    {known : List (Message Player (EnvelopeContent setup.programOrderGraph))}
+    {left right : (application setup deadlines leaks).PlayerEntry}
+    (recorded : RecordedResponse (deadlines := deadlines) who first known left)
+    (recorded' : RecordedResponse (deadlines := deadlines) who second known right)
     (emitted : left.emitted = right.emitted) : left.action = right.action := by
   rcases left with ⟨_, ⟨transmission⟩, packet⟩
   rcases right with ⟨_, ⟨transmission'⟩, packet'⟩
@@ -384,12 +384,12 @@ theorem RecordedResponse.action_eq {first second : Ledger.State setup.informatio
           obtain ⟨message', sent', call', evidence', prepared'⟩ := recorded'
           obtain rfl : message = message' := Option.some.inj
             ((show packet = some message from sent).symm.trans sent')
-          rcases submission with ⟨⟨call_, opening⟩, request⟩
+          rcases submission with ⟨⟨packet_, opening⟩, request⟩
           rcases submission' with ⟨⟨call'_, opening'⟩, request'⟩
-          obtain rfl : call_ = call'_ := call.symm.trans call'
+          obtain rfl : packet_ = call'_ := call.symm.trans call'
           obtain rfl : request = request' := evidence.trans evidence'.symm
           suffices opening = opening' by rw [this]
-          cases call_ with
+          cases packet_ with
           | commitment event handle =>
               obtain ⟨serial, rfl, meaning⟩ := prepared
               obtain ⟨_, _, meaning'⟩ := prepared'

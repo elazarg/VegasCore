@@ -41,10 +41,10 @@ def openingMessage (who : Player) : Message Player (app leaks).Payload :=
 theorem opening_packet {state : (app leaks).State} (kept : Kept state) (who : Player)
     (known : List (Message Player (app leaks).Payload)) :
     (app leaks).packet state who known
-      (disclosureSubmission (.opening (reveal who) (handle who) ⟨.bool, true⟩)) =
+      (attemptSubmission (.opening (reveal who) (handle who) ⟨.bool, true⟩)) =
       (openingMessage (leaks := leaks) who).payload := by
   rw [windowOpening_packet deadlines leaks who (reveal who) (handle who) _ _ known rfl
-    (kept.bit who), PublicView.tokenFor_eq_some _ _ (reveal who) rfl fun prior member => by
+    (kept.bit who), PublicView.credentialFor_eq_some _ _ (reveal who) rfl fun prior member => by
       rw [reveal_predecessors] at member
       exact absurd member (Finset.notMem_empty _)]
   rfl
@@ -53,7 +53,7 @@ theorem opening_packet {state : (app leaks).State} (kept : Kept state) (who : Pl
 theorem handle_openingMessage {state : (app leaks).State} (kept : Kept state) (who : Player)
     (open_ : result state.config who = none) (meets : state.clock < 2) :
     ((app leaks).handle state (openingMessage who)).isSome := by
-  rw [reactiveApplication_handle_of_tokenValid deadlines leaks _ _ (by cases who <;> rfl)]
+  rw [reactiveApplication_handle_of_credentialValid deadlines leaks _ _ (by cases who <;> rfl)]
   have active : who ∉ state.config.disqualified := fun disqualified => by
     have failed := (kept.disqualified who).mp disqualified
     rw [open_] at failed
@@ -120,13 +120,13 @@ theorem respond_opening {e : (app leaks).Execution} (kept : Kept e.application) 
       (e.respond (app leaks) who (opening who)).network.pending =
         e.network.pending ++ [openingMessage who] := by
   have packet := opening_packet (submit_result kept who
-    (disclosureSubmission (.opening (reveal who) (handle who) ⟨.bool, true⟩))).1 who
+    (attemptSubmission (.opening (reveal who) (handle who) ⟨.bool, true⟩))).1 who
       (e.network.known who)
   have message : (⟨(who, e.network.nextSerial who), (app leaks).packet
       ((app leaks).submit e.application who
-        (disclosureSubmission (.opening (reveal who) (handle who) ⟨.bool, true⟩))) who
+        (attemptSubmission (.opening (reveal who) (handle who) ⟨.bool, true⟩))) who
       (e.network.known who)
-      (disclosureSubmission (.opening (reveal who) (handle who) ⟨.bool, true⟩))⟩ :
+      (attemptSubmission (.opening (reveal who) (handle who) ⟨.bool, true⟩))⟩ :
         Message Player (app leaks).Payload) = openingMessage who := by
     rw [packet, first]
     rfl

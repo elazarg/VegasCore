@@ -105,7 +105,7 @@ also allowed an arbitrary way of reading the final state. Commit
 `51a321a4132a228de872da9c4d46be960259d305` is the last one with it.
 
 Commit `97eda0e3f8a00e1a46c8a37c431deb9f7882f8d1` is the last one with the earlier definitions of a client. They were
-replaced by [one definition with holes](client-language.md).
+replaced by [one definition with a filling](client-language.md).
 
 | Module | What it had |
 | --- | --- |

@@ -18,19 +18,19 @@ open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionP
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)} {omits : Bool} {O : ProgramOutline setup omits}
-  {timeouts : EventTimeouts setup.informationGraph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
-  {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {builder : (application setup timeouts leaks).Builder}
-  {h h' : (onePacketProtocol setup timeouts leaks bounds horizon builder).History}
-  {control : (application setup timeouts leaks).Control}
+  {deadlines : EventDeadlines setup.programOrderGraph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph)}
+  {bounds : MessageBounds setup.programOrderGraph} {horizon : Nat}
+  {builder : (application setup deadlines leaks).Builder}
+  {h h' : (onePacketProtocol setup deadlines leaks bounds horizon builder).History}
+  {control : (application setup deadlines leaks).Control}
   {x y : (setup.offeredProtocol omits).History}
-  {point : ProtocolState setup.program} {who : Player} {d : DeliveryRecord setup timeouts leaks}
-  {p : Passage (setup.offeredProtocol omits) (DeliveryRecord setup timeouts leaks)}
+  {point : ProtocolState setup.program} {who : Player} {d : DeliveryRecord setup deadlines leaks}
+  {p : Passage (setup.offeredProtocol omits) (DeliveryRecord setup deadlines leaks)}
 
-local notation "E" => onePacketProtocol setup timeouts leaks bounds horizon builder
-local notation "N" => onePacketInformation setup timeouts leaks bounds horizon builder
-local notation "D" => delivery O timeouts leaks bounds horizon builder
+local notation "E" => onePacketProtocol setup deadlines leaks bounds horizon builder
+local notation "N" => onePacketInformation setup deadlines leaks bounds horizon builder
+local notation "D" => delivery O deadlines leaks bounds horizon builder
 
 theorem delivery_start : (D).place (E).initHistory =
     some ((setup.offeredProtocol omits).initHistory, ⟨none, none⟩) := stand_none
@@ -49,7 +49,7 @@ theorem delivery_over (placed : (D).place h = some (x, d))
         (congrArg RunRecord.actor record).symm.trans over.2⟩
 
 omit [Fintype Player] in
-private theorem isPrefix_of_terminal {config : setup.informationGraph.Config}
+private theorem isPrefix_of_terminal {config : setup.programOrderGraph.Config}
     (done : config.cut.Terminal) : config.cut.IsPrefix (eventCount setup.program) :=
   ⟨le_rfl, fun event => iff_of_true
     ((show config.cut.completed = Finset.univ from done) ▸ Finset.mem_univ event) event.isLt⟩
@@ -57,10 +57,10 @@ private theorem isPrefix_of_terminal {config : setup.informationGraph.Config}
 /-- When the game is over, every event has completed, and the history stands where the
 completed events have replayed to. -/
 theorem delivery_ending
-    (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon builder)
+    (completes : CompletesPlay deadlines leaks (initialDistribution setup) horizon builder)
     (placed : (D).place h = some (x, d)) (over : (E).terminal h.state) :
     ∃ control point, Stands O h control x point x ∧
-      d = deliveryRecord setup timeouts leaks (some control) ∧
+      d = deliveryRecord setup deadlines leaks (some control) ∧
         control.execution.application.config.cut.Terminal := by
   rcases place_cases placed with ⟨before, _, rfl⟩ |
     ⟨control, before, point, stands, rfl⟩
@@ -78,7 +78,7 @@ theorem delivery_ending
 
 /-- **When the game is over, so is the program**, and nothing is late. -/
 theorem delivery_finished
-    (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon builder)
+    (completes : CompletesPlay deadlines leaks (initialDistribution setup) horizon builder)
     (placed : (D).place h = some (x, d)) (over : (E).terminal h.state) :
     (setup.offeredProtocol omits).terminal x.state ∧ d.late = none := by
   classical
@@ -94,9 +94,9 @@ theorem delivery_finished
 
 /-- **When the game is over, the contract reads out what the program does.** -/
 theorem delivery_readout
-    (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon builder)
+    (completes : CompletesPlay deadlines leaks (initialDistribution setup) horizon builder)
     (placed : (D).place h = some (x, d)) (over : (E).terminal h.state) :
-    sourceReadout setup timeouts leaks h.state = setup.protocolReadout x.state := by
+    sourceReadout setup deadlines leaks h.state = setup.protocolReadout x.state := by
   obtain ⟨control, point, stands, _, done⟩ := delivery_ending completes placed over
   rw [stands.current, stands.state, ← stands.decoded, decodedPoint_eq_of_isPrefix
     (isPrefix_of_terminal done), orderedPrefix?_terminal_readout, sourceReadout,
@@ -120,9 +120,9 @@ theorem delivery_passes (placed : (D).place h = some (x, d))
   · obtain ⟨remaining, actor, execution⟩ := control
     cases actor with
     | some who =>
-        have law : (D).passage (deliveryRecord setup timeouts leaks
+        have law : (D).passage (deliveryRecord setup deadlines leaks
             (some ⟨remaining, some who, execution⟩)) = PMF.pure (stayAt ((runRecord setup
-              timeouts leaks ⟨remaining, some who, execution⟩).respond who none) _) := rfl
+              deadlines leaks ⟨remaining, some who, execution⟩).respond who none) _) := rfl
         rw [law, PMF.pure_bind, stands.record]
         exact stands.idle_law rfl profile (silent who (stands.active_iff.mpr rfl))
     | none =>
@@ -185,7 +185,7 @@ theorem delivery_even (possible : (D).Possible x d p) :
   classical
   have reaches (r) {x y : (setup.offeredProtocol omits).History}
       (same : O.outline.spot x = O.outline.spot y) :
-      (reaching r x : DeliveryRecord setup timeouts leaks) = reaching r y := by
+      (reaching r x : DeliveryRecord setup deadlines leaks) = reaching r y := by
     simp only [reaching, O.shown_eq same]
   rcases possible_shape possible with ⟨_, rfl⟩ | ⟨_, _, _, rfl⟩ | ⟨r, _, _, rfl⟩ |
     ⟨_, _, _, _, rfl⟩ | ⟨may, r, who, _, acts, rfl⟩
@@ -217,7 +217,7 @@ theorem delivery_even (possible : (D).Possible x d p) :
 /-- **A player that sent nothing omits its action** when its delivery is dropped. -/
 theorem delivery_dropped {back : (setup.offeredProtocol omits).History →
       (setup.offeredProtocol omits).History}
-    {next : (setup.offeredProtocol omits).History → DeliveryRecord setup timeouts leaks}
+    {next : (setup.offeredProtocol omits).History → DeliveryRecord setup deadlines leaks}
     (possible : (D).Possible x d (.drops back next)) (waited : d.waited ≠ [])
     (acts : (setup.offeredProtocol omits).active x.state who) :
     ∃ choice, (D).omission who ((setup.offeredModel omits).infoOf who x.trace) = some choice ∧
@@ -232,13 +232,13 @@ theorem delivery_dropped {back : (setup.offeredProtocol omits).History →
 
 /-- **The one-packet game delivers the program.** -/
 theorem delivery_laws (covers : bounds.CoversOutputValues)
-    (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
-    {delay bound : setup.informationGraph.EventId → Nat}
-    (opportunity : Opportunity timeouts leaks (initialDistribution setup) horizon builder delay)
-    (inclusion : ProtectedInclusion timeouts leaks (initialDistribution setup) horizon builder
+    (capacity : ∀ who, bindingEventCount setup.programOrderGraph who < bounds.candidateCount)
+    {delay bound : setup.programOrderGraph.EventId → Nat}
+    (reaction : ReactionBound deadlines leaks (initialDistribution setup) horizon builder delay)
+    (inclusion : InclusionBound deadlines leaks (initialDistribution setup) horizon builder
       bound)
-    (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon builder)
-    (meets : MeetsDeadlines timeouts delay bound) : (D).Laws where
+    (completes : CompletesPlay deadlines leaks (initialDistribution setup) horizon builder)
+    (meets : MeetsDeadlines deadlines delay bound) : (D).Laws where
   alone := setup.protocol_singleMover (.values setup.program) _
   alone' := fun first second => Option.some.inj (first.symm.trans second)
   start := ⟨_, delivery_start, rfl, rfl, fun x fits => by
@@ -273,8 +273,8 @@ theorem delivery_laws (covers : bounds.CoversOutputValues)
     exact turn.silence
   strays {i} _ _ _ placed _ active choice stray :=
     delivery_strays (Nat.zero_lt_of_lt (capacity i)) placed active choice stray
-  fails := delivery_fails opportunity inclusion meets
-  drops := delivery_drops opportunity inclusion meets
+  fails := delivery_fails reaction inclusion meets
+  drops := delivery_drops reaction inclusion meets
   punctual := delivery_punctual
   waits := delivery_waits
   steady := delivery_steady

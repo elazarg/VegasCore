@@ -9,7 +9,7 @@ public import VegasExamples.OffPathAudit
 public import VegasExamples.CoalitionPrediction
 public import VegasExamples.LateOpeningLedger
 public import VegasExamples.Auction
-public import VegasExamples.ProgramPayments
+public import VegasExamples.ProgramPayouts
 public import VegasExamples.ArrivalIncentives
 public import VegasExamples.CommitTimingInformationSource
 public import VegasExamples.ConcurrentRevealOrderDistribution

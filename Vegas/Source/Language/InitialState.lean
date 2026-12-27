@@ -56,8 +56,8 @@ theorem initialState_runFrom {Γ : SourceCtx Player L} {O : Finset VarId}
       exact congrArg (fun env => env.get (.there member)) h
   | reveal published owner name fresh source unresolved k ih =>
       simp only [runFrom_reveal, PMF.support_bind, Set.mem_iUnion] at supported
-      obtain ⟨disclose, _, supported⟩ := supported
-      have h := ih (afterReveal profile) (revealSuccessor published source config disclose)
+      obtain ⟨attempt, _, supported⟩ := supported
+      have h := ih (afterReveal profile) (revealSuccessor published source config attempt)
         outcome supported
       funext x cell member
       exact congrArg (fun env => env.get (.there member)) h

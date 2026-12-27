@@ -26,11 +26,11 @@ open Ledger Interaction GameTheory GameTheory.Protocol
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 variable {graph : EventGraph Player L} {roster : Bool ≃ Player}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)}
   {inputLaw : PMF graph.Inputs}
 
-local notation "app" => reactiveApplication (timeouts graph) leaks
-local notation "deadlines" => timeouts graph
+local notation "app" => reactiveApplication (deadlines graph) leaks
+local notation "dl" => deadlines graph
 local notation "startLaw" => initial graph leaks inputLaw
 local notation "schedule" => builder graph roster leaks
 local notation "selectedCommand" => command graph roster leaks
@@ -52,7 +52,7 @@ private theorem old_response_mem_before (inputs : graph.Inputs)
   have invariant : (app).PolicyInvariant players predicate := {
     respond := by
       intro execution actor action prior _
-      have progress := reactive_respond_progress deadlines leaks inputs execution actor action
+      have progress := reactive_respond_progress dl leaks inputs execution actor action
         prior.1
       have monotone : execution.application.clock ≤
           (execution.respond app actor action).application.clock := by
@@ -68,7 +68,7 @@ private theorem old_response_mem_before (inputs : graph.Inputs)
         exact prior.2.1
     environment := by
       intro execution next nextCommand prior moved
-      have progress := reactive_environment_progress deadlines leaks inputs execution next
+      have progress := reactive_environment_progress dl leaks inputs execution next
         nextCommand
         prior.1 moved
       have monotone : execution.application.clock ≤ next.application.clock := by
@@ -106,7 +106,7 @@ theorem processing_segment_distribution (players : Player → (app).Policy)
       exact ih (slot + 1) ((app).processPendingHead execution) (by omega) nextCursor
 
 /-- A complete processing block receipts all earlier submissions, including
-packets whose application call is rejected. -/
+packets that the contract rejects. -/
 theorem processing_covers_inputs (remaining cycle : Nat) (before after : (app).Execution)
     (trace : ((app).protocol startLaw horizon schedule).Trace (some ⟨remaining, none, before⟩))
     (cursor : before.environmentRecall.length = cycle * width)
@@ -303,7 +303,7 @@ theorem emission_receipt (current : (app).Control)
 /-- The periodic builder supplies protected inclusion on every raw
 history; the bound does not require successful application acceptance. -/
 theorem protectedInclusion :
-    ProtectedInclusion deadlines leaks startLaw horizon schedule (fun _ => 2) := by
+    InclusionBound dl leaks startLaw horizon schedule (fun _ => 2) := by
   intro current trace event owner _acting earlier later entry message recalled emitted _sender
     _event _ready _sole _unfinished elapsed
   have member : entry ∈ current.execution.logs owner := by

@@ -11,7 +11,7 @@ public import GameTheory.Core.Form
 /-! # Source policies and exact execution
 
 Policies decide only while their owner has not disqualified.
-Execution follows source order and interprets chance through the exact finite
+Execution follows program order and interprets chance through the exact finite
 law carried by source syntax. Each retained guard obligation is checked once, at
 the reveal that publishes the last of its inputs; a rejected check makes that
 publication fail. Execution produces the detailed terminal state, which is what
@@ -120,7 +120,7 @@ variable {payload : L.Ty} {c : CellTy Player L}
 inductive OwnAction (Player : Type) (L : IExpr) where
   | commit (owner : Player) (name : VarId) (payload : L.Ty)
       (choice : Option (PublicationResult (L.Val payload)))
-  | reveal (owner : Player) (name : VarId) (disclose : Bool)
+  | reveal (owner : Player) (name : VarId) (attempt : Bool)
 
 abbrev History (Player : Type) (L : IExpr) := Player → List (OwnAction Player L)
 /-- The cells, disqualification status and actual own choices visible to a player. -/
@@ -241,13 +241,13 @@ def revealKernel {Γ : SourceCtx Player L} {O : Finset VarId} {published name : 
   | _, _, .commit _ _ _ _ k => terminalCtx k
   | _, _, .reveal _ _ _ _ _ _ k => terminalCtx k
 
-def terminalPayoffs : {Γ : SourceCtx Player L} → {O : Finset VarId} →
+def payoutExpressions : {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (p : SourceProgram Player L Γ O) →
     List (Player × L.Expr (SourcePublicCtx L (terminalCtx p)) L.int)
   | _, _, .ret u => by simpa [terminalCtx] using u
-  | _, _, .sample _ _ _ k => terminalPayoffs k
-  | _, _, .commit _ _ _ _ k => terminalPayoffs k
-  | _, _, .reveal _ _ _ _ _ _ k => terminalPayoffs k
+  | _, _, .sample _ _ _ k => payoutExpressions k
+  | _, _, .commit _ _ _ _ k => payoutExpressions k
+  | _, _, .reveal _ _ _ _ _ _ k => payoutExpressions k
 
 /-- A clause of a guard, retained from the commitment of its subject. -/
 structure Obligation (Γ : SourceCtx Player L) where
@@ -400,9 +400,9 @@ def commitSuccessor {owner : Player} (name : VarId)
 Failure disqualifies its owner; automatic failure retains guard bookkeeping. -/
 def revealSuccessor {owner : Player} (published : VarId)
     (source : HasVar Γ name (.commitment owner payload))
-    (config : Config Player L Γ) (disclose : Bool) :
+    (config : Config Player L Γ) (attempt : Bool) :
     Config Player L ((published, .publication payload) :: Γ) :=
-  let effective := if owner ∈ config.disqualified then false else disclose
+  let effective := if owner ∈ config.disqualified then false else attempt
   let proposal : PublicationResult (L.Val payload) :=
     if effective then config.state.get source else .failure
   let revealed : Revelations ((published, .publication payload) :: Γ) :=
@@ -434,8 +434,8 @@ def runFrom : {Γ : SourceCtx Player L} → {O : Finset VarId} →
           runFrom next (afterCommit profile) (commitSuccessor name guard config choice)
   | _, _, .reveal published owner _ _ source _ next, profile, config =>
       (if inactive : owner ∈ config.disqualified then PMF.pure false
-        else revealKernel profile (config.view owner) inactive).bind fun disclose =>
-          runFrom next (afterReveal profile) (revealSuccessor published source config disclose)
+        else revealKernel profile (config.view owner) inactive).bind fun attempt =>
+          runFrom next (afterReveal profile) (revealSuccessor published source config attempt)
 
 /-- Start with no disqualifications, regardless of hidden input binding results. -/
 def run (program : SourceProgram Player L Γ O) (profile : BehavioralProfile program)
@@ -487,26 +487,26 @@ theorem commitSuccessor_disqualified_of_omission {owner : Player} (bindingName :
 /-- Every publication preserves prior disqualifications, independently of the guard verdict. -/
 theorem revealSuccessor_disqualified_mono {owner : Player} (published : VarId)
     (source : HasVar Γ name (.commitment owner payload)) (config : Config Player L Γ)
-    (disclose : Bool) :
-    config.disqualified ⊆ (revealSuccessor published source config disclose).disqualified := by
+    (attempt : Bool) :
+    config.disqualified ⊆ (revealSuccessor published source config attempt).disqualified := by
   exact config.disqualifications.disqualified_mono _
 
 /-- Each publication records its first disqualification, or an empty completion entry. -/
 theorem revealSuccessor_disqualifications {owner : Player} (published : VarId)
     (source : HasVar Γ name (.commitment owner payload)) (config : Config Player L Γ)
-    (disclose : Bool) :
-    (revealSuccessor published source config disclose).disqualifications =
+    (attempt : Bool) :
+    (revealSuccessor published source config attempt).disqualifications =
       config.disqualifications.record
       (if owner ∈ config.disqualified then none else
-        if ((revealSuccessor published source config disclose).state.get .here).isFailure then
+        if ((revealSuccessor published source config attempt).state.get .here).isFailure then
           some owner else none) := rfl
 
 /-- A failed accepted publication inserts its owner in disqualification status. -/
 theorem revealSuccessor_disqualified_of_failure {owner : Player} (published : VarId)
     (source : HasVar Γ name (.commitment owner payload)) (config : Config Player L Γ)
-    (disclose : Bool)
-    (failed : (revealSuccessor published source config disclose).state.get .here = .failure) :
-    (revealSuccessor published source config disclose).disqualified =
+    (attempt : Bool)
+    (failed : (revealSuccessor published source config attempt).state.get .here = .failure) :
+    (revealSuccessor published source config attempt).disqualified =
       insert owner config.disqualified := by
   unfold Config.disqualified
   rw [revealSuccessor_disqualifications, failed]
@@ -530,24 +530,24 @@ theorem revealSuccessor_disqualified_of_withholding {owner : Player} (published 
 /-- A disqualified owner's publication fails under every requested action. -/
 theorem revealSuccessor_result_of_disqualified {owner : Player} (published : VarId)
     (source : HasVar Γ name (.commitment owner payload)) (config : Config Player L Γ)
-    (inactive : owner ∈ config.disqualified) (disclose : Bool) :
-    (revealSuccessor published source config disclose).state.get .here = .failure := by
+    (inactive : owner ∈ config.disqualified) (attempt : Bool) :
+    (revealSuccessor published source config attempt).state.get .here = .failure := by
   simp [revealSuccessor, inactive]
 
 /-- A disqualified owner's publication still resolves the outstanding binding. -/
 theorem revealSuccessor_revelations {owner : Player} (published : VarId)
     (source : HasVar Γ name (.commitment owner payload)) (config : Config Player L Γ)
-    (disclose : Bool) :
+    (attempt : Bool) :
     @Eq (Revelations ((published, .publication payload) :: Γ))
-      (@Config.revelations Player L _ (revealSuccessor published source config disclose))
+      (@Config.revelations Player L _ (revealSuccessor published source config attempt))
       (@Revelations.reveal Player L Γ owner payload name published
         (@Config.revelations Player L Γ config) source) := rfl
 
 /-- A disqualified owner's publication retains the guard registry with correct weakening. -/
 theorem revealSuccessor_registry {owner : Player} (published : VarId)
     (source : HasVar Γ name (.commitment owner payload)) (config : Config Player L Γ)
-    (disclose : Bool) :
-    (revealSuccessor published source config disclose).registry = config.registry.weaken := rfl
+    (attempt : Bool) :
+    (revealSuccessor published source config attempt).registry = config.registry.weaken := rfl
 
 include resultTypes
 
@@ -580,9 +580,9 @@ theorem runFrom_reveal {published : VarId} {owner : Player}
     runFrom (SourceProgram.reveal published owner name fresh source unresolved next)
         profile config =
       (if inactive : owner ∈ config.disqualified then PMF.pure false
-        else revealKernel profile (config.view owner) inactive).bind fun disclose =>
+        else revealKernel profile (config.view owner) inactive).bind fun attempt =>
           runFrom next (afterReveal profile)
-            (revealSuccessor published source config disclose) := rfl
+            (revealSuccessor published source config attempt) := rfl
 
 end Successors
 
@@ -657,9 +657,9 @@ def gameForm (p : SourceProgram Player L Γ O) (s : State L Γ) :
   sig := gameSignature p
   play profile := (run p profile s).map (publicOutcome p)
 
-def evaluatePayoffs (p : SourceProgram Player L Γ O)
+def evaluatePayouts (p : SourceProgram Player L Γ O)
     (s : State L (terminalCtx p)) : List (Player × Int) :=
-  (terminalPayoffs p).map fun e =>
+  (payoutExpressions p).map fun e =>
     (e.1, L.toInt (L.eval e.2 (sourcePublicEnv s)))
 
 end SourceProgram

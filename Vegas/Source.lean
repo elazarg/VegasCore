@@ -5,7 +5,7 @@ module
 public import Vegas.Source.Language
 public import Vegas.Source.Protocol
 public import Vegas.Source.Choice
-public import Vegas.Source.Intended
+public import Vegas.Source.Abstract
 
 /-! # Programs
 
@@ -14,5 +14,5 @@ Programs, their execution and their games. A folder imports only folders above i
 * `Vegas.Source.Language`: the language.
 * `Vegas.Source.Protocol`: the program as a protocol.
 * `Vegas.Source.Choice`: choices that amount to the same.
-* `Vegas.Source.Intended`: the game that the author has in mind.
+* `Vegas.Source.Abstract`: the game that the author has in mind.
 -/

@@ -1,13 +1,13 @@
 # Non-concurrent sequential-equilibrium preservation: scope and next questions
 
-The retained target is compilation of an intended commit–reveal game to the
+The retained target is compilation of an abstract commit–reveal game to the
 actual bounded ledger. The checked non-concurrent results already
 allow partial pending observation and every law of the initial draw. Their main open
 questions concern the ledger and evidence assumptions, and operational realizations
 of those assumptions. No counterexample below refutes the checked statements.
 
 The [two-player instance](sequential-se-instances.md) exercises positive latency
-and imperfect audit coverage on the same forced-exit ledger as monetary preservation.
+and imperfect audit coverage on the same ledger with disqualification as monetary preservation.
 The [client scenarios](ledger-client-correctness.md#client-decisions-after-irregular-traffic) check concrete failure
 responses and useful information in rejected traffic, separating simple
 fallback rules from an explicit client with full sequential rationality.
@@ -24,10 +24,10 @@ explains why, and where correlation does matter.
 ## Checked starting points
 
 The permanent-exclusion capstone is
-`Vegas.intended_raw_sequentialEquilibrium_preserved` in
+`Vegas.abstract_raw_sequentialEquilibrium_preserved` in
 [Client/SequentialEquilibrium](../Vegas/Game/Client/SequentialEquilibrium.lean).
 It compiles the sequential graph, uses the supplied ledger's relative deadline
-durations, and quantifies over a supplied builder and pending-observation rule.
+durations, and quantifies over a supplied builder and pending-leak rule.
 It constructs an actual raw-ledger assessment with whole-continuation
 sequential rationality. Its supported paths exclude nobody, incur no count-audit
 charge, and preserve the exact joint law of typed source readout and realized
@@ -36,12 +36,12 @@ initial cells. Applying the fixed source initial-state and public-outcome
 readers therefore retains their joint law too; the utility's parameter reader
 does not restrict this typed-store conclusion.
 
-The [initial-draw exit theorem](../Vegas/Game/Nash/InitialDrawExit.lean) allows the
-outside option to be any function of the initial parameter and the player.
+The [theorem for disqualification utilities that depend on the inputs](../Vegas/Game/Nash/InputDisqualification.lean) allows the
+disqualification utility to be any function of the initial parameter and the player.
 At a given legal decision history every continuation retains its initial draw.
-The expectation of the outside option under the assessment's belief is therefore
+The expectation of the disqualification utility under the assessment's belief is therefore
 the same for each continuation policy, including at unreached information sets.
-The certificate uses ordinary utilities net of the outside option and zero on
+The certificate uses ordinary utilities net of the disqualification utility and zero on
 disqualification. Its funding comparison can involve different draws on its two sides.
 The actual audit settles payoffs in the original units, and their joint law with
 the typed configuration is preserved.
@@ -53,7 +53,7 @@ for truthful bidding.
 The [three-instruction late-opening ledger](../VegasExamples/LateOpeningLedger/Model.lean)
 has a [ledger with a timely builder](../VegasExamples/LateOpeningLedger/Receipt.lean)
 and a sequential equilibrium for every inclusion probability and every fixed
-forfeit. Every [intended sequential equilibrium](../VegasExamples/LateOpeningLedger/SafeEquilibrium.lean)
+forfeit. Every [abstract sequential equilibrium](../VegasExamples/LateOpeningLedger/SafeEquilibrium.lean)
 gives Bob the safe answer. In the ledger, sending at the first late turn lets Bob
 remember Alice's certified bit on both acceptance and expiry. Sending at the
 second late turn gives the same publication lottery with an empty pending-message
@@ -64,7 +64,7 @@ For any positive omission probability, consider the same reachable expiry and
 the same initial draw with label zero. Bob can bind and publish either bit guess.
 Guessing one gives Alice exactly the reward more than guessing zero, for every
 forfeit and audit deposit. Her single lawful packet incurs zero audit charge.
-Thus even an exit payoff indexed by her initial draw cannot equal her forfeit
+Thus even a disqualification utility indexed by her initial draw cannot equal her forfeit
 payoff on all these continuations.
 [Ledger payoff comparison](../VegasExamples/LateOpeningLedger/Externality.lean).
 
@@ -90,7 +90,7 @@ Both successful observation sites are reachable for every positive inclusion
 probability. [Label guesses](../VegasExamples/LateOpeningLedger/LabelGuess.lean)
 and [correct-guess probability](../VegasExamples/LateOpeningLedger/PosteriorBound.lean).
 
-Any admissible raw profile reproducing the intended typed terminal law must
+Any admissible raw profile reproducing the abstract typed terminal law must
 complete Alice's publication at the protected turn on every supported path.
 After a missed protected publication, every admissible continuation has expected
 Alice payoff at most $R-(1-q)D$ for reward $R$, nonnegative forfeit $D$, and
@@ -107,7 +107,7 @@ protection has strictly lower value than immediate opening.
 [unilateral comparison](../VegasExamples/LateOpeningLedger/Protected.lean), and
 [equilibrium protection](../VegasExamples/LateOpeningLedger/EquilibriumProtection.lean).
 
-For the converse direction, reproducing the intended typed readout puts an upper
+For the converse direction, reproducing the abstract typed readout puts an upper
 bound of $R/2$ on every admissible unilateral sender deviation, separately for each
 of the six initial draws. Alice can implement a deviation on one private draw
 while retaining her prescribed policy on the other five. This argument uses
@@ -151,11 +151,11 @@ the probability of Bob publishing the correct bit guess by at least one half.
 
 Suppose $0<q<1$, the reward and forfeit are nonnegative, Alice's deposit is
 nonnegative, Bob's deposit exceeds $1+D$, and $qR-(1-q)D>R/2$.
-An equilibrium reproducing the intended typed readout must assign **each label
+An equilibrium reproducing the abstract typed readout must assign **each label
 probability between one fifth and two fifths** at each successful late receipt,
 for each bit and timing. If any label were more likely, Bob would publish a
 label guess after success. A label-zero Alice would earn $R$ on success and
-at least $-D$ on expiry, beating her intended payoff $R/2$.
+at least $-D$ on expiry, beating her abstract payoff $R/2$.
 The proof includes the audit and the ensuing rounds of binding and opening.
 [Posterior bounds](../VegasExamples/LateOpeningLedger/PreservingPosterior.lean).
 
@@ -177,7 +177,7 @@ so neither common send time is optimal for every label of that bit.
 [sender decisions](../VegasExamples/LateOpeningLedger/SenderDecision.lean).
 
 For $D<R/2$ and every $0<q<1$, **no ledger sequential equilibrium reproduces
-the intended readout** under these deposit assumptions. A true-bit, label-zero
+the abstract readout** under these deposit assumptions. A true-bit, label-zero
 sender earns at least $R/2$ if her first late send succeeds and exactly $R-D$
 if it expires after Bob saw it. Her expected payoff strictly exceeds $R/2$.
 This counterexample already uses a positive forfeit, for instance $R=2$ and
@@ -185,7 +185,7 @@ $D=1/2$. [Ledger small-forfeit separation](../VegasExamples/LateOpeningLedger/Ti
 
 If Alice’s deposit exceeds $R+2D$, every supported transmission after protected
 silence at the first late decision has exactly the authentic bit envelope, including
-its identifier, certificate and token. After this packet she must stay silent at
+its identifier, certificate and credential. After this packet she must stay silent at
 every further clean decision. The resulting continuation has the same settled value
 for every private representation of the packet. Consequently every label that
 strictly prefers the second send waits with probability one at its first late activation.
@@ -202,7 +202,7 @@ and [equilibrium timing](../VegasExamples/LateOpeningLedger/TimingChoice.lean).
 
 **No fixed forfeit works uniformly on the ledger.** With reward 2, forfeit 6,
 and inclusion probability 0.99, every raw sequential equilibrium has a different
-typed outcome law from every intended sequential equilibrium whenever Alice’s deposit
+typed outcome law from every abstract sequential equilibrium whenever Alice’s deposit
 exceeds 14 and Bob’s exceeds 7. Both games admit sequential equilibria.
 For every fixed $D>R>0$, the same reward and program admit a failing rate $q<1$.
 Across the two rewards $2$ and $1/2$, every nonnegative $D$ fails for some rate,
@@ -218,11 +218,11 @@ have positive conditional probability, while [Bob’s recall](../VegasExamples/L
 rules out the crossed path from a waiting sender to a receipt with a visible pending
 packet. The two required positive posteriors contradict consistency of the assessment.
 
-The returned artifact also retains the supplied intended assessment through
+The returned artifact also retains the supplied abstract assessment through
 [`ClientAssessmentRefinement`](../Vegas/Game/Client/Specification.lean).
-At genuine first source decisions its strategy is the canonical intended law;
-its actual replay posterior is the intended posterior, including off-path
-sites. Every intended information site has a ledger realization and raw
+At genuine first source decisions its strategy is the canonical abstract law;
+its actual replay posterior is the abstract posterior, including off-path
+sites. Every abstract information site has a ledger realization and raw
 counterpart; at each corresponding ledger site, every legal source history
 has an exact replay preimage. Matching legal starts preserve complete normalized
 terminal histories jointly with actual settled payoffs and zero charges.
@@ -232,12 +232,12 @@ retained one-packet SE concern the same selected assessment as the raw
 equilibrium and initialized settled-payoff law.
 
 The monetary specialization
-`Vegas.intended_raw_programPayments_preserved` in
-[Client/Payments](../Vegas/Game/Client/Payments.lean)
+`Vegas.abstract_raw_programPayouts_preserved` in
+[Client/Payouts](../Vegas/Game/Client/Payouts.lean)
 additionally retains executable cash with the initial reader and full typed
 store for every supplied `ClientCompilation`. It uses that artifact's assessment
 and the exact ledger clients decoded from it, including the output of
-`ClientSpec.compile`. It separates valuation, declared exit valuation and exit
+`ClientSpec.compile`. It separates valuation, declared valuation of a disqualified player and disqualification
 transfer, and needs no additional source-equilibrium premise after the artifact
 has been supplied.
 
@@ -245,19 +245,19 @@ The direct capstone has the following substantive premises.
 
 * A well-formed source setup, finitely many players, and finite branching of
   ledger nature for the actual bounded execution. Finite initial support
-  and wire coverage of binding values imply finitely many intended histories.
+  and wire coverage of binding values imply finitely many abstract histories.
 * Either each player's private initial inputs and commitments are independent of the
   remainder given a signal determined by public initial inputs, or there are at most two
   players and the owner of a ready event cannot pass and get a second chance to submit
   for that event on any legal one-packet history.
-* The actual raw-history builder supplies opportunity, protected inclusion and
-  completion. The opportunity and inclusion bounds sum to strictly less than
+* The actual raw-history builder supplies the reaction bound, protected inclusion and
+  completion. The reaction and inclusion bounds sum to strictly less than
   each owned event's supplied relative deadline.
 * The finite wire menu covers every value of each binding, publication and
   initial-input type; these types must be finite. The candidate reserve exceeds the owner's binding-event count as stated in these
   capstones.
 * Each disqualified owner's fixed payoff is no greater than its utility at every
-  intended terminal readout.
+  abstract terminal readout.
 * Authentic count evidence has uniform observation coverage and delivery
   coverage conditional on the entire observed list; their product times the
   deposit covers the difference between the player's base payoff at any legal
@@ -289,7 +289,7 @@ comparison of a spliced deviation, scaled by the site's reach probability.
 Root Nash comparisons can therefore cover reached sites under those
 hypotheses. Zero-mass sites still need conditional incentive comparisons
 under a common consistent belief system. Exact equilibrium implementation
-also requires the intended initialized outcome law. A witness against a
+also requires the abstract initialized outcome law. A witness against a
 fixed assessment rules out that assessment. To rule out outcome
 implementation, the witness must exclude every assessment realizing the
 law. [Information localization](https://github.com/elazarg/GameTheory/blob/c20fa93ca3acdeb05fa75785788ce9a763544bcc/GameTheory/Analysis/Protocol/InformationLocalization.lean)
@@ -316,7 +316,7 @@ unconditional change in outcome probability alone cannot bound the
 gain conditional on a rare signal. These comparisons apply across builder,
 propagation and audit models.
 
-The pending observation rule can read the clock and the ledger history,
+The pending leak rule can read the clock and the ledger history,
 so delivery that depends on packet age or recipient is inside the checked
 ledger. The comparisons hold because hidden states with the same builder
 recall and view have the same delivery law. Added opportunities to act,
@@ -520,7 +520,7 @@ the event becomes ready, not when the game starts or when a player first sees
 the event.
 
 The abstract builder admits several commands between clock advances. Its
-opportunity, protected-inclusion and completion obligations quantify over every
+reaction, protected-inclusion and completion obligations quantify over every
 legal raw history, including silence, malformed responses and horizon-terminal
 histories. An externally advancing block clock needs a concrete builder
 realization satisfying those same obligations. An honest-path timing estimate
@@ -544,8 +544,8 @@ candidate alphabet required by the game model.
   guarantees. A probabilistic outage model needs a new explicit conclusion,
   such as an approximate incentive/law bound. Conditioning at rare information
   sets must be controlled; an unconditional outage probability is insufficient.
-* Exit utility and quit handlers: the checked result gives the failing owner a
-  fixed payoff below every intended terminal utility. Replacing it by a
+* Disqualification utility and quit handlers: the checked result gives the failing owner a
+  fixed payoff below every abstract terminal utility. Replacing it by a
   history-dependent handler needs a sequential incentive bound at actual
   failure sites and rational continuation play, including consistent beliefs.
   The ability to express a handler does not establish that bound.
@@ -553,11 +553,12 @@ candidate alphabet required by the game model.
   Endogenous fees, opportunity costs, external assets and nonlinear utility
   require an explicit extension of payoffs and funding, followed by a new
   preservation or approximation statement.
-* Full source games allowing intended silence: the capstones start from the
-  intended game in which publications succeed. A policy-law correspondence
-  for a larger source game with rational omissions and retry histories is a
-  distinct theorem. Pointwise terminal-state correspondence does not transport
-  policies, probabilities or unilateral deviations.
+* Equilibria in which players withhold on purpose:
+  `Vegas.offered_raw_sequentialEquilibrium_preserved` covers the game with omissions, if a player's
+  payoff after an omission is fixed, private inputs are independent given the public ones, and those
+  of a player that has failed do not matter to the others. Without these conditions, and for the game
+  with disqualification, in which players may also bind values that cannot be opened, there is no such
+  theorem.
 
 For each strengthening, retain the existing theorem as a regression consumer.
 Prefer deriving a missing adapter for the actual execution, observation and

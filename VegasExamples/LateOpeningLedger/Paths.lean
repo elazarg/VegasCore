@@ -28,7 +28,7 @@ def initialExecution (bit : Bool) (label : Fin 3) : app.Execution :=
 def opening (bit : Bool) : app.Action :=
   windowOpening deadlines leaks aliceEvent aliceCandidate ⟨.bool, bit⟩
 
-def openingMessage (bit : Bool) : Message Player (WitnessedPacket ledgerGraph) :=
+def openingMessage (bit : Bool) : Message Player (EnvelopeContent ledgerGraph) :=
   ⟨(alice, 0), ⟨.opening aliceEvent aliceCandidate ⟨.bool, bit⟩,
     some ⟨aliceCandidate, ⟨.bool, bit⟩⟩, some ⟨aliceEvent⟩⟩⟩
 
@@ -150,10 +150,10 @@ theorem beforeBob_run (q : Chance)
     ReactiveApplication.runRounds]
 
 /-- The owned initial candidate supplies a genuine certificate; the ledger's
-readiness token carries no emission time. -/
+readiness credential carries no emission time. -/
 theorem firstLate_opening_packet (bit : Bool) (label : Fin 3) :
     app.packet (firstLateDecision bit label).application alice []
-      (disclosureSubmission (.opening aliceEvent aliceCandidate ⟨.bool, bit⟩)) =
+      (attemptSubmission (.opening aliceEvent aliceCandidate ⟨.bool, bit⟩)) =
         (openingMessage bit).payload := by
   rw [windowOpening_packet deadlines leaks alice aliceEvent aliceCandidate
     ⟨.bool, bit⟩ _ [] rfl (by rfl)]
@@ -164,7 +164,7 @@ theorem beforeBob_first_network (bit : Bool) (label : Fin 3) :
       (MessageNetwork.empty.submit alice (openingMessage bit).payload).2 := by
   change (MessageNetwork.empty.submit alice (app.packet
     (firstLateDecision bit label).application alice []
-      (disclosureSubmission (.opening aliceEvent aliceCandidate ⟨.bool, bit⟩)))).2 = _
+      (attemptSubmission (.opening aliceEvent aliceCandidate ⟨.bool, bit⟩)))).2 = _
   rw [firstLate_opening_packet]
 
 theorem beforeBob_second_network (bit : Bool) (label : Fin 3) :
@@ -265,7 +265,7 @@ theorem beforeLottery_run (q : Chance)
 
 theorem secondLate_opening_packet (bit : Bool) (label : Fin 3) (seen : Bool) :
     app.packet (secondLateDecision bit label 1 seen).application alice []
-      (disclosureSubmission (.opening aliceEvent aliceCandidate ⟨.bool, bit⟩)) =
+      (attemptSubmission (.opening aliceEvent aliceCandidate ⟨.bool, bit⟩)) =
         (openingMessage bit).payload := by
   rw [windowOpening_packet deadlines leaks alice aliceEvent aliceCandidate
     ⟨.bool, bit⟩ _ [] rfl (by rfl)]
@@ -278,7 +278,7 @@ theorem beforeLottery_pending (bit : Bool) (label : Fin 3) (slot : Fin 2) (seen 
     rw [beforeBob_first_network]
     rfl
   · change [(⟨(alice, 0), app.packet (secondLateDecision bit label 1 seen).application alice []
-      (disclosureSubmission (.opening aliceEvent aliceCandidate ⟨.bool, bit⟩))⟩ :
+      (attemptSubmission (.opening aliceEvent aliceCandidate ⟨.bool, bit⟩))⟩ :
         Message Player app.Payload)] = _
     rw [secondLate_opening_packet]
     rfl

@@ -4,7 +4,7 @@ module
 
 public import Vegas.Ledger.Builder.ReadyOrigin
 public import Vegas.Ledger.Builder.Timely
-public import Vegas.Ledger.Builder.Opportunity
+public import Vegas.Ledger.Builder.ReadyTime
 public import Vegas.Ledger.Builder.Progress
 public import Vegas.Ledger.Builder.Reserved
 

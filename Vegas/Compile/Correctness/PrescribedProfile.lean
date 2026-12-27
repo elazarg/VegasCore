@@ -37,12 +37,12 @@ theorem compilePolicyTable_submitted_of_prefix
       (_before : ContextRefsBefore refs embedding)
       (policy : BehavioralPolicy who program) (_submits : SourceProgram.SubmitsBindings program
         policy)
-      (index : Fin (eventCount program)) (config : (toInformationGraph whole).Config)
+      (index : Fin (eventCount program)) (config : (toProgramOrderGraph whole).Config)
       (_ordered : config.cut.IsPrefix (embedding.event index).val)
       (_owned : eventOwner? program index = some who) (_active : who ∉ config.disqualified)
       (history : List (OwnAction Player L)) (action : (outputLayout program index).Action)
       (_supported : action ∈ (compilePolicyTable program refs embedding.ref who policy index
-        ((toInformationGraph whole).playerStore who config.store) config.disqualifications
+        ((toProgramOrderGraph whole).playerStore who config.store) config.disqualifications
           history).support),
       (outputLayout program index).Submitted action := by
   intro Γ openNames program
@@ -129,17 +129,17 @@ theorem compileEventPolicy_submitted_of_prefix {Γ : SourceCtx Player L}
     {openNames : Finset VarId} (program : SourceProgram Player L Γ openNames)
     (who : Player) (policy : BehavioralPolicy who program) (submits : SourceProgram.SubmitsBindings
       program policy)
-    (event : (toInformationGraph program).EventId)
-    (config : (toInformationGraph program).Config) (ordered : config.cut.IsPrefix event.val)
-    (actor : (toInformationGraph program).actor? event = some who)
-    (active : who ∉ config.disqualified) (action : (toInformationGraph program).Action event)
+    (event : (toProgramOrderGraph program).EventId)
+    (config : (toProgramOrderGraph program).Config) (ordered : config.cut.IsPrefix event.val)
+    (actor : (toProgramOrderGraph program).actor? event = some who)
+    (active : who ∉ config.disqualified) (action : (toProgramOrderGraph program).Action event)
     (supported : action ∈ (compileEventPolicy program who policy event actor
-      ((toInformationGraph program).playerObserve who config) active).support) :
-    ((toInformationGraph program).outputLayout event).Submitted action := by
+      ((toProgramOrderGraph program).playerObserve who config) active).support) :
+    ((toProgramOrderGraph program).outputLayout event).Submitted action := by
   apply compilePolicyTable_submitted_of_prefix program who program _ (outputEmbedding program)
     (initialRefsBefore program) policy submits event config ordered
     ((eventOwner?_eq_actor program event).trans actor) active
-    (decodeCompletions program ((toInformationGraph program).playerObserve who config).ownActions)
+    (decodeCompletions program ((toProgramOrderGraph program).playerObserve who config).ownActions)
     action
   have outputsEq : (outputEmbedding program).ref = outputRef program := by
     funext index
@@ -152,18 +152,18 @@ theorem compileEventPolicy_submit_eq_of_prefix {Γ : SourceCtx Player L}
     {openNames : Finset VarId} (program : SourceProgram Player L Γ openNames)
     (who : Player) (policy : BehavioralPolicy who program) (submits : SourceProgram.SubmitsBindings
       program policy)
-    (event : (toInformationGraph program).EventId)
-    (config : (toInformationGraph program).Config) (ordered : config.cut.IsPrefix event.val)
-    (actor : (toInformationGraph program).actor? event = some who)
+    (event : (toProgramOrderGraph program).EventId)
+    (config : (toProgramOrderGraph program).Config) (ordered : config.cut.IsPrefix event.val)
+    (actor : (toProgramOrderGraph program).actor? event = some who)
     (active : who ∉ config.disqualified) :
-    (toInformationGraph program).submitPolicy who (compileEventPolicy program who policy)
-        event actor ((toInformationGraph program).playerObserve who config) active =
+    (toProgramOrderGraph program).submitPolicy who (compileEventPolicy program who policy)
+        event actor ((toProgramOrderGraph program).playerObserve who config) active =
       compileEventPolicy program who policy event actor
-        ((toInformationGraph program).playerObserve who config) active := by
+        ((toProgramOrderGraph program).playerObserve who config) active := by
   unfold submitPolicy
   calc
     _ = (compileEventPolicy program who policy event actor
-        ((toInformationGraph program).playerObserve who config) active).map id := by
+        ((toProgramOrderGraph program).playerObserve who config) active).map id := by
       apply map_congr_on_support
       intro action supported
       exact EventField.submitAction_eq_self _ _
@@ -176,10 +176,10 @@ private theorem runPolicies_canonical_submit_compile_information {Γ : SourceCtx
     {openNames : Finset VarId} (program : SourceProgram Player L Γ openNames)
     (profile : BehavioralProfile program) (submits : ∀ who, SourceProgram.SubmitsBindings program
       (profile who))
-    (inputs : (toInformationGraph program).Inputs) :
-    (toInformationGraph program).runPolicies (toInformationGraph program).canonicalScheduler
-        ((toInformationGraph program).submitProfile (compileEventProfile program profile)) inputs =
-      (toInformationGraph program).runPolicies (toInformationGraph program).canonicalScheduler
+    (inputs : (toProgramOrderGraph program).Inputs) :
+    (toProgramOrderGraph program).runPolicies (toProgramOrderGraph program).canonicalScheduler
+        ((toProgramOrderGraph program).submitProfile (compileEventProfile program profile)) inputs =
+      (toProgramOrderGraph program).runPolicies (toProgramOrderGraph program).canonicalScheduler
         (compileEventProfile program profile) inputs := by
   apply runPolicies_canonical_eq_of_reachable
   intro config _reachable offset ordered event _ready rank who actor active
@@ -191,14 +191,14 @@ private theorem runPolicies_canonical_submit_compile_update_information {Γ : So
     {openNames : Finset VarId} (program : SourceProgram Player L Γ openNames)
     (profile : BehavioralProfile program) (who : Player)
     (submits : ∀ owner, owner ≠ who → SourceProgram.SubmitsBindings program (profile owner))
-    (policy : (toInformationGraph program).BehavioralPolicy who)
-    (inputs : (toInformationGraph program).Inputs) :
-    (toInformationGraph program).runPolicies (toInformationGraph program).canonicalScheduler
-        (Profile.update (sig := (toInformationGraph program).gameSignature)
-          ((toInformationGraph program).submitProfile (compileEventProfile program profile))
+    (policy : (toProgramOrderGraph program).BehavioralPolicy who)
+    (inputs : (toProgramOrderGraph program).Inputs) :
+    (toProgramOrderGraph program).runPolicies (toProgramOrderGraph program).canonicalScheduler
+        (Profile.update (sig := (toProgramOrderGraph program).gameSignature)
+          ((toProgramOrderGraph program).submitProfile (compileEventProfile program profile))
           who policy) inputs =
-      (toInformationGraph program).runPolicies (toInformationGraph program).canonicalScheduler
-        (Profile.update (sig := (toInformationGraph program).gameSignature)
+      (toProgramOrderGraph program).runPolicies (toProgramOrderGraph program).canonicalScheduler
+        (Profile.update (sig := (toProgramOrderGraph program).gameSignature)
           (compileEventProfile program profile) who policy) inputs := by
   apply runPolicies_canonical_eq_of_reachable
   intro config _reachable offset ordered event _ready rank owner actor active
@@ -224,18 +224,18 @@ theorem runPolicies_canonical_submit_compile {Γ : SourceCtx Player L}
         (compileEventProfile program profile) inputs := by
   let graph := (toEventGraph program).withDependencies deps
   calc
-    _ = ((toInformationGraph program).runPolicies (toInformationGraph program).canonicalScheduler
-        ((toInformationGraph program).submitProfile (compileEventProfile program profile))
+    _ = ((toProgramOrderGraph program).runPolicies (toProgramOrderGraph program).canonicalScheduler
+        ((toProgramOrderGraph program).submitProfile (compileEventProfile program profile))
           inputs).map
           graph.fromSequentialConfig :=
       (canonical_fromSequential_config_distribution graph _ inputs).symm
-    _ = ((toInformationGraph program).runPolicies (toInformationGraph program).canonicalScheduler
+    _ = ((toProgramOrderGraph program).runPolicies (toProgramOrderGraph program).canonicalScheduler
         (compileEventProfile program profile) inputs).map graph.fromSequentialConfig := by
       rw [runPolicies_canonical_submit_compile_information program profile submits inputs]
     _ = _ := canonical_fromSequential_config_distribution graph _ inputs
 
 /-- Canonical repair preserves the full law against any graph-policy replacement,
-for every dependency choice. The replacement need not submit or disclose. -/
+for every dependency choice. The replacement need not submit or attempt reveals. -/
 theorem runPolicies_canonical_submit_compile_update {Γ : SourceCtx Player L}
     {openNames : Finset VarId} (program : SourceProgram Player L Γ openNames)
     (deps : (toEventGraph program).Dependencies) (profile : BehavioralProfile program)
@@ -254,13 +254,13 @@ theorem runPolicies_canonical_submit_compile_update {Γ : SourceCtx Player L}
           (compileEventProfile program profile) who policy) inputs := by
   let graph := (toEventGraph program).withDependencies deps
   calc
-    _ = ((toInformationGraph program).runPolicies (toInformationGraph program).canonicalScheduler
-        (Profile.update (sig := (toInformationGraph program).gameSignature)
-          ((toInformationGraph program).submitProfile (compileEventProfile program profile))
+    _ = ((toProgramOrderGraph program).runPolicies (toProgramOrderGraph program).canonicalScheduler
+        (Profile.update (sig := (toProgramOrderGraph program).gameSignature)
+          ((toProgramOrderGraph program).submitProfile (compileEventProfile program profile))
             who policy) inputs).map graph.fromSequentialConfig :=
       (canonical_fromSequential_config_distribution graph _ inputs).symm
-    _ = ((toInformationGraph program).runPolicies (toInformationGraph program).canonicalScheduler
-        (Profile.update (sig := (toInformationGraph program).gameSignature)
+    _ = ((toProgramOrderGraph program).runPolicies (toProgramOrderGraph program).canonicalScheduler
+        (Profile.update (sig := (toProgramOrderGraph program).gameSignature)
           (compileEventProfile program profile) who policy) inputs).map graph.fromSequentialConfig
             := by
       rw [runPolicies_canonical_submit_compile_update_information program profile who submits
@@ -283,29 +283,29 @@ theorem compilePrescribedProfile_submits {Γ : SourceCtx Player L} {openNames : 
       (compilePrescribedProfile program deps profile) :=
   submitsBindings_submitProfile _ _
 
-/-- Compiled disclosing policies open every publication, whatever the players see. -/
+/-- Compiled policies that attempt every reveal open every publication, whatever the players see. -/
 theorem compileEventProfile_opensPublications {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames) (deps : (toEventGraph program).Dependencies)
-    (profile : BehavioralProfile program) (disclosing : ∀ who, Disclosing program (profile who)) :
+    (profile : BehavioralProfile program) (attempting : ∀ who, Attempting program (profile who)) :
     ((toEventGraph program).withDependencies deps).OpensPublications
       (((toEventGraph program).withDependencies deps).submitProfile
         (compileEventProfile program profile)) := by
   intro who event actor publication observation active
   change (compileEventPolicy program who (profile who) event actor observation active).map
     (EventField.submitAction _) = _
-  rw [compileEventPolicy_publication program who (profile who) (disclosing who) event actor
+  rw [compileEventPolicy_publication program who (profile who) (attempting who) event actor
     publication, PMF.pure_map]
   exact congrArg PMF.pure (EventField.submitAction_eq_self _ _
     (EventField.submitted_of_publication _ publication _))
 
-/-- The prescribed profile of a disclosing program opens every publication. -/
+/-- If a source profile attempts every reveal, its prescribed profile opens every publication. -/
 theorem compilePrescribedProfile_opensPublications {Γ : SourceCtx Player L}
     {openNames : Finset VarId} (program : SourceProgram Player L Γ openNames)
     (deps : (toEventGraph program).Dependencies) (profile : BehavioralProfile program)
-    (disclosing : ∀ who, Disclosing program (profile who)) :
+    (attempting : ∀ who, Attempting program (profile who)) :
     ((toEventGraph program).withDependencies deps).OpensPublications
       (compilePrescribedProfile program deps profile) :=
-  (compileEventProfile_opensPublications program deps profile disclosing).prefix
+  (compileEventProfile_opensPublications program deps profile attempting).prefix
 
 theorem compilePolicyTable_submitBindings {Field : Type}
     {layout : Field → EventField Player L} :
@@ -378,17 +378,17 @@ theorem runPlan_canonical_prescribed_compile_of_reachable
     {Γ : SourceCtx Player L} {names : Finset VarId}
     (program : SourceProgram Player L Γ names) (profile : BehavioralProfile program)
     (submits : ∀ who, SourceProgram.SubmitsBindings program (profile who))
-    (count : Nat) (origin : (toInformationGraph program).Config)
-    {inputs : (toInformationGraph program).Inputs} (reachable : origin.Reachable inputs)
+    (count : Nat) (origin : (toProgramOrderGraph program).Config)
+    {inputs : (toProgramOrderGraph program).Inputs} (reachable : origin.Reachable inputs)
     (clean : origin.NoBindingDisqualifications) :
-    (toInformationGraph program).runPlan
-      ((toInformationGraph program).policyPlan
-        (compilePrescribedProfile program (toInformationGraph program).dependencies profile)
-        (toInformationGraph program).canonicalScheduler) count origin =
-      (toInformationGraph program).runPlan
-        ((toInformationGraph program).policyPlan (compileEventProfile program profile)
-          (toInformationGraph program).canonicalScheduler) count origin := by
-  let G := toInformationGraph program
+    (toProgramOrderGraph program).runPlan
+      ((toProgramOrderGraph program).policyPlan
+        (compilePrescribedProfile program (toProgramOrderGraph program).dependencies profile)
+        (toProgramOrderGraph program).canonicalScheduler) count origin =
+      (toProgramOrderGraph program).runPlan
+        ((toProgramOrderGraph program).policyPlan (compileEventProfile program profile)
+          (toProgramOrderGraph program).canonicalScheduler) count origin := by
+  let G := toProgramOrderGraph program
   let prescribed := compilePrescribedProfile program G.dependencies profile
   let compiled : G.BehavioralProfile := compileEventProfile program profile
   apply runPlan_congr_profile prescribed compiled G.canonicalScheduler count origin

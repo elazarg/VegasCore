@@ -15,7 +15,7 @@ open SourceProgram GameTheory GameTheory.Protocol GameTheory.Math.Probability
   GameTheory.Protocol.InformationModel Interaction Ledger OddsEvens
 
 /-- Bob retains his original coordination payoffs. Alice receives twenty if
-Bob opens opera and a smaller positive payment if he opens the other venue. -/
+Bob opens opera and a smaller positive payout if he opens the other venue. -/
 def rareOperaCash (t : ℝ) (alice bob : PublicationResult Bool) (who : Player) : ℝ :=
   if who then publicationCash alice bob who else
     match alice, bob with
@@ -37,8 +37,8 @@ theorem rareOpera_supported (t : Set.Ioo (0 : ℝ) 1) (i bit : Bool) :
     | true => exact mem_support_mix_left _ t.property.1.le t.property.2.le t.property.1 (by simp)
 
 def rareOperaAssessment (t : Set.Ioo (0 : ℝ) 1) :=
-  setup.intendedModel.bayesAssessment (bitProfile (rareOperaLaw t))
-    (bitProfile_full _ (rareOpera_supported t)) setup.intended_decision_antichain
+  setup.abstractModel.bayesAssessment (bitProfile (rareOperaLaw t))
+    (bitProfile_full _ (rareOpera_supported t)) setup.abstract_decision_antichain
 
 theorem rareOpera_utility_bounds (t : Set.Ioo (0 : ℝ) 1) (o : Unit × PublicOutcome program)
     (i : Bool) : publicationUtility (rareOperaCash t) o i ∈ Set.Icc 0 20 := by
@@ -54,10 +54,10 @@ theorem rareOpera_utility_bounds (t : Set.Ioo (0 : ℝ) 1) (o : Unit × PublicOu
 private def rareOperaMean (t : ℝ) (i : Player) : ℝ := if i then 7 / 2 else 20 * t * (2 - t)
 
 private theorem rareOpera_indifferent (t : Set.Ioo (0 : ℝ) 1) (who : Player)
-    (replacement : setup.intendedModel.BehavioralPolicy who) :
-    let p := Profile.update (sig := setup.intendedModel.behavioralSignature)
+    (replacement : setup.abstractModel.BehavioralPolicy who) :
+    let p := Profile.update (sig := setup.abstractModel.behavioralSignature)
       (bitProfile (rareOperaLaw t)) who replacement
-    expect (setup.intendedModel.runBehavioral p (instructionCount program + 1))
+    expect (setup.abstractModel.runBehavioral p (instructionCount program + 1))
       (publicationReward (rareOperaCash t) · who) = rareOperaMean t who := by
   refine publication_value_of_indifferent (rareOperaCash t) 20
     (fun o i => (abs_of_nonneg (rareOpera_utility_bounds t o i).1).trans_le
@@ -70,19 +70,19 @@ private theorem rareOpera_indifferent (t : Set.Ioo (0 : ℝ) 1) (who : Player)
   ring
 
 theorem rareOpera_source_sequential (t : Set.Ioo (0 : ℝ) 1) :
-    setup.IntendedSequentialEquilibrium (fun _ => ()) (publicationUtility (rareOperaCash t))
+    setup.AbstractSequentialEquilibrium (fun _ => ()) (publicationUtility (rareOperaCash t))
       (rareOperaAssessment t) :=
   source_sequential_of_indifferent _ _ (rareOpera_supported t) _ (rareOpera_indifferent t)
 
 theorem rareOpera_sender_mean (t : Set.Ioo (0 : ℝ) 1) :
-    expect (setup.intendedModel.runBehavioral (rareOperaAssessment t).strategy
+    expect (setup.abstractModel.runBehavioral (rareOperaAssessment t).strategy
       (instructionCount program + 1)) (publicationReward (rareOperaCash t) · even) =
         20 * t.val * (2 - t.val) := by
   have mean := rareOpera_indifferent t even (bitProfile (rareOperaLaw t) even)
   simpa only [rareOperaAssessment, bayesAssessment_strategy, Profile.update_eq_self,
     rareOperaMean, even, Bool.false_eq_true, ↓reduceIte] using mean
 
-def rareOperaSpec (t : Set.Ioo (0 : ℝ) 1) : ClientSpec setup OddsEvensLedger.timeouts
+def rareOperaSpec (t : Set.Ioo (0 : ℝ) 1) : ClientSpec setup OddsEvensLedger.deadlines
     OddsEvensLedger.leaks bounds OddsEvensLedger.horizon OddsEvensLedger.builder
     (fun _ => ()) (publicationUtility (rareOperaCash t)) (fun _ => 0) :=
   OddsEvensRaw.boundedSpecification (publicationUtility (rareOperaCash t)) 20 80

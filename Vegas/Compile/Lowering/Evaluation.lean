@@ -213,17 +213,17 @@ theorem compileResolve_eval? {Field : Type} [DecidableEq Field]
     (state : State L Γ) (store : Vegas.EventGraph.Store layout)
     (agree : refs.Agrees state store)
     {published : VarId} {owner : Player} {payload : L.Ty} {name : VarId}
-    (selected : HasVar Γ name (.commitment owner payload)) (disclose : Bool) :
+    (selected : HasVar Γ name (.commitment owner payload)) (attempt : Bool) :
     (Vegas.EventGraph.EventCode.resolve owner payload (refs.get selected)
         (compileChecks (published := published) refs registry revelations selected)).eval?
-        disclose store =
+        attempt store =
       some (PMF.pure
         (if (registry.completedBy (published := published) revelations selected).all
             (·.accepts (revelations.reveal (published := published) selected)
               (Env.cons (Val := CellVal (Player := Player) L) (τ := .publication payload)
-                (if disclose then (state.get selected : PublicationResult (L.Val payload))
+                (if attempt then (state.get selected : PublicationResult (L.Val payload))
                   else .failure) state))
-          then (if disclose then (state.get selected : PublicationResult (L.Val payload))
+          then (if attempt then (state.get selected : PublicationResult (L.Val payload))
             else .failure) else .failure)) := by
   have bindingStored : (refs.get selected).get? store = some (state.get selected) :=
     agree selected

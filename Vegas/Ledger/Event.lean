@@ -5,7 +5,7 @@ module
 public import Vegas.Ledger.Event.AcceptedContinuation
 public import Vegas.Ledger.Event.AcceptedPublications
 public import Vegas.Ledger.Event.Boundary
-public import Vegas.Ledger.Event.CallSettlement
+public import Vegas.Ledger.Event.PacketSettlement
 public import Vegas.Ledger.Event.CanonicalAcceptance
 public import Vegas.Ledger.Event.ChanceCompletion
 public import Vegas.Ledger.Event.ChanceContinuation

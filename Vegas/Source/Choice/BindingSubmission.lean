@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Source.Choice.Disclosure
+public import Vegas.Source.Choice.Attempt
 
 @[expose] public section
 
@@ -55,10 +55,10 @@ theorem submitsBindings_submitBindings {who : Player} :
       cases impossible
   | _, _, .reveal _ _ _ _ _ _ next, policy => submitsBindings_submitBindings next policy.2
 
-theorem Disclosing.submitBindings {who : Player} :
+theorem Attempting.submitBindings {who : Player} :
     {Γ : SourceCtx Player L} → {O : Finset VarId} → (program : SourceProgram Player L Γ O) →
-    (policy : BehavioralPolicy who program) → Disclosing program policy →
-      Disclosing program (policy.submitBindings program)
+    (policy : BehavioralPolicy who program) → Attempting program policy →
+      Attempting program (policy.submitBindings program)
   | _, _, .ret _, _, _ => trivial
   | _, _, .sample _ _ _ next, policy, opens => submitBindings next policy opens
   | _, _, .commit _ _ _ _ next, policy, opens => submitBindings next policy.2 opens

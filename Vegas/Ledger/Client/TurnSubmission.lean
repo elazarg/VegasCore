@@ -20,34 +20,34 @@ section
 open Interaction GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {graph : Vegas.EventGraph Player L} (timeouts : EventTimeouts graph)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+  {graph : Vegas.EventGraph Player L} (deadlines : EventDeadlines graph)
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
 
 /-- A policy submits fresh packets only for the event that is its player's
 own turn. -/
-def SubmitsAtTurn (policy : (reactiveApplication timeouts leaks).Policy) (who : Player) :
+def SubmitsAtTurn (policy : (reactiveApplication deadlines leaks).Policy) (who : Player) :
     Prop := ∀ past view response, response ∈ (policy past view).support → ∀ event,
-    (submittedEvent? timeouts) leaks response = some event →
+    (submittedEvent? deadlines) leaks response = some event →
     view.application.publicView.ownTurn? who = some event
 
 theorem silentPolicy_submitsAtTurn (who : Player) :
-    SubmitsAtTurn timeouts leaks (reactiveApplication timeouts leaks).silentPolicy who := by
+    SubmitsAtTurn deadlines leaks (reactiveApplication deadlines leaks).silentPolicy who := by
   intro past view response chosen event submitted
-  obtain rfl := (reactiveApplication timeouts leaks).silentPolicy_cases past view
+  obtain rfl := (reactiveApplication deadlines leaks).silentPolicy_cases past view
       response chosen
   simp [Ledger.submittedEvent?] at submitted
 
 /-- A canonical compiled decision submits only for its own event. -/
 theorem submittedEvent_canonicalResponse (who : Player)
-    (past : List (reactiveApplication timeouts leaks).PlayerEntry)
-    (view : (reactiveApplication timeouts leaks).PlayerView)
+    (past : List (reactiveApplication deadlines leaks).PlayerEntry)
+    (view : (reactiveApplication deadlines leaks).PlayerView)
     (event : graph.EventId)
     (action : graph.Action event) (other : graph.EventId)
-    (submitted : (submittedEvent? timeouts) leaks
-      (canonicalResponse timeouts leaks who past view event
+    (submitted : (submittedEvent? deadlines) leaks
+      (canonicalResponse deadlines leaks who past view event
           action) = some other) :
     other = event := by
-  rcases canonicalResponse_cases timeouts leaks who past view
+  rcases canonicalResponse_cases deadlines leaks who past view
       event action with silent | named
   · rw [silent] at submitted
     cases submitted
@@ -56,7 +56,7 @@ theorem submittedEvent_canonicalResponse (who : Player)
 theorem referencePolicy_submitsAtTurn (reference :
     graph.BehavioralProfile)
     (who : Player) :
-    SubmitsAtTurn timeouts leaks (referencePolicy timeouts leaks reference who)
+    SubmitsAtTurn deadlines leaks (referencePolicy deadlines leaks reference who)
         who := by
   intro past view response chosen event submitted
   unfold Ledger.referencePolicy at chosen
@@ -75,7 +75,7 @@ theorem referencePolicy_submitsAtTurn (reference :
           cases submitted
         · rw [PMF.support_map] at chosen
           obtain ⟨action, _, rfl⟩ := chosen
-          rw [submittedEvent_canonicalResponse timeouts leaks who past view turn action event
+          rw [submittedEvent_canonicalResponse deadlines leaks who past view turn action event
             submitted]
           exact selected
       · rw [PMF.mem_support_pure_iff] at chosen
@@ -85,38 +85,38 @@ theorem referencePolicy_submitsAtTurn (reference :
     subst chosen
     simp [Ledger.submittedEvent?] at submitted
 
-theorem referenceOpportunity_submitsAtTurn
+theorem referenceTurn_submitsAtTurn
     (bound : graph.EventId → Nat) (reference :
       graph.BehavioralProfile)
-    (who : Player) (event : graph.EventId) : SubmitsAtTurn timeouts leaks
-      (referenceOpportunity timeouts leaks bound reference who event) who := by
+    (who : Player) (event : graph.EventId) : SubmitsAtTurn deadlines leaks
+      (referenceTurn deadlines leaks bound reference who event) who := by
   intro past view response chosen other submitted
-  unfold Ledger.referenceOpportunity at chosen
+  unfold Ledger.referenceTurn at chosen
   split at chosen
-  · exact silentPolicy_submitsAtTurn timeouts leaks who past view response chosen other submitted
+  · exact silentPolicy_submitsAtTurn deadlines leaks who past view response chosen other submitted
   · split at chosen
     · rw [PMF.support_bind] at chosen
       obtain ⟨decided, decidedChosen, member⟩ := Set.mem_iUnion₂.mp chosen
       split at member
-      · exact silentPolicy_submitsAtTurn timeouts leaks who past view response member other
+      · exact silentPolicy_submitsAtTurn deadlines leaks who past view response member other
           submitted
       · rw [PMF.mem_support_pure_iff] at member
         subst member
-        exact referencePolicy_submitsAtTurn timeouts leaks reference who past
+        exact referencePolicy_submitsAtTurn deadlines leaks reference who past
           view
           response decidedChosen other submitted
-    · exact silentPolicy_submitsAtTurn timeouts leaks who past view response chosen other
+    · exact silentPolicy_submitsAtTurn deadlines leaks who past view response chosen other
         submitted
 
 theorem turnScheduledPolicy_submitsAtTurn
-    (turn : List (reactiveApplication timeouts leaks).PlayerEntry →
-      (reactiveApplication timeouts leaks).PlayerView → Option Nat)
+    (turn : List (reactiveApplication deadlines leaks).PlayerEntry →
+      (reactiveApplication deadlines leaks).PlayerView → Option Nat)
     {slots : Nat} (selected : Option (Fin slots))
-    (opening waiting : (reactiveApplication timeouts leaks).Policy) (who : Player)
-    (openingAt : SubmitsAtTurn timeouts leaks opening who)
-    (waitingAt : SubmitsAtTurn timeouts leaks waiting who) :
-    SubmitsAtTurn timeouts leaks
-      ((reactiveApplication timeouts leaks).turnScheduledPolicy turn selected opening
+    (opening waiting : (reactiveApplication deadlines leaks).Policy) (who : Player)
+    (openingAt : SubmitsAtTurn deadlines leaks opening who)
+    (waitingAt : SubmitsAtTurn deadlines leaks waiting who) :
+    SubmitsAtTurn deadlines leaks
+      ((reactiveApplication deadlines leaks).turnScheduledPolicy turn selected opening
           waiting) who := by
   intro past view response chosen event submitted
   unfold ReactiveApplication.turnScheduledPolicy at chosen
@@ -127,10 +127,10 @@ theorem turnScheduledPolicy_submitsAtTurn
     · exact waitingAt past view response chosen event submitted
 
 theorem policyMixture_submitsAtTurn {Index : Type} (initial : PMF Index)
-    (policies : Index → (reactiveApplication timeouts leaks).Policy) (who : Player)
-    (each : ∀ index, SubmitsAtTurn timeouts leaks (policies index) who) :
-    SubmitsAtTurn timeouts leaks
-      ((reactiveApplication timeouts leaks).policyMixture initial policies).policy
+    (policies : Index → (reactiveApplication deadlines leaks).Policy) (who : Player)
+    (each : ∀ index, SubmitsAtTurn deadlines leaks (policies index) who) :
+    SubmitsAtTurn deadlines leaks
+      ((reactiveApplication deadlines leaks).policyMixture initial policies).policy
       who := by
   intro past view response chosen event submitted
   rw [ReactiveApplication.policyMixture_policy, PMF.support_bind] at chosen
@@ -141,37 +141,38 @@ theorem turnPolicy_submitsAtTurn (bound :
     graph.EventId → Nat)
     (turns : Nat) (timing : Ledger.TurnTiming graph turns)
     (reference : graph.BehavioralProfile) (who : Player) :
-    SubmitsAtTurn timeouts leaks
-        (turnPolicy timeouts leaks bound turns timing reference who)
+    SubmitsAtTurn deadlines leaks
+        (turnPolicy deadlines leaks bound turns timing reference who)
       who := by
   intro past view response chosen event submitted
   unfold Ledger.turnPolicy at chosen
   split at chosen
-  · exact silentPolicy_submitsAtTurn timeouts leaks who past view response chosen event submitted
+  · exact silentPolicy_submitsAtTurn deadlines leaks who past view response chosen event submitted
   · split at chosen
     · rename_i turnEvent _ owned
-      exact policyMixture_submitsAtTurn timeouts leaks _ _ who (fun slot =>
-        turnScheduledPolicy_submitsAtTurn timeouts leaks _ _ _ _ who
-          (referenceOpportunity_submitsAtTurn timeouts leaks bound reference who
+      exact policyMixture_submitsAtTurn deadlines leaks _ _ who (fun slot =>
+        turnScheduledPolicy_submitsAtTurn deadlines leaks _ _ _ _ who
+          (referenceTurn_submitsAtTurn deadlines leaks bound reference who
             turnEvent)
-          (silentPolicy_submitsAtTurn timeouts leaks who)) past view response chosen event submitted
-    · exact silentPolicy_submitsAtTurn timeouts leaks who past view response chosen event
+          (silentPolicy_submitsAtTurn deadlines leaks who)) past view response
+            chosen event submitted
+    · exact silentPolicy_submitsAtTurn deadlines leaks who past view response chosen event
         submitted
 
 /-- A round in which `who` submits only at its own turns keeps every recorded
 submission of `who` at its turn, whatever the other players do. -/
 theorem round_ownSubmissionsAtTurn
-    {builder : (reactiveApplication timeouts leaks).Builder}
-    {players : Player → (reactiveApplication timeouts leaks).Policy} {who : Player}
-    (atTurn : SubmitsAtTurn timeouts leaks (players who) who)
-    {execution next : (reactiveApplication timeouts leaks).Execution}
-    (valid : OwnSubmissionsAtTurn timeouts leaks execution who)
+    {builder : (reactiveApplication deadlines leaks).Builder}
+    {players : Player → (reactiveApplication deadlines leaks).Policy} {who : Player}
+    (atTurn : SubmitsAtTurn deadlines leaks (players who) who)
+    {execution next : (reactiveApplication deadlines leaks).Execution}
+    (valid : OwnSubmissionsAtTurn deadlines leaks execution who)
     (reached : next ∈
-        ((reactiveApplication timeouts leaks).round builder players
+        ((reactiveApplication deadlines leaks).round builder players
         execution).support) :
-    OwnSubmissionsAtTurn timeouts leaks next who := by
-  let app := reactiveApplication timeouts leaks
-  obtain ⟨command, _, middle, moved, cases⟩ := round_cases timeouts leaks reached
+    OwnSubmissionsAtTurn deadlines leaks next who := by
+  let app := reactiveApplication deadlines leaks
+  obtain ⟨command, _, middle, moved, cases⟩ := round_cases deadlines leaks reached
   have recallEq := app.environmentStep_recall execution middle command moved
   rcases cases with ⟨_, rfl⟩ | ⟨responder, _, response, chosen, rfl⟩
   · intro entry member
@@ -180,7 +181,7 @@ theorem round_ownSubmissionsAtTurn
   · intro entry member event submitted
     by_cases same : responder = who
     · subst responder
-      obtain ⟨emitted, recalled, _⟩ := respond_recall_self timeouts leaks middle who response
+      obtain ⟨emitted, recalled, _⟩ := respond_recall_self deadlines leaks middle who response
       rw [recalled] at member
       rcases List.mem_append.mp member with prior | fresh
       · rw [recallEq] at prior
@@ -195,14 +196,14 @@ theorem round_ownSubmissionsAtTurn
 /-- Every initialized round preserves one player's submission discipline,
 independently of the other players and the initial ledger law. -/
 theorem SubmitsAtTurn.roundsFrom
-    {builder : (reactiveApplication timeouts leaks).Builder}
-    {players : Player → (reactiveApplication timeouts leaks).Policy} {who : Player}
-    (atTurn : SubmitsAtTurn timeouts leaks (players who) who)
-    (initial : PMF (reactiveApplication timeouts leaks).State) :
-    ∀ (count : Nat) (execution : (reactiveApplication timeouts leaks).Execution),
-      execution ∈ ((reactiveApplication timeouts leaks).roundsFrom initial
-        builder players count).support → OwnSubmissionsAtTurn timeouts leaks execution who := by
-  let app := reactiveApplication timeouts leaks
+    {builder : (reactiveApplication deadlines leaks).Builder}
+    {players : Player → (reactiveApplication deadlines leaks).Policy} {who : Player}
+    (atTurn : SubmitsAtTurn deadlines leaks (players who) who)
+    (initial : PMF (reactiveApplication deadlines leaks).State) :
+    ∀ (count : Nat) (execution : (reactiveApplication deadlines leaks).Execution),
+      execution ∈ ((reactiveApplication deadlines leaks).roundsFrom initial
+        builder players count).support → OwnSubmissionsAtTurn deadlines leaks execution who := by
+  let app := reactiveApplication deadlines leaks
   intro count
   induction count with
   | zero =>
@@ -215,7 +216,7 @@ theorem SubmitsAtTurn.roundsFrom
       intro execution supported
       rw [app.roundsFrom_succ initial builder players count] at supported
       obtain ⟨prior, priorMember, moved⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ supported)
-      exact round_ownSubmissionsAtTurn timeouts leaks atTurn (ih prior priorMember) moved
+      exact round_ownSubmissionsAtTurn deadlines leaks atTurn (ih prior priorMember) moved
 
 end
 
@@ -226,10 +227,10 @@ section
 open Interaction GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {graph : EventGraph Player L} (timeouts : EventTimeouts graph)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+  {graph : EventGraph Player L} (deadlines : EventDeadlines graph)
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
 
-local notation "app" => reactiveApplication timeouts leaks
+local notation "app" => reactiveApplication deadlines leaks
 
 /-- A submission from a timed client names its current turn and has no earlier record
 in the player's own recall. This holds for every timing distribution. -/
@@ -237,15 +238,15 @@ theorem turnPolicy_submission (bound : graph.EventId → Nat) (turns : Nat)
     (timing : Ledger.TurnTiming graph turns) (client : graph.BehavioralProfile)
     (owner : Player) (past : List (app).PlayerEntry) (view : (app).PlayerView)
     (response : (app).Action)
-    (member : response ∈ (turnPolicy timeouts leaks bound turns timing client owner past
+    (member : response ∈ (turnPolicy deadlines leaks bound turns timing client owner past
       view).support) (event : graph.EventId)
-    (named : submittedEvent? timeouts leaks response = some event) :
+    (named : submittedEvent? deadlines leaks response = some event) :
     view.application.publicView.ownTurn? owner = some event ∧
-      eventRecorded timeouts leaks past event = false := by
+      eventRecorded deadlines leaks past event = false := by
   have silent (chosen : response ∈ ((app).silentPolicy past view).support) : False := by
     obtain rfl := (app).silentPolicy_cases past view response chosen
     cases named
-  have serving := turnPolicy_submitsAtTurn timeouts leaks bound turns timing client owner past
+  have serving := turnPolicy_submitsAtTurn deadlines leaks bound turns timing client owner past
     view response member event named
   refine ⟨serving, ?_⟩
   have owned := (view.application.publicView.ownTurn?_spec owner event serving).2
@@ -254,7 +255,7 @@ theorem turnPolicy_submission (bound : graph.EventId → Nat) (turns : Nat)
   obtain ⟨slot, _, branch⟩ := Set.mem_iUnion₂.mp member
   by_contra recorded
   have already := Bool.eq_true_of_not_eq_false recorded
-  simp only [turnFamily, ReactiveApplication.turnScheduledPolicy, referenceOpportunity, already,
+  simp only [turnFamily, ReactiveApplication.turnScheduledPolicy, referenceTurn, already,
     ↓reduceIte, ite_self] at branch
   exact silent branch
 

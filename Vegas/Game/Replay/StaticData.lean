@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.Replay.Points
-public import Vegas.Source.Intended.AuthenticOpening
+public import Vegas.Source.Abstract.AuthenticOpening
 
 @[expose] public section
 
@@ -69,7 +69,7 @@ variable {setup : Setup (Player := Player) (L := L)}
 
 /-- A decoded point is the source prefix decoding at the configuration's
 completed prefix. -/
-theorem decodedPoint_isPrefix {config : setup.informationGraph.Config} {point : ProtocolState
+theorem decodedPoint_isPrefix {config : setup.programOrderGraph.Config} {point : ProtocolState
   setup.program}
     (decoded : decodedPoint setup config = some point) :
     ∃ rank, config.cut.IsPrefix rank ∧ orderedPrefix? setup rank config = some point := by
@@ -80,7 +80,7 @@ theorem decodedPoint_isPrefix {config : setup.informationGraph.Config} {point : 
   · cases decoded
 
 /-- A decoded point carries the program's registry and publication status. -/
-theorem decodedPoint_staticAt {config : setup.informationGraph.Config}
+theorem decodedPoint_staticAt {config : setup.programOrderGraph.Config}
     {point : ProtocolState setup.program} (decoded : decodedPoint setup config = some point) :
     ProtocolState.StaticAt setup.program [] (Revelations.initial setup.context) point := by
   obtain ⟨rank, _, read⟩ := decodedPoint_isPrefix decoded

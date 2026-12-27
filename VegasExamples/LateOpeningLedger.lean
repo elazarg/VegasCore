@@ -18,7 +18,7 @@ public import VegasExamples.LateOpeningLedger.Interim
 public import VegasExamples.LateOpeningLedger.LabelGuess
 public import VegasExamples.LateOpeningLedger.LastSend
 public import VegasExamples.LateOpeningLedger.MatchingReceipt
-public import VegasExamples.LateOpeningLedger.Opportunity
+public import VegasExamples.LateOpeningLedger.ReactionBound
 public import VegasExamples.LateOpeningLedger.OptimalGuess
 public import VegasExamples.LateOpeningLedger.Paths
 public import VegasExamples.LateOpeningLedger.PosteriorBound

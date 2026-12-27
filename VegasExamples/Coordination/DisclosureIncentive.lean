@@ -15,7 +15,7 @@ namespace Vegas.Examples.CoordinationLedger
 open SourceProgram Ledger Interaction GameTheory GameTheory.Enforcement
   GameTheory.Protocol GameTheory.Math.Probability OddsEvens OddsEvensLedger
 
-local notation "rt" => OddsEvensLedger.timeouts
+local notation "rt" => OddsEvensLedger.deadlines
 local notation "wire" => OddsEvensLedger.builder
 local notation "raw" => OddsEvens.bounds.rawMenu rt leaks
 local notation "model" => ReactiveApplication.ResponseMenu.information (raw) initial horizon wire
@@ -26,16 +26,17 @@ local notation "audit" => (countAudit rt) leaks OddsEvensRaw.evidenceCollector.s
 packet policy, including policies that disclose certificates. -/
 theorem compiled_unaudited_nash :
     let ledger := OddsEvensRaw.unauditedLedger
-    let admission := CommitmentInterface.values program
+    let admission := AdmissionRules.values program
     IsεNash ledger.unrestrictedGame (base) 0 (ledger.unrestrictedClients admission horizon
-      (setup.intendedSourceProfile admission assessment.strategy)) := by
+      (setup.abstractSourceProfile admission assessment.strategy)) := by
   have equilibrium := source_sequential.isNash
   rw [isNash_iff_isεNash_zero] at equilibrium
-  exact OddsEvensRaw.unauditedLedger.intended_unaudited_nash (fun _ => ()) utility
-    wellFormed specification.exitBelow assessment.strategy horizon 0 equilibrium
+  exact OddsEvensRaw.unauditedLedger.abstract_unaudited_nash (fun _ => ()) utility
+    wellFormed specification.disqualifiedPayoff_le assessment.strategy horizon 0 equilibrium
 
-theorem ledger_payment_mem (s : app.ProtocolState) (who : Bool) : base s who ∈ Set.Icc 0 20 := by
-  have read := OddsEvensRaw.unauditedLedger.zeroExit_eq_readout (fun _ => ()) utility s who
+theorem ledger_payout_mem (s : app.ProtocolState) (who : Bool) : base s who ∈ Set.Icc 0 20 := by
+  have read := OddsEvensRaw.unauditedLedger.zeroDisqualifiedPayoff_eq_readout
+    (fun _ => ()) utility s who
   change base s who = (sourceReadout setup rt leaks s).elim 0 (fun t =>
     disqualificationTerminalUtility setup (fun _ => ()) utility (fun _ => 0) t who) at read
   rw [read]
@@ -107,7 +108,7 @@ theorem preserving_sender_payoff_le (deposit : Player → ℝ) (funded : 0 ≤ d
     (profile : Profile (model).behavioralSignature)
     (preserves : ((raw).run initial horizon wire profile).map
       (fun h => sourceReadout setup rt leaks h.state) =
-      (setup.intendedModel.runBehavioral assessment.strategy (instructionCount program + 1)).map
+      (setup.abstractModel.runBehavioral assessment.strategy (instructionCount program + 1)).map
         (fun h => setup.protocolReadout h.state)) :
     expect ((raw).run initial horizon wire profile) (fun h =>
       TerminalAudit.utility (base) app.stateTraffic (audit) deposit h.state even) ≤ 7 / 2 := by
@@ -116,12 +117,12 @@ theorem preserving_sender_payoff_le (deposit : Player → ℝ) (funded : 0 ≤ d
     (utility := utility) (disqualifiedPayoff := fun _ => 0) wellFormed assessment profile preserves
       even
   refine (expect_mono (fun h _ => ?_) (payoffIntegrable_of_finite ..)
-    (payoffIntegrable_of_finite ..)).trans_eq (gross.trans (intended_expected_payoff even))
+    (payoffIntegrable_of_finite ..)).trans_eq (gross.trans (abstract_expected_payoff even))
   exact sub_le_self _ (mul_nonneg (TerminalAudit.charge_mem_Icc ..).1 funded)
 
-/-- In any raw Nash profile reproducing the intended typed readout, the certified-opera
+/-- In any raw Nash profile reproducing the abstract typed readout, the certified-opera
 deviation can yield gross proceeds of sixteen or more with probability at most
-(7/2 + deposit/4)/16. Gross proceeds include the survivor's payment of twenty. -/
+(7/2 + deposit/4)/16. Gross proceeds include the survivor's payout of twenty. -/
 theorem disclosure_high_payment_probability (deposit : Player → ℝ)
     (profile : Profile (model).behavioralSignature)
     (nash : IsεNash ((model).toBehavioralGameForm (2 * horizon + 1))
@@ -130,7 +131,7 @@ theorem disclosure_high_payment_probability (deposit : Player → ℝ)
     (funded : 0 ≤ deposit even)
     (preserves : ((raw).run initial horizon wire profile).map
       (fun h => sourceReadout setup rt leaks h.state) =
-      (setup.intendedModel.runBehavioral assessment.strategy (instructionCount program + 1)).map
+      (setup.abstractModel.runBehavioral assessment.strategy (instructionCount program + 1)).map
         (fun h => setup.protocolReadout h.state))
     (continuation : app.Policy)
     (admitted : (raw).Admissible initial horizon wire even continuation) :
@@ -143,11 +144,11 @@ theorem disclosure_high_payment_probability (deposit : Player → ℝ)
   have cap := disclosure_gross_bound deposit profile nash continuation admitted
   have mass := markov_inequality run (fun e => base (app.finished e) even)
     (threshold := 16) (by norm_num) (payoffIntegrable_of_bounded _ _ (C := 20) fun e =>
-      (abs_of_nonneg (ledger_payment_mem ..).1).trans_le (ledger_payment_mem ..).2)
-    (fun e _ => (ledger_payment_mem ..).1)
-  have intended := preserving_sender_payoff_le deposit funded profile preserves
+      (abs_of_nonneg (ledger_payout_mem ..).1).trans_le (ledger_payout_mem ..).2)
+    (fun e _ => (ledger_payout_mem ..).1)
+  have abstract := preserving_sender_payoff_le deposit funded profile preserves
   exact mass.trans (div_le_div_of_nonneg_right
-    (cap.trans (add_le_add_left intended _)) (by norm_num))
+    (cap.trans (add_le_add_left abstract _)) (by norm_num))
 
 /-- If the certified opera continuation secures at least sixteen on every supported
 execution, preserving the selected outcome requires a nominal sender deposit of fifty. -/
@@ -159,7 +160,7 @@ theorem deposit_ge_of_sure_opera_payment (deposit : Player → ℝ)
     (funded : 0 ≤ deposit even)
     (preserves : ((raw).run initial horizon wire profile).map
       (fun h => sourceReadout setup rt leaks h.state) =
-      (setup.intendedModel.runBehavioral assessment.strategy (instructionCount program + 1)).map
+      (setup.abstractModel.runBehavioral assessment.strategy (instructionCount program + 1)).map
         (fun h => setup.protocolReadout h.state))
     (continuation : app.Policy)
     (admitted : (raw).Admissible initial horizon wire even continuation)
@@ -183,7 +184,7 @@ theorem deposit_ge_of_sure_opera_payment (deposit : Player → ℝ)
   have lower := expect_mono (μ := law) (f := fun _ => (16 : ℝ))
     (g := fun e => base (app.finished e) even) sure (payoffIntegrable_constant ..)
     (payoffIntegrable_of_bounded _ _ (C := 20) fun e =>
-      (abs_of_nonneg (ledger_payment_mem ..).1).trans_le (ledger_payment_mem ..).2)
+      (abs_of_nonneg (ledger_payout_mem ..).1).trans_le (ledger_payout_mem ..).2)
   rw [expect_constant] at lower
   linarith
 

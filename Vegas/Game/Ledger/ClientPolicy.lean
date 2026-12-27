@@ -5,7 +5,7 @@ module
 public import Vegas.Game.Ledger.Setup
 public import Vegas.Game.Ledger.CanonicalSlots
 public import Vegas.Game.Ledger.TurnPolicy
-public import Vegas.Source.Choice.DisclosureBehavioral
+public import Vegas.Source.Choice.AttemptBehavioral
 public import Vegas.Ledger.Client.RetainedResponses
 
 @[expose] public section
@@ -39,7 +39,7 @@ variable [Fintype Player]
 
 variable {setup : Setup (Player := Player) (L := L)} {deps : setup.dataflowGraph.Dependencies}
   {duration : (compiledGraph setup deps).EventId → Nat}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (compiledGraph setup deps))}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent (compiledGraph setup deps))}
   (bounds : MessageBounds (compiledGraph setup deps))
 
 /-- Turn-counted clients of unrestricted source profiles use bounded canonical
@@ -56,16 +56,16 @@ theorem compiledClient_canonical_of_slots
     (who : Player) {horizon remaining : Nat}
     {builder : (ledgerApplication setup deps duration leaks).Builder}
     (execution : (ledgerApplication setup deps duration leaks).Execution)
-    (trace : ((bounds.rawMenu (ledgerTimeouts setup deps duration) leaks).protocol
+    (trace : ((bounds.rawMenu (ledgerDeadlines setup deps duration) leaks).protocol
       (ledgerInitialDistribution setup deps) horizon builder).Trace
       (some ⟨remaining, some who, execution⟩))
-    (atTurn : OwnSubmissionsAtTurn (ledgerTimeouts setup deps duration) leaks execution who)
-    (valid : CanonicalSlotsUsed (ledgerTimeouts setup deps duration) leaks execution who)
+    (atTurn : OwnSubmissionsAtTurn (ledgerDeadlines setup deps duration) leaks execution who)
+    (valid : CanonicalSlotsUsed (ledgerDeadlines setup deps duration) leaks execution who)
     (response : (ledgerApplication setup deps duration leaks).Action)
     (supported : response ∈ (compiledClient setup deps duration leaks bound turns timing
       profile who (execution.logs who)
         (execution.observe (ledgerApplication setup deps duration leaks) who)).support) :
-    response ∈ bounds.canonicalActions (ledgerTimeouts setup deps duration) leaks who
+    response ∈ bounds.canonicalActions (ledgerDeadlines setup deps duration) leaks who
       (execution.logs who)
       (execution.observe (ledgerApplication setup deps duration leaks) who) := by
   cases sent : response.transmission with
@@ -74,7 +74,7 @@ theorem compiledClient_canonical_of_slots
         (fun transmission => (⟨transmission⟩ :
           (ledgerApplication setup deps duration leaks).Action)) sent
       rw [silent]
-      exact bounds.silence_canonical (ledgerTimeouts setup deps duration) leaks who _ _
+      exact bounds.silence_canonical (ledgerDeadlines setup deps duration) leaks who _ _
   | some material =>
       obtain ⟨event, choice, turn, unsent, fits, rfl⟩ :=
         compiledClient_submission supported sent
@@ -90,8 +90,8 @@ abbrev ConsistentSlots (bound : (compiledGraph setup deps).EventId → Nat) (tur
   ∀ who, (compiledClient setup deps duration leaks bound turns timing profile who).Consistent
       (execution.logs who) →
     OwnSubmissionsAtTurn
-      (ledgerTimeouts setup deps duration) leaks execution who ∧
-        CanonicalSlotsUsed (ledgerTimeouts setup deps duration) leaks execution who
+      (ledgerDeadlines setup deps duration) leaks execution who ∧
+        CanonicalSlotsUsed (ledgerDeadlines setup deps duration) leaks execution who
 
 theorem consistentSlots_transition
     (serial : (compiledGraph setup deps).ActorSerial)
@@ -101,7 +101,7 @@ theorem consistentSlots_transition
     {horizon : Nat} {builder : (ledgerApplication setup deps duration leaks).Builder}
     (before after : (ledgerApplication setup deps duration leaks).ProtocolState)
     (prior :
-        ((bounds.rawMenu (ledgerTimeouts setup deps duration) leaks).protocol
+        ((bounds.rawMenu (ledgerDeadlines setup deps duration) leaks).protocol
         (ledgerInitialDistribution setup deps) horizon builder).Trace before)
     (joint : Player → Option (ledgerApplication setup deps duration leaks).Action)
     (valid : ReactiveApplication.runInvariant
@@ -133,7 +133,7 @@ theorem consistentSlots_transition
                 ((joint player).getD ⟨none⟩)).logs player) at consistent
             rw [recalled, ReactiveApplication.Policy.consistent_snoc_iff] at consistent
             obtain ⟨atTurn, slots⟩ := valid player consistent.1
-            have rawTrace := (bounds.rawMenu (ledgerTimeouts setup deps duration) leaks).toRawTrace
+            have rawTrace := (bounds.rawMenu (ledgerDeadlines setup deps duration) leaks).toRawTrace
               (ledgerInitialDistribution setup deps) horizon builder prior
             refine ⟨?_, canonicalSlotsUsed_respond _ _ serial rawTrace
               (compiledClient_submitsCanonically bound turns timing profile player)
@@ -152,7 +152,7 @@ theorem consistentSlots_transition
                 player) at consistent
             rw [recallEq] at consistent
             obtain ⟨atTurn, slots⟩ := valid player consistent
-            refine ⟨?_, canonicalSlotsUsed_respond_other (ledgerTimeouts setup deps duration)
+            refine ⟨?_, canonicalSlotsUsed_respond_other (ledgerDeadlines setup deps duration)
               leaks execution same _ slots⟩
             unfold Ledger.OwnSubmissionsAtTurn
             rw [recallEq]
@@ -172,7 +172,7 @@ theorem consistentSlots_transition
                 player).Consistent (next.logs player) at consistent
               rw [recallEq] at consistent
               obtain ⟨atTurn, slots⟩ := valid player consistent
-              refine ⟨?_, canonicalSlotsUsed_environment (ledgerTimeouts setup deps duration)
+              refine ⟨?_, canonicalSlotsUsed_environment (ledgerDeadlines setup deps duration)
                 leaks supported player slots⟩
               unfold Ledger.OwnSubmissionsAtTurn
               rw [recallEq]
@@ -190,14 +190,14 @@ theorem compiledClient_consistent_slots
     {horizon : Nat} {builder : (ledgerApplication setup deps duration leaks).Builder} :
     ∀ {state}
         (_trace :
-            ((bounds.rawMenu (ledgerTimeouts setup deps duration) leaks).protocol
+            ((bounds.rawMenu (ledgerDeadlines setup deps duration) leaks).protocol
             (ledgerInitialDistribution setup deps) horizon builder).Trace state),
         ReactiveApplication.runInvariant
         (fun execution => ∀ who,
             (compiledClient setup deps duration leaks bound turns timing profile who).Consistent
             (execution.logs who) → OwnSubmissionsAtTurn
-              (ledgerTimeouts setup deps duration) leaks execution who ∧
-            CanonicalSlotsUsed (ledgerTimeouts setup deps duration) leaks execution who) state
+              (ledgerDeadlines setup deps duration) leaks execution who ∧
+            CanonicalSlotsUsed (ledgerDeadlines setup deps duration) leaks execution who) state
   | _, .start => trivial
   | _, .extend prior joint _ reached =>
       consistentSlots_transition bounds serial bound turns
@@ -220,13 +220,13 @@ theorem rawMenu_admits_compiledClient
       (profile : BehavioralProfile setup.program)
     (horizon : Nat) (builder : (ledgerApplication setup deps duration leaks).Builder)
     (who : Player) :
-    (bounds.rawMenu (ledgerTimeouts setup deps duration) leaks).AdmitsPlay
+    (bounds.rawMenu (ledgerDeadlines setup deps duration) leaks).AdmitsPlay
       (ledgerInitialDistribution setup deps) horizon builder who
       (compiledClient setup deps duration leaks bound turns timing profile who) := by
   intro control trace active consistent response supported
   obtain ⟨atTurn, slots⟩ := compiledClient_consistent_slots bounds serial bound turns
     timing profile trace who consistent
-  have actorTrace : ((bounds.rawMenu (ledgerTimeouts setup deps duration) leaks).protocol
+  have actorTrace : ((bounds.rawMenu (ledgerDeadlines setup deps duration) leaks).protocol
       (ledgerInitialDistribution setup deps) horizon builder).Trace
       (some ⟨control.remaining, some who, control.execution⟩) := by
     simpa only [← active] using trace
@@ -239,14 +239,14 @@ end Menu
 namespace LedgerSetup
 
 variable [Fintype Player] (ledger : LedgerSetup Player L)
-  (admission : CommitmentInterface ledger.setup.program)
+  (admission : AdmissionRules ledger.setup.program)
 
 /-- **The bounded raw menu admits every profile's clients**, for every turn timing. -/
 theorem rawMenu_admits {turns : Nat}
-    (timing : TurnTiming ledger.setup.informationGraph turns) :
+    (timing : TurnTiming ledger.setup.programOrderGraph turns) :
     ledger.AdmitsClients admission ledger.rawMenu timing := fun _ who =>
   rawMenu_admits_compiledClient ledger.bounds
-    (toInformationGraph_barrierOrdered ledger.setup.program).revealRelaxedOrdered.actorSerial
+    (toProgramOrderGraph_barrierOrdered ledger.setup.program).revealRelaxedOrdered.actorSerial
     ledger.values ledger.initialValues ledger.capacity ledger.bound turns timing _
     ledger.horizon ledger.builder who
 

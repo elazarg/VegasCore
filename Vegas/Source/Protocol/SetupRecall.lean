@@ -12,7 +12,7 @@ public import GameTheory.Protocol.DecisionRecall
 
 Every source view recovers earlier decision views and actual own choices.
 Automatic instructions record no strategic choice. Consequently source setup
-protocols have perfect recall and decision recall under every commitment interface.
+protocols have perfect recall and decision recall under every admission rule.
 -/
 
 noncomputable section
@@ -61,7 +61,7 @@ def ownPlay (who : Player) : {Γ : SourceCtx Player L} → {O : Finset VarId} �
   cases program <;> rfl
 
 theorem eq_none_of_actor_ne (who : Player) {Γ : SourceCtx Player L} {O : Finset VarId}
-    {program : SourceProgram Player L Γ O} {admission : CommitmentInterface program}
+    {program : SourceProgram Player L Γ O} {admission : AdmissionRules program}
     {view : ProtocolView who program} {choice : Option (OwnAction Player L)}
     (legal : menu who program admission view choice) (other : actor who program view ≠ some who) :
     choice = none := by
@@ -72,7 +72,7 @@ theorem eq_none_of_actor_ne (who : Player) {Γ : SourceCtx Player L} {O : Finset
 /-- One legal source transition appends exactly the mover's own move to the
 record read from the view. -/
 theorem ownPlay_step (who : Player) : {Γ : SourceCtx Player L} → {O : Finset VarId} →
-    (program : SourceProgram Player L Γ O) → (admission : CommitmentInterface program) →
+    (program : SourceProgram Player L Γ O) → (admission : AdmissionRules program) →
     (before after : ProtocolState program) → (joint : Player → Option (OwnAction Player L)) →
     menu who program admission (ProtocolState.observe who program before) (joint who) →
     after ∈ (ProtocolState.step program before joint).support →
@@ -158,10 +158,10 @@ theorem ownPlay_step (who : Player) : {Γ : SourceCtx Player L} → {O : Finset 
                     simp [actor, ProtocolState.observe, Config.disqualified, inactive])).elim
               | some action =>
                   rw [chosen] at legal
-                  obtain ⟨_, disclose, rfl⟩ := legal
+                  obtain ⟨_, attempt, rfl⟩ := legal
                   simp [ProtocolState.observe, ownPlay, Config.view, revealSuccessor,
                     inactive, Config.disqualified, DecisionView.disqualified, DecisionView.back,
-                    OwnAction.disclosure]
+                    OwnAction.attempt]
           · rw [eq_none_of_actor_ne who legal (by
               simp only [actor, ProtocolState.observe, Sum.elim_inl]
               split <;> simp_all)]
@@ -188,8 +188,8 @@ def ownPlayView (setup : Setup (Player := Player) (L := L)) (who : Player) :
 
 /-- A player's own play along a setup history is read from its current view. -/
 theorem protocol_ownPlay (setup : Setup (Player := Player) (L := L))
-    (admission : CommitmentInterface setup.program) (who : Player) :
-    ∀ {state} (trace : (setup.executionProtocol admission).Trace state),
+    (admission : AdmissionRules setup.program) (who : Player) :
+    ∀ {state} (trace : (setup.disqualificationProtocol admission).Trace state),
       (setup.protocolSignals admission).ownPlay who trace =
         setup.ownPlayView who (setup.protocolObserve who state)
   | _, .start => rfl
@@ -226,8 +226,8 @@ theorem protocol_ownPlay (setup : Setup (Player := Player) (L := L))
 /-- **Perfect recall.** A source player reaching one view by two histories has
 taken the same own moves at the same views along both. -/
 theorem protocol_perfectRecall (setup : Setup (Player := Player) (L := L))
-    (admission : CommitmentInterface setup.program) :
-    (setup.informationModel admission).PerfectRecall := by
+    (admission : AdmissionRules setup.program) :
+    (setup.disqualificationModel admission).PerfectRecall := by
   intro who first second firstTrace secondTrace same
   change (setup.protocolSignals admission).infoOf who firstTrace =
     (setup.protocolSignals admission).infoOf who secondTrace at same
@@ -237,9 +237,9 @@ theorem protocol_perfectRecall (setup : Setup (Player := Player) (L := L))
   rw [protocol_ownPlay, protocol_ownPlay, same]
 
 theorem protocol_decisionRecall (setup : Setup (Player := Player) (L := L))
-    (admission : CommitmentInterface setup.program) :
-    (setup.informationModel admission).DecisionRecall :=
-  (setup.informationModel admission).decisionRecall_of_perfectRecall
+    (admission : AdmissionRules setup.program) :
+    (setup.disqualificationModel admission).DecisionRecall :=
+  (setup.disqualificationModel admission).decisionRecall_of_perfectRecall
     (setup.protocol_perfectRecall admission)
 
 end Setup

@@ -26,7 +26,7 @@ variable {Player : Type} {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L}
 
 /-- The handle that a packet commits to. -/
-def Payload.handle? : Payload graph → Option (Handle graph)
+def Packet.handle? : Packet graph → Option (Handle graph)
   | .commitment _ handle => some handle
   | .opening _ _ _ | .malformed _ => none
 
@@ -51,16 +51,16 @@ theorem openEvent?_eq_some {view : PublicView graph} {event : graph.EventId}
   | some other => rw [only other (openEvent?_ready first)]
 
 /-- There is time to include a packet for the event. -/
-def Timely (timeouts : EventTimeouts graph) (view : PublicView graph) (event : graph.EventId) :
+def Timely (deadlines : EventDeadlines graph) (view : PublicView graph) (event : graph.EventId) :
     Prop :=
   ∃ entered, view.readySince event = some entered ∧
-    view.clock - entered < timeouts.duration event
+    view.clock - entered < deadlines.duration event
 
 /-- The event has been open for its whole duration. -/
-def Due (timeouts : EventTimeouts graph) (view : PublicView graph) (event : graph.EventId) :
+def Due (deadlines : EventDeadlines graph) (view : PublicView graph) (event : graph.EventId) :
     Prop :=
   ∃ entered, view.readySince event = some entered ∧
-    timeouts.duration event ≤ view.clock - entered
+    deadlines.duration event ≤ view.clock - entered
 
 /-- The public view just after an event completes, or at the start: whatever is open has
 been open since now. -/
@@ -85,9 +85,9 @@ end PublicView
 
 namespace State
 
-theorem timely_iff (timeouts : EventTimeouts graph) (state : State graph)
+theorem timely_iff (deadlines : EventDeadlines graph) (state : State graph)
     (event : graph.EventId) :
-    state.publicView.Timely timeouts event ↔ state.WithinDeadline timeouts event := by
+    state.publicView.Timely deadlines event ↔ state.WithinDeadline deadlines event := by
   unfold PublicView.Timely WithinDeadline
   change (∃ entered, state.readySince event = some entered ∧ _) ↔ _
   cases state.readySince event with
@@ -95,11 +95,11 @@ theorem timely_iff (timeouts : EventTimeouts graph) (state : State graph)
   | some entered => simp [publicView]
 
 /-- Expiry completes an event as failed if the event is due. -/
-theorem expire_failed [DecidableEq Player] (timeouts : EventTimeouts graph)
+theorem expire_failed [DecidableEq Player] (deadlines : EventDeadlines graph)
     (state : State graph)
     (event : graph.EventId) (opened : state.publicView.EventReady event)
-    (due : state.publicView.Due timeouts event) :
-    ∃ ready, expire timeouts state event = state.completeFailure event ready := by
+    (due : state.publicView.Due deadlines event) :
+    ∃ ready, expire deadlines state event = state.completeFailure event ready := by
   have ready := (state.publicView_eventReady event).mp opened
   obtain ⟨entered, activated, elapsed⟩ := due
   refine ⟨ready, ?_⟩
@@ -114,10 +114,10 @@ theorem expire_failed [DecidableEq Player] (timeouts : EventTimeouts graph)
     exact dite_eq_left elapsed
 
 /-- Otherwise expiry changes nothing. -/
-theorem expire_still [DecidableEq Player] (timeouts : EventTimeouts graph) (state : State graph)
+theorem expire_still [DecidableEq Player] (deadlines : EventDeadlines graph) (state : State graph)
     (event : graph.EventId) (still : ¬ (state.publicView.EventReady event ∧
-      state.publicView.Due timeouts event ∧ (graph.actor? event).isSome)) :
-    expire timeouts state event = state := by
+      state.publicView.Due deadlines event ∧ (graph.actor? event).isSome)) :
+    expire deadlines state event = state := by
   unfold expire
   split
   · rename_i ready

@@ -15,10 +15,10 @@ namespace Vegas.Examples.OffPathAudit
 
 open Interaction GameTheory
 
-/-- The funded ledger faithfully implements the exhibited intended assessment.
+/-- The funded ledger faithfully implements the exhibited abstract assessment.
 Rational menu rows cannot represent any faithful implementation of that law. -/
 theorem faithful_implementation_without_rational_rows :
-    let law := (setup.intendedImplementationProblem (fun _ => ()) (fun _ _ => 0)
+    let law := (setup.abstractImplementationProblem (fun _ => ()) (fun _ _ => 0)
       (fun _ => 0)).law assessment
     let problem := auditedSpec.game.implementationProblem
     let faithful := auditedSpec.game.AssessmentFaithful assessment

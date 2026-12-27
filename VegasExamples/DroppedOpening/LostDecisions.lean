@@ -48,14 +48,14 @@ abbrev LedgerEquilibrium (client : (ledgerInformation q).BehavioralAssessment) :
       (builder q)) (ledger_ends q) (ledgerPays q)
 
 /-- The client keeps the decisions and beliefs of the assessment of the program. -/
-abbrev Keeps (assessment : (setup.offeredModel true).BehavioralAssessment)
+abbrev Keeps (assessment : setup.omissionModel.BehavioralAssessment)
     (client : (ledgerInformation q).BehavioralAssessment) : Prop :=
   AssessmentFidelity leaving deadlines leaks bounds horizon (builder q)
     (bounds.onePacketMenu deadlines leaks) assessment client
 
 /-- **A client that keeps the decisions of the program bets as in the program.** Bob ends with what
 the bet pays, or he fails. -/
-theorem client_pays {assessment : (setup.offeredModel true).BehavioralAssessment}
+theorem client_pays {assessment : setup.omissionModel.BehavioralAssessment}
     (equilibrium : Equilibrium assessment) {client : (ledgerInformation q).BehavioralAssessment}
     (keeps : Keeps assessment client) {site : (ledgerInformation q).InformationSite bob}
     (current : h.state = some (betControl bit label published)) (placed : Placed h)
@@ -90,12 +90,12 @@ theorem client_pays {assessment : (setup.offeredModel true).BehavioralAssessment
   exact settled.paid betting member
 
 /-- The program of the players if Bob does not bet. -/
-def passing : (who : Player) → (setup.offeredModel true).BehavioralPolicy who :=
+def passing : (who : Player) → setup.omissionModel.BehavioralPolicy who :=
   Function.update (fun who info => PMF.pure (Setup.omission who info)) bob
     (betPlan (answerValue 0))
 
 variable (q) in
-/-- Every player follows the rules and sends its packet at the first opportunity. -/
+/-- Every player follows the rules and sends its packet at the first turn. -/
 def punctual (who : Player) : (ledgerInformation q).BehavioralPolicy who :=
   (D).carry passing (fun key => PMF.pure ((D).prompt key)) who
 
@@ -144,7 +144,7 @@ theorem refusal_pays (current : h.state = some (betControl bit label published))
     (ledger_ends q) (profile := punctual q) (program := passing) (fun _ _ _ => rfl)
     (fun key way first => congrArg PMF.pure first) acts.1 late (read := ledgerPays q bob)
     (read' := pays bob) fun placed over =>
-      delivery_pays parameter utility exitPayoff (completes q) placed over
+      delivery_pays parameter utility disqualifiedPayoff (completes q) placed over
   have paid := (PMF.mem_support_map_iff (ledgerPays q bob) _ _).mpr ⟨final, member, rfl⟩
   rw [law] at paid
   obtain ⟨last, reached, same⟩ := (PMF.mem_support_map_iff _ _ _).mp paid
@@ -152,7 +152,7 @@ theorem refusal_pays (current : h.state = some (betControl bit label published))
   norm_num [bet, answerValue]
 
 /-- **The bet of the program must not lose in expectation**, with Bob's belief on the ledger. -/
-theorem bet_worth {assessment : (setup.offeredModel true).BehavioralAssessment}
+theorem bet_worth {assessment : setup.omissionModel.BehavioralAssessment}
     (equilibrium : Equilibrium assessment) {client : (ledgerInformation q).BehavioralAssessment}
     (keeps : Keeps assessment client) (onLedger : LedgerEquilibrium client)
     {site : (ledgerInformation q).InformationSite bob}
@@ -183,14 +183,14 @@ theorem bet_worth {assessment : (setup.offeredModel true).BehavioralAssessment}
   · exact paid.le
 
 /-- The program has a sequential equilibrium. -/
-theorem exists_equilibrium : ∃ assessment : (setup.offeredModel true).BehavioralAssessment,
+theorem exists_equilibrium : ∃ assessment : setup.omissionModel.BehavioralAssessment,
     Equilibrium assessment :=
   setup.exists_sequentialEquilibrium_of_payoff true pays
 
 /-- **No sequential equilibrium of the ledger game keeps the decisions of the program.** The
 builder includes a late packet with a chance that is neither zero nor one. -/
 theorem not_preserved (included : 0 < q.1) (dropped : q.1 < 1)
-    {assessment : (setup.offeredModel true).BehavioralAssessment}
+    {assessment : setup.omissionModel.BehavioralAssessment}
     (equilibrium : Equilibrium assessment) :
     ¬ ∃ client : (ledgerInformation q).BehavioralAssessment,
       Keeps assessment client ∧ LedgerEquilibrium client := by

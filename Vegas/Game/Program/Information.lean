@@ -44,11 +44,11 @@ def decisionDepth (setup : Setup (Player := Player) (L := L)) (who : Player) :
   | some view => SourceProgram.ProtocolView.position who setup.program view + 1
 
 theorem decisionDepth_trace (setup : Setup (Player := Player) (L := L))
-    (admission : CommitmentInterface setup.program) (who : Player)
-    {state : setup.ProtocolState} (trace : (setup.executionProtocol admission).Trace state) :
-    setup.decisionDepth who ((setup.informationModel admission).infoOf who trace) =
+    (admission : AdmissionRules setup.program) (who : Player)
+    {state : setup.ProtocolState} (trace : (setup.disqualificationProtocol admission).Trace state) :
+    setup.decisionDepth who ((setup.disqualificationModel admission).infoOf who trace) =
       trace.length := by
-  rw [show (setup.informationModel admission).infoOf who trace =
+  rw [show (setup.disqualificationModel admission).infoOf who trace =
     setup.protocolObserve who state from setup.protocol_info admission who trace]
   have length := setup.protocol_history_length admission trace
   cases state with
@@ -65,17 +65,17 @@ theorem decisionDepth_trace (setup : Setup (Player := Player) (L := L))
       omega
 
 theorem common_decision_depth (setup : Setup (Player := Player) (L := L))
-    (admission : CommitmentInterface setup.program) (who : Player)
-    (site : (setup.informationModel admission).InformationSite who) :
-    InformationModel.InformationSite.CommonDepth (setup.informationModel admission) site
+    (admission : AdmissionRules setup.program) (who : Player)
+    (site : (setup.disqualificationModel admission).InformationSite who) :
+    InformationModel.InformationSite.CommonDepth (setup.disqualificationModel admission) site
       (setup.decisionDepth who site.1) := by
   intro history
   exact (setup.decisionDepth_trace admission who history.1.trace).symm.trans
     (congrArg (setup.decisionDepth who) history.2)
 
 theorem decision_antichain (setup : Setup (Player := Player) (L := L))
-    (admission : CommitmentInterface setup.program) :
-    (setup.informationModel admission).DecisionInformationAntichain := by
+    (admission : AdmissionRules setup.program) :
+    (setup.disqualificationModel admission).DecisionInformationAntichain := by
   intro who site first second joint legal next realized fuel path
   have lengths := path.trace_length_le
   change first.1.trace.length + 1 ≤ second.1.trace.length at lengths
@@ -85,26 +85,26 @@ theorem decision_antichain (setup : Setup (Player := Player) (L := L))
 
 /-- The uniform law over the legal choices at every information value. -/
 def uniformReference (setup : Setup (Player := Player) (L := L))
-    (finite : setup.program.FiniteBindingTypes) (admission : CommitmentInterface setup.program) :
-    (setup.informationModel admission).BehavioralAssessment :=
+    (finite : setup.program.FiniteBindingTypes) (admission : AdmissionRules setup.program) :
+    (setup.disqualificationModel admission).BehavioralAssessment :=
   .ofStrategy fun who info =>
     let := setup.finite_choice finite admission who info
-    let := Fintype.ofFinite ((setup.informationModel admission).Choice who info)
+    let := Fintype.ofFinite ((setup.disqualificationModel admission).Choice who info)
     let := setup.choice_nonempty admission who info
     uniformLaw _
 
 theorem uniformReference_fullSupport (setup : Setup (Player := Player) (L := L))
-    (finite : setup.program.FiniteBindingTypes) (admission : CommitmentInterface setup.program)
+    (finite : setup.program.FiniteBindingTypes) (admission : AdmissionRules setup.program)
     (who : Player) (info : setup.ProtocolView who)
-    (choice : (setup.informationModel admission).Choice who info) :
+    (choice : (setup.disqualificationModel admission).Choice who info) :
     choice ∈ ((setup.uniformReference finite admission).strategy who info).support := by
   let := setup.finite_choice finite admission who info
-  let := Fintype.ofFinite ((setup.informationModel admission).Choice who info)
+  let := Fintype.ofFinite ((setup.disqualificationModel admission).Choice who info)
   let := setup.choice_nonempty admission who info
   exact mem_support_uniformLaw choice
 
 theorem uniformReference_fullyMixed (setup : Setup (Player := Player) (L := L))
-    (finite : setup.program.FiniteBindingTypes) (admission : CommitmentInterface setup.program) :
+    (finite : setup.program.FiniteBindingTypes) (admission : AdmissionRules setup.program) :
     (setup.uniformReference finite admission).IsFullyMixed :=
   fun who site choice => setup.uniformReference_fullSupport finite admission who site.1 choice
 
@@ -113,9 +113,9 @@ of a later chosen equilibrium. Initial parameters, public samples and
 publication payloads need not range over finite types; fresh bindings and the
 setup draw must be finite. Correlated private initialization is retained. -/
 theorem finite_history [Finite Player] (setup : Setup (Player := Player) (L := L))
-    (finite : setup.program.FiniteBindingTypes) (admission : CommitmentInterface setup.program)
+    (finite : setup.program.FiniteBindingTypes) (admission : AdmissionRules setup.program)
     [setup.FiniteInitialSupport] :
-    Finite (setup.executionProtocol admission).History :=
+    Finite (setup.disqualificationProtocol admission).History :=
   (setup.uniformReference_fullyMixed finite admission).finite_history
     (setup.protocol_bounded admission)
     (fun who info =>

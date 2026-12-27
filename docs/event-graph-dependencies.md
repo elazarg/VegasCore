@@ -24,16 +24,16 @@ an expression's declared read footprint is semantically minimal.
 
 ## Source information
 
-`toEventGraph` constructs the dataflow graph. `toInformationGraph` adds the
-ordering used to preserve the source language's full decision interface.
+`toEventGraph` constructs the dataflow graph. `toProgramOrderGraph` adds the
+ordering used to preserve the source language's full set of decisions.
 Setup exposes these stages as `Vegas.SourceProgram.Setup.dataflowGraph` and
-`Vegas.SourceProgram.Setup.informationGraph`.
+`Vegas.SourceProgram.Setup.programOrderGraph`.
 
 The current source interface retains chronological completion metadata and a
 slot for a disqualification for every preceding instruction. Public omissions can affect
 later decisions even when their binding values are hidden. The information
 compiler therefore uses the complete source rank. Existing source-law and
-sequential-equilibrium results belong to this information graph.
+sequential-equilibrium results belong to this program-order graph.
 
 This is an explicit, conservative compilation policy. It is not a claim that
 every direct edge is necessary in every program: a chain can enforce total
@@ -72,12 +72,12 @@ bindings and independent reveals, uniformly over dependency choices satisfying
 active reveals; the same Nash error, full source-configuration/payoff law and
 absence of disqualifications and failed reveals are preserved. The
 [ledger honest-execution law](../Vegas/Game/Concurrent/OutcomeDistribution.lean) covers
-both relaxations for every intended extension, without a source disclosure or
+both relaxations for every abstract extension, without a premise on source attempts or
 equilibrium premise. The [ledger Nash theorem](../Vegas/Game/Concurrent/Correspondence.lean)
 preserves the same ε against arbitrary raw ledger policies for every dependency
 choice satisfying `RevealRelaxedOrdered`, including the combined binding/reveal
 relaxation. Its first-turn clients use effective openings of prescribed
-source-prefix policies, with no caller disclosure premise. The conclusion
+source-prefix policies, with no premise on attempts. The conclusion
 retains the actual full ledger readout jointly with the true forfeited payoff
 vector, and supported ledger runs terminate without disqualifications or failed reveals.
 It needs the same timely builder and uses the existing ledger
@@ -100,7 +100,7 @@ their own dependency and client hypotheses, and do not assert equality of laws
 conditional on an adaptive builder's realized order.
 
 The ledger continues to execute any event graph with its per-event
-timeout durations. It does not select a source compilation mode.
+deadline durations. It does not select a source compilation mode.
 
 Source-specific ledger adapters take valid dependencies for the fixed source
 code. Activation by actor has its own condition:
@@ -129,7 +129,7 @@ Public-barrier ordering and reveal-relaxed ordering remain separate, stronger
 certificates for information and scheduling proofs. They imply activation
 conditions where needed. Pure initialization, typing and traffic lemmas need
 no information-order premise. Full-source compiler artifacts directly use the
-information graph.
+program-order graph.
 
 Dataflow construction, information-preserving compilation, dependency
 relaxation and activation are separate operations and properties. There is

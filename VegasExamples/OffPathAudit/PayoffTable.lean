@@ -99,7 +99,7 @@ private theorem collected (table : PayoffTable) (actual : List (CountEvidence gr
 
 private theorem payoff (table : PayoffTable) (i : Player) (state : app.ProtocolState)
     (witness : ∃ r ∈ app.stateTraffic state, r.envelope.sender = i ∧
-      r.envelope.payload.call = marker i) :
+      r.envelope.payload.packet = marker i) :
     (spec table).game.payoff i state = (table (trafficBits ((app.stateTraffic state).map
       (countEvidence deadlines leaks (app.stateTraffic state)))) i).val / 4 - 1 := by
   obtain ⟨r, hit, sender, packet⟩ := witness

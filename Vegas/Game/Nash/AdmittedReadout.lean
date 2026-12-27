@@ -25,13 +25,13 @@ variable {Player : Type} [Finite Player] [DecidableEq Player] {L : IExpr} [IExpr
 
 /-- First-turn clients keep the law of the initial parameter and the public outcome. -/
 theorem clients_parameterOutcome_distribution
-    (ledger : LedgerSetup Player L) (admission : CommitmentInterface ledger.setup.program)
+    (ledger : LedgerSetup Player L) (admission : AdmissionRules ledger.setup.program)
     {Parameter : Type} (parameter : State L ledger.setup.context → Parameter) (turns : Nat)
-    (source : Profile (ledger.sourceModel admission).behavioralSignature) :
+    (source : Profile (ledger.disqualificationModel admission).behavioralSignature) :
     ((ledger.unrestrictedGame.play (ledger.unrestrictedClients admission turns source)).map
       fun state => (sourceReadout ledger.setup ⟨ledger.duration⟩ ledger.leaks state).map
         (ledger.setup.parameterOutcome parameter)) =
-      ((ledger.sourceModel admission).runBehavioral source
+      ((ledger.disqualificationModel admission).runBehavioral source
         (instructionCount ledger.setup.program + 1)).map
           fun h => (ledger.setup.protocolReadout h.state).map
             (ledger.setup.parameterOutcome parameter) := by
@@ -52,23 +52,23 @@ theorem clients_parameterOutcome_distribution
 ledger deviation against first-turn clients has the exact distribution of one behavioral
 deviation under the given admission rule, including the value-only rule. -/
 theorem deviation_parameterOutcome_distribution
-    (ledger : LedgerSetup Player L) (admission : CommitmentInterface ledger.setup.program)
+    (ledger : LedgerSetup Player L) (admission : AdmissionRules ledger.setup.program)
     {Parameter : Type} (parameter : State L ledger.setup.context → Parameter) (turns : Nat)
-    (source : Profile (ledger.sourceModel admission).behavioralSignature) (who : Player)
+    (source : Profile (ledger.disqualificationModel admission).behavioralSignature) (who : Player)
     (deviation : ledger.unrestrictedGame.sig.Strategy who) :
-    ∃ replacement : (ledger.sourceModel admission).BehavioralPolicy who,
+    ∃ replacement : (ledger.disqualificationModel admission).BehavioralPolicy who,
       ((ledger.unrestrictedGame.play (Profile.update
         (ledger.unrestrictedClients admission turns source)
         who deviation)).map fun state =>
           (sourceReadout ledger.setup ⟨ledger.duration⟩ ledger.leaks state).map
             (ledger.setup.parameterOutcome parameter)) =
-      (((ledger.sourceModel admission).runBehavioral (Profile.update source who replacement)
-        (instructionCount ledger.setup.program + 1)).map fun h =>
+      (((ledger.disqualificationModel admission).runBehavioral (Profile.update source who
+        replacement) (instructionCount ledger.setup.program + 1)).map fun h =>
           (ledger.setup.protocolReadout h.state).map
             (ledger.setup.parameterOutcome parameter)) := by
   let := Fintype.ofFinite Player
   let setup := ledger.setup
-  let model := ledger.sourceModel admission
+  let model := ledger.disqualificationModel admission
   let fuel := instructionCount setup.program + 1
   let decoded := setup.decodeBehavioralProfile admission source
   let observe := setup.parameterOutcome parameter
@@ -80,7 +80,8 @@ theorem deviation_parameterOutcome_distribution
   have onLedger := congrArg (PMF.map (Option.map project)) matched
   simp only [PMF.map_comp, Function.comp_def, Option.map_some, Option.map_map] at onLedger
   have finite := finiteBindingTypes_of_initialValues setup ledger.bounds ledger.values
-  let : Finite (setup.executionProtocol admission).History := setup.finite_history finite admission
+  let : Finite (setup.disqualificationProtocol admission).History :=
+    setup.finite_history finite admission
   obtain ⟨mix, _, lottery⟩ := exists_pureMixture_run setup decoded original
     (fun i => BehavioralPolicy.hasFiniteSupport_of_finiteBindingTypes _ finite _)
     (BehavioralPolicy.hasFiniteSupport_of_finiteBindingTypes _ finite _)
@@ -131,15 +132,15 @@ theorem deviation_parameterOutcome_distribution
 /-- The ledger and admitted unilateral deviation sets realize the same joint laws of the initial
 parameter, public cells and disqualifications against the other players' first-turn clients. -/
 theorem deviation_parameterOutcome_range_eq
-    (ledger : LedgerSetup Player L) (admission : CommitmentInterface ledger.setup.program)
+    (ledger : LedgerSetup Player L) (admission : AdmissionRules ledger.setup.program)
     {Parameter : Type} (parameter : State L ledger.setup.context → Parameter) (turns : Nat)
-    (source : Profile (ledger.sourceModel admission).behavioralSignature) (who : Player) :
+    (source : Profile (ledger.disqualificationModel admission).behavioralSignature) (who : Player) :
     let clients := ledger.unrestrictedClients admission turns
     let observe := ledger.setup.parameterOutcome parameter
     Set.range (fun deviation => (ledger.unrestrictedGame.play
         (Profile.update (clients source) who deviation)).map fun state =>
         (sourceReadout ledger.setup ⟨ledger.duration⟩ ledger.leaks state).map observe) =
-      Set.range (fun replacement => ((ledger.sourceModel admission).runBehavioral
+      Set.range (fun replacement => ((ledger.disqualificationModel admission).runBehavioral
         (Profile.update source who replacement) (instructionCount ledger.setup.program + 1)).map
           fun h => (ledger.setup.protocolReadout h.state).map observe) := by
   intro clients observe

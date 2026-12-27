@@ -27,27 +27,27 @@ open SourceProgram GameTheory GameTheory.Protocol GameTheory.Math.Probability
 variable {Player : Type} [DecidableEq Player] [Fintype Player]
   {L : IExpr} [IExpr.ResultTypes L]
   (ledger : LedgerSetup Player L)
-  (admission : CommitmentInterface ledger.setup.program)
+  (admission : AdmissionRules ledger.setup.program)
 
 /-- The bounded clients realize the full canonical graph configuration distribution,
-including recorded actions, for the disclosure-normalized compiled profile. -/
+including recorded actions, for the attempt-normalized compiled profile. -/
 theorem firstTurnClientProfile_config_distribution (turns : Nat)
-    (source : Profile (ledger.sourceModel admission).behavioralSignature) :
+    (source : Profile (ledger.disqualificationModel admission).behavioralSignature) :
     (ledger.run ledger.rawMenu
       (ledger.clientProfile admission ledger.rawMenu
         (firstTurnTiming (turns := turns)) source)).map
         (fun final => final.state.map (fun control => control.execution.application.config)) =
-      ((ledger.setup.informationGraph.canonicalGame
+      ((ledger.setup.programOrderGraph.canonicalGame
           (ledger.setup.initialDistribution.map ledger.setup.eventInputs)).play
-        (compileEventProfile ledger.setup.program (normalizeDisclosureProfile ledger.setup.program
+        (compileEventProfile ledger.setup.program (normalizeAttemptProfile ledger.setup.program
           (ledger.setup.decodeBehavioralProfile admission source)))).map
             (fun terminal => some terminal.val) := by
   let setup := ledger.setup
   let app := application setup ⟨ledger.duration⟩ ledger.leaks
   let original := setup.decodeBehavioralProfile admission source
-  let timing : TurnTiming ledger.setup.informationGraph turns := firstTurnTiming
-  let clients := compiledClient setup setup.informationDependencies ledger.duration
-    ledger.leaks ledger.bound turns timing (normalizeDisclosureProfile setup.program original)
+  let timing : TurnTiming ledger.setup.programOrderGraph turns := firstTurnTiming
+  let clients := compiledClient setup setup.programOrderDependencies ledger.duration
+    ledger.leaks ledger.bound turns timing (normalizeAttemptProfile setup.program original)
   have states := ledger.rawMenu.run_restrict_eq_roundsFrom
     (initialDistribution setup) ledger.horizon ledger.builder clients
     (ledger.rawMenu_admits admission timing source)
@@ -64,30 +64,30 @@ theorem firstTurnClientProfile_config_distribution (turns : Nat)
 /-- Every total observation of the typed terminal state and disqualifications has
 its exact source law under the actual bounded first-turn clients. -/
 theorem firstTurnClientProfile_outcome_distribution {Outcome : Type*}
-    (turns : Nat) (source : Profile (ledger.sourceModel admission).behavioralSignature)
+    (turns : Nat) (source : Profile (ledger.disqualificationModel admission).behavioralSignature)
     (observe : State L ledger.setup.program.terminalCtx × Disqualifications Player → Outcome) :
     (ledger.run ledger.rawMenu
       (ledger.clientProfile admission ledger.rawMenu
         (firstTurnTiming (turns := turns)) source)).map
-        (fun final => (ledgerReadout ledger.setup ledger.setup.informationDependencies
+        (fun final => (ledgerReadout ledger.setup ledger.setup.programOrderDependencies
           ledger.duration
           ledger.leaks final.state).map fun terminal =>
             observe (terminal.state, terminal.disqualifications)) =
       (ledger.setup.run (ledger.setup.decodeBehavioralProfile admission source)).map
         (fun terminal => some (observe (terminal.state, terminal.disqualifications))) := by
-  let app := ledgerApplication ledger.setup ledger.setup.informationDependencies
+  let app := ledgerApplication ledger.setup ledger.setup.programOrderDependencies
     ledger.duration ledger.leaks
   let original := ledger.setup.decodeBehavioralProfile admission source
-  let clients := compiledClient ledger.setup ledger.setup.informationDependencies
+  let clients := compiledClient ledger.setup ledger.setup.programOrderDependencies
     ledger.duration ledger.leaks
     ledger.bound turns firstTurnTiming
-      (normalizeDisclosureProfile ledger.setup.program original)
+      (normalizeAttemptProfile ledger.setup.program original)
   have states := ledger.rawMenu.run_restrict_eq_roundsFrom
-    (ledgerInitialDistribution ledger.setup ledger.setup.informationDependencies) ledger.horizon
+    (ledgerInitialDistribution ledger.setup ledger.setup.programOrderDependencies) ledger.horizon
     ledger.builder clients (ledger.rawMenu_admits admission
       firstTurnTiming source)
   have projected := congrArg (PMF.map (fun final : app.ProtocolState =>
-    (ledgerReadout ledger.setup ledger.setup.informationDependencies ledger.duration
+    (ledgerReadout ledger.setup ledger.setup.programOrderDependencies ledger.duration
       ledger.leaks final).map
       fun terminal => observe (terminal.state, terminal.disqualifications))) states
   simp only [PMF.map_comp, Function.comp_def] at projected
@@ -99,16 +99,16 @@ theorem firstTurnClientProfile_outcome_distribution {Outcome : Type*}
 /-- The bounded ledger clients and the canonical compiled graph have the same
 joint law of typed state and disqualifications under its builder. -/
 theorem firstTurnClientProfile_graph_distribution {Outcome : Type*}
-    (turns : Nat) (source : Profile (ledger.sourceModel admission).behavioralSignature)
+    (turns : Nat) (source : Profile (ledger.disqualificationModel admission).behavioralSignature)
     (observe : State L ledger.setup.program.terminalCtx × Disqualifications Player → Outcome) :
     (ledger.run ledger.rawMenu
       (ledger.clientProfile admission ledger.rawMenu
         (firstTurnTiming (turns := turns)) source)).map
-        (fun final => (ledgerReadout ledger.setup ledger.setup.informationDependencies
+        (fun final => (ledgerReadout ledger.setup ledger.setup.programOrderDependencies
           ledger.duration
           ledger.leaks final.state).map fun terminal =>
             observe (terminal.state, terminal.disqualifications)) =
-      ((ledger.setup.informationGraph.canonicalGame
+      ((ledger.setup.programOrderGraph.canonicalGame
           (ledger.setup.initialDistribution.map ledger.setup.eventInputs)).play
         (compileEventProfile ledger.setup.program
           (ledger.setup.decodeBehavioralProfile admission source))).map (fun terminal =>

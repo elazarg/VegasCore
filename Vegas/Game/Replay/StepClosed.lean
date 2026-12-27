@@ -6,7 +6,7 @@ public import Vegas.Compile.Point.Residual
 public import Vegas.Ledger.Contract.AutomaticCompletion
 public import Vegas.Game.Ledger.Basic
 public import Vegas.Ledger.Execution.GraphSteps
-public import Vegas.Source.Intended.FailedBindingDeviation
+public import Vegas.Source.Abstract.FailedBindingDeviation
 
 @[expose] public section
 
@@ -30,7 +30,7 @@ open GameTheory GameTheory.Protocol GameTheory.Math.Probability Interaction Ledg
 variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)}
-  {timeouts : EventTimeouts setup.informationGraph}
+  {deadlines : EventDeadlines setup.programOrderGraph}
   {profile : BehavioralProfile setup.program}
 
 /-- A property of source points closed under every source step, whatever the
@@ -48,18 +48,18 @@ theorem owesFailure_stepClosed (who : Player) :
 
 /-- A property holds at the decoding of a configuration at a prefix. -/
 def DecodedHolds (property : ProtocolState setup.program → Prop) (rank : Nat)
-    (config : setup.informationGraph.Config) : Prop :=
+    (config : setup.programOrderGraph.Config) : Prop :=
   ∀ state, orderedPrefix? setup rank config = some state → property state
 
 /-- One actual graph completion keeps a step-closed property at its decoded
 source successor. The successor rank belongs only to this single completion. -/
 theorem SourceResidual.decodedHolds_step
     {property : ProtocolState setup.program → Prop} (closed : StepClosed setup property)
-    {rank : Nat} {before : setup.informationGraph.Config}
+    {rank : Nat} {before : setup.programOrderGraph.Config}
     (residual : SourceResidual setup profile rank before)
     (holds : DecodedHolds property rank before)
-    (event : setup.informationGraph.EventId) (ready : before.cut.Ready event)
-    (action : setup.informationGraph.Action event) (after : setup.informationGraph.Config)
+    (event : setup.programOrderGraph.EventId) (ready : before.cut.Ready event)
+    (action : setup.programOrderGraph.Action event) (after : setup.programOrderGraph.Config)
     (member : after ∈ (before.step event ready action).support) :
     ∃ _next : SourceResidual setup profile (rank + 1) after,
       DecodedHolds property (rank + 1) after := by
@@ -74,7 +74,7 @@ theorem SourceResidual.decodedHolds_step
 endpoint prefix, without a bound of one completion per ledger transition. -/
 theorem SourceResidual.decodedHolds_path
     {property : ProtocolState setup.program → Prop} (closed : StepClosed setup property)
-    {rank : Nat} {before after : setup.informationGraph.Config}
+    {rank : Nat} {before after : setup.programOrderGraph.Config}
     (residual : SourceResidual setup profile rank before)
     (holds : DecodedHolds property rank before)
     (path : Relation.ReflTransGen EventGraph.Config.Step before after) :
@@ -88,14 +88,14 @@ theorem SourceResidual.decodedHolds_path
         member
       exact ih next valid
 
-variable (setup timeouts) in
+variable (setup deadlines) in
 /-- An initialized ledger protocol state whose configuration has a source
 residual at a prefix where a step-closed property holds of its decoding. -/
-def DecodedState (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket
-  setup.informationGraph))
+def DecodedState (leaks : MessageNetwork.LeakRule Player (EnvelopeContent
+  setup.programOrderGraph))
     (profile : BehavioralProfile setup.program)
     (property : ProtocolState setup.program → Prop) :
-    (application setup timeouts leaks).ProtocolState → Prop
+    (application setup deadlines leaks).ProtocolState → Prop
   | none => False
   | some control => ∃ rank,
       Nonempty (SourceResidual setup profile rank control.execution.application.config) ∧
@@ -105,17 +105,17 @@ def DecodedState (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket
 initialized ledger state holds after every protocol transition, under arbitrary
 responses and builder choices. -/
 theorem decodedHolds_transition
-    {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
+    {leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph)}
     {property : ProtocolState setup.program → Prop} (closed : StepClosed setup property)
-    (initial : PMF (application setup timeouts leaks).State) (horizon : Nat)
-    (builder : (application setup timeouts leaks).Builder)
-    (before after : (application setup timeouts leaks).ProtocolState)
-    (joint : Player → Option (application setup timeouts leaks).Action)
-    (holds : DecodedState setup timeouts leaks profile property before)
-    (reached : after ∈ ((application setup timeouts leaks).transition initial horizon builder
+    (initial : PMF (application setup deadlines leaks).State) (horizon : Nat)
+    (builder : (application setup deadlines leaks).Builder)
+    (before after : (application setup deadlines leaks).ProtocolState)
+    (joint : Player → Option (application setup deadlines leaks).Action)
+    (holds : DecodedState setup deadlines leaks profile property before)
+    (reached : after ∈ ((application setup deadlines leaks).transition initial horizon builder
       before
       joint).support) :
-    DecodedState setup timeouts leaks profile property after := by
+    DecodedState setup deadlines leaks profile property after := by
   cases before with
   | none => exact holds.elim
   | some control =>
@@ -134,21 +134,21 @@ theorem decodedHolds_transition
                 exact ⟨_, same.symm⟩
       obtain ⟨next, rfl⟩ := stays
       exact residual.decodedHolds_path closed decoded
-        (reactive_protocol_graph_steps timeouts leaks initial horizon builder control next joint
+        (reactive_protocol_graph_steps deadlines leaks initial horizon builder control next joint
           reached)
 
 /-- A step-closed source property initialized on every supported setup draw
 holds at the decoding of every initialized menu history, for any builder. -/
 theorem decodedState_history_of_stepClosed
-    {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
+    {leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph)}
     {property : ProtocolState setup.program → Prop} (closed : StepClosed setup property)
     (initialized : ∀ initial ∈ setup.initialDistribution.support,
       property (ProtocolState.entry setup.program (Config.initial initial)))
-    (menu : (application setup timeouts leaks).ResponseMenu) (horizon : Nat)
-    (builder : (application setup timeouts leaks).Builder) :
+    (menu : (application setup deadlines leaks).ResponseMenu) (horizon : Nat)
+    (builder : (application setup deadlines leaks).Builder) :
     ∀ {state} (_trace : (menu.protocol (initialDistribution setup) horizon builder).Trace state)
-      (control : (application setup timeouts leaks).Control), state = some control →
-      DecodedState setup timeouts leaks profile property (some control) := by
+      (control : (application setup deadlines leaks).Control), state = some control →
+      DecodedState setup deadlines leaks profile property (some control) := by
   intro state trace
   induction trace with
   | start => intro _ current; cases current
@@ -159,14 +159,14 @@ theorem decodedState_history_of_stepClosed
       | none =>
           change some control ∈ ((initialDistribution setup).map fun state =>
             some ⟨horizon, none, ReactiveApplication.Execution.initial
-              (application setup timeouts leaks) state⟩).support at realized
+              (application setup deadlines leaks) state⟩).support at realized
           obtain ⟨state, supported, same⟩ := PMF.support_map .. ▸ realized
           cases Option.some.inj same
           obtain ⟨initial, member, rfl⟩ := mem_ledgerInitialDistribution.mp supported
           let residual := SourceResidual.initial setup profile initial
           refine ⟨0, ⟨residual⟩, fun point decoded => ?_⟩
           change orderedPrefix? setup 0
-            (EventGraph.Config.initial (graph := setup.informationGraph)
+            (EventGraph.Config.initial (graph := setup.programOrderGraph)
               (setup.eventInputs initial)) = some point at decoded
           rw [residual.decode, Option.some.injEq] at decoded
           subst decoded

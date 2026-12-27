@@ -20,56 +20,56 @@ local notation "evenOpening" => (⟨2, by decide⟩ : compiled.EventId)
 local notation "oddOpening" => (⟨3, by decide⟩ : compiled.EventId)
 
 /-- The payload names one of the two source publication events. -/
-def IsOpeningEnvelope (message : Message Player (WitnessedPacket compiled)) : Prop :=
-  message.payload.call.event? compiled = some evenOpening ∨
-    message.payload.call.event? compiled = some oddOpening
+def IsOpeningEnvelope (message : Message Player (EnvelopeContent compiled)) : Prop :=
+  message.payload.packet.event? compiled = some evenOpening ∨
+    message.payload.packet.event? compiled = some oddOpening
 
-/-- For every recipient and delay law, no token-valid opening envelope can
+/-- For every recipient and delay law, no credential-valid opening envelope can
 arrive while Odd's binding is still incomplete. This ranges over actual
 legal raw ledger traces, including unilateral deviations. -/
 theorem no_valid_delivered_opening_before_odd_binding
-    (timeouts : EventTimeouts compiled)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket compiled))
-    (horizon : Nat) (builder : (application setup timeouts leaks).Builder)
-    (control : (application setup timeouts leaks).Control)
-    (trace : ((application setup timeouts leaks).protocol (initialDistribution setup)
+    (deadlines : EventDeadlines compiled)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent compiled))
+    (horizon : Nat) (builder : (application setup deadlines leaks).Builder)
+    (control : (application setup deadlines leaks).Control)
+    (trace : ((application setup deadlines leaks).protocol (initialDistribution setup)
       horizon builder).Trace (some control))
-    (delay : Recipient → Message Player (WitnessedPacket compiled) → Nat)
+    (delay : Recipient → Message Player (EnvelopeContent compiled) → Nat)
     (recipient : Recipient)
     (unfinished : oddBinding ∉ control.execution.application.config.cut.completed)
-    (message : Message Player (WitnessedPacket compiled))
-    (seen : message ∈ control.execution.deliveredArchive (application setup timeouts leaks)
+    (message : Message Player (EnvelopeContent compiled))
+    (seen : message ∈ control.execution.deliveredArchive (application setup deadlines leaks)
       PublicView.clock delay recipient)
-    (valid : message.payload.tokenValid = true) : ¬ IsOpeningEnvelope message := by
+    (valid : message.payload.credentialValid = true) : ¬ IsOpeningEnvelope message := by
   have barrier (event : compiled.EventId)
-      (named : message.payload.call.event? compiled = some event)
+      (named : message.payload.packet.event? compiled = some event)
       (prior : oddBinding ∈ compiled.order.predecessors event) : False :=
-    unfinished (completed_of_valid_delivered timeouts leaks (initialDistribution setup)
+    unfinished (completed_of_valid_delivered deadlines leaks (initialDistribution setup)
       horizon builder control trace delay recipient message seen event named valid oddBinding
       prior)
   rintro (opening | opening)
-  · exact barrier evenOpening opening (setup.informationGraph_total _ _ (by decide))
-  · exact barrier oddOpening opening (setup.informationGraph_total _ _ (by decide))
+  · exact barrier evenOpening opening (setup.programOrderGraph_total _ _ (by decide))
+  · exact barrier oddOpening opening (setup.programOrderGraph_total _ _ (by decide))
 
 /-- Substituting timed delivery at Odd's binding activation cannot add a
-token-valid opening to that player's view. -/
+credential-valid opening to that player's view. -/
 theorem no_valid_opening_learned_at_odd_binding
-    (timeouts : EventTimeouts compiled)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket compiled))
-    (horizon : Nat) (builder : (application setup timeouts leaks).Builder)
-    (control : (application setup timeouts leaks).Control)
-    (trace : ((application setup timeouts leaks).protocol (initialDistribution setup)
+    (deadlines : EventDeadlines compiled)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent compiled))
+    (horizon : Nat) (builder : (application setup deadlines leaks).Builder)
+    (control : (application setup deadlines leaks).Control)
+    (trace : ((application setup deadlines leaks).protocol (initialDistribution setup)
       horizon builder).Trace (some control))
-    (delay : Player → Message Player (WitnessedPacket compiled) → Nat)
+    (delay : Player → Message Player (EnvelopeContent compiled) → Nat)
     (ready : control.execution.application.config.cut.Ready oddBinding)
-    (message : Message Player (WitnessedPacket compiled))
-    (learned : message ∈ (control.execution.timedActivation (application setup timeouts leaks)
+    (message : Message Player (EnvelopeContent compiled))
+    (learned : message ∈ (control.execution.timedActivation (application setup deadlines leaks)
       PublicView.clock delay odd).network.leaked odd)
     (fresh : message ∉ control.execution.network.leaked odd)
-    (valid : message.payload.tokenValid = true) : ¬ IsOpeningEnvelope message :=
-  no_valid_delivered_opening_before_odd_binding timeouts leaks horizon builder control trace
+    (valid : message.payload.credentialValid = true) : ¬ IsOpeningEnvelope message :=
+  no_valid_delivered_opening_before_odd_binding deadlines leaks horizon builder control trace
     delay odd ready.1 message
-    ((application setup timeouts leaks).mem_archive_of_timedActivation PublicView.clock delay odd
+    ((application setup deadlines leaks).mem_archive_of_timedActivation PublicView.clock delay odd
       (initialDistribution setup) horizon builder control trace message learned fresh) valid
 
 /-- After a bit has been bound, opening it successfully pays strictly more

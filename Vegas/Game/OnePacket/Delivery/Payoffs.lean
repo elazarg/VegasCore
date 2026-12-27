@@ -10,10 +10,11 @@ public import Vegas.Game.Replay.FailureReadout
 /-! # The payoffs of the delivered program
 
 A history that has completed the program pays what the program pays
-(`Vegas.delivery_pays`). A player that leaves the program has its exit payoff
+(`Vegas.delivery_pays`). A player that leaves the program has its disqualification utility
 (`Vegas.lost_of_left`). On the ledger, a player whose packet is refused, or whose event expires,
-owes a failure from then on and ends with its exit payoff too (`Vegas.delivery_forfeits`). So the
-one-packet game delivers the program for its stakes (`Vegas.delivery_stakes`).
+owes a failure from then on and ends with its disqualification utility too
+(`Vegas.delivery_forfeits`). So the one-packet game delivers the program for its stakes
+(`Vegas.delivery_stakes`).
 -/
 
 noncomputable section
@@ -25,36 +26,36 @@ open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionP
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)} {omits : Bool} {O : ProgramOutline setup omits}
-  {timeouts : EventTimeouts setup.informationGraph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
-  {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {builder : (application setup timeouts leaks).Builder}
-  {h later : (onePacketProtocol setup timeouts leaks bounds horizon builder).History}
-  {control : (application setup timeouts leaks).Control}
+  {deadlines : EventDeadlines setup.programOrderGraph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph)}
+  {bounds : MessageBounds setup.programOrderGraph} {horizon : Nat}
+  {builder : (application setup deadlines leaks).Builder}
+  {h later : (onePacketProtocol setup deadlines leaks bounds horizon builder).History}
+  {control : (application setup deadlines leaks).Control}
   {x : (setup.offeredProtocol omits).History}
   {point : ProtocolState setup.program} {who : Player}
-  {d : DeliveryRecord setup timeouts leaks}
+  {d : DeliveryRecord setup deadlines leaks}
   {Parameter : Type} (parameter : State L setup.context → Parameter)
   (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
   (disqualifiedPayoff : Player → ℝ)
 
-local notation "E" => onePacketProtocol setup timeouts leaks bounds horizon builder
-local notation "N" => onePacketInformation setup timeouts leaks bounds horizon builder
-local notation "D" => delivery O timeouts leaks bounds horizon builder
+local notation "E" => onePacketProtocol setup deadlines leaks bounds horizon builder
+local notation "N" => onePacketInformation setup deadlines leaks bounds horizon builder
+local notation "D" => delivery O deadlines leaks bounds horizon builder
 
 /-- What a history of the one-packet game pays when it is over. -/
 abbrev deliveredPayoff (who : Player) (final : (E).History) : ℝ :=
-  disqualificationBase setup timeouts parameter utility disqualifiedPayoff leaks final.state who
+  disqualificationBase setup deadlines parameter utility disqualifiedPayoff leaks final.state who
 
 /-- **A completed program pays what it pays without a ledger.** -/
 theorem delivery_pays
-    (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon builder)
+    (completes : CompletesPlay deadlines leaks (initialDistribution setup) horizon builder)
     (placed : (D).place h = some (x, d)) (over : (E).terminal h.state) :
     deliveredPayoff parameter utility disqualifiedPayoff who h =
       programPayoff parameter utility disqualifiedPayoff who x := by
   have read := delivery_readout completes placed over
   obtain ⟨terminal, ends⟩ := setup.exists_protocolReadout_of_terminal
-    (CommitmentInterface.values setup.program) (delivery_finished completes placed over).1
+    (AdmissionRules.values setup.program) (delivery_finished completes placed over).1
   refine (disqualificationBase_eq_readout_of_readout _ _ _ _ _ _ _ terminal (read.trans ends)
     who).trans ?_
   rw [read]
@@ -110,14 +111,14 @@ theorem programPayoff_congr
 
 omit [Fintype Player] in
 include O in
-/-- **A player that has left the program has its exit payoff.** -/
+/-- **A player that has left the program has its disqualification utility.** -/
 theorem lost_of_left (gone : who ∈ Setup.out (setup.shown x.state)) :
     Delivery.Lost (programPayoff parameter utility disqualifiedPayoff who) (disqualifiedPayoff who)
       x := by
   intro n final reaches over
   have gone := O.out_of_reachesWithin reaches gone
   obtain ⟨terminal, read⟩ := setup.exists_protocolReadout_of_terminal
-    (CommitmentInterface.values setup.program) over
+    (AdmissionRules.values setup.program) over
   unfold programPayoff
   rw [read]
   refine disqualificationTerminalUtility_of_disqualified _ _ _ _ ?_
@@ -128,9 +129,9 @@ theorem lost_of_left (gone : who ∈ Setup.out (setup.shown x.state)) :
       exact ProtocolState.disqualified_eq_of_readout setup.program point read ▸ Setup.mem_out.mp
         gone
 
-/-- **A player who has failed ends with its exit payoff.** -/
+/-- **A player who has failed ends with its disqualification utility.** -/
 theorem Failing.lost (failing : Failing omits who h) (wellFormed : setup.WellFormed)
-    (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon builder) :
+    (completes : CompletesPlay deadlines leaks (initialDistribution setup) horizon builder) :
     Delivery.Lost (deliveredPayoff parameter utility disqualifiedPayoff who)
       (disqualifiedPayoff who)
       h := by
@@ -150,7 +151,7 @@ theorem Failing.lost (failing : Failing omits who h) (wellFormed : setup.WellFor
           exact decoded_owesFailure_disqualificationBase_of_complete parameter utility
             disqualifiedPayoff
             who h owes control current (completes control
-              ((bounds.onePacketMenu timeouts leaks).toRawTrace _ _ _ trace) over)
+              ((bounds.onePacketMenu deadlines leaks).toRawTrace _ _ _ trace) over)
   | step joint legal reached _ ih =>
       exact ih (failing.persists wellFormed (History.extend_ne_initHistory _ legal reached) rfl)
         over
@@ -158,7 +159,7 @@ theorem Failing.lost (failing : Failing omits who h) (wellFormed : setup.WellFor
 /-- **Breaking the rules costs the player who breaks them**: at its turn, or when its event
 expires. -/
 theorem delivery_forfeits
-    (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon builder)
+    (completes : CompletesPlay deadlines leaks (initialDistribution setup) horizon builder)
     (placed : (D).place h = some (x, d)) (moved : later ≠ (E).initHistory)
     (prior : later.prior = h) (lost : (D).place later = none)
     (blame : d.turn = some who ∨ ((D).Possible x d .fails ∧ d.late = some who)) :
@@ -196,7 +197,7 @@ theorem delivery_forfeits
 
 /-- **Whoever could speak out of turn has failed.** -/
 theorem delivery_speaks
-    (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon builder)
+    (completes : CompletesPlay deadlines leaks (initialDistribution setup) horizon builder)
     (placed : (D).place h = some (x, d)) (active : (E).active h.state who) (idle : d.turn = none)
     (choice : (N).Choice who ((N).infoOf who h.trace))
     (loud : choice ≠ (D).silence who ((N).infoOf who h.trace))
@@ -222,7 +223,7 @@ theorem delivery_speaks
   rw [stands.info acting] at same
   cases current : later.state with
   | none =>
-      have info := ((bounds.onePacketMenu timeouts leaks).info (initialDistribution setup) horizon
+      have info := ((bounds.onePacketMenu deadlines leaks).info (initialDistribution setup) horizon
         builder who later.trace).symm.trans same
       rw [current] at info
       cases info
@@ -232,7 +233,7 @@ theorem delivery_speaks
       · rw [ends.info acting'] at same
         have sees : control'.execution.application.config.disqualified =
             control.execution.application.config.disqualified :=
-          congrArg (fun view : (application setup timeouts leaks).PlayerView =>
+          congrArg (fun view : (application setup deadlines leaks).PlayerView =>
             view.application.publicView.observation.disqualifications.disqualified)
               (congrArg Prod.snd (Option.some.inj same))
         exact current ▸ owing_of_disqualified O.wellFormed current (sees ▸ failed)
@@ -241,7 +242,7 @@ theorem delivery_speaks
 /-- **A player whose packet is dropped has left the program.** -/
 theorem lost_of_dropped
     {back : (setup.offeredProtocol omits).History → (setup.offeredProtocol omits).History}
-    {next : (setup.offeredProtocol omits).History → DeliveryRecord setup timeouts leaks}
+    {next : (setup.offeredProtocol omits).History → DeliveryRecord setup deadlines leaks}
     (possible : (D).Possible x d (.drops back next)) (late : d.late = some who) :
     Delivery.Lost (programPayoff parameter utility disqualifiedPayoff who) (disqualifiedPayoff who)
       (back x) := by
@@ -252,10 +253,10 @@ theorem lost_of_dropped
   exact same ▸ lost_of_left (O := O) parameter utility disqualifiedPayoff (O.mem_out_left may acts)
 
 /-- **The one-packet game delivers the program for its stakes.** If players may not omit actions,
-then the program has to pay at least the exit payoff. If they may, then the inputs of players that
-have failed have to be irrelevant. -/
+then the program has to pay at least the disqualification utility. If they may, then the inputs of
+players that have failed have to be irrelevant. -/
 theorem delivery_stakes
-    (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon builder)
+    (completes : CompletesPlay deadlines leaks (initialDistribution setup) horizon builder)
     (irrelevant : omits = true → setup.FailedInputsIrrelevant parameter utility)
     (below : omits = false → ∀ (final : (setup.offeredProtocol omits).History),
       (setup.offeredProtocol omits).terminal final.state → ∀ who,
@@ -283,7 +284,7 @@ theorem delivery_stakes
     refine below ?_ x over who
     cases O with
     | whole => rfl
-    | exits => cases never
+    | omissions => cases never
   forfeits := delivery_forfeits parameter utility disqualifiedPayoff completes
   idles placed _ active idle choice loud _ same :=
     delivery_speaks parameter utility disqualifiedPayoff completes placed active idle choice loud

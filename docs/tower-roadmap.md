@@ -12,7 +12,7 @@ of the program's game is one of the ledger game. The proof is a composition of
 one theorem per step, and each condition appears at the step that needs it.
 
 The paper has an end-to-end theorem for equilibria in which everyone follows the
-rules (`Vegas.Paper.intended_raw_sequentialEquilibrium_preserved`). Its proof is
+rules (`Vegas.Paper.abstract_raw_sequentialEquilibrium_preserved`). Its proof is
 a composition of two steps of the tower. The same two steps cover equilibria in which
 players withhold on purpose, for independent private inputs
 (`Vegas.Paper.withholding_sequentialEquilibrium_preserved`). Both theorems keep decisions, beliefs
@@ -63,9 +63,9 @@ that follows the rules.
 
 The checked entries for programs are
 `Vegas.SourceProgram.Setup.withholding_sequentialEquilibrium_preserved` and
-`Vegas.Paper.intended_forfeit_sequentialEquilibrium_preserved`. Those for the one-packet game are
+`Vegas.Paper.abstract_forfeit_sequentialEquilibrium_preserved`. Those for the one-packet game are
 `Vegas.offered_onePacket_sequentialEquilibrium_preserved`,
-`Vegas.Paper.intended_onePacket_preservation` and `Vegas.Paper.funded_onePacket_lift`.
+`Vegas.Paper.abstract_onePacket_preservation` and `Vegas.Paper.funded_onePacket_lift`.
 
 The game above the last step is the paper's one-packet game, so the last two rows compose
 (`Vegas.offered_raw_sequentialEquilibrium_preserved`).
@@ -114,7 +114,7 @@ These two operations have to be added together. The points below are hand
 arguments, except where a theorem is named.
 
 * The events of a program are totally ordered
-  (`Vegas.SourceProgram.Setup.informationGraph_total`), so nothing else is ready
+  (`Vegas.SourceProgram.Setup.programOrderGraph_total`), so nothing else is ready
   while a message is pending. Seeing it early matters only if it is lost later. So
   pending messages have no content without late messages.
 * If late messages come first and are invisible, players can use them to correlate
@@ -136,7 +136,7 @@ the option sends something. Whatever else a player can do makes it fail for sure
 
 The theorem says that every sequential equilibrium of the program is played by one of
 the delivered game, with the same decisions, beliefs and results. It assumes that
-nobody prefers to fail and that a message sent at the first opportunity arrives. The
+nobody prefers to fail and that a message sent at the first turn arrives. The
 argument has three parts:
 
 1. *Beliefs factor.* The probability of a pair is the probability of the program
@@ -157,7 +157,7 @@ with `GameTheory.Protocol.InformationModel.Delivery.Laws.terminal_map` for the r
 It covers any finite number of late chances. The one-packet game of a program is a
 delivered game (`Vegas.delivery_laws`), and a failure costs what the theorem asks
 (`Vegas.delivery_stakes`). The preservation theorem follows
-(`Vegas.intended_onePacket_sequentialEquilibrium_preserved`).
+(`Vegas.abstract_onePacket_sequentialEquilibrium_preserved`).
 
 The theorem also covers programs in which players may omit their choices, which item 2 uses.
 
@@ -220,12 +220,12 @@ one proof. What the two programs do differently is in `Vegas.ProgramOutline`.
   hidden value to what the network shows, the one that the open event discloses
   (`Vegas.DeliveryRecord`).
 * *What matters of a history*: what everyone sees, and what the players that have not failed know
-  (`Vegas.RecordForm.Exits.outline`). Leaving keeps the proportions that the law `mixes` asks for
-  (`Vegas.RecordForm.Exits.exists_share`).
+  (`Vegas.RecordForm.Omissions.outline`). Leaving keeps the proportions that the law `mixes` asks for
+  (`Vegas.RecordForm.Omissions.exists_share`).
 * *Expiry.* An event that expires completes with a failure, and then the rest of that player's
   events do. The program reaches the same state by the omission and the forced steps after it.
 * *Payoffs* (`Vegas.delivery_stakes`). A player that has failed, or that has left the rules and
-  still owes an event, gets the exit payoff whatever happens. If players may omit, nothing is
+  still owes an event, gets the disqualification utility whatever happens. If players may omit, nothing is
   assumed about how this compares with the payoffs of the program.
 
 **The theorems.** Every sequential equilibrium of the program in which players may omit actions is
@@ -310,7 +310,7 @@ which decisions of a client survive unchanged.
 | forbidden packets | kept, with their beliefs, up to renamed packets | `Vegas.AssessmentFidelity.raw` |
 
 The first row says what a client of the smaller game lacks. A turn at which nobody has failed is a
-turn of the smaller game (`Vegas.SourceProgram.Setup.exists_intendedSite`), because every failure is
+turn of the smaller game (`Vegas.SourceProgram.Setup.exists_abstractSite`), because every failure is
 public at once. So a client can be compiled by adding answers to failures and changing nothing
 else. The theorem does not construct these answers: it shows that some exist.
 
@@ -347,14 +347,14 @@ If a payoff depends on what a failed player knew, then a program can have decisi
 equilibrium of the one-packet game keeps (`Vegas.Examples.DroppedOpening.not_preserved`). So a client
 that is compiled decision by decision needs the second condition of item 3.
 
-*One definition of a client.* All of these are [clients with holes](client-language.md). The definition says what each action of
+*One definition of a client.* All of these are [clients with a filling](client-language.md). The definition says what each action of
 the program becomes at each step, and it names the choices that the compiler cannot compute. It is a function of the
-strategy and of the holes, for the one-packet game
+strategy and of the filling, for the one-packet game
 (`GameTheory.Protocol.InformationModel.Delivery.client`) and for the bounded raw ledger (`Vegas.rawClient`). The
 sequential equilibria of the ledger consist of such clients (`Vegas.ClientCompilation.strategy_eq_client`), with a
 filling that the proof chooses. Every filling gives the results and payoffs of the program
 (`Vegas.LedgerSetup.rawClient_settlement`). For Nash equilibrium every filling works as well, if failures have a fixed payoff
-(`Vegas.LedgerSetup.isεNash_client_iff_intended`, `Vegas.LedgerSetup.isεNash_rawClient`; the
+(`Vegas.LedgerSetup.isεNash_client_iff_abstract`, `Vegas.LedgerSetup.isεNash_rawClient`; the
 [guide](client-language.md) says what is needed if players may omit actions). The client of the Nash theorem is the
 one that gives up after a missed chance (`Vegas.restrict_compiledClient_eq_client`).
 

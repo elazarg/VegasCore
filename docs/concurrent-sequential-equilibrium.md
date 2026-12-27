@@ -10,7 +10,7 @@ not yet; a [later section](#from-the-small-games-to-the-ledger) says what is mis
 checked results are for Nash equilibrium
 ([concurrent commitments](concurrent-commitment-preservation.md)) and for sequential
 equilibrium in program order
-(`Vegas.Paper.intended_raw_sequentialEquilibrium_preserved`).
+(`Vegas.Paper.abstract_raw_sequentialEquilibrium_preserved`).
 
 ## What program order gives
 

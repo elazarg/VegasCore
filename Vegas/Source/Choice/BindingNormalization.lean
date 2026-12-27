@@ -81,7 +81,7 @@ def PatchMap.afterCommit {who : Player} {Γ : SourceCtx Player L} (patched : Pat
     | _ => false
   | .there prior => patched prior (view.back ownStep)
 
-/-- Restore an original active disclosure intention after publishing the shared result. -/
+/-- Restore an original attempt after publishing the shared result. -/
 def ViewMap.afterReveal {who : Player} {Γ : SourceCtx Player L} (unpatch : ViewMap who Γ)
     (ownStep : Bool) (published name : VarId) (owner : Player) (payload : L.Ty)
     (original : DecisionView who Γ → Option Bool) :
@@ -111,7 +111,7 @@ def PurePolicy.commitChoice {who : Player} {Γ : SourceCtx Player L} (unpatch : 
     else none
   else none
 
-/-- Read a genuine active disclosure activation. -/
+/-- Read the choice of an active owner whether to attempt. -/
 def PurePolicy.revealChoice {who : Player} {Γ : SourceCtx Player L} (unpatch : ViewMap who Γ)
     (owner : Player)
     (kernel : (owner = who) → (view : DecisionView who Γ) → who ∉ view.disqualified → Bool) :
@@ -516,16 +516,16 @@ theorem Patched.reveal_result {who : Player} {Γ : SourceCtx Player L}
     {unpatch : ViewMap who Γ} {patched : PatchMap who Γ} {left right : Config Player L Γ}
     (valid : Patched unpatch patched left right) (published : VarId)
     {name : VarId} {owner : Player} {payload : L.Ty}
-    (selected : HasVar Γ name (.commitment owner payload)) (disclose repaired : Bool)
+    (selected : HasVar Γ name (.commitment owner payload)) (attempt repaired : Bool)
     (proposalEq :
       (if (if owner ∈ right.disqualified then false else repaired) then right.state.get selected
         else .failure) =
-      (if (if owner ∈ left.disqualified then false else disclose) then left.state.get selected
+      (if (if owner ∈ left.disqualified then false else attempt) then left.state.get selected
         else .failure)) :
     (revealSuccessor published selected right repaired).state.get .here =
-      (revealSuccessor published selected left disclose).state.get .here := by
+      (revealSuccessor published selected left attempt).state.get .here := by
   let leftProposal : PublicationResult (L.Val payload) :=
-    if (if owner ∈ left.disqualified then false else disclose) then left.state.get selected
+    if (if owner ∈ left.disqualified then false else attempt) then left.state.get selected
       else .failure
   let rightProposal : PublicationResult (L.Val payload) :=
     if (if owner ∈ right.disqualified then false else repaired) then right.state.get selected
@@ -557,16 +557,16 @@ theorem Patched.reveal {who : Player} {Γ : SourceCtx Player L}
     {unpatch : ViewMap who Γ} {patched : PatchMap who Γ} {left right : Config Player L Γ}
     (valid : Patched unpatch patched left right) (published name : VarId)
     (owner : Player) (payload : L.Ty)
-    (selected : HasVar Γ name (.commitment owner payload)) (disclose repaired : Bool)
-    (foreignChoice : owner ≠ who → repaired = disclose)
+    (selected : HasVar Γ name (.commitment owner payload)) (attempt repaired : Bool)
+    (foreignChoice : owner ≠ who → repaired = attempt)
     (resultEq : (revealSuccessor published selected right repaired).state.get .here =
-      (revealSuccessor published selected left disclose).state.get .here)
+      (revealSuccessor published selected left attempt).state.get .here)
     (original : DecisionView who Γ → Option Bool)
     (activation : original (right.view who) =
-      if owner = who ∧ owner ∉ right.disqualified then some disclose else none) :
+      if owner = who ∧ owner ∉ right.disqualified then some attempt else none) :
     Patched (unpatch.afterReveal (decide (owner = who)) published name owner payload original)
       (PatchMap.afterReveal patched (decide (owner = who)) published payload)
-      (revealSuccessor published selected left disclose)
+      (revealSuccessor published selected left attempt)
       (revealSuccessor published selected right repaired) where
   registryEq := by simp only [revealSuccessor_registry, valid.registryEq]
   revelationsEq := by simp only [revealSuccessor_revelations, valid.revelationsEq]
@@ -602,7 +602,7 @@ theorem Patched.reveal {who : Player} {Γ : SourceCtx Player L}
     apply decisionView_ext
     · change (unpatch.afterReveal (decide (owner = who)) published name owner payload original
         ((revealSuccessor published selected right repaired).view who)).1 =
-          sourceObserve who (revealSuccessor published selected left disclose).state
+          sourceObserve who (revealSuccessor published selected left attempt).state
       simp only [ViewMap.afterReveal, back_reveal_view]
       have previous : (unpatch (right.view who)).1 = sourceObserve who left.state :=
         congrArg DecisionView.observation valid.unpatchEq
@@ -613,12 +613,12 @@ theorem Patched.reveal {who : Player} {Γ : SourceCtx Player L}
       | here => exact resultEq
       | there prior => cases cellKind <;> rfl
     · change (revealSuccessor published selected right repaired).disqualifications =
-        (revealSuccessor published selected left disclose).disqualifications
+        (revealSuccessor published selected left attempt).disqualifications
       rw [revealSuccessor_disqualifications, revealSuccessor_disqualifications, resultEq,
         valid.disqualifications, valid.disqualified]
     · change (unpatch.afterReveal (decide (owner = who)) published name owner payload original
         ((revealSuccessor published selected right repaired).view who)).2 =
-          (revealSuccessor published selected left disclose).history who
+          (revealSuccessor published selected left attempt).history who
       simp only [ViewMap.afterReveal, back_reveal_view]
       have previous : (unpatch (right.view who)).2 = left.history who :=
         congrArg DecisionView.history valid.unpatchEq
@@ -639,11 +639,11 @@ omit [IExpr.ResultTypes L] in
 theorem Patched.own_proposal {who : Player} {Γ : SourceCtx Player L}
     {unpatch : ViewMap who Γ} {patched : PatchMap who Γ} {left right : Config Player L Γ}
     (valid : Patched unpatch patched left right) {name : VarId} {payload : L.Ty}
-    (selected : HasVar Γ name (.commitment who payload)) (disclose : Bool) :
+    (selected : HasVar Γ name (.commitment who payload)) (attempt : Bool) :
     (if (if who ∈ right.disqualified then false else
-        if patched selected (right.view who) then false else disclose) then
+        if patched selected (right.view who) then false else attempt) then
       right.state.get selected else .failure) =
-      (if (if who ∈ left.disqualified then false else disclose) then
+      (if (if who ∈ left.disqualified then false else attempt) then
         left.state.get selected else .failure) := by
   rw [valid.disqualified]
   by_cases inactive : who ∈ left.disqualified
@@ -796,29 +796,29 @@ theorem bindValues_publicProjection_eq {who : Player} {Γ : SourceCtx Player L}
             (PurePolicy.revealChoice unpatch who policy.1) (by
               simp [PurePolicy.revealChoice, inactive])
         · have leftActive : who ∉ left.disqualified := valid.disqualified ▸ inactive
-          let disclose := policy.1 rfl (left.view who) leftActive
-          let repaired := if patched selected (right.view who) then false else disclose
+          let attempt := policy.1 rfl (left.view who) leftActive
+          let repaired := if patched selected (right.view who) then false else attempt
           have translatedKernel : revealKernel translated (right.view who) inactive =
               PMF.pure repaired := by
             rw [revealKernel, normalized]
             simp only [PurePolicy.toBehavioral, PurePolicy.bindValuesFrom]
             rw [active_activation_congr (policy.1 rfl) valid.unpatchEq inactive leftActive]
           have originalKernel : revealKernel profile (left.view who) leftActive =
-              PMF.pure disclose := by
+              PMF.pure attempt := by
             rw [revealKernel, original]
             rfl
           simp only [runFrom, inactive, leftActive, dite_false,
             translatedKernel, originalKernel, PMF.pure_bind]
           apply ih _ _ policy.2 (afterReveal profile)
             (afterReveal translated) tailsAgree originalTail normalizedTail
-          have resultEq := valid.reveal_result published selected disclose repaired
-            (valid.own_proposal selected disclose)
-          simpa only [decide_true] using valid.reveal published name who payload selected disclose
+          have resultEq := valid.reveal_result published selected attempt repaired
+            (valid.own_proposal selected attempt)
+          simpa only [decide_true] using valid.reveal published name who payload selected attempt
             repaired (fun different => (different rfl).elim) resultEq
             (PurePolicy.revealChoice unpatch who policy.1) (by
               have restored := active_activation_congr (policy.1 rfl) valid.unpatchEq
                 inactive leftActive
-              simpa [PurePolicy.revealChoice, inactive, disclose] using congrArg some restored)
+              simpa [PurePolicy.revealChoice, inactive, attempt] using congrArg some restored)
       · have choices : PurePolicy.revealChoice unpatch owner policy.1 = fun _ => none := by
           funext view
           simp only [PurePolicy.revealChoice, own, dite_false]
@@ -837,16 +837,16 @@ theorem bindValues_publicProjection_eq {who : Player} {Γ : SourceCtx Player L}
           rw [revealKernel, revealKernel, agree owner own]
           exact active_activation_congr ((profile owner).1 rfl)
             (valid.foreignView owner own) _ _
-        have nextValid : ∀ disclose,
+        have nextValid : ∀ attempt,
             Patched (unpatch.afterReveal false published name owner payload (fun _ => none))
               (PatchMap.afterReveal patched false published payload)
-              (revealSuccessor published selected left disclose)
-              (revealSuccessor published selected right disclose) := by
-          intro disclose
-          have resultEq := valid.reveal_result published selected disclose disclose (by
+              (revealSuccessor published selected left attempt)
+              (revealSuccessor published selected right attempt) := by
+          intro attempt
+          have resultEq := valid.reveal_result published selected attempt attempt (by
             rw [valid.disqualified, valid.foreignEq selected own])
           simpa only [own, decide_false] using valid.reveal published name owner payload selected
-            disclose disclose (fun _ => rfl) resultEq (fun _ => none) (by simp only [own,
+            attempt attempt (fun _ => rfl) resultEq (fun _ => none) (by simp only [own,
               false_and, ite_false])
         simp only [runFrom, PMF.map_bind]
         by_cases inactive : owner ∈ right.disqualified
@@ -858,9 +858,9 @@ theorem bindValues_publicProjection_eq {who : Player} {Γ : SourceCtx Player L}
           simp only [inactive, leftActive, dite_false]
           rw [kernels inactive]
           apply bind_congr_on_support _
-          intro disclose _
+          intro attempt _
           exact ih _ _ policy.2 (afterReveal profile)
-            (afterReveal translated) tailsAgree originalTail normalizedTail _ _ (nextValid disclose)
+            (afterReveal translated) tailsAgree originalTail normalizedTail _ _ (nextValid attempt)
 
 /-- Replacing only the chosen player's pure policy preserves the public terminal
 law, including the entire record of disqualifications, against arbitrary opponents. -/

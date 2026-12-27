@@ -16,7 +16,7 @@ open GameTheory.Math.Probability
 
 /-! # Pending observation samples remain private from scheduling
 
-Alice sends an actual commitment packet. Bob's observation rule can either
+Alice sends an actual commitment packet. Bob's leak rule can either
 learn that foreign pending packet or learn nothing, while every builder
 receives the same public observation and command recall in both branches.
 -/
@@ -29,15 +29,15 @@ open Vegas Vegas.Ledger Interaction GameTheory.Math.Probability
 open Vegas.Examples.PrivateValueAuction
 open Vegas.Examples.CommitRevealAuction (Player)
 
-abbrev graph := Vegas.toInformationGraph program
+abbrev graph := Vegas.toProgramOrderGraph program
 abbrev firstEvent : graph.EventId := ⟨0, by decide⟩
-def timeouts : EventTimeouts graph := ⟨fun _ => 10⟩
+def deadlines : EventDeadlines graph := ⟨fun _ => 10⟩
 
-def leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph) :=
+def leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph) :=
   fun _ view => (uniformLaw Bool).map fun seen =>
     if seen then (view.pending.map Message.id).toFinset else ∅
 
-abbrev app := reactiveApplication timeouts leaks
+abbrev app := reactiveApplication deadlines leaks
 
 def initialExecution : app.Execution :=
   ReactiveApplication.Execution.initial app
@@ -97,18 +97,18 @@ theorem observation_rule_branches :
 theorem same_builder_input :
     (missed.environmentRecall, missed.observeEnvironment app) =
       (observed.environmentRecall, observed.observeEnvironment app) :=
-  (reactiveApplication_activation_schedulerInput timeouts leaks sent missed .bob
+  (reactiveApplication_activation_schedulerInput deadlines leaks sent missed .bob
     missed_supported).trans
-      (reactiveApplication_activation_schedulerInput timeouts leaks sent observed .bob
+      (reactiveApplication_activation_schedulerInput deadlines leaks sent observed .bob
         observed_supported).symm
 
 theorem every_builder_same_distribution (builder : app.Builder) :
     builder missed.environmentRecall (missed.observeEnvironment app) =
       builder observed.environmentRecall (observed.observeEnvironment app) :=
-  reactiveApplication_activation_builder timeouts leaks builder sent missed observed .bob
+  reactiveApplication_activation_builder deadlines leaks builder sent missed observed .bob
     missed_supported observed_supported
 
-def certificate : OpeningFact graph := ⟨(.alice, .prepared 0), ⟨.int, 7⟩⟩
+def certificate : OpeningCertificate graph := ⟨(.alice, .prepared 0), ⟨.int, 7⟩⟩
 
 def certifiedCommitment : app.Action :=
   ⟨some ⟨⟨.commitment firstEvent certificate.handle, some certificate.raw⟩, .owned certificate⟩⟩
@@ -137,10 +137,10 @@ def guessedForward : app.Action :=
 def forwarded (seen : Bool) : app.Execution :=
   (certifiedBranch seen).respond app .bob guessedForward
 
-def recalledEvidence (past : List app.PlayerEntry) : List (OpeningFact graph) :=
-  past.filterMap fun entry => entry.emitted.bind fun message => message.payload.evidence
+def recalledEvidence (past : List app.PlayerEntry) : List (OpeningCertificate graph) :=
+  past.filterMap fun entry => entry.emitted.bind fun message => message.payload.certificate
 
-/-- A fixed request for a guessed identifier materializes evidence only after
+/-- A fixed request for a guessed identifier yields a certificate only after
 private delivery. Neither branch has included a packet. -/
 theorem guessed_forward_materializes_private_evidence :
     recalledEvidence ((forwarded false).logs .bob) = [] ∧

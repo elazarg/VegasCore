@@ -27,10 +27,10 @@ open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Protocol
 variable {risk : Set.Icc (0 : ℝ) 1} {leaks : Leaks} {loss : ℝ}
 
 /-- The clients that the compiler produces for a profile of the program. -/
-abbrev clients (leaks : Leaks) (profile : Profile setup.intendedModel.behavioralSignature) :
+abbrev clients (leaks : Leaks) (profile : Profile setup.abstractModel.behavioralSignature) :
     Player → (app leaks).Policy :=
   prefixClients setup dependencies patience leaks allowance 0
-    (setup.intendedSourceProfile (CommitmentInterface.forfeiture program) profile)
+    (setup.abstractSourceProfile (AdmissionRules.full program) profile)
 
 /-- The ledger as a game in which the players choose clients. -/
 abbrev game (risk : Set.Icc (0 : ℝ) 1) (leaks : Leaks) : GameForm Player :=
@@ -38,12 +38,12 @@ abbrev game (risk : Set.Icc (0 : ℝ) 1) (leaks : Leaks) : GameForm Player :=
 
 /-- **The compiled clients are a Nash equilibrium of the ledger.** -/
 theorem clients_nash (fair : 0 ≤ loss)
-    (profile : Profile setup.intendedModel.behavioralSignature) :
+    (profile : Profile setup.abstractModel.behavioralSignature) :
     IsεNash (game risk leaks) (setup.graphConfigPayoff dependencies secret (utility loss)) 0
       (clients leaks profile) :=
-  (ledger_compileIntendedExtension_isεNash_iff setup dependencies patience leaks
+  (ledger_compileAbstractExtension_isεNash_iff setup dependencies patience leaks
     (builder risk leaks) allowance timely relaxed wellFormed meets secret (utility loss)
-    profile _ (setup.intendedSourceProfile_extends _ _) finiteBindingTypes (utility_bounded loss)
+    profile _ (setup.abstractSourceProfile_extends _ _) finiteBindingTypes (utility_bounded loss)
     (failures_unprofitable fair) 0 0).mp (program_nash loss profile)
 
 /-- What an execution tells about the guess. -/
@@ -65,14 +65,14 @@ theorem readout_report {e : (app leaks).Execution}
   rfl
 
 /-- **The guess of the compiled clients has the law that it has in the program.** -/
-theorem clients_report (profile : Profile setup.intendedModel.behavioralSignature) :
+theorem clients_report (profile : Profile setup.abstractModel.behavioralSignature) :
     ((app leaks).roundsFrom (initial leaks) (builder risk leaks) (clients leaks profile)
       horizon).map ledgerReport = (programRun profile).map programReport := by
-  obtain ⟨ended, law⟩ := ledger_compileIntendedExtension_payoff_distribution setup dependencies
+  obtain ⟨ended, law⟩ := ledger_compileAbstractExtension_payoff_distribution setup dependencies
     patience leaks (builder risk leaks) allowance timely relaxed wellFormed meets secret
-    (utility 0) profile _ (setup.intendedSourceProfile_extends _ _) 0
+    (utility 0) profile _ (setup.abstractSourceProfile_extends _ _) 0
   have reports := congrArg (PMF.map fun pair => pair.1.map report) law
-  unfold Setup.intendedReadoutPayoffLaw at reports
+  unfold Setup.abstractReadoutPayoffLaw at reports
   rw [PMF.map_comp, PMF.map_comp] at reports
   exact (map_congr_on_support _ fun e reached => (readout_report (ended e reached).1).symm).trans
     reports

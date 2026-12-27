@@ -13,7 +13,7 @@ public import Vegas.EventGraph.Canonical.Step
 
 The value-only auction profile reveals conditionally. Its two ready foreign
 publications have different terminal store laws under its actual raw policies.
-This concerns unrestricted source profiles, not mandatory-disclosure intended
+This concerns unrestricted source profiles, not profiles of the abstract game
 profiles or sequential-equilibrium preservation.
 -/
 
@@ -21,8 +21,8 @@ noncomputable section
 namespace Vegas.Examples.ConcurrentRevealOrderDistribution
 open SourceProgram EventGraph
 open CommitRevealAuction
-abbrev graph := (toInformationGraph program).relaxReveals
-instance : NeZero (toInformationGraph program).order.eventCount := ⟨by decide⟩
+abbrev graph := (toProgramOrderGraph program).relaxReveals
+instance : NeZero (toProgramOrderGraph program).order.eventCount := ⟨by decide⟩
 instance : NeZero graph.order.eventCount := ⟨by decide⟩
 abbrev initial : graph.Config := Config.initial (encodeInputs (Env.empty (CellVal simpleExpr)))
 theorem first_ready : initial.cut.Ready 0 := by decide
@@ -37,7 +37,7 @@ theorem second_ready : first.cut.Ready 1 := by
     subst prior
     decide
 abbrev bound : graph.Config := first.complete 1 second_ready (some (.success 4)) (.success 4)
-theorem reveals_independent : (toInformationGraph program).IndependentReveals 2 3 := by
+theorem reveals_independent : (toProgramOrderGraph program).IndependentReveals 2 3 := by
   constructor
   · trivial
   constructor
@@ -55,8 +55,8 @@ theorem alice_ready : bound.cut.Ready 2 := by
     fin_cases prior
     · decide
     · decide
-    · norm_num [graph, toInformationGraph, program, eventCount, EventOrder.sequential] at earlier
-    · norm_num [graph, toInformationGraph, program, eventCount, EventOrder.sequential] at earlier
+    · norm_num [graph, toProgramOrderGraph, program, eventCount, EventOrder.sequential] at earlier
+    · norm_num [graph, toProgramOrderGraph, program, eventCount, EventOrder.sequential] at earlier
 
 theorem bob_ready : bound.cut.Ready 3 := by
   constructor
@@ -67,10 +67,10 @@ theorem bob_ready : bound.cut.Ready 3 := by
     fin_cases prior
     · decide
     · decide
-    · exact False.elim ((((toInformationGraph program).relaxReveals_predecessors 2 3).mp
+    · exact False.elim ((((toProgramOrderGraph program).relaxReveals_predecessors 2 3).mp
         member).2 reveals_independent)
-    · norm_num [graph, toInformationGraph, program, eventCount, EventOrder.sequential] at earlier
-abbrev disclosed : graph.Config := bound.complete 2 alice_ready true (.success 6)
+    · norm_num [graph, toProgramOrderGraph, program, eventCount, EventOrder.sequential] at earlier
+abbrev attempted : graph.Config := bound.complete 2 alice_ready true (.success 6)
 abbrev compiled := id
   (compileEventProfile program (fun who => (profile 6 who).1))
 theorem bob_actor : graph.actor? 3 = some Player.bob := by rfl
@@ -78,7 +78,7 @@ theorem bob_before_alice :
     compiled Player.bob 3 bob_actor (graph.playerObserve Player.bob bound) (by decide) =
     PMF.pure true := by rfl
 theorem bob_after_alice :
-    compiled Player.bob 3 bob_actor (graph.playerObserve Player.bob disclosed) (by decide) =
+    compiled Player.bob 3 bob_actor (graph.playerObserve Player.bob attempted) (by decide) =
     PMF.pure false := by rfl
 theorem initial_step : initial.step 0 first_ready (some (.success 6)) = PMF.pure first := by
   rw [initial.step_eq_map_of_eval 0 first_ready (some (.success 6))
@@ -94,19 +94,19 @@ theorem bound_reachable : Config.Reachable initial.inputs bound := by
   have previous : Config.Reachable initial.inputs first :=
     .step .initial 0 first_ready (some (.success 6)) first (by rw [initial_step]; simp)
   exact .step previous 1 second_ready (some (.success 4)) bound (by rw [first_step]; simp)
-theorem disclosed_bob_ready : disclosed.cut.Ready 3 :=
+theorem attempted_bob_ready : attempted.cut.Ready 3 :=
   bob_ready.after_complete alice_ready (by decide)
 
 abbrev bobFirst : graph.Config := bound.complete 3 bob_ready true (.success 4)
-abbrev bobSecond : graph.Config := disclosed.complete 3 disclosed_bob_ready false .failure
+abbrev bobSecond : graph.Config := attempted.complete 3 attempted_bob_ready false .failure
 
 theorem bob_first_step : bound.step 3 bob_ready true = PMF.pure bobFirst := by
   rw [bound.step_eq_map_of_eval 3 bob_ready true
     (PMF.pure (PublicationResult.success (4 : Int))) (by rfl)]
   exact PMF.pure_map _ _
 
-theorem bob_second_step : disclosed.step 3 disclosed_bob_ready false = PMF.pure bobSecond := by
-  rw [disclosed.step_eq_map_of_eval 3 disclosed_bob_ready false
+theorem bob_second_step : attempted.step 3 attempted_bob_ready false = PMF.pure bobSecond := by
+  rw [attempted.step_eq_map_of_eval 3 attempted_bob_ready false
     (PMF.pure (PublicationResult.failure : PublicationResult Int)) (by rfl)]
   exact PMF.pure_map _ _
 
@@ -121,7 +121,7 @@ theorem bob_first_alice_step :
     (PMF.pure (PublicationResult.success (6 : Int))) (by rfl)]
   exact PMF.pure_map _ _
 
-theorem alice_step : bound.step 2 alice_ready true = PMF.pure disclosed := by
+theorem alice_step : bound.step 2 alice_ready true = PMF.pure attempted := by
   rw [bound.step_eq_map_of_eval 2 alice_ready true
     (PMF.pure (PublicationResult.success (6 : Int))) (by rfl)]
   exact PMF.pure_map _ _
@@ -193,7 +193,7 @@ theorem alice_first_policy_distribution :
   rw [graph.runPlan_canonical_actor compiled 1 bound 2 alice_ready (by decide)
     Player.alice alice_actor (by decide), alice_before, PMF.pure_bind,
     alice_step, PMF.pure_bind]
-  rw [graph.runPlan_canonical_actor compiled 0 disclosed 3 disclosed_bob_ready (by decide)
+  rw [graph.runPlan_canonical_actor compiled 0 attempted 3 attempted_bob_ready (by decide)
     Player.bob bob_actor (by decide), bob_after_alice, PMF.pure_bind,
     bob_second_step, PMF.pure_bind]
   rfl

@@ -79,30 +79,30 @@ variable {setup : Setup (Player := Player) (L := L)} {Parameter : Type}
   (D : ClientDeviation setup Parameter)
 
 /-- What everybody but the deviating client sees of a state of the program. -/
-abbrev others (config : setup.informationGraph.Config) :=
-  bindingObservers (graph := setup.informationGraph) D.deviator config
+abbrev others (config : setup.programOrderGraph.Config) :=
+  bindingObservers (graph := setup.programOrderGraph) D.deviator config
 
 /-- The players of the program, except that the one at the position of the deviating client
 commits failures. -/
-abbrev passive : setup.informationGraph.BehavioralProfile :=
-  setup.informationGraph.prefixProfile (Function.update D.reference D.deviator
-    (submittedFailurePolicy (graph := setup.informationGraph) D.deviator))
+abbrev passive : setup.programOrderGraph.BehavioralProfile :=
+  setup.programOrderGraph.prefixProfile (Function.update D.reference D.deviator
+    (submittedFailurePolicy (graph := setup.programOrderGraph) D.deviator))
 
-theorem passive_submits : setup.informationGraph.SubmitsBindings D.passive :=
-  EventGraph.SubmitsBindings.prefix (EventGraph.SubmitsBindings.update setup.informationGraph
-    (setup.informationGraph.submitsBindings_submitProfile _) D.deviator _
-    (setup.informationGraph.policySubmitsBindings_submitPolicy D.deviator _))
+theorem passive_submits : setup.programOrderGraph.SubmitsBindings D.passive :=
+  EventGraph.SubmitsBindings.prefix (EventGraph.SubmitsBindings.update setup.programOrderGraph
+    (setup.programOrderGraph.submitsBindings_submitProfile _) D.deviator _
+    (setup.programOrderGraph.policySubmitsBindings_submitPolicy D.deviator _))
 
 /-- Draw the next `count` commitments of the other players. -/
-abbrev drawTable (count : Nat) (config : setup.informationGraph.Config) :
-    PMF setup.informationGraph.Config :=
-  setup.informationGraph.runPlan (setup.informationGraph.policyPlan D.passive
-    setup.informationGraph.canonicalScheduler) count config
+abbrev drawTable (count : Nat) (config : setup.programOrderGraph.Config) :
+    PMF setup.programOrderGraph.Config :=
+  setup.programOrderGraph.runPlan (setup.programOrderGraph.policyPlan D.passive
+    setup.programOrderGraph.canonicalScheduler) count config
 
 /-- A run of the ledger during a run of commitments. The other clients take their commitments
 from the `table`, and the ledger was in the state `anchor` when the commitments began. -/
 structure CommittingRun (Γ : SourceCtx Player L) extends D.Run Γ where
-  table : setup.informationGraph.Config
+  table : setup.programOrderGraph.Config
   anchor : D.app.Execution
 
 variable {D} {Γ : SourceCtx Player L} {names : Finset VarId} {rest : SourceProgram Player L Γ names}
@@ -118,7 +118,7 @@ structure CommittingRun.At (run : D.CommittingRun Γ)
   future : ∀ owner node actor observation active, finish ≤ node.val →
     run.members owner node actor observation active =
       D.reference owner node actor observation active
-  fixed : CommitsFrom (graph := setup.informationGraph) run.members (· ≠ D.deviator) start finish
+  fixed : CommitsFrom (graph := setup.programOrderGraph) run.members (· ≠ D.deviator) start finish
     run.table
   began : PrefixBoundary (ledgerInitialDistribution setup D.deps) D.builder
     (D.players run.members) start run.anchor
@@ -151,7 +151,7 @@ def BoundedWithin (D : ClientDeviation setup Parameter)
     (point : ProgramPoint setup D.profile rest rank) (start finish : Nat) : Prop :=
   ∀ prior : PMF (D.CommittingRun Γ), (∀ run ∈ prior.support, run.At point start finish) →
     TrafficFromTable (finish - rank) prior →
-      ∃ policy : setup.informationGraph.BehavioralPolicy D.deviator,
+      ∃ policy : setup.programOrderGraph.BehavioralPolicy D.deviator,
         expect (prior.bind fun run => run.finish) D.ledgerPayoff ≤
           expect (prior.bind fun run => D.play policy (eventCount rest) run.ghost)
             D.programPayoff
@@ -162,12 +162,12 @@ variable {name : VarId} {owner : Player} {payload : L.Ty} {fresh : name ∉ Γ.m
   {guard : SourceGuard L Γ owner name payload}
   {next : SourceProgram Player L ((name, .commitment owner payload) :: Γ) (insert name names)}
   {point : ProgramPoint setup D.profile (.commit name owner fresh guard next) rank}
-  {hidden : Config Player L Γ × setup.informationGraph.Config}
+  {hidden : Config Player L Γ × setup.programOrderGraph.Config}
 
 /-- What a player of the program commits at a position. -/
 theorem Position.commit_distribution (position : D.Position point hidden)
-    (behavior : setup.informationGraph.BehavioralProfile)
-    (same : behavior owner = setup.informationGraph.prefixProfile D.reference owner) :
+    (behavior : setup.programOrderGraph.BehavioralProfile)
+    (same : behavior owner = setup.programOrderGraph.prefixProfile D.reference owner) :
     actionDistribution behavior hidden.2 point.event =
       (commitKernel point.restProfile (hidden.1.view owner) (position.active_view owner)).map
         point.commitAction := by
@@ -177,15 +177,15 @@ theorem Position.commit_distribution (position : D.Position point hidden)
     rw [point.event_val]
     exact position.reads.checkpoint.ordered
   obtain ⟨inputs, reached⟩ := position.reachable
-  have observed : setup.informationGraph.prefixObservation owner point.event
-      (setup.informationGraph.playerObserve owner hidden.2) =
-        setup.informationGraph.playerObserve owner hidden.2 :=
+  have observed : setup.programOrderGraph.prefixObservation owner point.event
+      (setup.programOrderGraph.playerObserve owner hidden.2) =
+        setup.programOrderGraph.playerObserve owner hidden.2 :=
     (prefixObservation_playerObserve_of_prefix owner point.event hidden.2 ordered
       (Config.NoBindingDisqualifications.of_clear position.ghost_clear)).trans
-      (setup.informationGraph.normalizeObservation_playerObserve_of_rankOrdered owner hidden.2
-        (rankSort_history_of_reachable setup.informationGraph_total reached))
-  have atObservation (policy : setup.informationGraph.BehavioralPolicy owner)
-      (left right : setup.informationGraph.PlayerObservation owner) (equal : left = right)
+      (setup.programOrderGraph.normalizeObservation_playerObserve_of_rankOrdered owner hidden.2
+        (rankSort_history_of_reachable setup.programOrderGraph_total reached))
+  have atObservation (policy : setup.programOrderGraph.BehavioralPolicy owner)
+      (left right : setup.programOrderGraph.PlayerObservation owner) (equal : left = right)
       (leftActive : owner ∉ left.disqualified) (rightActive : owner ∉ right.disqualified) :
       policy point.event point.commit_actor left leftActive =
         policy point.event point.commit_actor right rightActive := by
@@ -207,9 +207,9 @@ theorem Position.completion_commit (position : D.Position point hidden)
         (point.commitValue result)) := by
   have active : owner ∉ hidden.2.disqualified := position.reads.disqualified_eq ▸ position.active
       owner
-  have lifted (config : setup.informationGraph.Config) :
+  have lifted (config : setup.programOrderGraph.Config) :
       completionOf (D.graph.fromSequentialConfig config) point.event =
-        completionOf (graph := setup.informationGraph) config point.event := rfl
+        completionOf (graph := setup.programOrderGraph) config point.event := rfl
   rw [position.reads.commitNext_some (position.active owner), lifted, completionOf_complete,
     Function.update_self,
     hidden.2.actualDecision_of_active point.event owner point.commit_actor active]
@@ -221,9 +221,9 @@ theorem Position.completion_commit_of_ne (position : D.Position point hidden)
     (other : node ≠ point.event) :
     completionOf (D.graph.fromSequentialConfig (point.commitNext (some result) hidden).2) node =
       completionOf (D.graph.fromSequentialConfig hidden.2) node := by
-  have lifted (config : setup.informationGraph.Config) :
+  have lifted (config : setup.programOrderGraph.Config) :
       completionOf (D.graph.fromSequentialConfig config) node =
-        completionOf (graph := setup.informationGraph) config node := rfl
+        completionOf (graph := setup.programOrderGraph) config node := rfl
   rw [position.reads.commitNext_some (position.active owner), lifted, completionOf_complete,
     Function.update_of_ne other]
   rfl
@@ -266,11 +266,11 @@ theorem At.path (at_ : run.At point start finish) :
     Relation.ReflTransGen Config.Step run.anchor.application.config
       run.execution.application.config := by
   obtain ⟨_, used, counted⟩ := at_.advanced
-  exact reactive_runRounds_graph_steps D.timeouts D.leaks D.builder (D.players run.members)
+  exact reactive_runRounds_graph_steps D.deadlines D.leaks D.builder (D.players run.members)
     used run.anchor run.execution counted
 
 theorem At.honest (at_ : run.At point start finish) :
-    HonestPrefix (timeouts := D.timeouts) (leaks := D.leaks)
+    HonestPrefix (deadlines := D.deadlines) (leaks := D.leaks)
       (setup.initialDistribution.map setup.eventInputs) D.horizon D.builder D.bound
       (· ≠ D.deviator) start run.anchor :=
   at_.began.honest D.relaxed.actorSerial (fun _ other => D.players_of_ne run.members other)
@@ -278,7 +278,7 @@ theorem At.honest (at_ : run.At point start finish) :
 
 /-- Whatever the other clients see, they commit what the table says. The ledger can have the
 commitments of any table that looks the same to these clients. -/
-theorem At.commitsFrom (at_ : run.At point start finish) {table : setup.informationGraph.Config}
+theorem At.commitsFrom (at_ : run.At point start finish) {table : setup.programOrderGraph.Config}
     (same : D.others run.table = D.others table) {onLedger : D.graph.Config}
     (key : runKey onLedger = runKey (D.graph.fromSequentialConfig table)) :
     CommitsFrom (effectiveOpening (D.graph.prefixProfile run.members)) (· ≠ D.deviator)
@@ -312,10 +312,10 @@ theorem runUntil_traffic_congr (commits : CommitRun D.graph start finish)
     by_cases unfinished : BlockDone finish next.application.config
     · exact Or.inr (done next unfinished)
     · exact Or.inl ((inside.resolve_right running).path shaped (reactive_round_graph_steps
-        D.timeouts D.leaks D.builder (D.players members) current next moved) unfinished)
+        D.deadlines D.leaks D.builder (D.players members) current next moved) unfinished)
   have shows {members : D.graph.BehavioralProfile} (submits : D.graph.SubmitsBindings members)
       {current : D.app.Execution}
-      (history : HonestHistory (timeouts := D.timeouts) (leaks := D.leaks)
+      (history : HonestHistory (deadlines := D.deadlines) (leaks := D.leaks)
         (setup.initialDistribution.map setup.eventInputs) D.horizon D.builder D.bound
         (· ≠ D.deviator) current)
       {event : D.graph.EventId} {owner : Player} {payload : L.Ty}
@@ -329,7 +329,7 @@ theorem runUntil_traffic_congr (commits : CommitRun D.graph start finish)
     exact actionDistribution_map_shownAction_of_submits
       (EventGraph.SubmitsBindings.prefix submits).effectiveOpening _ outputEq
       (current.application.active_of_ready_owned
-        (legalFacts D.timeouts D.leaks _ D.horizon D.builder _ trace).quiescent ready actor) _
+        (legalFacts D.deadlines D.leaks _ D.horizon D.builder _ trace).quiescent ready actor) _
   refine runUntilHorizon_traffic_congr D.relaxed.actorSerial D.builder D.bound D.turns _ _
     D.deviator D.deviation stop
     (fun first second equal => determined first second

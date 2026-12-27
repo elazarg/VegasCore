@@ -52,11 +52,8 @@ shared part, and no fact about one event is proved apart from the fact about a r
 
 ## 3. Names and folders
 
-Use the words of the paper: a player is *disqualified*, the *ledger* and its
-*clients*, the *builder*, the *program* and its *game*. Two words of the code differ
-from the paper's. A *source* program is the program, and an *intended* strategy is a
-strategy of its game; the *source* game also lets players omit actions, which the
-paper calls the game with disqualification.
+Use the words of the paper for declarations, files and docstrings. The few words that
+differ, and why, are in [the module guide](module-architecture.md#names).
 
 The files of every layer are in folders by subject. The entry file of a layer, such as
 [Vegas/Ledger.lean](../Vegas/Ledger.lean), lists the folders, and a folder imports only

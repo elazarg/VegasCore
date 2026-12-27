@@ -24,37 +24,37 @@ open SourceProgram Interaction Ledger GameTheory GameTheory.Protocol
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player]
   {L : IExpr} [IExpr.ResultTypes L]
-  {setup : Setup (Player := Player) (L := L)} {timeouts : EventTimeouts setup.informationGraph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
-  {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {builder : (application setup timeouts leaks).Builder}
+  {setup : Setup (Player := Player) (L := L)} {deadlines : EventDeadlines setup.programOrderGraph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph)}
+  {bounds : MessageBounds setup.programOrderGraph} {horizon : Nat}
+  {builder : (application setup deadlines leaks).Builder}
   {Parameter : Type} {parameter : State L setup.context → Parameter}
   {utility : Parameter × PublicOutcome setup.program → Player → ℝ}
   {disqualifiedPayoff : Player → ℝ}
 
 local notation "Initial" => initialDistribution setup
-local notation "app" => application setup timeouts leaks
-local notation "raw" => bounds.rawMenu timeouts leaks
-local notation "packetMenu" => bounds.onePacketMenu timeouts leaks
+local notation "app" => application setup deadlines leaks
+local notation "raw" => bounds.rawMenu deadlines leaks
+local notation "packetMenu" => bounds.onePacketMenu deadlines leaks
 local notation "model" => ReactiveApplication.ResponseMenu.information
-  (bounds.rawMenu timeouts leaks) Initial horizon builder
+  (bounds.rawMenu deadlines leaks) Initial horizon builder
 local notation "Outcome" => Option (Config Player L setup.program.terminalCtx) × (Player → ℝ)
 
-/-- The intended sequential game read through the joint configuration/payoff law. -/
-def SourceProgram.Setup.intendedImplementationProblem
+/-- The abstract sequential game read through the joint configuration/payoff law. -/
+def SourceProgram.Setup.abstractImplementationProblem
     (setup : Setup (Player := Player) (L := L)) (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
     (disqualifiedPayoff : Player → ℝ) :
-    ImplementationProblem setup.intendedModel.BehavioralAssessment
+    ImplementationProblem setup.abstractModel.BehavioralAssessment
       (Option (Config Player L setup.program.terminalCtx) × (Player → ℝ)) where
-  law intended := (setup.intendedModel.runBehavioral intended.strategy
+  law abstract := (setup.abstractModel.runBehavioral abstract.strategy
     (instructionCount setup.program + 1)).map
     (programReadoutDisqualification setup parameter utility disqualifiedPayoff)
-  equilibrium := setup.IntendedSequentialEquilibrium parameter utility
+  equilibrium := setup.AbstractSequentialEquilibrium parameter utility
 
 namespace ClientGame
 
-variable (game : ClientGame setup timeouts leaks bounds horizon builder
+variable (game : ClientGame setup deadlines leaks bounds horizon builder
   parameter utility disqualifiedPayoff)
 
 /-- The raw-menu sequential game with stochastic settlement as its observation. -/
@@ -79,7 +79,7 @@ def Clean (assessment : (model).BehavioralAssessment) : Prop :=
     (∀ control, final.state = some control → control.execution.application.config.disqualified = ∅)
       ∧
     ∀ who, TerminalAudit.charge (app).stateTraffic
-      (countAudit timeouts leaks game.evidenceCollector.sample) final.state who = 0
+      (countAudit deadlines leaks game.evidenceCollector.sample) final.state who = 0
 
 /-- A fixed finite-branching ledger admits a positive separation bound for
 every unattainable joint law, independently of the compiler hypotheses. -/
@@ -92,36 +92,36 @@ theorem not_implements_iff [(app).FiniteNature Initial builder] (law : PMF Outco
 
 /-- Fidelity requires a ledger equilibrium refinement, exact settled continuations
 and freedom from disqualifications and audit charges on supported initial play. -/
-def AssessmentFaithful (intended : setup.intendedModel.BehavioralAssessment)
+def AssessmentFaithful (abstract : setup.abstractModel.BehavioralAssessment)
     (assessment : (model).BehavioralAssessment) : Prop :=
-  ∃ refinement : ClientAssessmentRefinement setup timeouts leaks bounds horizon builder
-      intended assessment,
+  ∃ refinement : ClientAssessmentRefinement setup deadlines leaks bounds horizon builder
+      abstract assessment,
     refinement.onLedger.IsSequentialEquilibrium
       ((packetMenu).decisionInformationAntichain Initial horizon builder)
       ((packetMenu).bounded Initial horizon builder).wellFoundedHistories
-      (fun who final => disqualificationBase setup timeouts parameter utility disqualifiedPayoff
+      (fun who final => disqualificationBase setup deadlines parameter utility disqualifiedPayoff
         leaks
         final.state who) ∧
-    ClientContinuationCorrectness game intended assessment refinement ∧
+    ClientContinuationCorrectness game abstract assessment refinement ∧
     game.Clean assessment
 
 end ClientGame
 
 namespace ClientSpec
 
-variable (spec : ClientSpec setup timeouts leaks bounds horizon builder
+variable (spec : ClientSpec setup deadlines leaks bounds horizon builder
   parameter utility disqualifiedPayoff)
 
-local notation "intendedProblem" => setup.intendedImplementationProblem parameter utility
+local notation "abstractProblem" => setup.abstractImplementationProblem parameter utility
   disqualifiedPayoff
 
 /-- An additional restriction, such as executable representation, must hold
 of the very assessment in the compilation certificate. -/
-theorem implements_with_iff (intended : setup.intendedModel.BehavioralAssessment)
+theorem implements_with_iff (abstract : setup.abstractModel.BehavioralAssessment)
     (eligible : (model).BehavioralAssessment → Prop) :
-    spec.game.implementationProblem.Implements ((intendedProblem).law intended)
-      (fun a => spec.game.AssessmentFaithful intended a ∧ eligible a) ↔
-      ∃ compiled : ClientCompilation spec intended, eligible compiled.assessment := by
+    spec.game.implementationProblem.Implements ((abstractProblem).law abstract)
+      (fun a => spec.game.AssessmentFaithful abstract a ∧ eligible a) ↔
+      ∃ compiled : ClientCompilation spec abstract, eligible compiled.assessment := by
   constructor
   · rintro ⟨a, ⟨⟨refinement, ledgerEquilibrium, continuation, clean⟩, admissible⟩, law, eq⟩
     rw [ClientGame.implementationProblem_law] at law
@@ -136,17 +136,17 @@ theorem implements_with_iff (intended : setup.intendedModel.BehavioralAssessment
 
 /-- A faithful raw implementation is precisely a sequential compilation certificate. -/
 theorem implements_iff_nonempty_compilation
-    (intended : setup.intendedModel.BehavioralAssessment) :
-    spec.game.implementationProblem.Implements ((intendedProblem).law intended)
-      (spec.game.AssessmentFaithful intended) ↔ Nonempty (ClientCompilation spec intended) := by
-  simpa using spec.implements_with_iff intended (fun _ => True)
+    (abstract : setup.abstractModel.BehavioralAssessment) :
+    spec.game.implementationProblem.Implements ((abstractProblem).law abstract)
+      (spec.game.AssessmentFaithful abstract) ↔ Nonempty (ClientCompilation spec abstract) := by
+  simpa using spec.implements_with_iff abstract (fun _ => True)
 
-/-- Compilation preserves every intended sequential equilibrium with full assessment fidelity. -/
-theorem preserves : (intendedProblem).Preserves spec.game.implementationProblem
+/-- Compilation preserves every abstract sequential equilibrium with full assessment fidelity. -/
+theorem preserves : (abstractProblem).Preserves spec.game.implementationProblem
     spec.game.AssessmentFaithful := by
-  intro intended equilibrium
-  exact (spec.implements_iff_nonempty_compilation intended).mpr
-    (intended_raw_sequentialEquilibrium_preserved spec intended equilibrium)
+  intro abstract equilibrium
+  exact (spec.implements_iff_nonempty_compilation abstract).mpr
+    (abstract_raw_sequentialEquilibrium_preserved spec abstract equilibrium)
 
 end ClientSpec
 

@@ -102,8 +102,8 @@ private theorem publication_completion_failure (state : State graph) (event : gr
     (codeEq : cast (congrArg (EventCode graph.layout) outputEq) (graph.nodes event) =
       .resolve owner payload binding checks)
     (node : nodeView graph event = .resolve owner payload binding checks outputEq codeEq)
-    (disclose : Bool) (result : PublicationResult (L.Val payload)) :
-    (state.complete event ready (cast (congrArg EventField.Action outputEq.symm) disclose)
+    (attempt : Bool) (result : PublicationResult (L.Val payload)) :
+    (state.complete event ready (cast (congrArg EventField.Action outputEq.symm) attempt)
       (cast (congrArg EventField.Value outputEq.symm) result)).PublicFailure event ↔
         result.isFailure = true := by
   cases result <;>
@@ -112,13 +112,13 @@ private theorem publication_completion_failure (state : State graph) (event : gr
 
 /-- Accepted bindings remain opaque admissions; accepted publication failure records its owner. -/
 theorem handle (valid : DisqualificationEvidence low inherited state)
-    (timeouts : EventTimeouts graph) (message : Message Player (Payload graph))
-    (next : State graph) (accepted : Ledger.handle timeouts state message = some next) :
+    (deadlines : EventDeadlines graph) (message : Message Player (Packet graph))
+    (next : State graph) (accepted : Ledger.handle deadlines state message = some next) :
     DisqualificationEvidence low inherited next := by
   classical
-  have footprint := completionStep_handle timeouts state next message accepted
+  have footprint := completionStep_handle deadlines state next message accepted
   obtain ⟨event, named, ready, action, supported⟩ :=
-    handle_config_mem_step timeouts state next message accepted
+    handle_config_mem_step deadlines state next message accepted
   rcases message with ⟨id, packet⟩
   cases packet with
   | malformed raw => simp [Ledger.handle] at accepted
@@ -127,7 +127,7 @@ theorem handle (valid : DisqualificationEvidence low inherited state)
       subst event
       obtain ⟨_active, _ready, _meets, owner, payload, outputEq, codeEq, node, _sender,
         _handleOwner, _vacant, _unused, nextEq⟩ :=
-        (handle_commitment_iff timeouts state next id actual candidate).mp accepted
+        (handle_commitment_iff deadlines state next id actual candidate).mp accepted
       have acting : graph.actor? actual = some owner :=
         (EventCode.actor_cast outputEq (graph.nodes actual)).symm.trans
           (congrArg EventCode.actor codeEq)
@@ -155,7 +155,7 @@ theorem handle (valid : DisqualificationEvidence low inherited state)
       obtain ⟨_active, _ready, _meets, owner, payload, binding, checks, outputEq, codeEq,
         value, result, node, _sender, _handleOwner, _associated, _rawEq, _verified,
         _stored, _resolved, nextEq⟩ :=
-        (handle_opening_iff timeouts state next id actual candidate raw).mp accepted
+        (handle_opening_iff deadlines state next id actual candidate raw).mp accepted
       have acting : graph.actor? actual = some owner :=
         (EventCode.actor_cast outputEq (graph.nodes actual)).symm.trans
           (congrArg EventCode.actor codeEq)
@@ -234,16 +234,16 @@ theorem initial (inputs : graph.Inputs) : DisqualificationEvidence 0 ∅ (State.
 
 /-- A private submission changes neither graph disqualifications nor public receipt provenance. -/
 theorem submit (valid : DisqualificationEvidence low inherited state)
-    (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (who : Player) (submission : WitnessedSubmission graph) :
-    DisqualificationEvidence low inherited ((reactiveApplication timeouts leaks).submit state who
+    (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (who : Player) (submission : Submission graph) :
+    DisqualificationEvidence low inherited ((reactiveApplication deadlines leaks).submit state who
       submission) := by
-  have publicEq := reactiveApplication_submit_publicView timeouts leaks state who submission
-  have configEq : ((reactiveApplication timeouts leaks).submit state who submission).config =
+  have publicEq := reactiveApplication_submit_publicView deadlines leaks state who submission
+  have configEq : ((reactiveApplication deadlines leaks).submit state who submission).config =
       state.config := by
-    change (submitStep (submission.call.register state who) who _).config = _
-    rw [submitStep_config, (submission.call.register_facts who state).1]
+    change (submitStep (submission.prepared.register state who) who _).config = _
+    rw [submitStep_config, (submission.prepared.register_facts who state).1]
   apply valid.sameConfig _ configEq
   exact Or.inl ⟨configEq, congrArg PublicView.accepted publicEq,
     congrArg PublicView.readySince publicEq⟩
@@ -259,26 +259,26 @@ theorem completeFailure (valid : DisqualificationEvidence low inherited state)
   rw [ite_eq_left (State.completeFailure_publicFailure state valid.receipts event ready acting)]
   exact State.completeFailure_disqualified state event ready owner acting
 
-private theorem expired_eq_completeFailure (timeouts : EventTimeouts graph)
+private theorem expired_eq_completeFailure (deadlines : EventDeadlines graph)
     (onLedger next : State graph) (event : graph.EventId)
-    (reached : next ∈ (environmentStep timeouts onLedger (.expire event)).support)
+    (reached : next ∈ (environmentStep deadlines onLedger (.expire event)).support)
     (changed : next.config ≠ onLedger.config) (owner : Player)
     (acting : graph.actor? event = some owner) :
     ∃ ready : onLedger.config.cut.Ready event, next = onLedger.completeFailure event ready := by
   obtain same | ⟨ready, action, member⟩ :=
-    environmentStep_expire_config_eq_or_mem_step timeouts onLedger next event reached
+    environmentStep_expire_config_eq_or_mem_step deadlines onLedger next event reached
   · exact (changed same).elim
   have due : ∃ entered, onLedger.readySince event = some entered ∧
-      timeouts.duration event ≤ onLedger.clock - entered := by
+      deadlines.duration event ≤ onLedger.clock - entered := by
     cases activated : onLedger.readySince event with
     | none =>
-        rw [environmentStep_expire_of_readySince_none timeouts _ event ready activated,
+        rw [environmentStep_expire_of_readySince_none deadlines _ event ready activated,
           PMF.mem_support_pure_iff] at reached
         exact (changed (by rw [reached])).elim
     | some entered =>
-        by_cases late : timeouts.duration event ≤ onLedger.clock - entered
+        by_cases late : deadlines.duration event ≤ onLedger.clock - entered
         · exact ⟨entered, rfl, late⟩
-        · rw [environmentStep_expire_of_not_due timeouts _ event ready entered activated late,
+        · rw [environmentStep_expire_of_not_due deadlines _ event ready entered activated late,
             PMF.mem_support_pure_iff] at reached
           exact (changed (by rw [reached])).elim
   obtain ⟨entered, activated, late⟩ := due
@@ -291,32 +291,32 @@ private theorem expired_eq_completeFailure (timeouts : EventTimeouts graph)
       rw [ownerless] at acting
       cases acting
   | bind actor payload outputEq codeEq =>
-      rw [environmentStep_expire_bind_eq timeouts onLedger event ready entered activated late actor
+      rw [environmentStep_expire_bind_eq deadlines onLedger event ready entered activated late actor
         payload outputEq codeEq node, PMF.mem_support_pure_iff] at reached
       simpa only [State.completeFailure, node] using reached
   | resolve actor payload binding checks outputEq codeEq =>
-      rw [environmentStep_expire_resolve_eq timeouts onLedger event ready entered activated late
+      rw [environmentStep_expire_resolve_eq deadlines onLedger event ready entered activated late
         actor payload binding checks outputEq codeEq node, PMF.mem_support_pure_iff] at reached
       simpa only [State.completeFailure, node] using reached
 
 /-- If expiry completes its addressed owned event, the owner is disqualified. -/
-theorem disqualified_of_expiry_completion (timeouts : EventTimeouts graph)
+theorem disqualified_of_expiry_completion (deadlines : EventDeadlines graph)
     (before after : State graph) (event : graph.EventId) (owner : Player)
     (actor : graph.actor? event = some owner)
-    (moved : after ∈ (Ledger.environmentStep timeouts before (.expire event)).support)
+    (moved : after ∈ (Ledger.environmentStep deadlines before (.expire event)).support)
     (unfinished : event ∉ before.config.cut.completed) (done : event ∈ after.config.cut.completed) :
     owner ∈ after.config.disqualified := by
-  obtain ⟨ready, rfl⟩ := expired_eq_completeFailure timeouts before after event moved
+  obtain ⟨ready, rfl⟩ := expired_eq_completeFailure deadlines before after event moved
     (fun same => unfinished (same ▸ done)) owner actor
   rw [State.completeFailure_disqualified before event ready owner actor]
   exact Finset.mem_insert_self _ _
 
 /-- Ledger chance, clocks and expiry preserve exact public failure provenance. -/
 theorem environmentStep (valid : DisqualificationEvidence low inherited state)
-    (timeouts : EventTimeouts graph) (command : EnvironmentCommand graph) (next : State graph)
-    (reached : next ∈ (Ledger.environmentStep timeouts state command).support) :
+    (deadlines : EventDeadlines graph) (command : EnvironmentCommand graph) (next : State graph)
+    (reached : next ∈ (Ledger.environmentStep deadlines state command).support) :
     DisqualificationEvidence low inherited next := by
-  have footprint := completionStep_environmentStep timeouts state next command reached
+  have footprint := completionStep_environmentStep deadlines state next command reached
   cases command with
   | advanceClock =>
       simp only [Ledger.environmentStep, PMF.mem_support_pure_iff] at reached
@@ -324,17 +324,17 @@ theorem environmentStep (valid : DisqualificationEvidence low inherited state)
       exact valid.sameConfig footprint rfl
   | executeSample event =>
       obtain ⟨_clock, cases⟩ :=
-        environmentStep_executeSample_config_readySince timeouts state next event reached
+        environmentStep_executeSample_config_readySince deadlines state next event reached
       rcases cases with same | ⟨ready, action, supported, _activated⟩
       · exact valid.sameConfig footprint same.1
       · cases node : nodeView graph event with
         | bind owner payload outputEq codeEq =>
-            rw [environmentStep_executeSample_of_nonsample timeouts state event ready
+            rw [environmentStep_executeSample_of_nonsample deadlines state event ready
               (by intros; simp [node]), PMF.mem_support_pure_iff] at reached
             subst next
             exact valid
         | resolve owner payload binding checks outputEq codeEq =>
-            rw [environmentStep_executeSample_of_nonsample timeouts state event ready
+            rw [environmentStep_executeSample_of_nonsample deadlines state event ready
               (by intros; simp [node]), PMF.mem_support_pure_iff] at reached
             subst next
             exact valid
@@ -357,12 +357,12 @@ theorem environmentStep (valid : DisqualificationEvidence low inherited state)
       by_cases same : next.config = state.config
       · exact valid.sameConfig footprint same
       · obtain _same | ⟨ready, action, supported⟩ :=
-          environmentStep_expire_config_eq_or_mem_step timeouts state next event reached
+          environmentStep_expire_config_eq_or_mem_step deadlines state next event reached
         · exact (same _same).elim
         · cases actor : graph.actor? event with
           | some owner =>
               obtain ⟨ready, rfl⟩ :=
-                expired_eq_completeFailure timeouts state next event reached same owner actor
+                expired_eq_completeFailure deadlines state next event reached same owner actor
               exact valid.completeFailure event ready owner actor
           | none =>
               have disqualifications := EventGraph.Config.step_disqualified_of_actor_none
@@ -378,62 +378,62 @@ theorem environmentStep (valid : DisqualificationEvidence low inherited state)
 
 /-- Included authenticated packets are followed by the same ledger automatic completion. -/
 theorem reactiveHandle (valid : DisqualificationEvidence low inherited state)
-    (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (message : Message Player (WitnessedPacket graph)) (next : State graph)
-    (accepted : (reactiveApplication timeouts leaks).handle state message = some next) :
+    (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (message : Message Player (EnvelopeContent graph)) (next : State graph)
+    (accepted : (reactiveApplication deadlines leaks).handle state message = some next) :
     DisqualificationEvidence low inherited next := by
-  obtain ⟨onLedger, handled, rfl⟩ := reactiveHandle_call accepted
-  exact (valid.handle timeouts _ onLedger handled).drain
+  obtain ⟨onLedger, handled, rfl⟩ := reactiveHandle_packet accepted
+  exact (valid.handle deadlines _ onLedger handled).drain
 
 /-- Commands of the builder and automatic completion preserve the same evidence invariant. -/
 theorem environment (valid : DisqualificationEvidence low inherited state)
-    (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+    (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
     (command : EnvironmentCommand graph) (next : State graph)
-    (reached : next ∈ ((reactiveApplication timeouts leaks).environment state command).support) :
+    (reached : next ∈ ((reactiveApplication deadlines leaks).environment state command).support) :
     DisqualificationEvidence low inherited next := by
-  change next ∈ ((Ledger.environmentStep timeouts state command).map State.drain).support
+  change next ∈ ((Ledger.environmentStep deadlines state command).map State.drain).support
     at reached
   obtain ⟨onLedger, moved, rfl⟩ := PMF.support_map .. ▸ reached
-  exact (valid.environmentStep timeouts command onLedger moved).drain
+  exact (valid.environmentStep deadlines command onLedger moved).drain
 
 /-- Every operation preserves the same ledger evidence invariant. -/
-theorem invariant (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)) :
-    (reactiveApplication timeouts leaks).Invariant (DisqualificationEvidence low inherited) where
-  submit _state who submission valid := valid.submit timeouts leaks who submission
+theorem invariant (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)) :
+    (reactiveApplication deadlines leaks).Invariant (DisqualificationEvidence low inherited) where
+  submit _state who submission valid := valid.submit deadlines leaks who submission
   handle _state message next valid accepted :=
-    valid.reactiveHandle timeouts leaks message next accepted
+    valid.reactiveHandle deadlines leaks message next accepted
   environment _state command next valid reached :=
-    valid.environment timeouts leaks command next reached
+    valid.environment deadlines leaks command next reached
 
 /-- Every initialized ledger history has exact disqualification provenance. -/
-theorem history (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+theorem history (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
     (inputs : PMF graph.Inputs) (horizon : Nat)
-    (builder : (reactiveApplication timeouts leaks).Builder)
-    {state : (reactiveApplication timeouts leaks).ProtocolState}
-    (trace : ((reactiveApplication timeouts leaks).protocol (inputs.map State.initial)
+    (builder : (reactiveApplication deadlines leaks).Builder)
+    {state : (reactiveApplication deadlines leaks).ProtocolState}
+    (trace : ((reactiveApplication deadlines leaks).protocol (inputs.map State.initial)
       horizon builder).Trace state) :
     ReactiveApplication.stateInvariant (DisqualificationEvidence 0 ∅) state := by
-  apply (invariant timeouts leaks).history (inputs.map State.initial) horizon builder ?_ trace
+  apply (invariant deadlines leaks).history (inputs.map State.initial) horizon builder ?_ trace
   intro state supported
   obtain ⟨input, _member, rfl⟩ := PMF.support_map .. ▸ supported
   exact initial input
 
 /-- At ledger histories disqualification membership is exactly owned public failure. -/
-theorem history_disqualified_iff (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+theorem history_disqualified_iff (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
     (inputs : PMF graph.Inputs) (horizon : Nat)
-    (builder : (reactiveApplication timeouts leaks).Builder)
-    {state : (reactiveApplication timeouts leaks).ProtocolState}
-    (trace : ((reactiveApplication timeouts leaks).protocol (inputs.map State.initial)
+    (builder : (reactiveApplication deadlines leaks).Builder)
+    {state : (reactiveApplication deadlines leaks).ProtocolState}
+    (trace : ((reactiveApplication deadlines leaks).protocol (inputs.map State.initial)
       horizon builder).Trace state) :
     ReactiveApplication.stateInvariant (fun state : State graph => ∀ owner,
       owner ∈ state.config.disqualified ↔
         ∃ event, graph.actor? event = some owner ∧ state.PublicFailure event) state := by
-  have valid := history timeouts leaks inputs horizon builder trace
+  have valid := history deadlines leaks inputs horizon builder trace
   cases state with
   | none => trivial
   | some control => exact fun owner => valid.disqualified_zero owner
@@ -483,17 +483,17 @@ theorem DisqualificationEvidence.failureOwners_eq {state : State graph}
   exact (state.mem_failureOwners owner).trans (valid.disqualified_zero owner).symm
 
 /-- Initialized ledger histories identify the owners of failures with the disqualified players. -/
-theorem DisqualificationEvidence.history_failureOwners_eq (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+theorem DisqualificationEvidence.history_failureOwners_eq (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
     (inputs : PMF graph.Inputs) (horizon : Nat)
-    (builder : (reactiveApplication timeouts leaks).Builder)
-    {state : (reactiveApplication timeouts leaks).ProtocolState}
-    (trace : ((reactiveApplication timeouts leaks).protocol (inputs.map State.initial)
+    (builder : (reactiveApplication deadlines leaks).Builder)
+    {state : (reactiveApplication deadlines leaks).ProtocolState}
+    (trace : ((reactiveApplication deadlines leaks).protocol (inputs.map State.initial)
       horizon builder).Trace state) :
     ReactiveApplication.stateInvariant
       (fun onLedger : State graph => onLedger.failureOwners = onLedger.config.disqualified) state :=
         by
-  have valid := DisqualificationEvidence.history timeouts leaks inputs horizon builder trace
+  have valid := DisqualificationEvidence.history deadlines leaks inputs horizon builder trace
   cases state with
   | none => trivial
   | some control => exact valid.failureOwners_eq

@@ -23,25 +23,25 @@ open GameTheory.Math.Probability Interaction
 variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L] {graph : Vegas.EventGraph Player L}
 
-theorem reactive_respond_candidate_fixed (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (execution : (reactiveApplication timeouts leaks).Execution) (who : Player)
-    (action : (reactiveApplication timeouts leaks).Action) (candidate : Handle graph)
+theorem reactive_respond_candidate_fixed (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (execution : (reactiveApplication deadlines leaks).Execution) (who : Player)
+    (action : (reactiveApplication deadlines leaks).Action) (candidate : Handle graph)
     (fixed : execution.application.candidates.lookup candidate ≠ .fresh) :
-    (execution.respond (reactiveApplication timeouts leaks) who
+    (execution.respond (reactiveApplication deadlines leaks) who
       action).application.candidates.lookup
       candidate = execution.application.candidates.lookup candidate := by
   rcases action with ⟨transmission⟩
   cases transmission with
   | none => rfl
   | some submission =>
-      have registered : (submission.call.register execution.application who).candidates.lookup
+      have registered : (submission.prepared.register execution.application who).candidates.lookup
           candidate = execution.application.candidates.lookup candidate := by
-        rw [submission.call.register_eq]
-        cases submission.call.registrationCommand who with
+        rw [submission.prepared.register_eq]
+        cases submission.prepared.registrationCommand who with
         | none => rfl
         | some command => exact privateStep_lookup_of_not_fresh _ who command candidate fixed
-      exact (submitStep_lookup_of_not_fresh _ who submission.call.packet candidate
+      exact (submitStep_lookup_of_not_fresh _ who submission.prepared.packet candidate
         (by rwa [registered])).trans registered
 
 end Vegas.Ledger

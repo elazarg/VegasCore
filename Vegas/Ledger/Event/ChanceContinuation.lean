@@ -27,13 +27,13 @@ open EventGraph Interaction GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L}
-  (timeouts : EventTimeouts graph)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+  (deadlines : EventDeadlines graph)
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
 
 private theorem resume_config
-    (players : Player → (reactiveApplication timeouts leaks).Policy)
-    (actor : Option Player) (execution next : (reactiveApplication timeouts leaks).Execution)
-    (reached : next ∈ ((reactiveApplication timeouts leaks).resume players actor
+    (players : Player → (reactiveApplication deadlines leaks).Policy)
+    (actor : Option Player) (execution next : (reactiveApplication deadlines leaks).Execution)
+    (reached : next ∈ ((reactiveApplication deadlines leaks).resume players actor
       execution).support) :
     next.application.config = execution.application.config := by
   cases actor with
@@ -41,11 +41,11 @@ private theorem resume_config
       cases (PMF.mem_support_pure_iff _ _).mp reached
       rfl
   | some who =>
-      change next ∈ ((reactiveApplication timeouts leaks).invoke players who execution).support
+      change next ∈ ((reactiveApplication deadlines leaks).invoke players who execution).support
         at reached
       rw [ReactiveApplication.invoke, PMF.support_map] at reached
       obtain ⟨response, _, rfl⟩ := reached
-      exact (reactive_respond_application timeouts leaks execution who response).1
+      exact (reactive_respond_application deadlines leaks execution who response).1
 
 private theorem chance_environment_bind_runPlan
     {Result : Type*} (continuation : graph.Config → PMF Result)
@@ -59,12 +59,12 @@ private theorem chance_environment_bind_runPlan
       (config.step event ready action).bind continuation = continuation config)
     (ready : state.config.cut.Ready event) (ownerless :
       graph.actor? event = none) :
-    (((reactiveApplication timeouts leaks).environment state command).bind fun next =>
+    (((reactiveApplication deadlines leaks).environment state command).bind fun next =>
       continuation next.config) =
       continuation state.config := by
-  refine (show ((environmentStep timeouts state command).map Ledger.State.drain).bind
+  refine (show ((environmentStep deadlines state command).map Ledger.State.drain).bind
       (fun next => continuation next.config) =
-        (environmentStep timeouts state command).bind (fun next => continuation next.config) by
+        (environmentStep deadlines state command).bind (fun next => continuation next.config) by
     rw [PMF.bind_map]
     exact bind_congr_on_support _ fun next _ => drained next).trans ?_
   have sole (other : graph.EventId)
@@ -86,27 +86,27 @@ private theorem chance_environment_bind_runPlan
           by_cases otherReady : state.config.cut.Ready other
           · have same := sole other otherReady
             subst other
-            rw [environmentStep_executeSample_eq timeouts state event ready payload law outputEq
+            rw [environmentStep_executeSample_eq deadlines state event ready payload law outputEq
               codeEq node, PMF.bind_map]
             exact headStep state.config ready _
-          · rw [environmentStep_executeSample_of_not_ready timeouts state other otherReady,
+          · rw [environmentStep_executeSample_of_not_ready deadlines state other otherReady,
               PMF.pure_bind]
       | expire other =>
-          have pure : environmentStep timeouts state (.expire other) = PMF.pure state := by
+          have pure : environmentStep deadlines state (.expire other) = PMF.pure state := by
             by_cases otherReady : state.config.cut.Ready other
             · have same := sole other otherReady
               subst other
               cases activated : state.readySince event with
               | none =>
-                  exact environmentStep_expire_of_readySince_none timeouts state event ready
+                  exact environmentStep_expire_of_readySince_none deadlines state event ready
                     activated
               | some entered =>
-                  by_cases due : timeouts.duration event ≤ state.clock - entered
-                  · exact environmentStep_expire_sample_eq timeouts state event ready entered
+                  by_cases due : deadlines.duration event ≤ state.clock - entered
+                  · exact environmentStep_expire_sample_eq deadlines state event ready entered
                       activated due payload law outputEq codeEq node
-                  · exact environmentStep_expire_of_not_due timeouts state event ready entered
+                  · exact environmentStep_expire_of_not_due deadlines state event ready entered
                       activated due
-            · exact environmentStep_expire_of_not_ready timeouts state other otherReady
+            · exact environmentStep_expire_of_not_ready deadlines state other otherReady
           rw [pure, PMF.pure_bind]
 
 /-- Every ledger command preserves the remaining canonical law while the ready
@@ -115,19 +115,19 @@ private theorem chance_dispatch_bind_runPlan
     {Result : Type*} (continuation : graph.Config → PMF Result)
     (drained : ∀ state : Ledger.State graph,
       continuation state.drain.config = continuation state.config)
-    (players : Player → (reactiveApplication timeouts leaks).Policy)
-    (execution : (reactiveApplication timeouts leaks).Execution)
-    (command : (reactiveApplication timeouts leaks).Command) (event :
+    (players : Player → (reactiveApplication deadlines leaks).Policy)
+    (execution : (reactiveApplication deadlines leaks).Execution)
+    (command : (reactiveApplication deadlines leaks).Command) (event :
       graph.EventId) (solitary : graph.Solitary event)
     (headStep : ∀ (config : graph.Config)
       (ready : config.cut.Ready event) (action : graph.Action event),
       (config.step event ready action).bind continuation = continuation config)
     (ready : execution.application.config.cut.Ready event)
     (ownerless : graph.actor? event = none) :
-    (((reactiveApplication timeouts leaks).dispatch players command execution).bind fun next =>
+    (((reactiveApplication deadlines leaks).dispatch players command execution).bind fun next =>
       continuation next.application.config) =
       continuation execution.application.config := by
-  let app := reactiveApplication timeouts leaks
+  let app := reactiveApplication deadlines leaks
   let onward := fun next : app.Execution => continuation next.application.config
   change (app.dispatch players command execution).bind onward = onward execution
   unfold ReactiveApplication.dispatch
@@ -140,7 +140,7 @@ private theorem chance_dispatch_bind_runPlan
         apply bind_congr_on_support _
         intro next reached
         dsimp only [onward]
-        rw [resume_config timeouts leaks players _ middle next reached]
+        rw [resume_config deadlines leaks players _ middle next reached]
       _ = _ := PMF.bind_const _ _
   simp_rw [resumed]
   have stays : (∀ next ∈ (execution.environmentStep app command).support,
@@ -181,20 +181,20 @@ private theorem chance_dispatch_bind_runPlan
           cases accepted : app.handle execution.application message with
           | none => rfl
           | some next =>
-              obtain ⟨onLedger, handled, _⟩ := reactiveHandle_call accepted
-              obtain ⟨named, namedEq, namedReady, _, _⟩ := handle_config_mem_step timeouts
-                execution.application onLedger ⟨message.id, message.payload.call⟩ handled
+              obtain ⟨onLedger, handled, _⟩ := reactiveHandle_packet accepted
+              obtain ⟨named, namedEq, namedReady, _, _⟩ := handle_config_mem_step deadlines
+                execution.application onLedger ⟨message.id, message.payload.packet⟩ handled
               have same := solitary
                 execution.application.config.cut namedReady ready
               subst named
-              have actor := handle_sender_actor timeouts execution.application onLedger
-                ⟨message.id, message.payload.call⟩ handled event namedEq
+              have actor := handle_sender_actor deadlines execution.application onLedger
+                ⟨message.id, message.payload.packet⟩ handled event namedEq
               rw [ownerless] at actor
               cases actor
   | application command =>
       change (execution.environmentStep app (.application command)).bind onward = _
       simp only [ReactiveApplication.Execution.environmentStep, PMF.bind_map]
-      exact chance_environment_bind_runPlan timeouts leaks continuation drained
+      exact chance_environment_bind_runPlan deadlines leaks continuation drained
         execution.application command event solitary headStep ready ownerless
 
 /-- Bounded waiting for a ready solitary chance event preserves every
@@ -204,22 +204,22 @@ theorem chance_runUntil_bind_continuation
     {Result : Type*} (continuation : graph.Config → PMF Result)
     (drained : ∀ state : Ledger.State graph,
       continuation state.drain.config = continuation state.config)
-    (builder : (reactiveApplication timeouts leaks).Builder)
-    (players : Player → (reactiveApplication timeouts leaks).Policy)
+    (builder : (reactiveApplication deadlines leaks).Builder)
+    (players : Player → (reactiveApplication deadlines leaks).Policy)
     (event : graph.EventId) (solitary :
       graph.Solitary event)
     (headStep : ∀ (config : graph.Config)
       (ready : config.cut.Ready event) (action : graph.Action event),
       (config.step event ready action).bind continuation = continuation config) (ownerless :
         graph.actor? event = none) :
-    ∀ (count : Nat) (execution : (reactiveApplication timeouts leaks).Execution),
+    ∀ (count : Nat) (execution : (reactiveApplication deadlines leaks).Execution),
       execution.application.config.cut.Ready event →
-      (((reactiveApplication timeouts leaks).runUntil builder players
+      (((reactiveApplication deadlines leaks).runUntil builder players
         (fun final => event ∈ final.application.config.cut.completed) count execution).bind
         fun final => continuation final.application.config) =
         continuation execution.application.config := by
   classical
-  let app := reactiveApplication timeouts leaks
+  let app := reactiveApplication deadlines leaks
   let onward := fun next : app.Execution => continuation next.application.config
   intro count
   induction count with
@@ -239,9 +239,9 @@ theorem chance_runUntil_bind_continuation
                 Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ reached)
               obtain ⟨middle, moved, resumed⟩ :=
                 Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ dispatched)
-              have same := resume_config timeouts leaks players _ middle next resumed
+              have same := resume_config deadlines leaks players _ middle next resumed
               rw [same]
-              exact (reactiveApplication_graphSteps timeouts leaks).environmentStep
+              exact (reactiveApplication_graphSteps deadlines leaks).environmentStep
                 execution middle command moved
             have same := EventGraph.Config.Step.path_eq_of_ready_of_not_completed event
               (fun _ otherReady => solitary _ otherReady ready)
@@ -254,7 +254,7 @@ theorem chance_runUntil_bind_continuation
             _ = (builder execution.environmentRecall (execution.observeEnvironment app)).bind
                 (fun _ => onward execution) :=
               bind_congr_on_support _ (fun command _ =>
-                chance_dispatch_bind_runPlan timeouts leaks continuation drained players
+                chance_dispatch_bind_runPlan deadlines leaks continuation drained players
                   execution command event solitary headStep ready ownerless)
             _ = _ := PMF.bind_const _ _
 
@@ -272,20 +272,20 @@ private theorem runPlan_output_distribution {compiled : Vegas.EventGraph Player 
 /-- Once a ready chance event has completed, its stopped output has exactly
 its graph sampling law, including any automatic completions after the draw. -/
 theorem chance_completed_output_distribution
-    (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+    (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
     (serial : graph.ActorSerial)
-    (builder : (reactiveApplication timeouts leaks).Builder)
-    (players : Player → (reactiveApplication timeouts leaks).Policy)
+    (builder : (reactiveApplication deadlines leaks).Builder)
+    (players : Player → (reactiveApplication deadlines leaks).Policy)
     (event : graph.EventId)
     (ownerless : graph.actor? event =
       none) (solitary : graph.Solitary event)
-    (count : Nat) (execution : (reactiveApplication timeouts leaks).Execution)
+    (count : Nat) (execution : (reactiveApplication deadlines leaks).Execution)
     (ready : execution.application.config.cut.Ready event)
-    (completed : ∀ final ∈ ((reactiveApplication timeouts leaks).runUntil builder players
+    (completed : ∀ final ∈ ((reactiveApplication deadlines leaks).runUntil builder players
       (fun final => event ∈ final.application.config.cut.completed) count execution).support,
       event ∈ final.application.config.cut.completed) :
-    ((reactiveApplication timeouts leaks).runUntil builder players
+    ((reactiveApplication deadlines leaks).runUntil builder players
       (fun final => event ∈ final.application.config.cut.completed) count execution).map
         (fun final => final.application.config.outputs event) =
       (execution.application.config.step event ready
@@ -300,7 +300,7 @@ theorem chance_completed_output_distribution
   let read := fun config : graph.Config => config.outputs event
   have keyed (left right : graph.Config) (same : runKey left = runKey right) :
       read left = read right := congrFun (congrArg (fun key => key.2.1) same) (.inr event)
-  have waiting := chance_runUntil_bind_continuation timeouts leaks
+  have waiting := chance_runUntil_bind_continuation deadlines leaks
     (outcomeDistribution profile read) (fun state => outcomeDistribution_drain independent read
       keyed state)
     builder players event solitary
@@ -316,11 +316,11 @@ theorem chance_completed_output_distribution
   have law := waiting
   dsimp only [outcomeDistribution, read] at law
   have left :
-      (((reactiveApplication timeouts leaks).runUntil builder players
+      (((reactiveApplication deadlines leaks).runUntil builder players
         (fun final => event ∈ final.application.config.cut.completed) count execution).bind
         fun final => (graph.runPlan plan final.application.config.remaining
           final.application.config).map (fun config => config.outputs event)) =
-      ((reactiveApplication timeouts leaks).runUntil builder players
+      ((reactiveApplication deadlines leaks).runUntil builder players
         (fun final => event ∈ final.application.config.cut.completed) count execution).map
           (fun final => final.application.config.outputs event) := by
     rw [← PMF.bind_pure_comp]

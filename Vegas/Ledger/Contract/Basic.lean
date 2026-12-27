@@ -28,8 +28,8 @@ open GameTheory.Math.Probability Interaction Vegas.EventGraph
 variable {Player : Type} [DecidableEq Player]
 variable {L : IExpr} [R : IExpr.ResultTypes L]
 
-/-- Per-event timeout durations, counted from readiness in clock ticks. -/
-structure EventTimeouts (graph : Vegas.EventGraph Player L) where
+/-- **Relative deadlines.** Each event has a number of clock ticks, counted from its readiness. -/
+structure EventDeadlines (graph : Vegas.EventGraph Player L) where
   /-- Clock ticks allowed after an event becomes ready. -/
   duration : graph.EventId → Nat
 
@@ -108,38 +108,38 @@ structure PublicView (graph : Vegas.EventGraph Player L) where
   clock : Nat
   readySince : graph.EventId → Option Nat
 
-/-- The readiness token of one event: the contract's public certificate that
+/-- The readiness credential of one event: the contract's public certificate that
 the event's direct prerequisites have completed. It names its event and nothing
 else, so it is valid for that event only and carries no creation time.
 
-A token is never written by a sender. It is attached at emission from the
-contract state the sender sees (`PublicView.readinessToken?`), the way opening
-certificates are materialized from owned or received evidence. A packet made
-before the prerequisites completed therefore has no token, exactly, with no
-guessing probability. On EVM the token is a hash of the completing block (or a
+A credential is never written by a sender. It is attached at emission from the
+contract state the sender sees (`PublicView.readinessCredential?`), the way opening
+certificates are materialized from owned candidates or received envelopes. A packet made
+before the prerequisites completed therefore has no credential, exactly, with no
+guessing probability. On EVM the credential is a hash of the completing block (or a
 running hash of the contract's completions); a refinement bears the
 negligible probability of guessing it, which this symbolic model omits. -/
-structure ReadinessToken (graph : Vegas.EventGraph Player L) where
+structure ReadinessCredential (graph : Vegas.EventGraph Player L) where
   event : graph.EventId
   deriving DecidableEq
 
-/-- The token issued for `event` once all its direct prerequisites appear in
+/-- The credential issued for `event` once all its direct prerequisites appear in
 the public completion order. Prerequisite completion is permanent, so an
-issued token stays issued. -/
-def PublicView.readinessToken? {graph : Vegas.EventGraph Player L} (view : PublicView graph)
+issued credential stays issued. -/
+def PublicView.readinessCredential? {graph : Vegas.EventGraph Player L} (view : PublicView graph)
     (event : graph.EventId) :
-    Option (ReadinessToken graph) :=
+    Option (ReadinessCredential graph) :=
   if ∀ predecessor ∈ graph.order.predecessors event,
       predecessor ∈ view.observation.completionOrder then some ⟨event⟩ else none
 
 omit [DecidableEq Player] in
-theorem PublicView.readinessToken?_eq_some_iff {graph : Vegas.EventGraph Player L}
+theorem PublicView.readinessCredential?_eq_some_iff {graph : Vegas.EventGraph Player L}
     (view : PublicView graph)
-    (event : graph.EventId) (token : ReadinessToken graph) :
-    view.readinessToken? event = some token ↔
-      token = ⟨event⟩ ∧ ∀ predecessor ∈ graph.order.predecessors event,
+    (event : graph.EventId) (credential : ReadinessCredential graph) :
+    view.readinessCredential? event = some credential ↔
+      credential = ⟨event⟩ ∧ ∀ predecessor ∈ graph.order.predecessors event,
         predecessor ∈ view.observation.completionOrder := by
-  unfold readinessToken?
+  unfold readinessCredential?
   split <;> rename_i issued
   · constructor
     · intro same
@@ -160,39 +160,39 @@ structure PlayerView (graph : Vegas.EventGraph Player L) where
   observation : graph.PlayerObservation who
   candidates : CandidateSlot graph → CommitmentCandidate (Raw L)
 
-/-- Public packets retain malformed, premature, and competing
-traffic in the network even when inclusion has no state effect. -/
-inductive Payload (graph : Vegas.EventGraph Player L) where
+/-- **Packets**: a commitment packet, an opening or a malformed payload. The network retains
+malformed, premature and competing packets even when their inclusion has no effect on the state. -/
+inductive Packet (graph : Vegas.EventGraph Player L) where
   | commitment (event : graph.EventId) (handle : Handle graph)
   | opening (event : graph.EventId) (handle : Handle graph) (raw : Raw L)
   | malformed (raw : Raw L)
 
-namespace Payload
+namespace Packet
 
 /-- Stable event address carried by every well-formed application packet. -/
-def event? (graph : Vegas.EventGraph Player L) : Payload graph → Option graph.EventId
+def event? (graph : Vegas.EventGraph Player L) : Packet graph → Option graph.EventId
   | .commitment event _ => some event
   | .opening event _ _ => some event
   | .malformed _ => none
 
-end Payload
+end Packet
 
-/-- The readiness token a sender's emission attaches to a call: the issued
-token of the call's own event, if any. -/
-def PublicView.tokenFor {graph : Vegas.EventGraph Player L} (view : PublicView graph)
-    (packet : Payload graph) :
-    Option (ReadinessToken graph) :=
-  (packet.event? graph).bind view.readinessToken?
+/-- The readiness credential a sender's emission attaches to a packet: the issued
+credential of the packet's own event, if any. -/
+def PublicView.credentialFor {graph : Vegas.EventGraph Player L} (view : PublicView graph)
+    (packet : Packet graph) :
+    Option (ReadinessCredential graph) :=
+  (packet.event? graph).bind view.readinessCredential?
 
 omit [DecidableEq Player] in
-theorem PublicView.tokenFor_eq_some {graph : Vegas.EventGraph Player L}
-    (view : PublicView graph) (packet : Payload graph) (event : graph.EventId)
+theorem PublicView.credentialFor_eq_some {graph : Vegas.EventGraph Player L}
+    (view : PublicView graph) (packet : Packet graph) (event : graph.EventId)
     (named : packet.event? graph = some event)
     (issued : ∀ predecessor ∈ graph.order.predecessors event,
       predecessor ∈ view.observation.completionOrder) :
-    view.tokenFor packet = some ⟨event⟩ := by
-  rw [tokenFor, named, Option.bind_some]
-  exact (view.readinessToken?_eq_some_iff event ⟨event⟩).mpr ⟨rfl, issued⟩
+    view.credentialFor packet = some ⟨event⟩ := by
+  rw [credentialFor, named, Option.bind_some]
+  exact (view.readinessCredential?_eq_some_iff event ⟨event⟩).mpr ⟨rfl, issued⟩
 
 /-- Authenticated private actions prepare arbitrary candidates. -/
 inductive PrivateCommand (graph : Vegas.EventGraph Player L) where
@@ -399,11 +399,11 @@ def bindingResult (state : State graph) (handle : Handle graph) (payload : L.Ty)
 
 /-- Packet inclusion is allowed strictly before this event's relative
 deadline. Expiry becomes effective at the boundary. -/
-def WithinDeadline (timeouts : EventTimeouts graph) (state : State graph)
+def WithinDeadline (deadlines : EventDeadlines graph) (state : State graph)
     (event : graph.EventId) : Prop :=
   match state.readySince event with
   | none => False
-  | some entered => state.clock - entered < timeouts.duration event
+  | some entered => state.clock - entered < deadlines.duration event
 
 end State
 
@@ -444,29 +444,29 @@ theorem privateStep_playerView_other (state : State graph) (who observer : Playe
 /-- An authored commitment fixes its own handle before transmission.
 Foreign references cannot reserve another player's candidate slots. A fresh
 authored handle becomes permanently unopenable; prepared meanings are retained. -/
-def submitStep (state : State graph) (who : Player) (packet : Payload graph) : State graph :=
+def submitStep (state : State graph) (who : Player) (packet : Packet graph) : State graph :=
   { state with candidates := match packet with
     | .commitment _ candidate =>
         if candidate.1 = who then state.candidates.freeze candidate else state.candidates
     | .opening _ _ _ | .malformed _ => state.candidates }
 
-@[simp] theorem submitStep_config (state : State graph) (who : Player) (packet : Payload graph) :
+@[simp] theorem submitStep_config (state : State graph) (who : Player) (packet : Packet graph) :
     (submitStep state who packet).config = state.config := by
   cases packet <;> simp [submitStep]
 
-@[simp] theorem submitStep_accepted (state : State graph) (who : Player) (packet : Payload graph) :
+@[simp] theorem submitStep_accepted (state : State graph) (who : Player) (packet : Packet graph) :
     (submitStep state who packet).accepted = state.accepted := by
   cases packet <;> simp [submitStep]
 
 @[simp] theorem submitStep_publicView (state : State graph) (who : Player)
-    (packet : Payload graph) :
+    (packet : Packet graph) :
     (submitStep state who packet).publicView = state.publicView := by
   cases packet <;> simp [submitStep, State.publicView]
 
 /-- Freezing a fresh candidate records failure without changing its typed
 binding result; every prepared candidate retains its value. -/
 @[simp] theorem submitStep_bindingResult (state : State graph) (who : Player)
-    (packet : Payload graph) (candidate : Handle graph) (payload : L.Ty) :
+    (packet : Packet graph) (candidate : Handle graph) (payload : L.Ty) :
     (submitStep state who packet).bindingResult candidate payload =
       state.bindingResult candidate payload := by
   cases packet with
@@ -484,7 +484,7 @@ binding result; every prepared candidate retains its value. -/
 
 /-- Submission cannot alter a meaning that was already fixed. -/
 theorem submitStep_lookup_of_not_fresh (state : State graph) (who : Player)
-    (packet : Payload graph) (candidate : Handle graph)
+    (packet : Packet graph) (candidate : Handle graph)
     (fixed : state.candidates.lookup candidate ≠ .fresh) :
     (submitStep state who packet).candidates.lookup candidate =
       state.candidates.lookup candidate := by
@@ -495,7 +495,7 @@ theorem submitStep_lookup_of_not_fresh (state : State graph) (who : Player)
 
 /-- Foreign packet authors cannot modify the owner's private catalogue. -/
 theorem submitStep_lookup_other (state : State graph) (who observer : Player)
-    (different : observer ≠ who) (packet : Payload graph) (slot : CandidateSlot graph) :
+    (different : observer ≠ who) (packet : Packet graph) (slot : CandidateSlot graph) :
     (submitStep state who packet).candidates.lookup (observer, slot) =
       state.candidates.lookup (observer, slot) := by
   cases packet <;> simp only [submitStep]
@@ -508,7 +508,7 @@ theorem submitStep_lookup_other (state : State graph) (who observer : Player)
 
 /-- Sealing sender-local resources discloses no application data to another player. -/
 theorem submitStep_playerView_other (state : State graph) (who observer : Player)
-    (different : observer ≠ who) (packet : Payload graph) :
+    (different : observer ≠ who) (packet : Packet graph) :
     (submitStep state who packet).playerView observer = state.playerView observer := by
   have catalogue := funext (submitStep_lookup_other state who observer different packet)
   unfold State.playerView
@@ -547,10 +547,10 @@ def acceptResolution (state : State graph) (event : graph.EventId)
     (binding : FieldRef graph.layout (.binding owner payload))
     (checks : List (GuardCheck graph.layout payload))
     (outputEq : graph.outputLayout event = .publication payload)
-    (disclose : Bool) : Option (State graph) := do
-  let result ← EventCode.resolveOutput? binding checks disclose state.config.store
+    (attempt : Bool) : Option (State graph) := do
+  let result ← EventCode.resolveOutput? binding checks attempt state.config.store
   let action : graph.Action event :=
-    cast (congrArg EventField.Action outputEq.symm) disclose
+    cast (congrArg EventField.Action outputEq.symm) attempt
   let value : (graph.outputLayout event).Value :=
     cast (congrArg EventField.Value outputEq.symm) result
   pure (state.complete event ready action value)
@@ -718,21 +718,21 @@ private theorem resolve_complete_mem_step (state : State graph)
     (outputEq : graph.outputLayout event = .publication payload)
     (codeEq : cast (congrArg (EventCode graph.layout) outputEq)
       (graph.nodes event) = .resolve owner payload binding checks)
-    (disclose : Bool) (result : PublicationResult (L.Val payload))
+    (attempt : Bool) (result : PublicationResult (L.Val payload))
     (resultEq : EventCode.resolveOutput? binding checks
-      (if owner ∈ state.config.disqualified then false else disclose) state.config.store =
+      (if owner ∈ state.config.disqualified then false else attempt) state.config.store =
         some result) :
     state.config.complete event ready
-        (cast (congrArg EventField.Action outputEq.symm) disclose)
+        (cast (congrArg EventField.Action outputEq.symm) attempt)
         (cast (congrArg EventField.Value outputEq.symm) result) ∈
       (state.config.step event ready
-        (cast (congrArg EventField.Action outputEq.symm) disclose)).support := by
+        (cast (congrArg EventField.Action outputEq.symm) attempt)).support := by
   rw [state.config.step_eq_map_of_code event ready outputEq
-    (.resolve owner payload binding checks) codeEq disclose
+    (.resolve owner payload binding checks) codeEq attempt
     (PMF.pure result)]
   · simp
   · change (EventCode.resolveOutput? binding checks
-      (if owner ∈ state.config.disqualified then false else disclose) state.config.store).map
+      (if owner ∈ state.config.disqualified then false else attempt) state.config.store).map
         PMF.pure = _
     rw [resultEq]
     rfl
@@ -830,14 +830,14 @@ end State
 /-- Event-addressed packet inclusion. Rejected packets remain observable in
 the network and receipt history, but this function changes no contract state
 for them. -/
-def handle (timeouts : EventTimeouts graph) (state : State graph)
-    (message : Message Player (Payload graph)) : Option (State graph) := by
+def handle (deadlines : EventDeadlines graph) (state : State graph)
+    (message : Message Player (Packet graph)) : Option (State graph) := by
   classical
   exact if message.sender ∈ state.config.disqualified then none else match message.payload with
   | .malformed _ => none
   | .commitment event handle =>
       if ready : state.config.cut.Ready event then
-        if meets : state.WithinDeadline timeouts event then
+        if meets : state.WithinDeadline deadlines event then
           match nodeView graph event with
           | .bind owner payload outputEq _codeEq =>
               if sender : message.sender = owner then
@@ -854,7 +854,7 @@ def handle (timeouts : EventTimeouts graph) (state : State graph)
       else none
   | .opening event handle raw =>
       if ready : state.config.cut.Ready event then
-        if meets : state.WithinDeadline timeouts event then
+        if meets : state.WithinDeadline deadlines event then
           match nodeView graph event with
           | .resolve owner payload binding checks outputEq _codeEq =>
               if sender : message.sender = owner then
@@ -879,7 +879,7 @@ def handle (timeouts : EventTimeouts graph) (state : State graph)
 /-- A timely authenticated commitment installs its handle and exactly its
 typed immutable meaning. The statement includes failed commitments. -/
 theorem handle_commitment_eq
-    (timeouts : EventTimeouts graph) (state : State graph)
+    (deadlines : EventDeadlines graph) (state : State graph)
     (id : MessageId Player) (event : graph.EventId) (candidate : Handle graph)
     (owner : Player) (payload : L.Ty)
     (outputEq : graph.outputLayout event = .binding owner payload)
@@ -887,12 +887,12 @@ theorem handle_commitment_eq
       (graph.nodes event) = .bind owner payload)
     (view : nodeView graph event = .bind owner payload outputEq codeEq)
     (ready : state.config.cut.Ready event)
-    (meets : state.WithinDeadline timeouts event)
+    (meets : state.WithinDeadline deadlines event)
     (active : id.1 ∉ state.config.disqualified)
     (sender : id.1 = owner) (handleOwner : candidate.1 = owner)
     (vacant : state.accepted (.inr event) = none)
     (unused : state.HandleUnused candidate) :
-    handle timeouts state ⟨id, .commitment event candidate⟩ =
+    handle deadlines state ⟨id, .commitment event candidate⟩ =
       some { (state.complete event ready
         (cast (congrArg EventField.Action outputEq.symm)
           (some (state.bindingResult candidate payload)))
@@ -907,7 +907,7 @@ theorem handle_commitment_eq
 /-- A verified opening executes the retained graph resolution kernel,
 including all deferred checks. No extra validator is introduced here. -/
 theorem handle_opening_eq
-    (timeouts : EventTimeouts graph) (state : State graph)
+    (deadlines : EventDeadlines graph) (state : State graph)
     (id : MessageId Player) (event : graph.EventId) (candidate : Handle graph)
     (owner : Player) (payload : L.Ty)
     (binding : FieldRef graph.layout (.binding owner payload))
@@ -917,7 +917,7 @@ theorem handle_opening_eq
       (graph.nodes event) = .resolve owner payload binding checks)
     (view : nodeView graph event = .resolve owner payload binding checks outputEq codeEq)
     (ready : state.config.cut.Ready event)
-    (meets : state.WithinDeadline timeouts event)
+    (meets : state.WithinDeadline deadlines event)
     (active : id.1 ∉ state.config.disqualified)
     (sender : id.1 = owner) (handleOwner : candidate.1 = owner)
     (associated : state.accepted binding.field = some candidate)
@@ -926,7 +926,7 @@ theorem handle_opening_eq
     (stored : binding.get? state.config.store = some (.success value))
     (result : PublicationResult (L.Val payload))
     (resolved : EventCode.resolveOutput? binding checks true state.config.store = some result) :
-    handle timeouts state ⟨id, .opening event candidate ⟨payload, value⟩⟩ =
+    handle deadlines state ⟨id, .opening event candidate ⟨payload, value⟩⟩ =
       some (state.complete event ready
         (cast (congrArg EventField.Action outputEq.symm) true)
         (cast (congrArg EventField.Value outputEq.symm) result)) := by
@@ -946,11 +946,11 @@ theorem handle_opening_eq
 
 /-- Commitment acceptance records the frozen handle and its installed binding result,
 including failure. -/
-theorem handle_commitment_iff (timeouts : EventTimeouts graph) (state next : State graph)
+theorem handle_commitment_iff (deadlines : EventDeadlines graph) (state next : State graph)
     (id : MessageId Player) (event : graph.EventId) (candidate : Handle graph) :
-    handle timeouts state ⟨id, .commitment event candidate⟩ = some next ↔
+    handle deadlines state ⟨id, .commitment event candidate⟩ = some next ↔
       id.1 ∉ state.config.disqualified ∧
-      ∃ (ready : state.config.cut.Ready event) (_ : state.WithinDeadline timeouts event)
+      ∃ (ready : state.config.cut.Ready event) (_ : state.WithinDeadline deadlines event)
         (owner : Player) (payload : L.Ty)
         (outputEq : graph.outputLayout event = .binding owner payload)
         (codeEq : cast (congrArg (EventCode graph.layout) outputEq)
@@ -973,7 +973,7 @@ theorem handle_commitment_iff (timeouts : EventTimeouts graph) (state next : Sta
     refine ⟨active, ?_⟩
     have accepted' := accepted
     by_cases ready : state.config.cut.Ready event
-    · by_cases meets : state.WithinDeadline timeouts event
+    · by_cases meets : state.WithinDeadline deadlines event
       · cases view : nodeView graph event with
         | resolve owner payload binding checks outputEq codeEq =>
             simp [handle, Message.sender, active, ready, meets, view] at accepted
@@ -989,7 +989,7 @@ theorem handle_commitment_iff (timeouts : EventTimeouts graph) (state next : Sta
               refine ⟨ready, meets, owner, payload, outputEq, codeEq, rfl, sender, handleOwner,
                 vacant, unused, ?_⟩
               exact Option.some.inj (accepted'.symm.trans
-                (handle_commitment_eq timeouts state id event candidate owner payload
+                (handle_commitment_eq deadlines state id event candidate owner payload
                   outputEq codeEq view ready meets active sender handleOwner vacant unused))
             · simp_all only [reduceCtorEq]
       · simp [handle, Message.sender, active, ready, meets] at accepted
@@ -997,16 +997,16 @@ theorem handle_commitment_iff (timeouts : EventTimeouts graph) (state next : Sta
   · rintro ⟨active, ready, meets, owner, payload, outputEq, codeEq, view, sender, handleOwner,
       vacant, unused, nextEq⟩
     rw [nextEq]
-    exact handle_commitment_eq timeouts state id event candidate owner payload outputEq codeEq
+    exact handle_commitment_eq deadlines state id event candidate owner payload outputEq codeEq
       view ready meets active sender handleOwner vacant unused
 
 /-- Opening acceptance records the authenticated typed value and actual
 resolution result, including rejected guards. -/
-theorem handle_opening_iff (timeouts : EventTimeouts graph) (state next : State graph)
+theorem handle_opening_iff (deadlines : EventDeadlines graph) (state next : State graph)
     (id : MessageId Player) (event : graph.EventId) (candidate : Handle graph) (raw : Raw L) :
-    handle timeouts state ⟨id, .opening event candidate raw⟩ = some next ↔
+    handle deadlines state ⟨id, .opening event candidate raw⟩ = some next ↔
       id.1 ∉ state.config.disqualified ∧
-      ∃ (ready : state.config.cut.Ready event) (_ : state.WithinDeadline timeouts event)
+      ∃ (ready : state.config.cut.Ready event) (_ : state.WithinDeadline deadlines event)
         (owner : Player) (payload : L.Ty)
         (binding : FieldRef graph.layout (.binding owner payload))
         (checks : List (GuardCheck graph.layout payload))
@@ -1028,7 +1028,7 @@ theorem handle_opening_iff (timeouts : EventTimeouts graph) (state next : State 
       simp [handle, Message.sender, inactive] at accepted
     refine ⟨active, ?_⟩
     by_cases ready : state.config.cut.Ready event
-    · by_cases meets : state.WithinDeadline timeouts event
+    · by_cases meets : state.WithinDeadline deadlines event
       · cases view : nodeView graph event with
         | bind owner payload outputEq codeEq =>
             simp [handle, Message.sender, active, ready, meets, view] at accepted
@@ -1077,7 +1077,7 @@ theorem handle_opening_iff (timeouts : EventTimeouts graph) (state next : State 
                       refine ⟨ready, meets, owner, payload, binding, checks, outputEq,
                         codeEq, value, result, rfl, sender, handleOwner, associated, rfl,
                         lookupEq, stored, resolved, ?_⟩
-                      have direct := handle_opening_eq timeouts state id event candidate
+                      have direct := handle_opening_eq deadlines state id event candidate
                         owner payload binding checks outputEq codeEq view ready meets active sender
                         handleOwner associated value lookupEq stored result resolved
                       exact Option.some.inj (accepted'.symm.trans direct)
@@ -1088,21 +1088,21 @@ theorem handle_opening_iff (timeouts : EventTimeouts graph) (state next : State 
   · rintro ⟨active, ready, meets, owner, payload, binding, checks, outputEq, codeEq, value, result,
       view, sender, handleOwner, associated, rawEq, verified, stored, resolved, nextEq⟩
     rw [rawEq, nextEq]
-    exact handle_opening_eq timeouts state id event candidate owner payload binding checks
+    exact handle_opening_eq deadlines state id event candidate owner payload binding checks
       outputEq codeEq view ready meets active sender handleOwner associated value verified stored
       result resolved
 
 private theorem handle_commitment_config_step
-    (timeouts : EventTimeouts graph) (state next : State graph)
+    (deadlines : EventDeadlines graph) (state next : State graph)
     (id : MessageId Player) (event : graph.EventId) (candidate : Handle graph)
-    (accepted : handle timeouts state ⟨id, .commitment event candidate⟩ = some next) :
+    (accepted : handle deadlines state ⟨id, .commitment event candidate⟩ = some next) :
     ∃ (ready : state.config.cut.Ready event) (action : graph.Action event),
       next.config ∈ (state.config.step event ready action).support ∧
         next.clock = state.clock ∧
         next.readySince = State.refreshReady next.config state.clock state.readySince := by
   obtain ⟨active, ready, _meets, owner, payload, outputEq, codeEq, _view, _sender,
     _handleOwner, _vacant, _unused, nextEq⟩ :=
-    (handle_commitment_iff timeouts state next id event candidate).mp accepted
+    (handle_commitment_iff deadlines state next id event candidate).mp accepted
   rw [nextEq]
   let result := state.bindingResult candidate payload
   refine ⟨ready, cast (congrArg EventField.Action outputEq.symm) (some result),
@@ -1114,10 +1114,10 @@ private theorem handle_commitment_config_step
 /-- An accepted opening executes its resolution with the original `true`
 action, retaining the precise node and action witnesses. -/
 theorem handle_opening_config_step
-    (timeouts : EventTimeouts graph) (state next : State graph)
+    (deadlines : EventDeadlines graph) (state next : State graph)
     (id : MessageId Player) (event : graph.EventId) (candidate : Handle graph)
     (raw : Raw L)
-    (accepted : handle timeouts state ⟨id, .opening event candidate raw⟩ = some next) :
+    (accepted : handle deadlines state ⟨id, .opening event candidate raw⟩ = some next) :
     ∃ (ready : state.config.cut.Ready event) (action : graph.Action event),
       next.config ∈ (state.config.step event ready action).support ∧
         next.clock = state.clock ∧
@@ -1133,7 +1133,7 @@ theorem handle_opening_config_step
   obtain ⟨active, ready, _meets, owner, payload, binding, checks, outputEq, codeEq, _value,
     result, view, _sender, _handleOwner, _associated, _rawEq, _verified, _stored,
     resolved, nextEq⟩ :=
-    (handle_opening_iff timeouts state next id event candidate raw).mp accepted
+    (handle_opening_iff deadlines state next id event candidate raw).mp accepted
   rw [nextEq]
   exact ⟨ready, cast (congrArg EventField.Action outputEq.symm) true,
     resolve_complete_mem_step state event ready owner payload binding checks outputEq codeEq
@@ -1144,24 +1144,24 @@ theorem handle_opening_config_step
 
 /-- Commitment acceptance freezes exactly its addressed handle and installs
 that handle at its event. Authentication binds it to the packet sender. -/
-theorem handle_commitment_tables (timeouts : EventTimeouts graph)
+theorem handle_commitment_tables (deadlines : EventDeadlines graph)
     (state next : State graph) (id : MessageId Player)
     (event : graph.EventId) (candidate : Handle graph)
-    (accepted : handle timeouts state ⟨id, .commitment event candidate⟩ = some next) :
+    (accepted : handle deadlines state ⟨id, .commitment event candidate⟩ = some next) :
     next.candidates = state.candidates.freeze candidate ∧
       next.accepted = Function.update state.accepted (.inr event) (some candidate) ∧
       candidate.1 = id.1 := by
   obtain ⟨_active, _ready, _meets, _owner, _payload, _outputEq, _codeEq, _view, sender,
     handleOwner, _vacant, _unused, nextEq⟩ :=
-    (handle_commitment_iff timeouts state next id event candidate).mp accepted
+    (handle_commitment_iff deadlines state next id event candidate).mp accepted
   rw [nextEq]
   exact ⟨rfl, rfl, handleOwner.trans sender.symm⟩
 
 /-- Resolution traffic never changes accepted binding handles or candidate meanings. -/
-theorem handle_resolution_tables (timeouts : EventTimeouts graph)
-    (state next : State graph) (message : Message Player (Payload graph))
+theorem handle_resolution_tables (deadlines : EventDeadlines graph)
+    (state next : State graph) (message : Message Player (Packet graph))
     (noncommitment : ∀ event candidate, message.payload ≠ .commitment event candidate)
-    (accepted : handle timeouts state message = some next) :
+    (accepted : handle deadlines state message = some next) :
     next.accepted = state.accepted ∧ next.candidates = state.candidates := by
   rcases message with ⟨id, packet⟩
   cases packet with
@@ -1171,17 +1171,17 @@ theorem handle_resolution_tables (timeouts : EventTimeouts graph)
       obtain ⟨_active, _ready, _meets, _owner, _payload, _binding, _checks, _outputEq, _codeEq,
         _value, _result, _view, _sender, _handleOwner, _associated, _rawEq, _verified,
         _stored, _resolved, nextEq⟩ :=
-        (handle_opening_iff timeouts state next id event candidate raw).mp accepted
+        (handle_opening_iff deadlines state next id event candidate raw).mp accepted
       rw [nextEq]
       exact ⟨rfl, rfl⟩
 
 /-- Every accepted player packet performs exactly one semantic graph step at
 its stable event address. The witness action is the original action retained
-by the ideal configuration, including a sound rejected `true` disclosure. -/
-theorem handle_config_mem_step (timeouts : EventTimeouts graph)
-    (state next : State graph) (message : Message Player (Payload graph))
-    (accepted : handle timeouts state message = some next) :
-    ∃ event, Payload.event? graph message.payload = some event ∧
+by the ideal configuration, including a sound rejected `true` attempt. -/
+theorem handle_config_mem_step (deadlines : EventDeadlines graph)
+    (state next : State graph) (message : Message Player (Packet graph))
+    (accepted : handle deadlines state message = some next) :
+    ∃ event, Packet.event? graph message.payload = some event ∧
       ∃ (ready : state.config.cut.Ready event) (action : graph.Action event),
         next.config ∈ (state.config.step event ready action).support := by
   rcases message with ⟨id, packet⟩
@@ -1189,19 +1189,19 @@ theorem handle_config_mem_step (timeouts : EventTimeouts graph)
   | malformed raw => simp [handle] at accepted
   | commitment event candidate =>
       obtain ⟨ready, action, member, _, _⟩ :=
-        handle_commitment_config_step timeouts state next id event candidate accepted
+        handle_commitment_config_step deadlines state next id event candidate accepted
       exact ⟨event, rfl, ready, action, member⟩
   | opening event candidate raw =>
       obtain ⟨ready, action, member, _, _⟩ :=
-        handle_opening_config_step timeouts state next id event candidate raw accepted
+        handle_opening_config_step deadlines state next id event candidate raw accepted
       exact ⟨event, rfl, ready, action, member⟩
 
 /-- Every accepted packet preserves the clock and refreshes activation metadata
 around its unique graph completion.  This structural fact complements
 `handle_config_mem_step`; it exposes no private candidate or action data. -/
-theorem handle_clock_readySince (timeouts : EventTimeouts graph)
-    (state next : State graph) (message : Message Player (Payload graph))
-    (accepted : handle timeouts state message = some next) :
+theorem handle_clock_readySince (deadlines : EventDeadlines graph)
+    (state next : State graph) (message : Message Player (Packet graph))
+    (accepted : handle deadlines state message = some next) :
     next.clock = state.clock ∧
       next.readySince =
         State.refreshReady next.config state.clock state.readySince := by
@@ -1210,11 +1210,11 @@ theorem handle_clock_readySince (timeouts : EventTimeouts graph)
   | malformed raw => simp [handle] at accepted
   | commitment event candidate =>
       obtain ⟨_, _, _, clockEq, readySinceEq⟩ :=
-        handle_commitment_config_step timeouts state next id event candidate accepted
+        handle_commitment_config_step deadlines state next id event candidate accepted
       exact ⟨clockEq, readySinceEq⟩
   | opening event candidate raw =>
       obtain ⟨_, _, _, clockEq, readySinceEq, _⟩ :=
-        handle_opening_config_step timeouts state next id event candidate raw accepted
+        handle_opening_config_step deadlines state next id event candidate raw accepted
       exact ⟨clockEq, readySinceEq⟩
 
 /-- A sample command runs the retained chance kernel once when the addressed
@@ -1234,28 +1234,28 @@ def executeSample (state : State graph) (event : graph.EventId) :
 
 /-- Expiry is local to one ready strategic event and consumes no other event's
 budget. It completes binds with failure and resolutions with `false`. -/
-def expire (timeouts : EventTimeouts graph) (state : State graph)
+def expire (deadlines : EventDeadlines graph) (state : State graph)
     (event : graph.EventId) : State graph :=
   if ready : state.config.cut.Ready event then
     match _activated : state.readySince event with
     | none => state
     | some entered =>
-        if _due : timeouts.duration event ≤ state.clock - entered then
+        if _due : deadlines.duration event ≤ state.clock - entered then
           state.completeFailure event ready
         else state
   else state
 
-def environmentStep (timeouts : EventTimeouts graph) (state : State graph) :
+def environmentStep (deadlines : EventDeadlines graph) (state : State graph) :
     EnvironmentCommand graph → PMF (State graph)
   | .advanceClock => PMF.pure { state with clock := state.clock + 1 }
   | .executeSample event => executeSample state event
-  | .expire event => PMF.pure (expire timeouts state event)
+  | .expire event => PMF.pure (expire deadlines state event)
 
 /-- A command of the builder never changes commitment admission tables. -/
 theorem environmentStep_tables
-    (timeouts : EventTimeouts graph)
+    (deadlines : EventDeadlines graph)
     (state next : State graph) (command : EnvironmentCommand graph)
-    (member : next ∈ (environmentStep timeouts state command).support) :
+    (member : next ∈ (environmentStep deadlines state command).support) :
     next.accepted = state.accepted ∧ next.candidates = state.candidates := by
   cases command with
   | advanceClock =>
@@ -1282,7 +1282,7 @@ theorem environmentStep_tables
         subst next
         exact ⟨rfl, rfl⟩
   | expire event =>
-      change next ∈ (PMF.pure (expire timeouts state event)).support at member
+      change next ∈ (PMF.pure (expire deadlines state event)).support at member
       simp only [PMF.mem_support_pure_iff _ _] at member
       subst next
       unfold expire State.completeFailure
@@ -1301,14 +1301,14 @@ theorem environmentStep_tables
 /-- Executing a certified ready sample is exactly the graph chance step, with
 only the ledger activation metadata refreshed around each sampled result. -/
 theorem environmentStep_executeSample_eq
-    (timeouts : EventTimeouts graph) (state : State graph)
+    (deadlines : EventDeadlines graph) (state : State graph)
     (event : graph.EventId) (ready : state.config.cut.Ready event)
     (payload : L.Ty) (law : PublicDist graph.layout payload)
     (outputEq : graph.outputLayout event = .publicData payload)
     (codeEq : cast (congrArg (EventCode graph.layout) outputEq)
       (graph.nodes event) = .sample payload law)
     (viewEq : nodeView graph event = .sample payload law outputEq codeEq) :
-    environmentStep timeouts state (.executeSample event) =
+    environmentStep deadlines state (.executeSample event) =
       (state.config.step event ready
         (cast (congrArg EventField.Action outputEq.symm) PUnit.unit)).map
           fun config =>
@@ -1318,17 +1318,17 @@ theorem environmentStep_executeSample_eq
   simp only [environmentStep, executeSample, dite_eq_left ready, viewEq]
 
 theorem environmentStep_executeSample_of_not_ready
-    (timeouts : EventTimeouts graph) (state : State graph)
+    (deadlines : EventDeadlines graph) (state : State graph)
     (event : graph.EventId) (ready : ¬state.config.cut.Ready event) :
-    environmentStep timeouts state (.executeSample event) = PMF.pure state := by
+    environmentStep deadlines state (.executeSample event) = PMF.pure state := by
   simp only [environmentStep, executeSample, dite_eq_right ready]
 
 theorem environmentStep_executeSample_of_nonsample
-    (timeouts : EventTimeouts graph) (state : State graph)
+    (deadlines : EventDeadlines graph) (state : State graph)
     (event : graph.EventId) (ready : state.config.cut.Ready event)
     (view : ∀ payload law outputEq codeEq,
       nodeView graph event ≠ .sample payload law outputEq codeEq) :
-    environmentStep timeouts state (.executeSample event) = PMF.pure state := by
+    environmentStep deadlines state (.executeSample event) = PMF.pure state := by
   simp only [environmentStep, executeSample, dite_eq_left ready]
   cases actual : nodeView graph event with
   | bind | resolve => rfl
@@ -1338,16 +1338,16 @@ theorem environmentStep_executeSample_of_nonsample
 /-- Once a ready binding deadline is due, expiry is exactly the binding's
 failure graph completion. -/
 theorem environmentStep_expire_bind_eq
-    (timeouts : EventTimeouts graph) (state : State graph)
+    (deadlines : EventDeadlines graph) (state : State graph)
     (event : graph.EventId) (ready : state.config.cut.Ready event)
     (entered : Nat) (activated : state.readySince event = some entered)
-    (due : timeouts.duration event ≤ state.clock - entered)
+    (due : deadlines.duration event ≤ state.clock - entered)
     (owner : Player) (payload : L.Ty)
     (outputEq : graph.outputLayout event = .binding owner payload)
     (codeEq : cast (congrArg (EventCode graph.layout) outputEq)
       (graph.nodes event) = .bind owner payload)
     (viewEq : nodeView graph event = .bind owner payload outputEq codeEq) :
-    environmentStep timeouts state (.expire event) =
+    environmentStep deadlines state (.expire event) =
       PMF.pure (state.complete event ready
         (cast (congrArg EventField.Action outputEq.symm)
           (none : Option (PublicationResult (L.Val payload))))
@@ -1366,10 +1366,10 @@ theorem environmentStep_expire_bind_eq
 /-- Once a ready resolution deadline is due, expiry executes source FALSE,
 which is total and stores publication failure. -/
 theorem environmentStep_expire_resolve_eq
-    (timeouts : EventTimeouts graph) (state : State graph)
+    (deadlines : EventDeadlines graph) (state : State graph)
     (event : graph.EventId) (ready : state.config.cut.Ready event)
     (entered : Nat) (activated : state.readySince event = some entered)
-    (due : timeouts.duration event ≤ state.clock - entered)
+    (due : deadlines.duration event ≤ state.clock - entered)
     (owner : Player) (payload : L.Ty)
     (binding : FieldRef graph.layout (.binding owner payload))
     (checks : List (GuardCheck graph.layout payload))
@@ -1378,7 +1378,7 @@ theorem environmentStep_expire_resolve_eq
       (graph.nodes event) = .resolve owner payload binding checks)
     (viewEq : nodeView graph event =
       .resolve owner payload binding checks outputEq codeEq) :
-    environmentStep timeouts state (.expire event) =
+    environmentStep deadlines state (.expire event) =
       PMF.pure (state.complete event ready
         (cast (congrArg EventField.Action outputEq.symm) false)
         (cast (congrArg EventField.Value outputEq.symm)
@@ -1397,9 +1397,9 @@ theorem environmentStep_expire_resolve_eq
 step at its addressed event. The stutter cases are not-ready, unactivated,
 not-due, or sample events; ready resolution reads make FALSE execution total. -/
 theorem environmentStep_expire_config_eq_or_mem_step
-    (timeouts : EventTimeouts graph) (state next : State graph)
+    (deadlines : EventDeadlines graph) (state next : State graph)
     (event : graph.EventId)
-    (member : next ∈ (environmentStep timeouts state (.expire event)).support) :
+    (member : next ∈ (environmentStep deadlines state (.expire event)).support) :
     next.config = state.config ∨
       ∃ (ready : state.config.cut.Ready event) (action : graph.Action event),
         next.config ∈ (state.config.step event ready action).support := by
@@ -1434,16 +1434,16 @@ theorem environmentStep_expire_config_eq_or_mem_step
   · exact Or.inl rfl
 
 theorem environmentStep_expire_of_not_ready
-    (timeouts : EventTimeouts graph) (state : State graph)
+    (deadlines : EventDeadlines graph) (state : State graph)
     (event : graph.EventId) (ready : ¬state.config.cut.Ready event) :
-    environmentStep timeouts state (.expire event) = PMF.pure state := by
+    environmentStep deadlines state (.expire event) = PMF.pure state := by
   simp only [environmentStep, expire, dite_eq_right ready]
 
 theorem environmentStep_expire_of_readySince_none
-    (timeouts : EventTimeouts graph) (state : State graph)
+    (deadlines : EventDeadlines graph) (state : State graph)
     (event : graph.EventId) (ready : state.config.cut.Ready event)
     (activated : state.readySince event = none) :
-    environmentStep timeouts state (.expire event) = PMF.pure state := by
+    environmentStep deadlines state (.expire event) = PMF.pure state := by
   simp only [environmentStep, expire, State.completeFailure, dite_eq_left ready]
   split
   · rfl
@@ -1452,11 +1452,11 @@ theorem environmentStep_expire_of_readySince_none
     contradiction
 
 theorem environmentStep_expire_of_not_due
-    (timeouts : EventTimeouts graph) (state : State graph)
+    (deadlines : EventDeadlines graph) (state : State graph)
     (event : graph.EventId) (ready : state.config.cut.Ready event)
     (entered : Nat) (activated : state.readySince event = some entered)
-    (due : ¬timeouts.duration event ≤ state.clock - entered) :
-    environmentStep timeouts state (.expire event) = PMF.pure state := by
+    (due : ¬deadlines.duration event ≤ state.clock - entered) :
+    environmentStep deadlines state (.expire event) = PMF.pure state := by
   simp only [environmentStep, expire, State.completeFailure, dite_eq_left ready]
   split
   · rename_i actual
@@ -1467,16 +1467,16 @@ theorem environmentStep_expire_of_not_due
     simp only [dite_eq_right due]
 
 theorem environmentStep_expire_sample_eq
-    (timeouts : EventTimeouts graph) (state : State graph)
+    (deadlines : EventDeadlines graph) (state : State graph)
     (event : graph.EventId) (ready : state.config.cut.Ready event)
     (entered : Nat) (activated : state.readySince event = some entered)
-    (due : timeouts.duration event ≤ state.clock - entered)
+    (due : deadlines.duration event ≤ state.clock - entered)
     (payload : L.Ty) (law : PublicDist graph.layout payload)
     (outputEq : graph.outputLayout event = .publicData payload)
     (codeEq : cast (congrArg (EventCode graph.layout) outputEq)
       (graph.nodes event) = .sample payload law)
     (viewEq : nodeView graph event = .sample payload law outputEq codeEq) :
-    environmentStep timeouts state (.expire event) = PMF.pure state := by
+    environmentStep deadlines state (.expire event) = PMF.pure state := by
   simp only [environmentStep, expire, State.completeFailure, dite_eq_left ready]
   split
   · rename_i actual
@@ -1489,9 +1489,9 @@ theorem environmentStep_expire_sample_eq
 /-- A supported sample command either stutters or performs its addressed graph
 step and refreshes activation metadata. -/
 theorem environmentStep_executeSample_config_readySince
-    (timeouts : EventTimeouts graph) (state next : State graph)
+    (deadlines : EventDeadlines graph) (state next : State graph)
     (event : graph.EventId)
-    (member : next ∈ (environmentStep timeouts state (.executeSample event)).support) :
+    (member : next ∈ (environmentStep deadlines state (.executeSample event)).support) :
     next.clock = state.clock ∧
       ((next.config = state.config ∧ next.readySince = state.readySince) ∨
         ∃ (ready : state.config.cut.Ready event) (action : graph.Action event),
@@ -1511,7 +1511,7 @@ theorem environmentStep_executeSample_config_readySince
         subst next
         exact ⟨rfl, Or.inl ⟨rfl, rfl⟩⟩
     | sample payload law outputEq codeEq =>
-        rw [environmentStep_executeSample_eq timeouts state event ready payload law
+        rw [environmentStep_executeSample_eq deadlines state event ready payload law
           outputEq codeEq view, PMF.support_map] at member
         obtain ⟨config, configMem, rfl⟩ := member
         exact ⟨rfl, Or.inr ⟨ready,
@@ -1525,9 +1525,9 @@ theorem environmentStep_executeSample_config_readySince
 /-- A supported expiry command either stutters or performs its addressed graph
 step and refreshes activation metadata. -/
 theorem environmentStep_expire_config_readySince
-    (timeouts : EventTimeouts graph) (state next : State graph)
+    (deadlines : EventDeadlines graph) (state next : State graph)
     (event : graph.EventId)
-    (member : next ∈ (environmentStep timeouts state (.expire event)).support) :
+    (member : next ∈ (environmentStep deadlines state (.expire event)).support) :
     next.clock = state.clock ∧
       ((next.config = state.config ∧ next.readySince = state.readySince) ∨
         ∃ (ready : state.config.cut.Ready event) (action : graph.Action event),
@@ -1537,21 +1537,21 @@ theorem environmentStep_expire_config_readySince
   by_cases ready : state.config.cut.Ready event
   · cases activated : state.readySince event with
     | none =>
-        rw [environmentStep_expire_of_readySince_none timeouts state event ready activated,
+        rw [environmentStep_expire_of_readySince_none deadlines state event ready activated,
           PMF.mem_support_pure_iff _ _] at member
         subst next
         exact ⟨rfl, Or.inl ⟨rfl, rfl⟩⟩
     | some entered =>
-        by_cases due : timeouts.duration event ≤ state.clock - entered
+        by_cases due : deadlines.duration event ≤ state.clock - entered
         · cases view : nodeView graph event with
           | sample payload law outputEq codeEq =>
-              rw [environmentStep_expire_sample_eq timeouts state event ready entered
+              rw [environmentStep_expire_sample_eq deadlines state event ready entered
                 activated due payload law outputEq codeEq view,
                 PMF.mem_support_pure_iff _ _] at member
               subst next
               exact ⟨rfl, Or.inl ⟨rfl, rfl⟩⟩
           | bind owner payload outputEq codeEq =>
-              rw [environmentStep_expire_bind_eq timeouts state event ready entered
+              rw [environmentStep_expire_bind_eq deadlines state event ready entered
                 activated due owner payload outputEq codeEq view,
                 PMF.mem_support_pure_iff _ _] at member
               subst next
@@ -1563,7 +1563,7 @@ theorem environmentStep_expire_config_readySince
                   bind_complete_mem_step state event ready owner payload outputEq codeEq none,
                 rfl⟩⟩
           | resolve owner payload binding checks outputEq codeEq =>
-              rw [environmentStep_expire_resolve_eq timeouts state event ready entered
+              rw [environmentStep_expire_resolve_eq deadlines state event ready entered
                 activated due owner payload binding checks outputEq codeEq view,
                 PMF.mem_support_pure_iff _ _] at member
               subst next
@@ -1573,20 +1573,20 @@ theorem environmentStep_expire_config_readySince
                 cast (congrArg EventField.Action outputEq.symm) false,
                 resolve_complete_mem_step state event ready owner payload binding checks
                   outputEq codeEq false .failure (by simpa only [ite_self] using resultEq), rfl⟩⟩
-        · rw [environmentStep_expire_of_not_due timeouts state event ready entered
+        · rw [environmentStep_expire_of_not_due deadlines state event ready entered
             activated due, PMF.mem_support_pure_iff _ _] at member
           subst next
           exact ⟨rfl, Or.inl ⟨rfl, rfl⟩⟩
-  · rw [environmentStep_expire_of_not_ready timeouts state event ready,
+  · rw [environmentStep_expire_of_not_ready deadlines state event ready,
       PMF.mem_support_pure_iff _ _] at member
     subst next
     exact ⟨rfl, Or.inl ⟨rfl, rfl⟩⟩
 
 /-- Only a sample execution randomizes, and graph chance laws are exact finite
 tables, so every environment step is finitely supported. -/
-theorem environmentStep_support_finite (timeouts : EventTimeouts graph) (state : State graph)
+theorem environmentStep_support_finite (deadlines : EventDeadlines graph) (state : State graph)
     (command : EnvironmentCommand graph) :
-    (environmentStep timeouts state command).support.Finite := by
+    (environmentStep deadlines state command).support.Finite := by
   cases command with
   | executeSample event =>
       change (executeSample state event).support.Finite
@@ -1601,9 +1601,9 @@ theorem environmentStep_support_finite (timeouts : EventTimeouts graph) (state :
   | _ => simp [environmentStep]
 
 /-- An accepted packet is authored by its event's actor. -/
-theorem handle_sender_actor (timeouts : EventTimeouts graph)
-    (state next : State graph) (message : Message Player (Payload graph))
-    (accepted : handle timeouts state message = some next) (event : graph.EventId)
+theorem handle_sender_actor (deadlines : EventDeadlines graph)
+    (state next : State graph) (message : Message Player (Packet graph))
+    (accepted : handle deadlines state message = some next) (event : graph.EventId)
     (named : message.payload.event? graph = some event) :
     graph.actor? event = some message.sender := by
   rcases message with ⟨id, packet⟩
@@ -1613,13 +1613,13 @@ theorem handle_sender_actor (timeouts : EventTimeouts graph)
       have same : actual = event := Option.some.inj named
       subst actual
       obtain ⟨_, _, _, owner, payload, outputEq, codeEq, _, sender, _⟩ :=
-        (handle_commitment_iff timeouts state next id event candidate).mp accepted
+        (handle_commitment_iff deadlines state next id event candidate).mp accepted
       exact (nodeView_bind_actor outputEq codeEq).trans (congrArg some sender.symm)
   | opening actual candidate raw =>
       have same : actual = event := Option.some.inj named
       subst actual
       obtain ⟨_, _, _, owner, payload, binding, checks, outputEq, codeEq, _, _, _, sender, _⟩ :=
-        (handle_opening_iff timeouts state next id event candidate raw).mp accepted
+        (handle_opening_iff deadlines state next id event candidate raw).mp accepted
       exact (nodeView_resolve_actor outputEq codeEq).trans (congrArg some sender.symm)
 
 end Ledger

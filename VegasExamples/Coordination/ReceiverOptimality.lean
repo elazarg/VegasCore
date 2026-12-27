@@ -15,7 +15,7 @@ namespace Vegas.Examples.CoordinationLedger
 open Interaction Ledger GameTheory GameTheory.Protocol GameTheory.Enforcement
   GameTheory.Math.Probability OddsEvens OddsEvensLedger
 
-local notation "rt" => OddsEvensLedger.timeouts
+local notation "rt" => OddsEvensLedger.deadlines
 local notation "raw" => OddsEvens.bounds.rawMenu rt leaks
 local notation "model" =>
   ReactiveApplication.ResponseMenu.information (raw) initial horizon builder
@@ -162,7 +162,7 @@ theorem ReceiverWindow.optimal
     intro s
     apply TerminalAudit.utility_abs_le
     rw [receiver]
-    exact (abs_of_nonneg (ledger_payment_mem ..).1).trans_le (ledger_payment_mem ..).2
+    exact (abs_of_nonneg (ledger_payout_mem ..).1).trans_le (ledger_payout_mem ..).2
   have best := (raw).sequentiallyRational_finish initial horizon builder a p admissible
     (fun j i => congrFun ((raw).restrict_decode_embedPolicy initial horizon builder i
       (a.strategy i)) _) net

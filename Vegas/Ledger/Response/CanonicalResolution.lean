@@ -9,7 +9,7 @@ public import Vegas.Ledger.Response.CompiledResolution
 
 /-! # Canonical resolution responses
 
-Withholding is silent. A requested disclosure transmits an authentic opening
+Withholding is silent. A requested attempt transmits an authentic opening
 when the stored binding succeeds and its accepted handle belongs to the sender.
 Missing, failed or nonowned opening material produces silence. Public guard
 rejection is evaluated after transmission by the handler.
@@ -23,8 +23,8 @@ open Interaction EventGraph
 
 variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L] {graph : Vegas.EventGraph Player L}
-  (timeouts : EventTimeouts graph)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+  (deadlines : EventDeadlines graph)
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
 
 omit [DecidableEq Player] in
 private theorem resolve_not_bind {event : graph.EventId} {actor : Player} {payload : L.Ty}
@@ -42,8 +42,8 @@ private theorem resolve_not_bind {event : graph.EventId} {actor : Player} {paylo
 
 /-- **Canonical FALSE is silence.** -/
 theorem canonicalResponse_resolution_false
-    (who : Player) (past : List (reactiveApplication timeouts leaks).PlayerEntry)
-    (view : (reactiveApplication timeouts leaks).PlayerView)
+    (who : Player) (past : List (reactiveApplication deadlines leaks).PlayerEntry)
+    (view : (reactiveApplication deadlines leaks).PlayerView)
     (event : graph.EventId) (actor : Player) (payload : L.Ty)
     (binding : FieldRef graph.layout (.binding actor payload))
     (checks : List (GuardCheck graph.layout payload))
@@ -51,22 +51,22 @@ theorem canonicalResponse_resolution_false
     (codeEq : cast (congrArg (EventCode graph.layout) outputEq)
       (graph.nodes event) = .resolve actor payload binding checks)
     (node : nodeView graph event = .resolve actor payload binding checks outputEq codeEq) :
-    canonicalResponse timeouts leaks who past view event
+    canonicalResponse deadlines leaks who past view event
       (cast (congrArg EventField.Action outputEq.symm) false) = ⟨none⟩ := by
   by_cases inactive : who ∈ view.application.publicView.observation.disqualified
-  · exact canonicalResponse_disqualified timeouts leaks who past view event _ inactive
-  · rw [canonicalResponse_eq_of_not_bind timeouts leaks who past view event _
+  · exact canonicalResponse_disqualified deadlines leaks who past view event _ inactive
+  · rw [canonicalResponse_eq_of_not_bind deadlines leaks who past view event _
       (resolve_not_bind node)]
     simp only [clientResponse, clientAction, ite_eq_right inactive, node,
       reactiveResolutionPacket, cast_cast, cast_eq, Bool.false_eq_true, ↓reduceIte,
       Option.map_none]
     rfl
 
-/-- A requested canonical disclosure is silent when no stored successful binding
+/-- A requested canonical attempt is silent when no stored successful binding
 has an accepted handle owned by the sender. -/
 theorem canonicalResponse_resolution_unavailable
-    (who : Player) (past : List (reactiveApplication timeouts leaks).PlayerEntry)
-    (view : (reactiveApplication timeouts leaks).PlayerView)
+    (who : Player) (past : List (reactiveApplication deadlines leaks).PlayerEntry)
+    (view : (reactiveApplication deadlines leaks).PlayerView)
     (event : graph.EventId) (actor : Player) (payload : L.Ty)
     (binding : FieldRef graph.layout (.binding actor payload))
     (checks : List (GuardCheck graph.layout payload))
@@ -78,11 +78,11 @@ theorem canonicalResponse_resolution_unavailable
       binding.get? view.application.observation.store = some (.success value) →
         view.application.publicView.accepted binding.field = some candidate →
           candidate.1 ≠ who) :
-    canonicalResponse timeouts leaks who past view event
+    canonicalResponse deadlines leaks who past view event
       (cast (congrArg EventField.Action outputEq.symm) true) = ⟨none⟩ := by
-  rw [canonicalResponse_eq_of_not_bind timeouts leaks who past view event _
+  rw [canonicalResponse_eq_of_not_bind deadlines leaks who past view event _
     (resolve_not_bind node)]
-  rcases clientResponse_resolution_cases timeouts leaks who past view event actor payload
+  rcases clientResponse_resolution_cases deadlines leaks who past view event actor payload
     binding checks outputEq codeEq node true with
       silent | ⟨candidate, value, _, resolved, associated, owned, _⟩
   · exact silent

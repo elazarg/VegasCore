@@ -27,58 +27,58 @@ open GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   (setup : Setup (Player := Player) (L := L))
-  (timeouts : EventTimeouts setup.informationGraph)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
+  (deadlines : EventDeadlines setup.programOrderGraph)
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph))
 
 section Definitions
 
-variable [Fintype Player] (bounds : MessageBounds setup.informationGraph)
-  (initial : PMF (application setup timeouts leaks).State) (horizon : Nat)
-  (builder : (application setup timeouts leaks).Builder)
+variable [Fintype Player] (bounds : MessageBounds setup.programOrderGraph)
+  (initial : PMF (application setup deadlines leaks).State) (horizon : Nat)
+  (builder : (application setup deadlines leaks).Builder)
 
 /-- The information model of the one-packet game from an initial law. -/
 abbrev onePacketModel :=
-  (bounds.onePacketMenu timeouts leaks).information initial horizon builder
+  (bounds.onePacketMenu deadlines leaks).information initial horizon builder
 
 /-- The ledger protocol of the one-packet game from the initial law of the program. -/
 abbrev onePacketProtocol :=
-  (bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon builder
+  (bounds.onePacketMenu deadlines leaks).protocol (initialDistribution setup) horizon builder
 
 /-- The information model of the one-packet game from the initial
 law. -/
 abbrev onePacketInformation :=
-  onePacketModel setup timeouts leaks bounds (initialDistribution setup) horizon builder
+  onePacketModel setup deadlines leaks bounds (initialDistribution setup) horizon builder
 
 end Definitions
 
 section Steps
 
-variable [Fintype Player] (bounds : MessageBounds setup.informationGraph) (horizon : Nat)
-  (builder : (application setup timeouts leaks).Builder)
+variable [Fintype Player] (bounds : MessageBounds setup.programOrderGraph) (horizon : Nat)
+  (builder : (application setup deadlines leaks).Builder)
 
-variable {setup timeouts leaks bounds horizon builder}
+variable {setup deadlines leaks bounds horizon builder}
 
 /-- The one-packet information of a player is its ledger observation. -/
-theorem onePacket_infoOf (player : Player) {state : (application setup timeouts
+theorem onePacket_infoOf (player : Player) {state : (application setup deadlines
   leaks).ProtocolState}
-    (trace : (onePacketProtocol setup timeouts leaks bounds horizon builder).Trace state) :
-    (onePacketInformation setup timeouts leaks bounds horizon builder).infoOf player trace =
-      (application setup timeouts leaks).observe player state :=
-  (bounds.onePacketMenu timeouts leaks).info (initialDistribution setup) horizon builder player
+    (trace : (onePacketProtocol setup deadlines leaks bounds horizon builder).Trace state) :
+    (onePacketInformation setup deadlines leaks bounds horizon builder).infoOf player trace =
+      (application setup deadlines leaks).observe player state :=
+  (bounds.onePacketMenu deadlines leaks).info (initialDistribution setup) horizon builder player
     trace
 
 omit [Fintype Player] in
 /-- A response's transition is the point mass at the response. -/
-theorem transition_respond (control : (application setup timeouts leaks).Control) {actor : Player}
+theorem transition_respond (control : (application setup deadlines leaks).Control) {actor : Player}
     (acting : control.actor = some actor)
-    (joint : Player → Option (application setup timeouts leaks).Action) :
-    (application setup timeouts leaks).transition (initialDistribution setup) horizon builder
+    (joint : Player → Option (application setup deadlines leaks).Action) :
+    (application setup deadlines leaks).transition (initialDistribution setup) horizon builder
       (some
       control)
         joint =
       PMF.pure (some { control with
         actor := none
-        execution := control.execution.respond (application setup timeouts leaks) actor
+        execution := control.execution.respond (application setup deadlines leaks) actor
           ((joint actor).getD ⟨none⟩) }) := by
   rcases control with ⟨remaining, current, execution⟩
   cases acting
@@ -87,15 +87,15 @@ theorem transition_respond (control : (application setup timeouts leaks).Control
 omit [Fintype Player] in
 /-- A builder round from an initialized state reaches an initialized state
 with the same recalls. -/
-theorem transition_environment (control : (application setup timeouts leaks).Control)
-    (idle : control.actor = none) (joint : Player → Option (application setup timeouts
+theorem transition_environment (control : (application setup deadlines leaks).Control)
+    (idle : control.actor = none) (joint : Player → Option (application setup deadlines
       leaks).Action)
-    {after : (application setup timeouts leaks).ProtocolState}
-    (reached : after ∈ ((application setup timeouts leaks).transition
+    {after : (application setup deadlines leaks).ProtocolState}
+    (reached : after ∈ ((application setup deadlines leaks).transition
       (initialDistribution setup) horizon
       builder
       (some control) joint).support) :
-    ∃ next : (application setup timeouts leaks).Control, after = some next ∧
+    ∃ next : (application setup deadlines leaks).Control, after = some next ∧
       next.execution.logs = control.execution.logs := by
   rcases control with ⟨remaining, current, execution⟩
   cases idle
@@ -104,7 +104,7 @@ theorem transition_environment (control : (application setup timeouts leaks).Con
   | succ remaining =>
       obtain ⟨command, _, moved⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ reached)
       obtain ⟨next, supported, rfl⟩ := PMF.support_map .. ▸ moved
-      exact ⟨_, rfl, (application setup timeouts leaks).environmentStep_recall execution next
+      exact ⟨_, rfl, (application setup deadlines leaks).environmentStep_recall execution next
         command
         supported⟩
 

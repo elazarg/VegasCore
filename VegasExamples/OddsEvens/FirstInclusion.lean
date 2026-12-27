@@ -16,7 +16,7 @@ open OddsEvens Ledger EventGraph Interaction GameTheory.Math.Probability
 
 local notation "schedule" => OddsEvensLedger.builder
 local notation "leakRule" => OddsEvensLedger.leaks
-local notation "limits" => OddsEvensLedger.timeouts
+local notation "limits" => OddsEvensLedger.deadlines
 local notation "startLaw" => OddsEvensLedger.initial
 
 private def withCommand (execution : app.Execution) (command : app.Command) : app.Execution :=
@@ -250,7 +250,7 @@ theorem pending_bookkeeping (origin : app.Execution)
         rw [step, scheduled_environment_round _ _ _ _ chosen changed]
       · exact (withCommand_length _ _).trans (congrArg (· + 1) length)
 
-def firstPacket : Message Player (WitnessedPacket compiled) :=
+def firstPacket : Message Player (EnvelopeContent compiled) :=
   ⟨(even, 0), ⟨.commitment (eventId 0) (even, .prepared 0), none, some ⟨eventId 0⟩⟩⟩
 
 private theorem first_pending (before : app.Execution)
@@ -324,9 +324,9 @@ theorem first_handle (execution : app.Execution)
     (activated : execution.application.readySince = startingApplication.readySince)
     (clock : execution.application.clock = 2) (bit : Bool)
     (result : execution.application.bindingResult (even, .prepared 0) BaseTy.bool = .success bit)
-    (evidence : Option (OpeningFact compiled)) :
+    (evidence : Option (OpeningCertificate compiled)) :
     ∃ next, app.handle execution.application
-      {firstPacket with payload.evidence := evidence} = some next ∧
+      {firstPacket with payload.certificate := evidence} = some next ∧
       next.config.outputs (eventId 0) = some (PublicationResult.success bit) ∧
       next.clock = 2 ∧ next.readySince (eventId 1) = some 2 ∧
       next.accepted (.inr (eventId 0)) = some (even, .prepared 0) ∧

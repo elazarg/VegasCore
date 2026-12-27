@@ -112,7 +112,7 @@ section EntrySnapshot
 variable [DecidableEq Player]
 
 variable (graph : EventGraph Player L)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize))
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph.sequentialize))
   (rosters : graph.EventId → List Player)
   (past extra : List (rosterApplication graph leaks).EnvironmentEntry)
   (view nextView : (rosterApplication graph leaks).EnvironmentView)

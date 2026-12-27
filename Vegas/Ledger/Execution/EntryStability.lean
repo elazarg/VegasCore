@@ -28,13 +28,13 @@ open Interaction
 
 variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L] {graph : Vegas.EventGraph Player L}
-  (timeouts : EventTimeouts graph)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+  (deadlines : EventDeadlines graph)
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
 
 /-- A recorded response's public view: its completion order is a prefix of the
 current one, and while no event has completed since, its public observation,
 accepted handles and ready times are the current ones. -/
-def EntryStable (execution : (reactiveApplication timeouts leaks).Execution) : Prop :=
+def EntryStable (execution : (reactiveApplication deadlines leaks).Execution) : Prop :=
   ∀ who, ∀ entry ∈ execution.logs who,
     entry.beforeView.application.publicView.observation.completionOrder <+:
         execution.application.publicView.observation.completionOrder ∧
@@ -81,13 +81,13 @@ private theorem retained_public_view_step (saved : PublicView graph)
 
 /-- Recorded public views stay current until an event completes, for every
 builder and arbitrary responses. -/
-theorem entryStable_runInvariant (builder : ((reactiveApplication timeouts)
+theorem entryStable_runInvariant (builder : ((reactiveApplication deadlines)
   leaks).Builder) :
-    (reactiveApplication timeouts leaks).RunInvariant builder
-      (EntryStable timeouts leaks) where
+    (reactiveApplication deadlines leaks).RunInvariant builder
+      (EntryStable deadlines leaks) where
   respond execution who action valid := by
-    let app := reactiveApplication timeouts leaks
-    have publicEq := (reactive_respond_application timeouts leaks execution who action).2
+    let app := reactiveApplication deadlines leaks
+    have publicEq := (reactive_respond_application deadlines leaks execution who action).2
     intro observer entry member
     change entry.beforeView.application.publicView.observation.completionOrder <+:
         (execution.respond app who action).application.publicView.observation.completionOrder ∧ _
@@ -98,7 +98,7 @@ theorem entryStable_runInvariant (builder : ((reactiveApplication timeouts)
     · rw [fresh]
       exact ⟨List.prefix_refl _, fun _ => ⟨rfl, rfl, rfl⟩⟩
   environment execution next command valid _ reached := by
-    let app := reactiveApplication timeouts leaks
+    let app := reactiveApplication deadlines leaks
     have recallEq := app.environmentStep_recall execution next command reached
     intro observer entry member
     rw [recallEq] at member
@@ -115,17 +115,17 @@ theorem entryStable_runInvariant (builder : ((reactiveApplication timeouts)
       | refl => exact id
       | @head before middle moved _ ih =>
           exact fun prior => ih (retained_public_view_step saved before middle moved prior)
-    exact preserved (completionPath_reactive_environmentStep timeouts leaks execution next command
+    exact preserved (completionPath_reactive_environmentStep deadlines leaks execution next command
       reached) (valid observer entry member)
 
 /-- Recorded public views stay current until an event completes, at every
 legal history. -/
 theorem entryStable_history (initial : PMF (State graph)) (horizon : Nat)
-    (builder : (reactiveApplication timeouts leaks).Builder) {state}
-    (trace : ((reactiveApplication timeouts leaks).protocol initial horizon builder).Trace
+    (builder : (reactiveApplication deadlines leaks).Builder) {state}
+    (trace : ((reactiveApplication deadlines leaks).protocol initial horizon builder).Trace
       state) :
-    ReactiveApplication.runInvariant (EntryStable timeouts leaks) state :=
-  (entryStable_runInvariant timeouts leaks builder).history initial horizon
+    ReactiveApplication.runInvariant (EntryStable deadlines leaks) state :=
+  (entryStable_runInvariant deadlines leaks builder).history initial horizon
     (fun state _ who entry member => by
       simp [ReactiveApplication.Execution.initial] at member) trace
 

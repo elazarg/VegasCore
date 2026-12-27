@@ -153,7 +153,7 @@ theorem pending_lottery_forces_failure_support (q : Chance) (canDrop : q.1 < 1)
   rw [law]
   exact ⟨final, mem_support_mix_right _ _ _ canDrop supported, fail final supported⟩
 
-/-- Necessary for any intended-law implementation, even before imposing rationality.
+/-- Necessary for any abstract-law implementation, even before imposing rationality.
 If terminal failure has zero probability, every supported prefix already completed Alice's
 publication when the discretionary inclusion lottery starts. -/
 theorem success_forces_completion_before_lottery (q : Chance) (canDrop : q.1 < 1)
@@ -270,7 +270,7 @@ theorem interim_pending (q : Chance) (players : Player → app.Policy) (count : 
     have config := interim_round_config q players before mid start (by omega) pending step
     exact ih mid (by omega) (by omega) (config.symm ▸ pending) rest
 
-/-- Any raw profile with the intended sure publication must obtain that publication
+/-- Any raw profile with the abstract sure publication must obtain that publication
 in the protected turn, before the first late activation, on every supported path. -/
 theorem success_requires_protected_turn (q : Chance) (canDrop : q.1 < 1)
     (players : Player → app.Policy) (allowed : ∀ who, menu.Admissible initial horizon
@@ -306,17 +306,17 @@ private theorem safe_readout_publishes (final : app.Execution) (bit : Bool) (lab
   exact decodeState?_agrees (terminalRefs program) final.application.config.store _ decoded
     alicePublication
 
-/-- This necessary condition applies to every intended SE and every admissible raw profile
+/-- This necessary condition applies to every abstract SE and every admissible raw profile
 that reproduces its typed terminal law. -/
-theorem intended_law_requires_protected_turn (q : Chance) (canDrop : q.1 < 1)
-    (reward : ℝ) (intended : setup.intendedModel.BehavioralAssessment)
-    (equilibrium : setup.IntendedSequentialEquilibrium parameter (grossUtility reward) intended)
+theorem abstract_law_requires_protected_turn (q : Chance) (canDrop : q.1 < 1)
+    (reward : ℝ) (abstract : setup.abstractModel.BehavioralAssessment)
+    (equilibrium : setup.AbstractSequentialEquilibrium parameter (grossUtility reward) abstract)
     (players : Player → app.Policy) (allowed : ∀ who, menu.Admissible initial horizon
       (builder q) who (players who))
     (matchesSource : (app.roundsFrom initial (builder q) players horizon).map
         (fun final => sourceReadout setup deadlines leaks (app.finished final)) =
-      (setup.intendedModel.runBehavioralTerminalFrom setup.intended_bounded.wellFoundedHistories
-        intended.strategy setup.intendedProtocol.initHistory).map
+      (setup.abstractModel.runBehavioralTerminalFrom setup.abstract_bounded.wellFoundedHistories
+        abstract.strategy setup.abstractProtocol.initHistory).map
         (fun h => setup.protocolReadout h.state))
     (early : app.Execution)
     (reached : early ∈ (app.roundsFrom initial (builder q) players 2).support) :
@@ -327,7 +327,7 @@ theorem intended_law_requires_protected_turn (q : Chance) (canDrop : q.1 < 1)
       ((app.roundsFrom initial (builder q) players horizon).map
         (fun e => sourceReadout setup deadlines leaks (app.finished e))).support :=
     (PMF.mem_support_map_iff _ _ _).mpr ⟨final, supported, rfl⟩
-  rw [matchesSource, intended_safe_readout reward intended equilibrium, PMF.support_map] at read
+  rw [matchesSource, abstract_safe_readout reward abstract equilibrium, PMF.support_map] at read
   obtain ⟨draw, _, source⟩ := read
   rw [safe_readout_publishes final draw.1 draw.2 source.symm]
   simp

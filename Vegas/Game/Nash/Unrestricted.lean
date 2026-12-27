@@ -28,29 +28,33 @@ open SourceProgram GameTheory GameTheory.Protocol GameTheory.Math.Probability
   GameTheory.Enforcement Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player] [Finite Player] {L : IExpr} [IExpr.ResultTypes L]
-  (ledger : LedgerSetup Player L) (admission : CommitmentInterface ledger.setup.program)
+  (ledger : LedgerSetup Player L) (admission : AdmissionRules ledger.setup.program)
   {Parameter : Type} (parameter : State L ledger.setup.context → Parameter)
   (utility : Parameter × PublicOutcome ledger.setup.program → Player → ℝ)
 
-/-- The game of the program in which players may be disqualified. -/
-abbrev sourceGame : GameForm Player :=
-  (ledger.sourceModel admission).toBehavioralGameForm (instructionCount ledger.setup.program + 1)
+/-- The game with disqualification of the program, as a normal form. -/
+abbrev disqualificationGame : GameForm Player :=
+  (ledger.disqualificationModel admission).toBehavioralGameForm
+    (instructionCount ledger.setup.program + 1)
 
 /-- The payoffs of that game. -/
-abbrev sourcePayoff (final : (ledger.sourceGame admission).sig.Outcome) : Player → ℝ :=
+abbrev disqualificationGamePayoff (final : (ledger.disqualificationGame admission).sig.Outcome) :
+    Player → ℝ :=
   ledger.programPayoff parameter utility final.state
 
-/-- The Nash error of a profile of the program for the declared terminal utility. -/
-abbrev SourceNash (ε : ℝ) (source : Profile (ledger.sourceModel admission).behavioralSignature) :
+/-- Approximate Nash equilibrium of the game with disqualification. -/
+abbrev DisqualificationNash (ε : ℝ) (source : Profile (ledger.disqualificationModel
+    admission).behavioralSignature) :
     Prop :=
-  IsεNash (ledger.sourceGame admission) (ledger.sourcePayoff admission parameter utility) ε source
+  IsεNash (ledger.disqualificationGame admission) (ledger.disqualificationGamePayoff admission
+    parameter utility) ε source
 
 /-- The program has finitely many histories, so its payoffs are integrable. -/
-theorem sourcePayoff_integrable
-    (source : Profile (ledger.sourceModel admission).behavioralSignature) (who : Player) :
-    UtilityIntegrable (ledger.sourcePayoff admission parameter utility) who
-      ((ledger.sourceGame admission).play source) :=
-  have : Finite (ledger.sourceGame admission).sig.Outcome := ledger.setup.finite_history
+theorem disqualificationGamePayoff_integrable
+    (source : Profile (ledger.disqualificationModel admission).behavioralSignature) (who : Player) :
+    UtilityIntegrable (ledger.disqualificationGamePayoff admission parameter utility) who
+      ((ledger.disqualificationGame admission).play source) :=
+  have : Finite (ledger.disqualificationGame admission).sig.Outcome := ledger.setup.finite_history
     (finiteBindingTypes_of_initialValues ledger.setup ledger.bounds ledger.values) admission
   payoffIntegrable_of_finite _ _
 
@@ -61,18 +65,18 @@ variable
 
 local notation "base" => ledger.basePayoff parameter utility
 local notation "payoff" => ledger.settledPayoff base sample deposit
-local notation "worth" => ledger.sourcePayoff admission parameter utility
+local notation "worth" => ledger.disqualificationGamePayoff admission parameter utility
 
 include authentic in
 /-- First-turn clients have the payoffs of the program, also after settlement. -/
 theorem unrestrictedClients_value (turns : Nat)
-    (source : Profile (ledger.sourceModel admission).behavioralSignature) (who : Player) :
+    (source : Profile (ledger.disqualificationModel admission).behavioralSignature) (who : Player) :
     expect (ledger.unrestrictedGame.play (ledger.unrestrictedClients admission turns source))
         (payoff · who) =
-      expect ((ledger.sourceGame admission).play source) (worth · who) := by
+      expect ((ledger.disqualificationGame admission).play source) (worth · who) := by
   refine (expect_congr_on_support fun state reached => ?_).trans
     (ledger.basePayoff_of_outcome_eq parameter utility _ _
-      (ExecutionProtocol.History.state (E := ledger.setup.executionProtocol admission))
+      (ExecutionProtocol.History.state (E := ledger.setup.disqualificationProtocol admission))
       (ledger.clients_parameterOutcome_distribution admission parameter turns source) who).2
   change base state who - _ * _ = _
   rw [ledger.clients_charge_eq_zero admission sample authentic _ source state reached, zero_mul,
@@ -83,26 +87,28 @@ include nonnegative in
 some deviation in the program pays that player at least as much. The two have the same law of
 initial parameter and public outcome, and charges only lower the payoff. -/
 theorem firstTurn_deviation_bound (turns : Nat)
-    (source : Profile (ledger.sourceModel admission).behavioralSignature) (who : Player)
+    (source : Profile (ledger.disqualificationModel admission).behavioralSignature) (who : Player)
     (alternative : ledger.app.Policy) :
     let law := ledger.unrestrictedGame.play
       (Profile.update (ledger.unrestrictedClients admission turns source) who alternative)
     PayoffIntegrable law (payoff · who) ∧
-      ∃ deviation : (ledger.sourceModel admission).BehavioralPolicy who,
+      ∃ deviation : (ledger.disqualificationModel admission).BehavioralPolicy who,
         expect law (payoff · who) ≤
-          expect ((ledger.sourceGame admission).play (Profile.update source who deviation))
-            (worth · who) := by
+          expect ((ledger.disqualificationGame admission).play (Profile.update source who
+            deviation)) (worth · who) := by
   intro law
   obtain ⟨deviation, same⟩ := ledger.deviation_parameterOutcome_distribution admission parameter
     turns source who alternative
   obtain ⟨integrable, value⟩ := ledger.basePayoff_of_outcome_eq parameter utility law _
-    (ExecutionProtocol.History.state (E := ledger.setup.executionProtocol admission)) same who
-  have gross := integrable.mpr (ledger.sourcePayoff_integrable admission parameter utility _ who)
+    (ExecutionProtocol.History.state (E := ledger.setup.disqualificationProtocol admission))
+      same who
+  have gross := integrable.mpr (ledger.disqualificationGamePayoff_integrable admission parameter
+    utility _ who)
   have charges := payoffIntegrable_const_mul (c := deposit who)
     (TerminalAudit.payoffIntegrable_charge law
-      (auditObservation (ledgerTimeouts ledger.setup ledger.setup.informationDependencies
+      (auditObservation (ledgerDeadlines ledger.setup ledger.setup.programOrderDependencies
         ledger.duration) ledger.leaks)
-      (compiledAudit ledger.setup ledger.setup.informationDependencies ledger.duration
+      (compiledAudit ledger.setup ledger.setup.programOrderDependencies ledger.duration
         ledger.leaks sample) who)
   simp only [mul_comm (deposit who)] at charges
   have net : PayoffIntegrable law (payoff · who) := payoffIntegrable_sub gross charges
@@ -112,7 +118,7 @@ theorem firstTurn_deviation_bound (turns : Nat)
 
 include nonnegative in
 theorem firstTurn_integrable (turns : Nat)
-    (source : Profile (ledger.sourceModel admission).behavioralSignature) (who : Player) :
+    (source : Profile (ledger.disqualificationModel admission).behavioralSignature) (who : Player) :
     UtilityIntegrable payoff who
       (ledger.unrestrictedGame.play (ledger.unrestrictedClients admission turns source)) := by
   have own := (ledger.firstTurn_deviation_bound admission parameter utility sample deposit
@@ -123,17 +129,17 @@ include authentic nonnegative in
 /-- **Exact correspondence.** First-turn clients have the Nash error of their profile, for
 settled payoffs and against every ledger policy, including one with infinitely many packets. -/
 theorem isεNash_unrestrictedClients_iff (turns : Nat) (ε : ℝ)
-    (source : Profile (ledger.sourceModel admission).behavioralSignature) :
+    (source : Profile (ledger.disqualificationModel admission).behavioralSignature) :
     IsεNash ledger.unrestrictedGame payoff ε (ledger.unrestrictedClients admission turns source) ↔
-      ledger.SourceNash admission parameter utility ε source := by
+      ledger.DisqualificationNash admission parameter utility ε source := by
   have value := ledger.unrestrictedClients_value admission parameter utility sample authentic
     deposit turns
   constructor
   · intro onLedger
-    have reflected := GameForm.isεNash_of_compiled (form := ledger.sourceGame admission)
+    have reflected := GameForm.isεNash_of_compiled (form := ledger.disqualificationGame admission)
       (upper := worth) (error := 0) (ledger.unrestrictedClients admission turns)
       (ledger.clients_update admission _ source)
-      (fun who _ => ledger.sourcePayoff_integrable admission parameter utility _ who)
+      (fun who _ => ledger.disqualificationGamePayoff_integrable admission parameter utility _ who)
       (ledger.firstTurn_integrable admission parameter utility sample deposit nonnegative turns)
       (fun strategies who => by rw [value, sub_self, abs_zero]) onLedger
     rwa [mul_zero, add_zero] at reflected
@@ -141,7 +147,7 @@ theorem isεNash_unrestrictedClients_iff (turns : Nat) (ε : ℝ)
     have preserved := GameForm.isεNash_of_expected_gain_coverage
       (target := ledger.unrestrictedGame) (targetUtility := payoff) (error := 0)
       (candidate := ledger.unrestrictedClients admission turns source)
-      (fun who _ => ledger.sourcePayoff_integrable admission parameter utility _ who)
+      (fun who _ => ledger.disqualificationGamePayoff_integrable admission parameter utility _ who)
       (fun who alternative => (ledger.firstTurn_deviation_bound admission parameter utility
         sample deposit nonnegative turns source who alternative).1) inProgram
       fun who alternative => by
@@ -154,9 +160,9 @@ theorem isεNash_unrestrictedClients_iff (turns : Nat) (ε : ℝ)
 
 /-- The same correspondence with no audit and no deposits. -/
 theorem isεNash_unaudited_unrestrictedClients_iff (turns : Nat) (ε : ℝ)
-    (source : Profile (ledger.sourceModel admission).behavioralSignature) :
+    (source : Profile (ledger.disqualificationModel admission).behavioralSignature) :
     IsεNash ledger.unrestrictedGame base ε (ledger.unrestrictedClients admission turns source) ↔
-      ledger.SourceNash admission parameter utility ε source := by
+      ledger.DisqualificationNash admission parameter utility ε source := by
   have free : ledger.settledPayoff base (fun _ => PMF.pure []) (fun _ => 0) = base := by
     funext state who
     simp [settledPayoff, TerminalAudit.utility]
@@ -169,7 +175,7 @@ theorem isεNash_unaudited_unrestrictedClients_iff (turns : Nat) (ε : ℝ)
 
 section Deferral
 
-variable {turns : Nat} (timing : TurnTiming ledger.setup.informationGraph turns)
+variable {turns : Nat} (timing : TurnTiming ledger.setup.programOrderGraph turns)
   {low : Player → ℝ} {width : ℝ}
   (within : ledger.SettlementRange parameter utility sample deposit low (fun _ => width))
 
@@ -185,10 +191,10 @@ theorem settledPayoff_integrable (players : Profile ledger.unrestrictedGame.sig)
 include authentic within in
 /-- Deferring changes a client's payoff by at most the deferral error times the width. -/
 theorem clients_value_close
-    (source : Profile (ledger.sourceModel admission).behavioralSignature) (who : Player) :
+    (source : Profile (ledger.disqualificationModel admission).behavioralSignature) (who : Player) :
     |expect (ledger.unrestrictedGame.play (ledger.clients admission timing source))
         (payoff · who) -
-      expect ((ledger.sourceGame admission).play source) (worth · who)| ≤
+      expect ((ledger.disqualificationGame admission).play source) (worth · who)| ≤
       timing.deferralError * width := by
   rw [← ledger.unrestrictedClients_value admission parameter utility sample authentic deposit
     turns source who]
@@ -201,8 +207,8 @@ include authentic nonnegative within in
 error `ε + 2 * δ * R` against every ledger policy, for the deferral error `δ` and settled
 payoffs in an interval of length `R`. -/
 theorem isεNash_clients_of_source (ε : ℝ)
-    (source : Profile (ledger.sourceModel admission).behavioralSignature)
-    (equilibrium : ledger.SourceNash admission parameter utility ε source) :
+    (source : Profile (ledger.disqualificationModel admission).behavioralSignature)
+    (equilibrium : ledger.DisqualificationNash admission parameter utility ε source) :
     IsεNash ledger.unrestrictedGame payoff (ε + 2 * timing.deferralError * width)
       (ledger.clients admission timing source) := by
   have integrable := ledger.settledPayoff_integrable parameter utility sample deposit within

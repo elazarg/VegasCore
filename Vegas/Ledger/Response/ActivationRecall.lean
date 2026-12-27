@@ -16,10 +16,10 @@ namespace Vegas.Ledger
 open Interaction GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {graph : Vegas.EventGraph Player L} (timeouts : EventTimeouts graph)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+  {graph : Vegas.EventGraph Player L} (deadlines : EventDeadlines graph)
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
 
-local notation "app" => reactiveApplication timeouts leaks
+local notation "app" => reactiveApplication deadlines leaks
 
 /-- One round: a builder command, its environment step, and the response of
 the activated player, if any. -/
@@ -81,11 +81,11 @@ theorem round_activationsAnswered
     {builder : (app).Builder}
     {players : Player → (app).Policy}
     {execution next : (app).Execution}
-    (valid : ActivationsAnswered timeouts leaks execution)
+    (valid : ActivationsAnswered deadlines leaks execution)
     (reached : next ∈
         ((app).round builder players
         execution).support) :
-    ActivationsAnswered timeouts leaks next := by
+    ActivationsAnswered deadlines leaks next := by
   obtain ⟨command, selected, dispatched⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ reached)
   have recorded := (app).dispatch_environmentRecall players command execution next dispatched
   obtain ⟨middle', moved', resumed⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ dispatched)
@@ -115,19 +115,19 @@ theorem round_activationsAnswered
     subst fresh
     change command = .activate who at activated
     subst activated
-    have sameApp := activation_application timeouts leaks execution middle' who moved'
+    have sameApp := activation_application deadlines leaks execution middle' who moved'
     change next ∈ ((app).resume players (some who) middle').support at resumed
     change next ∈ ((app).invoke players who middle').support at resumed
     rw [ReactiveApplication.invoke, PMF.support_map] at resumed
     obtain ⟨response, _, rfl⟩ := resumed
-    obtain ⟨emitted, recalled, _⟩ := respond_recall_self timeouts leaks middle' who response
+    obtain ⟨emitted, recalled, _⟩ := respond_recall_self deadlines leaks middle' who response
     refine ⟨⟨middle'.observe (app) who, response, emitted⟩, ?_, ?_⟩
     · rw [recalled]
       exact List.mem_append_right _ (List.mem_singleton_self _)
     · change middle'.application.publicView = execution.application.publicView
       rw [sameApp]
 
-variable {timeouts leaks} {initial : PMF (State graph)} in
+variable {deadlines leaks} {initial : PMF (State graph)} in
 /-- Every activation in completed rounds has an actual response in own recall,
 even if that response was silent or sent a packet for a different event. -/
 theorem roundsFrom_activationsAnswered
@@ -137,7 +137,7 @@ theorem roundsFrom_activationsAnswered
     (supported : execution ∈
         ((app).roundsFrom initial
         builder players count).support) :
-    ActivationsAnswered timeouts leaks execution := by
+    ActivationsAnswered deadlines leaks execution := by
   induction count generalizing execution with
   | zero =>
       obtain ⟨state, _, reached⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ supported)
@@ -147,6 +147,6 @@ theorem roundsFrom_activationsAnswered
   | succ count ih =>
       rw [(app).roundsFrom_succ initial builder players count] at supported
       obtain ⟨prior, priorMem, moved⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ supported)
-      exact round_activationsAnswered timeouts leaks (ih prior priorMem) moved
+      exact round_activationsAnswered deadlines leaks (ih prior priorMem) moved
 
 end Vegas.Ledger

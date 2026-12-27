@@ -71,7 +71,7 @@ private theorem BoundedAt.within_commitments {last : ProgramPoint setup D.profil
     D.BoundedWithin last start finish := by
   classical
   intro prior at_ ⟨noise, factor⟩
-  have drawn (config : setup.informationGraph.Config) :
+  have drawn (config : setup.programOrderGraph.Config) :
       D.drawTable (finish - finish) config = PMF.pure config := by
     rw [Nat.sub_self]
     rfl
@@ -153,15 +153,15 @@ private theorem Reached.of_untouched {left right : D.graph.BehavioralProfile}
 
 /-- The run when the commitments begin. The other clients will commit what the table says. -/
 private abbrev Run.begin (run : D.Run Γ) (start finish : Nat)
-    (table : setup.informationGraph.Config) : D.CommittingRun Γ :=
+    (table : setup.programOrderGraph.Config) : D.CommittingRun Γ :=
   ⟨⟨run.source, run.ghost,
-    setup.informationGraph.freezeBindingsBefore run.members start finish table, run.execution⟩,
+    setup.programOrderGraph.freezeBindingsBefore run.members start finish table, run.execution⟩,
       table, run.execution⟩
 
 variable {point : ProgramPoint setup D.profile rest start} {run : D.Run Γ}
 
 private theorem Run.At.begin (at_ : run.At point) (commits : CommitRun D.graph start finish)
-    {table : setup.informationGraph.Config}
+    {table : setup.programOrderGraph.Config}
     (drawn : table ∈ (D.drawTable (finish - start) run.ghost).support) :
     (run.begin start finish table).At point start finish := by
   have lower := commits.nonempty
@@ -180,12 +180,12 @@ private theorem Run.At.begin (at_ : run.At point) (commits : CommitRun D.graph s
   have ordered := at_.boundary.ordered
   exact {
     position := at_.position
-    submits := SubmitsBindings.freezeBindingsBefore (graph := setup.informationGraph)
+    submits := SubmitsBindings.freezeBindingsBefore (graph := setup.programOrderGraph)
       at_.submits start finish table
     future := fun owner node actor observation active late =>
       (frozen owner node actor observation active (by omega)).trans
         (at_.future owner node actor observation active (by omega))
-    fixed := freezeBindingsBefore_commitsFrom (graph := setup.informationGraph) run.members _
+    fixed := freezeBindingsBefore_commitsFrom (graph := setup.programOrderGraph) run.members _
       fun node first last => records node first (by omega)
     began := ⟨(at_.reached.of_untouched (fun node => start ≤ node.val ∧ node.val < finish)
       (fun owner node actor observation active outside =>
@@ -291,7 +291,7 @@ theorem BoundedAt.commits [Finite Player] {point : ProgramPoint setup D.profile 
       cases tail with
       | ret payoff =>
           have := here.count_eq
-          have : finish ≤ setup.informationGraph.order.eventCount := commits.bounded
+          have : finish ≤ setup.programOrderGraph.order.eventCount := commits.bounded
           simp only [eventCount] at *
           omega
       | sample name fresh distribution next =>

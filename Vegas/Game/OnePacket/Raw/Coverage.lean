@@ -24,26 +24,26 @@ open Interaction GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionPro
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player]
   {L : IExpr} [IExpr.ResultTypes L] {graph : Vegas.EventGraph Player L}
-  (bounds : MessageBounds graph) (timeouts : EventTimeouts graph)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+  (bounds : MessageBounds graph) (deadlines : EventDeadlines graph)
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
   (initial : PMF (State graph)) (horizon : Nat)
-  (builder : (reactiveApplication timeouts leaks).Builder)
+  (builder : (reactiveApplication deadlines leaks).Builder)
 
 /-- Every retained ledger decision has a raw decision whose normalization returns exactly the
 same embedded information site. No reachability under an equilibrium profile is required. -/
 theorem exists_raw_site_of_onePacket_site
     (who : Player)
-    (sourceSite : ((bounds.onePacketMenu timeouts leaks).information initial horizon
+    (sourceSite : ((bounds.onePacketMenu deadlines leaks).information initial horizon
       builder).InformationSite who) :
-    ∃ rawSite : ((bounds.rawMenu timeouts leaks).information initial horizon
+    ∃ rawSite : ((bounds.rawMenu deadlines leaks).information initial horizon
         builder).InformationSite who,
-      (reactiveNormalization timeouts leaks).site (bounds.rawMenu timeouts leaks)
-        (bounds.rawMenu_recall timeouts leaks) initial horizon builder who rawSite =
-      (bounds.onePacketRestriction timeouts leaks initial horizon builder).site who
+      (reactiveNormalization deadlines leaks).site (bounds.rawMenu deadlines leaks)
+        (bounds.rawMenu_recall deadlines leaks) initial horizon builder who rawSite =
+      (bounds.onePacketRestriction deadlines leaks initial horizon builder).site who
         sourceSite := by
-  let rawSite := ((bounds.onePacketMenu_in_raw timeouts leaks).actionRestriction initial horizon
+  let rawSite := ((bounds.onePacketMenu_in_raw deadlines leaks).actionRestriction initial horizon
     builder).site who sourceSite
   exact ⟨rawSite, Subtype.ext
-    (onePacket_site_info_normal bounds timeouts leaks initial horizon builder who sourceSite)⟩
+    (onePacket_site_info_normal bounds deadlines leaks initial horizon builder who sourceSite)⟩
 
 end Vegas.Ledger.MessageBounds

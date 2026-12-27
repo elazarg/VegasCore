@@ -410,19 +410,19 @@ class DocReferenceTests(unittest.TestCase):
             (root / "Vegas").mkdir()
             declarations = "".join(
                 f"namespace Vegas.{namespace}\n"
-                "theorem intended_sequentialEquilibrium_preserved : True := by trivial\n"
+                "theorem abstract_sequentialEquilibrium_preserved : True := by trivial\n"
                 f"end Vegas.{namespace}\n"
                 for namespace in ("Setup", "RecoveryOnePacket", "SequentialPhase"))
             (root / "Vegas/Test.lean").write_text(declarations, encoding="utf-8")
             reference = root / "README.md"
-            reference.write_text("`intended_sequentialEquilibrium_preserved`", encoding="utf-8")
+            reference.write_text("`abstract_sequentialEquilibrium_preserved`", encoding="utf-8")
             subprocess.run(["git", "init", "-q", str(root)], check=True)
             subprocess.run(["git", "-C", str(root), "add", "README.md"], check=True)
             ambiguous = subprocess.run([sys.executable, str(SCRIPT)], cwd=root,
                                        capture_output=True, text=True)
             self.assertNotEqual(ambiguous.returncode, 0)
             self.assertIn("unknown Lean name", ambiguous.stdout)
-            reference.write_text("`Vegas.SequentialPhase.intended_sequentialEquilibrium_preserved`",
+            reference.write_text("`Vegas.SequentialPhase.abstract_sequentialEquilibrium_preserved`",
                                  encoding="utf-8")
             qualified = subprocess.run([sys.executable, str(SCRIPT)], cwd=root,
                                        capture_output=True, text=True)

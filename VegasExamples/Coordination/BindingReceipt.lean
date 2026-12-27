@@ -18,7 +18,7 @@ open SourceProgram EventGraph Ledger Interaction GameTheory.Math.Probability
   OddsEvens OddsEvensLedger
 open OddsEvensLedgerClient (eventId pending_bookkeeping first_handle)
 
-local notation "rt" => OddsEvensLedger.timeouts
+local notation "rt" => OddsEvensLedger.deadlines
 local notation "opera" => ((even, Slot.prepared 0) : Handle compiled)
 
 /-- Public ledger state and the receiver's outstanding traffic immediately

@@ -113,7 +113,7 @@ theorem finalRevelations_revealed {Γ : SourceCtx Player L} {O : Finset VarId}
       intro revelations unique accounted
       exact ih _ (by simp [fresh, unique]) (Accounted.reveal source unique accounted)
 
-/-- Every commitment of a checked source game is resolved by the end of its
+/-- Every commitment of a checked game with disqualification is resolved by the end of its
 syntax. -/
 theorem Setup.revealed (setup : Setup (Player := Player) (L := L))
     {owner : Player} {payload : L.Ty} {name : VarId}
@@ -121,6 +121,6 @@ theorem Setup.revealed (setup : Setup (Player := Player) (L := L))
     (finalRevelations setup.program (Revelations.initial setup.context) h).isRevealed =
       true :=
   finalRevelations_revealed setup.program _ setup.namesNodup
-    (setup.accounts ▸ Accounted.initial setup.context) h
+    (setup.sealedInputs_eq ▸ Accounted.initial setup.context) h
 
 end Vegas.SourceProgram

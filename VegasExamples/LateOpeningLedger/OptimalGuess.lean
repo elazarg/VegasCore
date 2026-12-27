@@ -74,7 +74,7 @@ private theorem score_of_guess (labels : PMF (Fin 3)) (i : Fin 3) (ans : Answer)
     exact propext ⟨fun eq => Fin.ext (by omega), fun eq => by rw [eq]⟩
   simp only [point, expect_ite_eq, mul_one]
 
-/-- A label more likely than Safe's reward excludes Safe, forfeiture, and both bit
+/-- A label more likely than Safe's reward excludes Safe, the forfeit, and both bit
 guesses at *every* compatible history. Only posterior-maximizing label guesses occur. -/
 theorem optimal_answer_after_success (q : Chance) (bit : Bool) (representative : Fin 3)
     (slot : Fin 2) (reward forfeit : ℝ) (deposit : Player → ℝ)

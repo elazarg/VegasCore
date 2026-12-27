@@ -6,7 +6,7 @@ public import VegasExamples.LateDrop.Beliefs
 
 @[expose] public section
 
-/-! # Rationality of the intended play
+/-! # Rationality of the prescribed play
 
 Types open unless `loath`. The listener answers successes safely and punishes
 every review. So the insider asks for a review only if the type is not `loath`.
@@ -33,12 +33,12 @@ def moves : State → Bool
   | _ => false
 
 /-- The profile playing `moves`. -/
-abbrev intended (G : LateDrop) (late : Bool) : Profiles G late :=
+abbrev prescribed (G : LateDrop) (late : Bool) : Profiles G late :=
   play G late fun state => PMF.pure (moves state)
 
-theorem heads_intended {who : Role} {info : State}
+theorem heads_prescribed {who : Role} {info : State}
     (acts : info.actor = some who) (offered : info.offers late true = true) :
-    heads (intended G late who) info = if moves info then 1 else 0 :=
+    heads (prescribed G late who) info = if moves info then 1 else 0 :=
   heads_pure _ acts offered
 
 theorem q_le_one (G : LateDrop) : G.q ≤ 1 := by
@@ -64,33 +64,33 @@ theorem value_early_loath (profile : Profiles G late) :
     flow, pay]
   ring
 
-/-- At the second turn no policy sends more often than the intended one, for a
+/-- At the second turn no policy sends more often than the prescribed one, for a
 type that wants to open. -/
 private theorem heads_late_le {kind : Kind} (opens : kind ≠ .loath)
     (alternative : (G.model late).BehavioralPolicy .sender) :
-    heads alternative (.late kind) ≤ heads (intended G late .sender) (.late kind) := by
+    heads alternative (.late kind) ≤ heads (prescribed G late .sender) (.late kind) := by
   cases late
   · rw [heads_late, heads_late]
-  · rw [heads_intended rfl rfl]
+  · rw [heads_prescribed rfl rfl]
     simpa [moves, opens] using heads_le_one alternative _
 
 private theorem heads_late_loath :
-    heads (intended G late .sender) (.late .loath) = 0 := by
+    heads (prescribed G late .sender) (.late .loath) = 0 := by
   cases late
   · exact heads_late _ _
-  · rw [heads_intended rfl rfl]
+  · rw [heads_prescribed rfl rfl]
     rfl
 
 theorem sender_value_le (alternative : (G.model late).BehavioralPolicy .sender)
     {state : State} (acts : state.actor = some .sender) :
     value (Profile.update (sig := (G.model late).behavioralSignature)
-        (intended G late) .sender alternative) (pay .sender) state ≤
-      value (intended G late) (pay .sender) state := by
+        (prescribed G late) .sender alternative) (pay .sender) state ≤
+      value (prescribed G late) (pay .sender) state := by
   have q0 := G.q_nonneg
   have q1 := G.q_le_one
   have answer (timely : Bool) :
-      heads (intended G late .listener) (.opened .low timely) = 0 :=
-    heads_intended rfl rfl
+      heads (prescribed G late .listener) (.opened .low timely) = 0 :=
+    heads_prescribed rfl rfl
   cases state with
   | late kind =>
       by_cases opens : kind = .loath
@@ -108,12 +108,12 @@ theorem sender_value_le (alternative : (G.model late).BehavioralPolicy .sender)
       by_cases opens : kind = .loath
       · subst opens
         rw [value_early_loath, value_early_loath, Profile.update_same, heads_late_loath,
-          heads_intended rfl rfl]
+          heads_prescribed rfl rfl]
         have := mul_nonneg (sub_nonneg.mpr a1) (mul_nonneg b0 q0)
         simp only [moves, ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ite_false]
         linarith
       · rw [value_early _ opens, value_early _ opens, Profile.update_same,
-          Profile.update_of_ne _ _ (by decide), answer, answer, heads_intended rfl rfl]
+          Profile.update_of_ne _ _ (by decide), answer, answer, heads_prescribed rfl rfl]
         have small : heads alternative (.late kind) * G.q ≤ 1 :=
           (mul_le_of_le_one_left q0 b1).trans q1
         have := mul_le_mul_of_nonneg_left small (sub_nonneg.mpr a1)
@@ -125,14 +125,14 @@ theorem insider_value_le
     (alternative : (G.model late).BehavioralPolicy .insider)
     {state : State} (acts : state.actor = some .insider) :
     value (Profile.update (sig := (G.model late).behavioralSignature)
-        (intended G late) .insider alternative) (pay .insider) state ≤
-      value (intended G late) (pay .insider) state := by
+        (prescribed G late) .insider alternative) (pay .insider) state ≤
+      value (prescribed G late) (pay .insider) state := by
   cases state with
   | failed kind sent =>
       have low := heads_nonneg alternative (.failed kind.committed false)
       have high := heads_le_one alternative (.failed kind.committed false)
       rw [value_failed, value_failed, Profile.update_same, Profile.update_of_ne _ _ (by decide),
-        heads_intended rfl rfl, heads_intended rfl rfl]
+        heads_prescribed rfl rfl, heads_prescribed rfl rfl]
       generalize heads alternative (.failed kind.committed false) = chance at low high
       cases kind <;>
         simp only [moves, Kind.committed, ne_eq, reduceCtorEq, not_false_eq_true, decide_true,
@@ -144,19 +144,19 @@ theorem insider_value_le
 theorem listener_value_le_loath
     (alternative : (G.model late).BehavioralPolicy .listener) (timely : Bool) :
     value (Profile.update (sig := (G.model late).behavioralSignature)
-        (intended G late) .listener alternative) (pay .listener)
+        (prescribed G late) .listener alternative) (pay .listener)
           (.opened .loath timely) ≤
-      value (intended G late) (pay .listener) (.opened .loath timely) := by
+      value (prescribed G late) (pay .listener) (.opened .loath timely) := by
   have low := heads_nonneg alternative (.opened Kind.loath.committed timely)
-  rw [value_opened, value_opened, Profile.update_same, heads_intended rfl rfl]
+  rw [value_opened, value_opened, Profile.update_same, heads_prescribed rfl rfl]
   simp only [moves, reduceCtorEq, Bool.false_eq_true, ite_false]
   linarith
 
-/-- Local conditions for the intended play to be sequentially rational. After a
+/-- Local conditions for the prescribed play to be sequentially rational. After a
 success the listener gives `high` at most `2/3`. In a review its belief supports
 its reply. -/
 theorem rational_of_beliefs {assessment : (G.model late).BehavioralAssessment}
-    (strategy : assessment.strategy = intended G late)
+    (strategy : assessment.strategy = prescribed G late)
     (success : ∀ (site : (G.model late).InformationSite .listener) (timely : Bool),
       site.1 = .opened .low timely → weight assessment site (.opened .high timely) ≤ 2 / 3)
     (review : ∀ site : (G.model late).InformationSite .listener, site.1 = .reviewed .low false →
@@ -173,12 +173,12 @@ theorem rational_of_beliefs {assessment : (G.model late).BehavioralAssessment}
     exact (actor_view _ _).mpr (site.active (G.model late) history)
   have pointwise (bound : ∀ state, view who state = site.1 →
       value (Profile.update (sig := (G.model late).behavioralSignature)
-          (intended G late) who alternative) (pay who) state ≤
-        value (intended G late) (pay who) state) :
+          (prescribed G late) who alternative) (pay who) state ≤
+        value (prescribed G late) (pay who) state) :
       expect (posterior assessment site) (value (Profile.update
-          (sig := (G.model late).behavioralSignature) (intended G late) who alternative)
+          (sig := (G.model late).behavioralSignature) (prescribed G late) who alternative)
             (pay who)) ≤
-        expect (posterior assessment site) (value (intended G late) (pay who)) :=
+        expect (posterior assessment site) (value (prescribed G late) (pay who)) :=
     expect_mono (fun state supported => by
       obtain ⟨_, _, same⟩ := posterior_support assessment site supported
       exact bound state same) (payoffIntegrable_of_finite _ _) (payoffIntegrable_of_finite _ _)
@@ -209,7 +209,7 @@ theorem rational_of_beliefs {assessment : (G.model late).BehavioralAssessment}
               rw [← seen, view, committed_of_opens opens]
             have bound := success site timely here
             rw [expect_value_opened _ _ here, expect_value_opened _ _ here, Profile.update_same,
-              here, heads_intended rfl rfl]
+              here, heads_prescribed rfl rfl]
             rw [here] at low
             simp only [moves, Bool.false_eq_true, ite_false]
             nlinarith
@@ -217,7 +217,7 @@ theorem rational_of_beliefs {assessment : (G.model late).BehavioralAssessment}
           have here : site.1 = .reviewed .low false := seen.symm
           have bound := review site here
           rw [expect_value_reviewed _ _ here, expect_value_reviewed _ _ here, Profile.update_same,
-            here, heads_intended rfl rfl]
+            here, heads_prescribed rfl rfl]
           rw [here] at low high
           simp only [moves, ite_true]
           nlinarith

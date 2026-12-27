@@ -22,15 +22,15 @@ open GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol GameTheory.Math.P
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 def toProtocolBehavioralPolicy (setup : Setup (Player := Player) (L := L))
-    (admission : CommitmentInterface setup.program) (who : Player)
+    (admission : AdmissionRules setup.program) (who : Player)
     (policy : BehavioralPolicy who setup.program)
     (permitted : policy.Admitted setup.program admission) :
-    (setup.informationModel admission).BehavioralPolicy who
+    (setup.disqualificationModel admission).BehavioralPolicy who
   | none => PMF.pure ⟨none, rfl⟩
   | some view => policy.toProtocol setup.program admission permitted view
 
 theorem toProtocolBehavioralPolicy_map_val (setup : Setup (Player := Player) (L := L))
-    (admission : CommitmentInterface setup.program) (who : Player)
+    (admission : AdmissionRules setup.program) (who : Player)
     (policy : BehavioralPolicy who setup.program)
     (permitted : policy.Admitted setup.program admission) (view : setup.ProtocolView who) :
     (setup.toProtocolBehavioralPolicy admission who policy permitted view).map Subtype.val =
@@ -43,9 +43,9 @@ theorem toProtocolBehavioralPolicy_map_val (setup : Setup (Player := Player) (L 
 /-- The inverse translates an arbitrary legal behavioral deviation to one
 whole source policy, uniformly over private setup draws. -/
 def behavioralPolicyEquiv (setup : Setup (Player := Player) (L := L))
-    (admission : CommitmentInterface setup.program) (who : Player) :
+    (admission : AdmissionRules setup.program) (who : Player) :
     {policy : BehavioralPolicy who setup.program // policy.Admitted setup.program admission} ≃
-      (setup.informationModel admission).BehavioralPolicy who where
+      (setup.disqualificationModel admission).BehavioralPolicy who where
   toFun policy := setup.toProtocolBehavioralPolicy admission who policy.1 policy.2
   invFun policy :=
     ⟨BehavioralPolicy.fromProtocol setup.program admission (fun view => policy (some view)),
@@ -91,17 +91,17 @@ theorem continuationDistribution_behavioral_step (setup : Setup (Player := Playe
           running joint marginal
 
 theorem protocol_runBehavioralFrom_eq (setup : Setup (Player := Player) (L := L))
-    (admission : CommitmentInterface setup.program) (profile : BehavioralProfile setup.program)
+    (admission : AdmissionRules setup.program) (profile : BehavioralProfile setup.program)
     (permitted : ∀ who, (profile who).Admitted setup.program admission) (fuel : Nat)
-    (history : (setup.executionProtocol admission).History)
+    (history : (setup.disqualificationProtocol admission).History)
     (enough : setup.protocolRemaining history.state ≤ fuel) :
-    ((setup.informationModel admission).runSingleMoverBehavioralFrom
+    ((setup.disqualificationModel admission).runSingleMoverBehavioralFrom
       (setup.protocol_singleMover admission)
       (fun who => setup.toProtocolBehavioralPolicy admission who (profile who) (permitted who))
       fuel history).map (fun final => setup.protocolReadout final.state) =
       (setup.continuationDistribution profile history.state).map some := by
   unfold InformationModel.runSingleMoverBehavioralFrom
-  refine runRandomizedFor_readout_eq (E := setup.executionProtocol admission)
+  refine runRandomizedFor_readout_eq (E := setup.disqualificationProtocol admission)
     _ setup.protocolRemaining ?_ ?_ setup.protocolReadout
     (fun state => (setup.continuationDistribution profile state).map some) ?_ ?_ fuel history enough
   · intro state zero
@@ -114,7 +114,7 @@ theorem protocol_runBehavioralFrom_eq (setup : Setup (Player := Player) (L := L)
     omega
   · exact fun state stopped => setup.continuationDistribution_terminal profile state stopped
   · intro before running
-    let law := (setup.informationModel admission).singleMoverJoint
+    let law := (setup.disqualificationModel admission).singleMoverJoint
       (setup.protocol_singleMover admission)
       (fun who => setup.toProtocolBehavioralPolicy admission who (profile who) (permitted who))
       before running
@@ -138,13 +138,14 @@ theorem protocol_runBehavioralFrom_eq (setup : Setup (Player := Player) (L := L)
     simpa only [PMF.map_bind, PMF.bind_bind, PMF.bind_map, Function.comp_def] using stepLaw
 
 theorem protocol_runBehavioral_eq (setup : Setup (Player := Player) (L := L))
-    (admission : CommitmentInterface setup.program) (profile : BehavioralProfile setup.program)
+    (admission : AdmissionRules setup.program) (profile : BehavioralProfile setup.program)
     (permitted : ∀ who, (profile who).Admitted setup.program admission) :
-    ((setup.informationModel admission).runSingleMoverBehavioralFrom
+    ((setup.disqualificationModel admission).runSingleMoverBehavioralFrom
       (setup.protocol_singleMover admission)
       (fun who => setup.toProtocolBehavioralPolicy admission who (profile who) (permitted who))
-      (instructionCount setup.program + 1) (setup.executionProtocol admission).initHistory).map
-        (fun final => setup.protocolReadout final.state) = (setup.run profile).map some := by
+      (instructionCount setup.program + 1) (setup.disqualificationProtocol
+        admission).initHistory).map (fun final => setup.protocolReadout final.state) =
+        (setup.run profile).map some := by
   exact setup.protocol_runBehavioralFrom_eq admission profile permitted _ _ (Nat.le_refl _)
 
 end Vegas.SourceProgram.Setup

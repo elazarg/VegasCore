@@ -4,7 +4,7 @@ module
 
 public import Vegas.Expr.Simple
 public import Vegas.Source.Language.InitialState
-public import Vegas.Game.Program.IntendedNash
+public import Vegas.Game.Program.AbstractNash
 public import Vegas.Game.Ledger.Basic
 
 @[expose] public section
@@ -44,10 +44,10 @@ def setup : Setup (Player := Player) (L := simpleExpr) where
   context := initialCtx
   namesNodup := by decide
   initialDistribution := PMF.pure start
-  obligations := {0, 1}
+  sealedInputs := {0, 1}
   program := program
-  accounts := rfl
-  exitTransfers := fun _ => 0
+  sealedInputs_eq := rfl
+  disqualificationTransfers := fun _ => 0
 
 instance : setup.FiniteInitialSupport where
   support_finite := by change (PMF.pure _).support.Finite; simp
@@ -83,9 +83,9 @@ abbrev dependencies := setup.dataflowGraph.bindingDependencies setup.revealDepen
 abbrev graph := compiledGraph setup dependencies
 
 theorem relaxed : graph.RevealRelaxedOrdered :=
-  setup.informationGraph.relaxReveals.relaxBindings_revealRelaxedOrdered
-    (setup.informationGraph.relaxReveals_revealRelaxedOrdered
-      (toInformationGraph_barrierOrdered setup.program).revealRelaxedOrdered)
+  setup.programOrderGraph.relaxReveals.relaxBindings_revealRelaxedOrdered
+    (setup.programOrderGraph.relaxReveals_revealRelaxedOrdered
+      (toProgramOrderGraph_barrierOrdered setup.program).revealRelaxedOrdered)
 
 /-- The reveal of a player. -/
 def reveal : Player → graph.EventId

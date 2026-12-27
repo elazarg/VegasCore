@@ -26,7 +26,7 @@ open CommitRevealAuction (Player)
 def rosters (event : graph.EventId) : List Player :=
   ownerRoster (setup uniformPrior).dataflowGraph event
 
-abbrev rt : EventTimeouts graph := Vegas.timeouts (setup uniformPrior)
+abbrev rt : EventDeadlines graph := rankDeadlines (setup uniformPrior)
 abbrev network := (idleNetwork rt) leaks
 abbrev steps := (rosterPlan (setup uniformPrior).dataflowGraph rosters).length
 
@@ -49,8 +49,8 @@ instance finiteNature (prior : PMF (Player → Bid)) :
       PMF.support_map]
     exact (setup prior).initialDistribution_support_finite.image _⟩
   let finiteLeaks : leaks.FiniteSupport :=
-    inferInstanceAs (MessageNetwork.ObservationRule.allPending
-      (Principal := Player) (Payload := WitnessedPacket graph)).FiniteSupport
+    inferInstanceAs (MessageNetwork.LeakRule.allPending
+      (Principal := Player) (Payload := EnvelopeContent graph)).FiniteSupport
   exact @readyRoster_finiteNature Player _ simpleExpr _ (setup prior).dataflowGraph leaks rosters
     inputs ‹Fact inputs.support.Finite› finiteLeaks network
 

@@ -14,7 +14,7 @@ public import Vegas.Ledger.Response.OpeningWindow
 
 The count rule accepts one well-formed packet of a player per event. At its turn, for an event it
 has not submitted for, the canonical decision of a player transmits a packet that the rule permits
-(`Vegas.canonicalResponse_countPermits`): it carries the token of the event, a commitment
+(`Vegas.canonicalResponse_countPermits`): it carries the credential of the event, a commitment
 names a fresh slot, and an opening opens the accepted handle with its certificate. Some slot is
 always fresh (`Vegas.onePacket_canonicalFreshSlot_exists`). Conversely, a player of the one-packet
 game never sends two packets for one event (`Vegas.onePacket_not_emitsOtherFor`).
@@ -32,9 +32,9 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 section Permits
 
 variable (setup : Setup (Player := Player) (L := L))
-  (timeouts : EventTimeouts setup.informationGraph) {deps : setup.dataflowGraph.Dependencies}
+  (deadlines : EventDeadlines setup.programOrderGraph) {deps : setup.dataflowGraph.Dependencies}
   {duration : (compiledGraph setup deps).EventId → Nat}
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (compiledGraph setup deps)))
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent (compiledGraph setup deps)))
 
 /-- The ledger's initial law consists of initial ledger states. -/
 theorem ledgerInitialDistribution_initialized (state : Ledger.State
@@ -44,7 +44,7 @@ theorem ledgerInitialDistribution_initialized (state : Ledger.State
   obtain ⟨initial, _, rfl⟩ := PMF.support_map .. ▸ supported
   exact ⟨_, rfl⟩
 
-variable {setup timeouts leaks}
+variable {setup deadlines leaks}
 
 /-- An own output is an earlier own packet of every packet the owner emits
 next. -/
@@ -53,15 +53,15 @@ theorem earlierOwnPacket_of_output {horizon : Nat}
     {control : (ledgerApplication setup deps duration leaks).Control}
     (trace : ((ledgerApplication setup deps duration leaks).protocol
       (ledgerInitialDistribution setup deps) horizon builder).Trace (some control))
-    (who : Player) (payload : WitnessedPacket (compiledGraph setup deps))
-    (other : Message Player (WitnessedPacket (compiledGraph setup deps)))
+    (who : Player) (payload : EnvelopeContent (compiledGraph setup deps))
+    (other : Message Player (EnvelopeContent (compiledGraph setup deps)))
     (member : other ∈ (ledgerApplication setup deps duration leaks).outputs
       (control.execution.logs who)) :
     EarlierOwnPacket ((ledgerApplication setup deps duration leaks).outputs
         (control.execution.logs who))
       ⟨(who, control.execution.network.nextSerial who), payload⟩ other := by
-  have recalled := (countRecall_history (ledgerTimeouts setup deps duration)) leaks trace
-  have signed := signedCommitments_history (ledgerTimeouts setup deps duration) leaks
+  have recalled := (countRecall_history (ledgerDeadlines setup deps duration)) leaks trace
+  have signed := signedCommitments_history (ledgerDeadlines setup deps duration) leaks
     (ledgerInitialDistribution setup deps) (ledgerInitialDistribution_initialized setup) horizon
       builder trace
   obtain ⟨entry, entryMember, emitted⟩ := List.mem_filterMap.mp member
@@ -82,21 +82,21 @@ theorem output_event {horizon : Nat}
     (trace : ((ledgerApplication setup deps duration leaks).protocol
       (ledgerInitialDistribution setup deps) horizon builder).Trace (some control))
     (who : Player) (event : (compiledGraph setup deps).EventId)
-    (unsent : (eventRecorded (ledgerTimeouts setup deps duration)) leaks
+    (unsent : (eventRecorded (ledgerDeadlines setup deps duration)) leaks
       (control.execution.logs who) event = false)
-    (other : Message Player (WitnessedPacket (compiledGraph setup deps)))
+    (other : Message Player (EnvelopeContent (compiledGraph setup deps)))
     (member : other ∈ (ledgerApplication setup deps duration leaks).outputs
       (control.execution.logs who)) :
-    other.payload.call.event? (compiledGraph setup deps) ≠ some event := by
-  have signed := signedCommitments_history (ledgerTimeouts setup deps duration) leaks
+    other.payload.packet.event? (compiledGraph setup deps) ≠ some event := by
+  have signed := signedCommitments_history (ledgerDeadlines setup deps duration) leaks
     (ledgerInitialDistribution setup deps) (ledgerInitialDistribution_initialized setup) horizon
       builder trace
   obtain ⟨entry, entryMember, emitted⟩ := List.mem_filterMap.mp member
   obtain ⟨_, material, transmission, call⟩ := signed.emissions who entry entryMember other emitted
-  have notSubmitted : (submittedEvent? (ledgerTimeouts setup deps duration)) leaks entry.action ≠
+  have notSubmitted : (submittedEvent? (ledgerDeadlines setup deps duration)) leaks entry.action ≠
       some event := by
     intro submitted
-    have recorded : (eventRecorded (ledgerTimeouts setup deps duration)) leaks
+    have recorded : (eventRecorded (ledgerDeadlines setup deps duration)) leaks
         (control.execution.logs who) event = true :=
       List.any_eq_true.mpr ⟨entry, entryMember, by simp [submitted]⟩
     rw [unsent] at recorded
@@ -105,7 +105,7 @@ theorem output_event {horizon : Nat}
   apply notSubmitted
   unfold Ledger.submittedEvent?
   rw [transmission]
-  change material.call.packet.event? (compiledGraph setup deps) = some event
+  change material.prepared.packet.event? (compiledGraph setup deps) = some event
   rw [← call]
   exact named
 
@@ -121,24 +121,24 @@ theorem canonicalResponse_countPermits {horizon : Nat}
       (ledgerInitialDistribution setup deps) horizon builder).Trace (some control))
     (who : Player) (event : (compiledGraph setup deps).EventId)
     (turn : control.execution.application.publicView.ownTurn? who = some event)
-    (unsent : (eventRecorded (ledgerTimeouts setup deps duration)) leaks
+    (unsent : (eventRecorded (ledgerDeadlines setup deps duration)) leaks
       (control.execution.logs who) event = false)
     (action : (compiledGraph setup deps).Action event)
     (material : (ledgerApplication setup deps duration leaks).Submission)
-    (submits : ((canonicalResponse (ledgerTimeouts setup deps duration)) leaks who
+    (submits : ((canonicalResponse (ledgerDeadlines setup deps duration)) leaks who
       (control.execution.logs who)
       (control.execution.observe (ledgerApplication setup deps duration leaks) who) event
       action).transmission = some material) :
     countPermits ((ledgerApplication setup deps duration leaks).outputs
         (control.execution.logs who))
-      ((localEnvelope (ledgerTimeouts setup deps duration)) leaks who (control.execution.logs who)
+      ((localEnvelope (ledgerDeadlines setup deps duration)) leaks who (control.execution.logs who)
         (control.execution.observe (ledgerApplication setup deps duration leaks) who)
         material) = true := by
-  have recalled := (countRecall_history (ledgerTimeouts setup deps duration)) leaks trace
-  have signed := signedCommitments_history (ledgerTimeouts setup deps duration) leaks
+  have recalled := (countRecall_history (ledgerDeadlines setup deps duration)) leaks trace
+  have signed := signedCommitments_history (ledgerDeadlines setup deps duration) leaks
     (ledgerInitialDistribution setup deps) (ledgerInitialDistribution_initialized setup) horizon
       builder trace
-  have bindingValid := ((reactiveBindingInvariant (ledgerTimeouts setup deps duration))
+  have bindingValid := ((reactiveBindingInvariant (ledgerDeadlines setup deps duration))
     leaks).history
     (ledgerInitialDistribution setup deps) horizon builder (fun state member => by
       obtain ⟨initial, _, rfl⟩ := PMF.support_map .. ▸ member
@@ -146,16 +146,16 @@ theorem canonicalResponse_countPermits {horizon : Nat}
   have readyView := (PublicView.ownTurn?_spec _ who event turn).1
   have owned := (PublicView.ownTurn?_spec _ who event turn).2
   have ready := (control.execution.application.publicView_eventReady event).mp readyView
-  have activeView := (canonicalResponse_active (ledgerTimeouts setup deps duration)) leaks
+  have activeView := (canonicalResponse_active (ledgerDeadlines setup deps duration)) leaks
     who (control.execution.logs who)
     (control.execution.observe (ledgerApplication setup deps duration leaks) who)
     event action material submits
   have active : who ∉ control.execution.application.config.disqualified := activeView
-  rw [(localEnvelope_eq_of_recall (ledgerTimeouts setup deps duration)) leaks control.execution
+  rw [(localEnvelope_eq_of_recall (ledgerDeadlines setup deps duration)) leaks control.execution
     recalled.1 recalled.2.1 who material]
   -- The transmitted packet names the event.
-  have named : material.call.packet.event? (compiledGraph setup deps) = some event := by
-    rcases (canonicalResponse_cases (ledgerTimeouts setup deps duration)) leaks who
+  have named : material.prepared.packet.event? (compiledGraph setup deps) = some event := by
+    rcases (canonicalResponse_cases (ledgerDeadlines setup deps duration)) leaks who
         (control.execution.logs who)
         (control.execution.observe (ledgerApplication setup deps duration leaks) who) event
         action with silent | submitted
@@ -164,25 +164,27 @@ theorem canonicalResponse_countPermits {horizon : Nat}
     · unfold Ledger.submittedEvent? at submitted
       rw [submits] at submitted
       exact submitted
-  have packetCall : ((ledgerApplication setup deps duration leaks).packet
+  have emittedPacket : ((ledgerApplication setup deps duration leaks).packet
       ((ledgerApplication setup deps duration leaks).submit control.execution.application who
-        material) who (control.execution.network.known who) material).call =
-      material.call.packet := rfl
-  have token : ((ledgerApplication setup deps duration leaks).packet
+        material) who (control.execution.network.known who) material).packet =
+      material.prepared.packet := rfl
+  have credential : ((ledgerApplication setup deps duration leaks).packet
       ((ledgerApplication setup deps duration leaks).submit control.execution.application who
-        material) who (control.execution.network.known who) material).token = some ⟨event⟩ := by
-    rw [(reactiveApplication_packet_token (ledgerTimeouts setup deps duration)) leaks]
-    exact control.execution.application.publicView_tokenFor_of_ready _ event named ready
+        material) who (control.execution.network.known who) material).credential = some
+        ⟨event⟩ := by
+    rw [(reactiveApplication_packet_credential (ledgerDeadlines setup deps duration)) leaks]
+    exact control.execution.application.publicView_credentialFor_of_ready _ event named ready
   apply (countPermits_eq_true_iff _ _).mpr
-  refine ⟨(WitnessedPacket.tokenValid_iff _).mpr ⟨event, packetCall ▸ named, token⟩, ?_, ?_⟩
+  refine ⟨(EnvelopeContent.credentialValid_iff _).mpr
+    ⟨event, emittedPacket ▸ named, credential⟩, ?_, ?_⟩
   rotate_left
   · intro other earlier
-    change other.payload.call.event? (compiledGraph setup deps) ≠
+    change other.payload.packet.event? (compiledGraph setup deps) ≠
       ((ledgerApplication setup deps duration leaks).packet
         ((ledgerApplication setup deps duration leaks).submit control.execution.application who
-          material) who (control.execution.network.known who) material).call.event?
+          material) who (control.execution.network.known who) material).packet.event?
         (compiledGraph setup deps)
-    rw [packetCall, named]
+    rw [emittedPacket, named]
     exact output_event trace who event unsent other earlier.1
   cases node : nodeView (compiledGraph setup deps) event with
   | sample payload law outputEq codeEq =>
@@ -198,7 +200,7 @@ theorem canonicalResponse_countPermits {horizon : Nat}
         ⟨cast (congrArg EventGraph.EventField.Action outputEq) action, by simp⟩
       cases choice with
       | none =>
-          rw [(canonicalResponse_binding_none (ledgerTimeouts setup deps duration)) leaks
+          rw [(canonicalResponse_binding_none (ledgerDeadlines setup deps duration)) leaks
             actor _ _ event actor payload outputEq codeEq node] at submits
           cases submits
       | some choice =>
@@ -213,7 +215,7 @@ theorem canonicalResponse_countPermits {horizon : Nat}
             cases submits
         | some serial =>
             have fresh := canonicalFreshSlot_spec actor _ serial selected
-            rw [(canonicalResponse_binding (ledgerTimeouts setup deps duration)) leaks actor
+            rw [(canonicalResponse_binding (ledgerDeadlines setup deps duration)) leaks actor
               (control.execution.logs actor)
               (control.execution.observe (ledgerApplication setup deps duration leaks) actor) event
               payload outputEq codeEq node activeView serial selected choice] at submits
@@ -223,13 +225,13 @@ theorem canonicalResponse_countPermits {horizon : Nat}
             · have layout : setup.dataflowGraph.outputLayout event = .binding actor payload :=
                 outputEq
               simp [bindingOwnedBy, layout, Message.sender]
-            · intro other earlier named sameCall
-              exact signed.ownFixed actor other earlier.1 named (.prepared serial) sameCall fresh
+            · intro other earlier named samePacket
+              exact signed.ownFixed actor other earlier.1 named (.prepared serial) samePacket fresh
   | resolve actor payload binding checks outputEq codeEq =>
       have actorEq : actor = who :=
         Option.some.inj ((nodeView_resolve_actor outputEq codeEq).symm.trans owned)
       subst actorEq
-      rw [(canonicalResponse_eq_of_not_bind (ledgerTimeouts setup deps duration)) leaks
+      rw [(canonicalResponse_eq_of_not_bind (ledgerDeadlines setup deps duration)) leaks
         actor
         (control.execution.logs actor)
         (control.execution.observe (ledgerApplication setup deps duration leaks) actor) event
@@ -263,12 +265,12 @@ theorem canonicalResponse_countPermits {horizon : Nat}
             cast (congrArg EventGraph.EventField.Action outputEq.symm) true := by
           rw [← isTrue, cast_cast, cast_eq]
         subst actionEq
-        have decision := (clientResponse_authentic_opening (ledgerTimeouts setup deps duration))
+        have decision := (clientResponse_authentic_opening (ledgerDeadlines setup deps duration))
             leaks control.execution recalled.1 actor event payload binding checks outputEq codeEq
                 node
             handle value associatedHandle handleOwner fixed active stored
         have materialEq : material =
-            (disclosureSubmission (.opening event handle ⟨payload, value⟩)).normalizeReactive
+            (attemptSubmission (.opening event handle ⟨payload, value⟩)).normalizeReactive
               actor ((ledgerApplication setup deps duration leaks).observePlayer
                   control.execution.application actor)
               (control.execution.network.known actor) := by
@@ -283,23 +285,23 @@ theorem canonicalResponse_countPermits {horizon : Nat}
         have packetEq : (ledgerApplication setup deps duration leaks).packet
             ((ledgerApplication setup deps duration leaks).submit control.execution.application
               actor
-            ((disclosureSubmission (.opening event handle ⟨payload, value⟩)).normalizeReactive
+            ((attemptSubmission (.opening event handle ⟨payload, value⟩)).normalizeReactive
               actor ((ledgerApplication setup deps duration leaks).observePlayer
                   control.execution.application actor)
               (control.execution.network.known actor)))
             actor (control.execution.network.known actor)
-            ((disclosureSubmission (.opening event handle ⟨payload, value⟩)).normalizeReactive
+            ((attemptSubmission (.opening event handle ⟨payload, value⟩)).normalizeReactive
               actor ((ledgerApplication setup deps duration leaks).observePlayer
                   control.execution.application actor)
               (control.execution.network.known actor)) =
               ⟨.opening event handle ⟨payload, value⟩, some ⟨handle, ⟨payload, value⟩⟩,
-                control.execution.application.publicView.tokenFor
+                control.execution.application.publicView.credentialFor
                   (.opening event handle ⟨payload, value⟩)⟩ := by
-          have emitted := WitnessedSubmission.normalizeReactive_emit
-              (ledgerTimeouts setup deps duration) leaks control.execution.application actor
+          have emitted := Submission.normalizeReactive_emit
+              (ledgerDeadlines setup deps duration) leaks control.execution.application actor
               (control.execution.network.known actor)
-              (disclosureSubmission (.opening event handle ⟨payload, value⟩))
-          have packet := (windowOpening_packet (ledgerTimeouts setup deps duration)) leaks actor
+              (attemptSubmission (.opening event handle ⟨payload, value⟩))
+          have packet := (windowOpening_packet (ledgerDeadlines setup deps duration)) leaks actor
             event
               handle ⟨payload, value⟩ control.execution.application
                   (control.execution.network.known actor)
@@ -328,53 +330,53 @@ end Permits
 section
 
 variable {setup : Setup (Player := Player) (L := L)}
-  {timeouts : EventTimeouts setup.informationGraph} {deps : setup.dataflowGraph.Dependencies}
+  {deadlines : EventDeadlines setup.programOrderGraph} {deps : setup.dataflowGraph.Dependencies}
   {duration : (compiledGraph setup deps).EventId → Nat}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (compiledGraph setup deps))}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent (compiledGraph setup deps))}
 
 section OnePacket
 
 variable [Fintype Player] {setup : Setup (Player := Player) (L := L)}
-  {timeouts : EventTimeouts setup.informationGraph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
-  (bounds : MessageBounds setup.informationGraph)
+  {deadlines : EventDeadlines setup.programOrderGraph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph)}
+  (bounds : MessageBounds setup.programOrderGraph)
 
 /-- **One packet per event.** At a history of the one-packet game of the
 supplied ledger, under any builder, no entry of a player's recall emits a
 packet for an event other than a given own packet for that event. -/
 theorem onePacket_not_emitsOtherFor {horizon : Nat}
-    {builder : (application setup timeouts leaks).Builder} {control : (application setup
-      timeouts leaks).Control}
-    (trace : ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon
+    {builder : (application setup deadlines leaks).Builder} {control : (application setup
+      deadlines leaks).Control}
+    (trace : ((bounds.onePacketMenu deadlines leaks).protocol (initialDistribution setup) horizon
       builder).Trace (some control))
-    (who : Player) (event : setup.informationGraph.EventId)
-    (message : Message Player (WitnessedPacket setup.informationGraph))
-    (member : message ∈ (application setup timeouts leaks).outputs (control.execution.logs who))
-    (named : message.payload.call.event? setup.informationGraph = some event)
-    (entry : (application setup timeouts leaks).PlayerEntry) (_ : entry ∈ control.execution.logs
+    (who : Player) (event : setup.programOrderGraph.EventId)
+    (message : Message Player (EnvelopeContent setup.programOrderGraph))
+    (member : message ∈ (application setup deadlines leaks).outputs (control.execution.logs who))
+    (named : message.payload.packet.event? setup.programOrderGraph = some event)
+    (entry : (application setup deadlines leaks).PlayerEntry) (_ : entry ∈ control.execution.logs
       who) :
-    ¬ EmitsOtherFor timeouts leaks entry event message.id := by
+    ¬ EmitsOtherFor deadlines leaks entry event message.id := by
   rintro ⟨other, emitted, sender, otherNamed, different⟩
-  have rawTrace : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
+  have rawTrace : ((application setup deadlines leaks).protocol (initialDistribution setup) horizon
     builder).Trace
       (some control) :=
-    (bounds.onePacketMenu timeouts leaks).toRawTrace (initialDistribution setup) horizon builder
+    (bounds.onePacketMenu deadlines leaks).toRawTrace (initialDistribution setup) horizon builder
       trace
-  have clean := (bounds.onePacketMenu_countClean timeouts leaks builder).history
-    (initialDistribution setup) horizon (fun state _ => countClean_initial timeouts leaks state)
+  have clean := (bounds.onePacketMenu_countClean deadlines leaks builder).history
+    (initialDistribution setup) horizon (fun state _ => countClean_initial deadlines leaks state)
     trace
   have recalled := clean.1
-  have signed := signedCommitments_history timeouts leaks (initialDistribution setup)
+  have signed := signedCommitments_history deadlines leaks (initialDistribution setup)
     (ledgerInitialDistribution_initialized setup) horizon builder rawTrace
   -- Both packets are inputs of the network, signed by `who`.
   have messageSender : message.sender = who := by
     obtain ⟨recorded, recordedMember, recordedEmitted⟩ := List.mem_filterMap.mp member
     exact (signed.emissions who recorded recordedMember message recordedEmitted).1
-  have otherMember : other ∈ (application setup timeouts leaks).outputs (control.execution.logs
+  have otherMember : other ∈ (application setup deadlines leaks).outputs (control.execution.logs
     who) :=
     List.mem_filterMap.mpr ⟨entry, by assumption, emitted⟩
-  have inputOf (packet : Message Player (WitnessedPacket setup.informationGraph))
-      (output : packet ∈ (application setup timeouts leaks).outputs (control.execution.logs who)) :
+  have inputOf (packet : Message Player (EnvelopeContent setup.programOrderGraph))
+      (output : packet ∈ (application setup deadlines leaks).outputs (control.execution.logs who)) :
       packet ∈ control.execution.network.inputs := by
     rw [← recalled.1 who] at output
     exact (List.mem_filter.mp output).1
@@ -384,13 +386,13 @@ theorem onePacket_not_emitsOtherFor {horizon : Nat}
     apply different
     exact Prod.ext (otherSender.trans messageSender.symm) same
   -- The later of the two packets is not first for the event.
-  have firstFor (packet earlierPacket : Message Player (WitnessedPacket setup.informationGraph))
+  have firstFor (packet earlierPacket : Message Player (EnvelopeContent setup.programOrderGraph))
       (packetInput : packet ∈ control.execution.network.inputs)
       (earlierInput : earlierPacket ∈ control.execution.network.inputs)
       (sameSender : earlierPacket.sender = packet.sender)
       (lower : earlierPacket.id.2 < packet.id.2) :
-      earlierPacket.payload.call.event? setup.informationGraph ≠
-        packet.payload.call.event? setup.informationGraph := by
+      earlierPacket.payload.packet.event? setup.programOrderGraph ≠
+        packet.payload.packet.event? setup.programOrderGraph := by
     have permitted := (countPermits_eq_true_iff _ _).mp (clean.2 packet packetInput)
     exact permitted.2.2 earlierPacket ⟨earlierInput, sameSender, lower⟩
   rcases Nat.lt_or_gt_of_ne serials with lower | higher
@@ -406,27 +408,27 @@ end
 section FreshSlot
 
 variable {setup : Setup (Player := Player) (L := L)}
-  {timeouts : EventTimeouts setup.informationGraph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
-  [Fintype Player] {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {builder : (application setup timeouts leaks).Builder}
+  {deadlines : EventDeadlines setup.programOrderGraph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph)}
+  [Fintype Player] {bounds : MessageBounds setup.programOrderGraph} {horizon : Nat}
+  {builder : (application setup deadlines leaks).Builder}
 
 /-- **The canonical slot exists.** Along every history of the one-packet game,
 every player has a canonical slot. -/
-theorem onePacket_canonicalFreshSlot_exists {control : (application setup timeouts leaks).Control}
-    (trace : ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon
+theorem onePacket_canonicalFreshSlot_exists {control : (application setup deadlines leaks).Control}
+    (trace : ((bounds.onePacketMenu deadlines leaks).protocol (initialDistribution setup) horizon
       builder).Trace (some control))
     (who : Player) :
     ∃ serial, canonicalFreshSlot who
-      (control.execution.observe (application setup timeouts leaks) who).application = some serial
+      (control.execution.observe (application setup deadlines leaks) who).application = some serial
         := by
-  have rawTrace := (bounds.onePacketMenu timeouts leaks).toRawTrace
+  have rawTrace := (bounds.onePacketMenu deadlines leaks).toRawTrace
     (initialDistribution setup) horizon
     builder trace
-  have recalled := candidateRecall_history timeouts leaks
+  have recalled := candidateRecall_history deadlines leaks
     (setup.initialDistribution.map setup.eventInputs)
     horizon builder rawTrace
-  obtain ⟨serial, _bound, fresh⟩ := reactiveFreshSlot_le_recall timeouts leaks
+  obtain ⟨serial, _bound, fresh⟩ := reactiveFreshSlot_le_recall deadlines leaks
     control.execution who recalled
   exact canonicalFreshSlot_isSome who _ serial fresh
 

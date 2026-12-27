@@ -91,29 +91,29 @@ private theorem shown_commit (guard : SourceGuard L Γ owner name payload)
 
 /-- What a reveal publishes. -/
 private def outcome {published : VarId} (source : HasVar Γ name (.commitment owner payload))
-    (config : Config Player L Γ) (disclose : Bool) : PublicationResult (L.Val payload) :=
-  (revealSuccessor published source config disclose).state.get .here
+    (config : Config Player L Γ) (attempt : Bool) : PublicationResult (L.Val payload) :=
+  (revealSuccessor published source config attempt).state.get .here
 
 private theorem shown_reveal {published : VarId}
     (source : HasVar Γ name (.commitment owner payload)) (config : Config Player L Γ)
-    (disclose : Bool) :
-    (revealSuccessor published source config disclose).shown =
+    (attempt : Bool) :
+    (revealSuccessor published source config attempt).shown =
       (Env.cons ((IExpr.ResultTypes.valueEquiv payload).symm
-          (outcome (published := published) source config disclose)) config.shown.1,
+          (outcome (published := published) source config attempt)) config.shown.1,
         config.shown.2.record (if owner ∈ config.shown.2.disqualified then none else
-          if (outcome (published := published) source config disclose).isFailure then some owner
+          if (outcome (published := published) source config attempt).isFailure then some owner
           else none)) := rfl
 
 private theorem outcome_eq {published : VarId} (source : HasVar Γ name (.commitment owner payload))
     {first second : Config Player L Γ} (shown : first.shown = second.shown)
-    (alike : owner ∉ first.disqualified → first.Alike owner second) (disclose : Bool) :
-    outcome (published := published) source first disclose =
-      outcome (published := published) source second disclose := by
+    (alike : owner ∉ first.disqualified → first.Alike owner second) (attempt : Bool) :
+    outcome (published := published) source first attempt =
+      outcome (published := published) source second attempt := by
   have disqualified : first.disqualified = second.disqualified :=
     congrArg (fun view => view.2.disqualified) shown
   by_cases inactive : owner ∈ first.disqualified
   · have failure (config : Config Player L Γ) (inactive : owner ∈ config.disqualified) :
-        outcome (published := published) source config disclose = .failure := by
+        outcome (published := published) source config attempt = .failure := by
       simp [outcome, revealSuccessor, Env.get, Env.cons, inactive]
     rw [failure first inactive, failure second (disqualified ▸ inactive)]
   · obtain ⟨view, standing⟩ := alike inactive
@@ -189,14 +189,14 @@ private theorem Config.Alike.commit {who : Player} {first second : Config Player
 omit [IExpr.ResultTypes L] in
 private theorem Config.Alike.reveal {who : Player} {published : VarId}
     {first second : Config Player L Γ} (alike : first.Alike who second)
-    (source : HasVar Γ name (.commitment owner payload)) {disclose disclose' : Bool}
-    (own : owner = who → disclose = disclose')
-    (outcomes : outcome (published := published) source first disclose =
-      outcome (published := published) source second disclose')
-    (failures : (revealSuccessor published source first disclose).disqualifications =
-      (revealSuccessor published source second disclose').disqualifications) :
-    (revealSuccessor published source first disclose).Alike who
-      (revealSuccessor published source second disclose') := by
+    (source : HasVar Γ name (.commitment owner payload)) {attempt attempt' : Bool}
+    (own : owner = who → attempt = attempt')
+    (outcomes : outcome (published := published) source first attempt =
+      outcome (published := published) source second attempt')
+    (failures : (revealSuccessor published source first attempt).disqualifications =
+      (revealSuccessor published source second attempt').disqualifications) :
+    (revealSuccessor published source first attempt).Alike who
+      (revealSuccessor published source second attempt') := by
   have disqualified : first.disqualified = second.disqualified :=
     congrArg DecisionView.disqualified alike.1
   have history : first.history who = second.history who := congrArg DecisionView.history alike.1
@@ -216,7 +216,7 @@ end Configurations
 
 namespace OwnAction
 
-/-- What a player does if it does not fail. To omit a commitment or a disclosure is to fail. -/
+/-- What a player does if it does not fail. To omit a commitment or to withhold is to fail. -/
 def sent : OwnAction Player L → Option (OwnAction Player L)
   | .commit _ _ _ none => none
   | .reveal _ _ false => none
@@ -236,8 +236,8 @@ theorem binding_of_sent {action : OwnAction Player L} (fails : action.sent = non
   · rfl
 
 omit [IExpr.ResultTypes L] [DecidableEq Player] in
-theorem disclosure_of_sent {action : OwnAction Player L} (fails : action.sent = none) :
-    disclosure (some action) = false := by
+theorem attempt_of_sent {action : OwnAction Player L} (fails : action.sent = none) :
+    attempt (some action) = false := by
   match action with
   | .commit _ _ _ none | .reveal _ _ false => rfl
 
@@ -486,13 +486,13 @@ theorem back {before before' after after' : ProtocolState program}
         exact congrArg Sum.inr (ih level running possible possible' (Sum.inr.inj same))
 
 /-- A player's history grows by its own action, and only by that. -/
-theorem ownHistory_step (who : Player) {admission : CommitmentInterface program}
+theorem ownHistory_step (who : Player) {admission : AdmissionRules program}
     {before after : ProtocolState program} {joint : Player → Option (OwnAction Player L)}
     (legal : ProtocolView.menu who program admission (observe who program before) (joint who))
     (reached : after ∈ (step program before joint).support) :
     ownHistory who program after = ownHistory who program before ++ (joint who).toList := by
   have quiet {Γ : SourceCtx Player L} {O : Finset VarId} {program : SourceProgram Player L Γ O}
-      {admission : CommitmentInterface program} {view : ProtocolView who program}
+      {admission : AdmissionRules program} {view : ProtocolView who program}
       (legal : ProtocolView.menu who program admission view (joint who))
       (idle : ProtocolView.actor who program view ≠ some who) : (joint who).toList = [] := by
     rw [ProtocolView.eq_none_of_actor_ne who legal idle]
@@ -546,7 +546,7 @@ theorem ownHistory_step (who : Player) {admission : CommitmentInterface program}
               | none => exact absurd (ite_eq_right inactive) (chosen ▸ legal)
               | some action =>
                   rw [chosen] at legal
-                  obtain ⟨-, disclose, rfl⟩ := legal
+                  obtain ⟨-, attempt, rfl⟩ := legal
                   rw [Function.update_self, ite_eq_right inactive]
                   rfl
             · rw [Function.update_of_ne own, quiet legal ((ite_eq_right inactive).trans_ne
@@ -737,14 +737,14 @@ theorem shown_failure {before before' after after' : ProtocolState program}
             (PMF.mem_support_pure_iff _ _).mp reached']
           refine congrArg Sum.inr (?_ : shown next _ = shown next _)
           rw [shown_entry, shown_entry, shown_reveal, shown_reveal, parts, chosen, chosen',
-            OwnAction.disclosure_of_sent fails, OwnAction.disclosure_of_sent fails']
+            OwnAction.attempt_of_sent fails, OwnAction.attempt_of_sent fails']
           simp only [outcome, revealSuccessor_result_of_withholding]
 
 end ProtocolState
 
 /-- At each turn there is one way to fail. -/
 theorem ProtocolView.sent_injOn (who : Player) {Γ : SourceCtx Player L} {O : Finset VarId}
-    {program : SourceProgram Player L Γ O} (admission : CommitmentInterface program)
+    {program : SourceProgram Player L Γ O} (admission : AdmissionRules program)
     (view : ProtocolView who program) :
     Set.InjOn OwnAction.sent (available who program admission view) := by
   induction program with
@@ -767,8 +767,8 @@ theorem ProtocolView.sent_injOn (who : Player) {Γ : SourceCtx Player L} {O : Fi
       cases view with
       | inr later => exact ih admission later
       | inl =>
-          rintro _ ⟨disclose, rfl⟩ _ ⟨disclose', rfl⟩ same
-          cases disclose <;> cases disclose'
+          rintro _ ⟨attempt, rfl⟩ _ ⟨attempt', rfl⟩ same
+          cases attempt <;> cases attempt'
           · rfl
           · cases same
           · cases same

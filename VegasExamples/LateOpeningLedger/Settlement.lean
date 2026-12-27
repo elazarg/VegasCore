@@ -23,7 +23,7 @@ def replyPlayers (answer : Answer) (who : Player) : app.Policy := fun past _ => 
       | _ => none
     else none⟩
 
-def bobCall (execution : app.Execution) (submission : app.Submission) : app.Execution :=
+def bobPacket (execution : app.Execution) (submission : app.Submission) : app.Execution :=
   (recorded execution (.activate bob) execution.application).respond app bob ⟨some submission⟩
 
 def receipt (execution : app.Execution) (serial : Nat) : app.Execution :=
@@ -44,13 +44,13 @@ theorem bob_activation_no_sample (execution : app.Execution)
   simp only [ReactiveApplication.Execution.sampledActivation, MessageNetwork.learn_empty, recorded]
 
 def sentBinding (bit : Bool) (label : Fin 3) (slot : Fin 2) (answer : Answer) :=
-  bobCall (afterExpiry bit label slot false) (bindAnswer answer)
+  bobPacket (afterExpiry bit label slot false) (bindAnswer answer)
 
 def boundExecution (bit : Bool) (label : Fin 3) (slot : Fin 2) (answer : Answer) :=
   receipt (sentBinding bit label slot answer) 0
 
 def sentOpening (bit : Bool) (label : Fin 3) (slot : Fin 2) (answer : Answer) :=
-  bobCall (boundExecution bit label slot answer) (openAnswer answer)
+  bobPacket (boundExecution bit label slot answer) (openAnswer answer)
 
 def settledExecution (bit : Bool) (label : Fin 3) (slot : Fin 2) (answer : Answer) :=
   receipt (sentOpening bit label slot answer) 1

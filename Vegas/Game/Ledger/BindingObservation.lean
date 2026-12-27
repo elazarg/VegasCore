@@ -29,19 +29,19 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)}
   {deps : setup.dataflowGraph.Dependencies}
   {duration : (compiledGraph setup deps).EventId → Nat}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (compiledGraph setup deps))}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent (compiledGraph setup deps))}
 
 /-- Visible source cells remain readable after the activation, even after later visible events. -/
 private theorem checkpoint_observation_at_path_end
     {Γ : SourceCtx Player L} (source : Config Player L Γ)
     (refs : ContextRefs (graphLayout setup.program) Γ)
-    (ghost : setup.informationGraph.Config) (rank : Nat)
+    (ghost : setup.programOrderGraph.Config) (rank : Nat)
     (checkpoint : SourceCheckpoint setup source refs rank ghost)
     (who : Player) (event : (compiledGraph setup deps).EventId)
     (before after : (compiledGraph setup deps).Config)
     (same : (compiledGraph setup deps).prefixObservation who event
       ((compiledGraph setup deps).playerObserve who before) =
-      setup.informationGraph.playerObserve who ghost)
+      setup.programOrderGraph.playerObserve who ghost)
     (path : Relation.ReflTransGen Config.Step before after) :
     decodeObservation? who refs ((compiledGraph setup deps).playerStore who after.store) =
       some (sourceObserve who source.state) := by
@@ -51,11 +51,11 @@ private theorem checkpoint_observation_at_path_end
   have fieldVisible : (cellField cell).VisibleTo who := by cases cell <;> exact visible
   have stores := congrArg EventPlayerObservation.store same
   change (compiledGraph setup deps).playerStore who before.store =
-    setup.informationGraph.playerStore who ghost.store at stores
+    setup.programOrderGraph.playerStore who ghost.store at stores
   have beforeRead : (refs.get ref).get? before.store = some (cellValue (source.state.get ref)) := by
     rw [← (refs.get ref).get?_playerStore (graph := compiledGraph setup deps)
       who before.store fieldVisible, stores,
-      (refs.get ref).get?_playerStore (graph := setup.informationGraph)
+      (refs.get ref).get?_playerStore (graph := setup.programOrderGraph)
         who ghost.store fieldVisible]
     exact checkpoint.agrees ref
   exact (refs.get ref).get?_preserved before.store after.store
@@ -107,10 +107,10 @@ theorem source_commit_view_eq_of_playerObserve
     (notPublication : ¬ ((compiledGraph setup deps).outputLayout event).IsPublication)
     (leftSource rightSource : Config Player L Γ)
     (leftActive : who ∉ leftSource.disqualified) (rightActive : who ∉ rightSource.disqualified)
-    (leftGhost rightGhost : setup.informationGraph.Config)
+    (leftGhost rightGhost : setup.programOrderGraph.Config)
     (leftCheckpoint : SourceCheckpoint setup leftSource refs event.val leftGhost)
     (rightCheckpoint : SourceCheckpoint setup rightSource refs event.val rightGhost)
-    {leftInputs rightInputs : setup.informationGraph.Inputs}
+    {leftInputs rightInputs : setup.programOrderGraph.Inputs}
     (leftReach : leftGhost.Reachable leftInputs) (rightReach : rightGhost.Reachable rightInputs)
     (leftClean : leftGhost.NoBindingDisqualifications)
       (rightClean : rightGhost.NoBindingDisqualifications)
@@ -121,12 +121,12 @@ theorem source_commit_view_eq_of_playerObserve
     (rightPath : Relation.ReflTransGen Config.Step rightBefore rightFinal)
     (leftMatch : (compiledGraph setup deps).prefixObservation who event
       ((compiledGraph setup deps).playerObserve who leftBefore) =
-      setup.informationGraph.prefixObservation who event
-        (setup.informationGraph.playerObserve who leftGhost))
+      setup.programOrderGraph.prefixObservation who event
+        (setup.programOrderGraph.playerObserve who leftGhost))
     (rightMatch : (compiledGraph setup deps).prefixObservation who event
       ((compiledGraph setup deps).playerObserve who rightBefore) =
-      setup.informationGraph.prefixObservation who event
-        (setup.informationGraph.playerObserve who rightGhost))
+      setup.programOrderGraph.prefixObservation who event
+        (setup.programOrderGraph.playerObserve who rightGhost))
     (sameObservation : (compiledGraph setup deps).playerObserve who leftFinal =
       (compiledGraph setup deps).playerObserve who rightFinal) :
     let readChoice := fun final : (compiledGraph setup deps).Config =>
@@ -134,16 +134,16 @@ theorem source_commit_view_eq_of_playerObserve
     (commitSuccessor name guard leftSource (readChoice leftFinal)).view who =
       (commitSuccessor name guard rightSource (readChoice rightFinal)).view who := by
   intro readChoice
-  have ghostObservation (ghost : setup.informationGraph.Config)
-      (checkpoint : ghost.cut.IsPrefix event.val) {inputs : setup.informationGraph.Inputs}
+  have ghostObservation (ghost : setup.programOrderGraph.Config)
+      (checkpoint : ghost.cut.IsPrefix event.val) {inputs : setup.programOrderGraph.Inputs}
       (reachable : ghost.Reachable inputs) (clean : ghost.NoBindingDisqualifications) :
-      setup.informationGraph.prefixObservation who event
-        (setup.informationGraph.playerObserve who ghost) =
-      setup.informationGraph.playerObserve who ghost :=
-    (prefixObservation_playerObserve_of_prefix (graph := setup.informationGraph)
+      setup.programOrderGraph.prefixObservation who event
+        (setup.programOrderGraph.playerObserve who ghost) =
+      setup.programOrderGraph.playerObserve who ghost :=
+    (prefixObservation_playerObserve_of_prefix (graph := setup.programOrderGraph)
       who event ghost checkpoint clean).trans
-      (normalizeObservation_playerObserve_of_rankOrdered (graph := setup.informationGraph) who ghost
-        (rankSort_history_of_reachable setup.informationGraph_total reachable))
+      (normalizeObservation_playerObserve_of_rankOrdered (graph := setup.programOrderGraph) who
+        ghost (rankSort_history_of_reachable setup.programOrderGraph_total reachable))
   have leftMatched := leftMatch.trans
     (ghostObservation leftGhost leftCheckpoint.ordered leftReach leftClean)
   have rightMatched := rightMatch.trans

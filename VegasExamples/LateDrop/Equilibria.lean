@@ -39,7 +39,7 @@ open do so at the first turn, `loath` stays silent, the insider keeps quiet
 about a failure of `loath`, and the listener would punish every review. -/
 theorem exists_punishing (G : LateDrop) :
     ∃ assessment : (G.model false).BehavioralAssessment,
-      IsEquilibrium assessment ∧ assessment.strategy = intended G false := by
+      IsEquilibrium assessment ∧ assessment.strategy = prescribed G false := by
   obtain ⟨assessment, sequence, rate, strategy, consistent, converges, vanishes, approximate⟩ :=
     exists_limit G false moves blame
   refine ⟨assessment, ⟨rational_of_beliefs strategy ?_ ?_, consistent⟩, strategy⟩
@@ -171,7 +171,7 @@ theorem result_quiet (assessment : (G.model late).BehavioralAssessment) :
 section Loss
 
 variable {assessment : (G.model false).BehavioralAssessment}
-  (strategy : assessment.strategy = intended G false)
+  (strategy : assessment.strategy = prescribed G false)
 include strategy
 
 /-- If `loath` is possible, no equilibrium of the larger game has the punishing
@@ -183,9 +183,9 @@ theorem punishing_result_not_attained (loath : G.mass .loath ≠ 0) (tempting : 
   have safely := congrArg (fun law => (law (.settled .low true false)).toReal) same
   have quietly := congrArg (fun law => (law (.quiet .loath false)).toReal) same
   simp only [result_safe _ (show Kind.low ≠ .loath by decide), result_quiet, strategy, heads_late,
-    heads_intended (late := false) (who := .sender) (info := .early _) rfl rfl,
-    heads_intended (late := false) (who := .listener) (info := .opened _ _) rfl rfl,
-    heads_intended (late := false) (who := .insider) (info := .failed _ _) rfl rfl,
+    heads_prescribed (late := false) (who := .sender) (info := .early _) rfl rfl,
+    heads_prescribed (late := false) (who := .listener) (info := .opened _ _) rfl rfl,
+    heads_prescribed (late := false) (who := .insider) (info := .failed _ _) rfl rfl,
     moves, ne_eq, reduceCtorEq, not_false_eq_true, not_true_eq_false, decide_true, decide_false,
     Bool.false_eq_true, ite_true, ite_false] at safely quietly
   have q0 := G.q_nonneg

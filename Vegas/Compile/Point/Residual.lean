@@ -31,7 +31,7 @@ variable {Player : Type} [DecidableEq Player]
 
 /-- A reading of a graph configuration at event `rank`: a point of the program, and the
 configuration of the program there. -/
-structure SourceResidual (rank : Nat) (config : setup.informationGraph.Config) : Type where
+structure SourceResidual (rank : Nat) (config : setup.programOrderGraph.Config) : Type where
   {Γ : SourceCtx Player L}
   {names : Finset VarId}
   program : SourceProgram Player L Γ names
@@ -42,7 +42,7 @@ structure SourceResidual (rank : Nat) (config : setup.informationGraph.Config) :
 /-- Every initial configuration has the whole program as its residual. -/
 def SourceResidual.initial (initial : State L setup.context) :
     SourceResidual setup profile 0
-      (EventGraph.Config.initial (graph := setup.informationGraph)
+      (EventGraph.Config.initial (graph := setup.programOrderGraph)
         (setup.eventInputs initial)) where
   program := setup.program
   point := .whole setup profile
@@ -52,26 +52,26 @@ def SourceResidual.initial (initial : State L setup.context) :
 variable {setup profile}
 
 /-- The residual decodes the configuration. -/
-theorem SourceResidual.decode {rank : Nat} {config : setup.informationGraph.Config}
+theorem SourceResidual.decode {rank : Nat} {config : setup.programOrderGraph.Config}
     (residual : SourceResidual setup profile rank config) :
     orderedPrefix? setup rank config =
       some (residual.point.lift (ProtocolState.entry residual.program residual.source)) :=
   residual.reads.decode
 
-/-- A player's residual policy discloses only bindings whose deferred checks succeed. -/
-def SourceResidual.EffectiveDisclosures {rank : Nat} {config : setup.informationGraph.Config}
+/-- A player's residual policy attempts only reveals whose deferred checks succeed. -/
+def SourceResidual.EffectiveAttempts {rank : Nat} {config : setup.programOrderGraph.Config}
     (residual : SourceResidual setup profile rank config) (who : Player) : Prop :=
-  (residual.point.restProfile who).EffectiveDisclosures residual.program
+  (residual.point.restProfile who).EffectiveAttempts residual.program
     residual.source.registry residual.source.revelations
 
 /-- A fixed graph completion preserves its typed source residual and its
 exact source-step atom. The successor witness supplies the same decoder and
-policy transport as the reached residual, including failed disclosures. -/
+policy transport as the reached residual, including failed attempts. -/
 private theorem SourceResidual.step_mass_and_distribution {rank : Nat}
-    {before : setup.informationGraph.Config}
+    {before : setup.programOrderGraph.Config}
     (residual : SourceResidual setup profile rank before)
-    (event : setup.informationGraph.EventId) (ready : before.cut.Ready event)
-    (action : setup.informationGraph.Action event) (after : setup.informationGraph.Config)
+    (event : setup.programOrderGraph.EventId) (ready : before.cut.Ready event)
+    (action : setup.programOrderGraph.Action event) (after : setup.programOrderGraph.Config)
     (member : after ∈ (before.step event ready action).support) :
     ∃ next : SourceResidual setup profile (rank + 1) after,
       next.point.lift (ProtocolState.entry next.program next.source) ∈
@@ -87,7 +87,7 @@ private theorem SourceResidual.step_mass_and_distribution {rank : Nat}
         (ProtocolState.step setup.program
           (residual.point.lift (ProtocolState.entry residual.program residual.source))
           (fun _ => decodeEventAction setup.program event action)).map some ∧
-      (∀ who, residual.EffectiveDisclosures who → next.EffectiveDisclosures who) := by
+      (∀ who, residual.EffectiveAttempts who → next.EffectiveAttempts who) := by
   obtain ⟨program, point, source, reads⟩ := residual
   have readyPrefix : before.cut.IsPrefix event.val :=
     ⟨event.isLt.le, fun _ => before.cut.mem_completed_iff_lt_of_ready ready⟩
@@ -128,7 +128,7 @@ private theorem SourceResidual.step_mass_and_distribution {rank : Nat}
             before.complete point.event (reads.ready _) point.sampleAction
               (point.sampleValue drawn) := by
           intro first second equal
-          have outputs := congrArg (fun config : setup.informationGraph.Config =>
+          have outputs := congrArg (fun config : setup.programOrderGraph.Config =>
             config.outputs point.event) equal
           simp only [EventGraph.Config.complete, Function.update_self, Option.some.injEq] at outputs
           exact (cast_inj _).mp outputs
@@ -162,35 +162,35 @@ private theorem SourceResidual.step_mass_and_distribution {rank : Nat}
         rfl
   | @reveal Γ names published owner name payload fresh selected unresolved next =>
       obtain rfl := point.eq_event (by simp [eventCount]) atEvent
-      obtain ⟨disclose, rfl⟩ := point.exists_revealAction action
+      obtain ⟨attempt, rfl⟩ := point.exists_revealAction action
       rw [reads.reveal_step, PMF.mem_support_pure_iff] at member
       subst member
       have sourceLaw : ProtocolState.step setup.program
           (point.lift (ProtocolState.entry
             (.reveal published owner name fresh selected unresolved next) source))
-          (fun _ => some (.reveal owner name disclose)) =
+          (fun _ => some (.reveal owner name attempt)) =
             PMF.pure (point.lift (.inr (ProtocolState.entry next
-              (revealSuccessor published selected source disclose)))) := by
+              (revealSuccessor published selected source attempt)))) := by
         rw [point.steps]
-        simp only [ProtocolState.step, ProtocolState.entry, Sum.elim_inl, OwnAction.disclosure,
+        simp only [ProtocolState.step, ProtocolState.entry, Sum.elim_inl, OwnAction.attempt,
           PMF.pure_map]
-      refine ⟨⟨next, point.afterReveal, revealSuccessor published selected source disclose,
-        reads.reveal disclose⟩, ?_, ?_, ?_, fun who effective => effective.2⟩
+      refine ⟨⟨next, point.afterReveal, revealSuccessor published selected source attempt,
+        reads.reveal attempt⟩, ?_, ?_, ?_, fun who effective => effective.2⟩
       · rw [point.reveal_decode, sourceLaw]
         exact (PMF.mem_support_pure_iff _ _).mpr rfl
       · rw [point.reveal_decode, sourceLaw, reads.reveal_step]
         exact (PMF.pure_apply_self _).trans (PMF.pure_apply_self _).symm
       · rw [point.reveal_decode, sourceLaw, reads.reveal_step, PMF.pure_map, PMF.pure_map,
-          (reads.reveal disclose).decode]
+          (reads.reveal attempt).decode]
         rfl
 
 /-- A fixed graph completion preserves its typed source residual and its
 exact source-step atom. The successor witness supplies the same decoder and
-policy transport as the reached residual, including failed disclosures. -/
-theorem SourceResidual.step_mass {rank : Nat} {before : setup.informationGraph.Config}
+policy transport as the reached residual, including failed attempts. -/
+theorem SourceResidual.step_mass {rank : Nat} {before : setup.programOrderGraph.Config}
     (residual : SourceResidual setup profile rank before)
-    (event : setup.informationGraph.EventId) (ready : before.cut.Ready event)
-    (action : setup.informationGraph.Action event) (after : setup.informationGraph.Config)
+    (event : setup.programOrderGraph.EventId) (ready : before.cut.Ready event)
+    (action : setup.programOrderGraph.Action event) (after : setup.programOrderGraph.Config)
     (member : after ∈ (before.step event ready action).support) :
     ∃ next : SourceResidual setup profile (rank + 1) after,
       next.point.lift (ProtocolState.entry next.program next.source) ∈
@@ -208,10 +208,10 @@ theorem SourceResidual.step_mass {rank : Nat} {before : setup.informationGraph.C
 
 /-- Decoding after a fixed graph action gives the exact source step law for
 the decoded action, including all well-formed successors. -/
-theorem SourceResidual.step_distribution {rank : Nat} {before : setup.informationGraph.Config}
+theorem SourceResidual.step_distribution {rank : Nat} {before : setup.programOrderGraph.Config}
     (residual : SourceResidual setup profile rank before)
-    (event : setup.informationGraph.EventId) (ready : before.cut.Ready event)
-    (action : setup.informationGraph.Action event) :
+    (event : setup.programOrderGraph.EventId) (ready : before.cut.Ready event)
+    (action : setup.programOrderGraph.Action event) :
     (before.step event ready action).map (orderedPrefix? setup (rank + 1)) =
       (ProtocolState.step setup.program
         (residual.point.lift (ProtocolState.entry residual.program residual.source))
@@ -223,10 +223,10 @@ theorem SourceResidual.step_distribution {rank : Nat} {before : setup.informatio
 /-- Completing the ready event with any action keeps a residual, one rank
 later, whose source point is reached from the previous one by the source step
 of the decoded action. -/
-theorem SourceResidual.step {rank : Nat} {before : setup.informationGraph.Config}
+theorem SourceResidual.step {rank : Nat} {before : setup.programOrderGraph.Config}
     (residual : SourceResidual setup profile rank before)
-    (event : setup.informationGraph.EventId) (ready : before.cut.Ready event)
-    (action : setup.informationGraph.Action event) (after : setup.informationGraph.Config)
+    (event : setup.programOrderGraph.EventId) (ready : before.cut.Ready event)
+    (action : setup.programOrderGraph.Action event) (after : setup.programOrderGraph.Config)
     (member : after ∈ (before.step event ready action).support) :
     ∃ next : SourceResidual setup profile (rank + 1) after,
       next.point.lift (ProtocolState.entry next.program next.source) ∈
@@ -236,22 +236,22 @@ theorem SourceResidual.step {rank : Nat} {before : setup.informationGraph.Config
   obtain ⟨next, reached, _mass⟩ := residual.step_mass event ready action after member
   exact ⟨next, reached⟩
 
-/-- A supported graph step retains a player's effective disclosure policy in the
+/-- A supported graph step retains a player's effective attempt policy in the
 residual, independently of the action that was taken. -/
-theorem SourceResidual.step_effective {rank : Nat} {before : setup.informationGraph.Config}
+theorem SourceResidual.step_effective {rank : Nat} {before : setup.programOrderGraph.Config}
     (residual : SourceResidual setup profile rank before)
-    {who : Player} (effective : residual.EffectiveDisclosures who)
-    (event : setup.informationGraph.EventId) (ready : before.cut.Ready event)
-    (action : setup.informationGraph.Action event) (after : setup.informationGraph.Config)
+    {who : Player} (effective : residual.EffectiveAttempts who)
+    (event : setup.programOrderGraph.EventId) (ready : before.cut.Ready event)
+    (action : setup.programOrderGraph.Action event) (after : setup.programOrderGraph.Config)
     (member : after ∈ (before.step event ready action).support) :
-    ∃ next : SourceResidual setup profile (rank + 1) after, next.EffectiveDisclosures who := by
+    ∃ next : SourceResidual setup profile (rank + 1) after, next.EffectiveAttempts who := by
   obtain ⟨next, _, _, _, preserved⟩ :=
     residual.step_mass_and_distribution event ready action after member
   exact ⟨next, preserved who effective⟩
 
 /-- A finite path of actual graph steps retains a source residual at its
 actual endpoint. Each completion advances the source rank by one. -/
-theorem SourceResidual.path {rank : Nat} {before after : setup.informationGraph.Config}
+theorem SourceResidual.path {rank : Nat} {before after : setup.programOrderGraph.Config}
     (residual : SourceResidual setup profile rank before)
     (path : Relation.ReflTransGen EventGraph.Config.Step before after) :
     ∃ next, Nonempty (SourceResidual setup profile next after) := by
@@ -263,7 +263,7 @@ theorem SourceResidual.path {rank : Nat} {before after : setup.informationGraph.
       exact ih next
 
 /-- A source suffix embedding sends terminal points to terminal whole-program points. -/
-theorem SourceResidual.lift_terminal {rank : Nat} {config : setup.informationGraph.Config}
+theorem SourceResidual.lift_terminal {rank : Nat} {config : setup.programOrderGraph.Config}
     (residual : SourceResidual setup profile rank config) (state : ProtocolState residual.program)
     (stopped : ProtocolState.terminal residual.program state) :
     ProtocolState.terminal setup.program (residual.point.lift state) := by
@@ -281,8 +281,8 @@ theorem SourceResidual.lift_terminal {rank : Nat} {config : setup.informationGra
 /-- One actual compiled behavioral event decodes to the original source
 behavioral step, including chance and forced failure for a disqualified owner. -/
 theorem SourceResidual.eventStep_distribution [Fintype Player] {rank : Nat}
-    {before : setup.informationGraph.Config} (residual : SourceResidual setup profile rank before)
-    (event : setup.informationGraph.EventId) (ready : before.cut.Ready event) :
+    {before : setup.programOrderGraph.Config} (residual : SourceResidual setup profile rank before)
+    (event : setup.programOrderGraph.EventId) (ready : before.cut.Ready event) :
     (EventGraph.eventStep (compileEventProfile setup.program profile) before event ready).map
         (orderedPrefix? setup (rank + 1)) =
       (ProtocolState.behavioralStateStep setup.program profile
@@ -296,13 +296,13 @@ theorem SourceResidual.eventStep_distribution [Fintype Player] {rank : Nat}
     (decodeHistory setup.program before.history) before.disqualifications = some point at decoded
   have actor (who : Player) :
       ProtocolView.actor who setup.program (ProtocolState.observe who setup.program point) =
-        (setup.informationGraph.actor? event).filter
+        (setup.programOrderGraph.actor? event).filter
           (fun owner => decide (owner ∉ before.disqualified)) := by
     have inside : rank < eventCount setup.program := atRank ▸ event.isLt
     have law := decodeSourcePrefix?_actor who rank setup.program _ _ _ _ _ _ _ _
       decoded inside
     rw [law, eventOwner?_eq_actor]
-    exact congrArg (fun current => (setup.informationGraph.actor? current).filter
+    exact congrArg (fun current => (setup.programOrderGraph.actor? current).filter
       (fun owner => decide (owner ∉ before.disqualified))) (Fin.ext atRank.symm)
   rw [EventGraph.eventStep, PMF.map_bind]
   calc
@@ -312,7 +312,7 @@ theorem SourceResidual.eventStep_distribution [Fintype Player] {rank : Nat}
           (fun _ => decodeEventAction setup.program event action)).map some) :=
       bind_congr_on_support _ fun action _ => residual.step_distribution event ready action
     _ = _ := by
-      cases ownerEq : setup.informationGraph.actor? event with
+      cases ownerEq : setup.programOrderGraph.actor? event with
       | none =>
           rw [EventGraph.actionDistribution_of_ownerless _ _ ownerEq, PMF.pure_bind]
           have inactive (who : Player) :
@@ -338,14 +338,14 @@ theorem SourceResidual.eventStep_distribution [Fintype Player] {rank : Nat}
             have read := decodeViewPrefix?_eq_observe owner rank setup.program _ _ _ _
               before.store (decodeHistory setup.program before.history) before.disqualifications
               point decoded
-            rw [← decodeViewPrefix?_playerStore (graph := setup.informationGraph)] at read
+            rw [← decodeViewPrefix?_playerStore (graph := setup.programOrderGraph)] at read
             have policyLaw := compilePolicyTable_map_decodeEventAction owner setup.program
-              _ _ (profile owner) event (setup.informationGraph.playerStore owner before.store)
+              _ _ (profile owner) event (setup.programOrderGraph.playerStore owner before.store)
               before.disqualifications (decodeHistory setup.program before.history owner) _
               ((eventOwner?_eq_actor setup.program event).trans ownerEq) inactive
               (atRank.symm ▸ read)
             change ((compileEventProfile setup.program profile) owner event ownerEq
-              (setup.informationGraph.playerObserve owner before) inactive).map
+              (setup.programOrderGraph.playerObserve owner before) inactive).map
               (decodeEventAction setup.program event) = _ at policyLaw
             rw [ProtocolState.behavioralStateStep_eq_bind_of_actor _ _ _ owner acts,
               PMF.map_bind, ← policyLaw, PMF.bind_map]
@@ -354,16 +354,16 @@ theorem SourceResidual.eventStep_distribution [Fintype Player] {rank : Nat}
 /-- The ordinary canonical graph runner, stopped after a bounded number of
 events, decodes to the source behavioral law after exactly as many steps. -/
 theorem SourceResidual.runPlan_prefix_distribution [Fintype Player] {rank : Nat}
-    {before : setup.informationGraph.Config} (residual : SourceResidual setup profile rank before)
+    {before : setup.programOrderGraph.Config} (residual : SourceResidual setup profile rank before)
     (count : Nat) (bounded : rank + count ≤ eventCount setup.program) :
-    (setup.informationGraph.runPlan
-      (setup.informationGraph.policyPlan (compileEventProfile setup.program profile)
-        setup.informationGraph.canonicalScheduler) count before).map
+    (setup.programOrderGraph.runPlan
+      (setup.programOrderGraph.policyPlan (compileEventProfile setup.program profile)
+        setup.programOrderGraph.canonicalScheduler) count before).map
           (orderedPrefix? setup (rank + count)) =
       ((fun law => law.bind (ProtocolState.behavioralStateStep setup.program profile))^[count]
         (PMF.pure (residual.point.lift (ProtocolState.entry residual.program residual.source)))).map
           some := by
-  let graph := setup.informationGraph
+  let graph := setup.programOrderGraph
   let policy := compileEventProfile setup.program profile
   let plan := graph.policyPlan policy graph.canonicalScheduler
   induction count with
@@ -413,9 +413,9 @@ prefix law, retaining the complete decoded source protocol state. -/
 theorem compileEventProfile_prefix_distribution [Fintype Player]
     (setup : Setup (Player := Player) (L := L)) (profile : BehavioralProfile setup.program)
     (initial : State L setup.context) (count : Nat) (bounded : count ≤ eventCount setup.program) :
-    (setup.informationGraph.runPlan
-      (setup.informationGraph.policyPlan (compileEventProfile setup.program profile)
-        setup.informationGraph.canonicalScheduler) count
+    (setup.programOrderGraph.runPlan
+      (setup.programOrderGraph.policyPlan (compileEventProfile setup.program profile)
+        setup.programOrderGraph.canonicalScheduler) count
       (EventGraph.Config.initial (setup.eventInputs initial))).map
         (orderedPrefix? setup count) =
       ((fun law => law.bind (ProtocolState.behavioralStateStep setup.program profile))^[count]
@@ -430,9 +430,9 @@ theorem compileEventProfile_initial_prefix_distribution [Fintype Player]
     (setup : Setup (Player := Player) (L := L)) (profile : BehavioralProfile setup.program)
     (count : Nat) (bounded : count ≤ eventCount setup.program) :
     ((setup.initialDistribution.map setup.eventInputs).bind (fun inputs =>
-      setup.informationGraph.runPlan
-        (setup.informationGraph.policyPlan (compileEventProfile setup.program profile)
-          setup.informationGraph.canonicalScheduler) count
+      setup.programOrderGraph.runPlan
+        (setup.programOrderGraph.policyPlan (compileEventProfile setup.program profile)
+          setup.programOrderGraph.canonicalScheduler) count
         (EventGraph.Config.initial inputs))).map (orderedPrefix? setup count) =
       (setup.initialDistribution.bind fun initial =>
         (fun law => law.bind (ProtocolState.behavioralStateStep setup.program profile))^[count]

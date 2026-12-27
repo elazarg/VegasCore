@@ -5,14 +5,14 @@ law, and the requirements on the implementing strategy or assessment. For
 example, the [off-path audit](../VegasExamples/OffPathAudit/Implementation.lean)
 admits a faithful sequential equilibrium. Requiring its entire raw strategy
 to use rational menu rows makes implementation impossible. The game and the
-intended joint law are identical in both statements.
+abstract joint law are identical in both statements.
 
-## One question per intended equilibrium
+## One question per abstract equilibrium
 
 An [ImplementationProblem](../GameTheoryExtensions/Analysis/Implementation.lean)
 assigns each candidate an observable distribution and an equilibrium predicate.
 The latter fixes the allowed deviations, payoffs and incentive tolerance.
-For target problem `T`, intended law `μ` and fidelity predicate `F`,
+For target problem `T`, abstract law `μ` and fidelity predicate `F`,
 
 | Statement | Meaning |
 | --- | --- |
@@ -44,11 +44,11 @@ obstructions directly negate `Implements`.
 
 | Target | Equilibrium and fidelity | Checked result |
 | --- | --- | --- |
-| [Ledger forfeit game](../Vegas/Game/Concurrent/Nash.lean) | ε-Nash against arbitrary raw policies, prescribed first-turn clients, clean completion | [`ledger_compileIntendedExtension_implements`](../Vegas/Game/Concurrent/Correspondence.lean) preserves the joint configuration and forfeited-payoff law. |
-| [Concurrent ledger](../Vegas/Game/Concurrent/Correspondence.lean) | ε-Nash in both directions against arbitrary raw policies, for any bounded payoffs under which failed reveals are unprofitable | `Vegas.ledger_compileIntendedExtension_isεNash_iff`, and up to 2δW for deferring clients in `Vegas.ledger_compileIntendedExtension_isεNash_approximate`. |
-| Same ledger game with deferral | Prescribed clients, payoff width W and deferral error δ | [`ledger_compileIntendedExtension_approximates`](../Vegas/Game/Concurrent/Deferral.lean) gives observation error δ and Nash tolerance ε + 2δW. |
-| [Program-order ledger](../Vegas/Game/Nash/Intended.lean) | ε-Nash in both directions, for any payoffs under which disqualification is unprofitable | `Vegas.LedgerSetup.intended_firstTurnClientProfile_isεNash_iff`, against every ledger policy with or without an audit, and up to 2δW for deferring clients. |
-| [Audited ledger](../Vegas/Game/Client/Implementation.lean) | Bounded raw-menu SE, ledger assessment refinement, ledger SE, settled continuation correctness and clean supported play | `ClientSpec.preserves` implements every intended SE with `AssessmentFaithful`. |
+| [Ledger forfeit game](../Vegas/Game/Concurrent/Nash.lean) | ε-Nash against arbitrary raw policies, prescribed first-turn clients, clean completion | [`ledger_compileAbstractExtension_implements`](../Vegas/Game/Concurrent/Correspondence.lean) preserves the joint configuration and forfeited-payoff law. |
+| [Concurrent ledger](../Vegas/Game/Concurrent/Correspondence.lean) | ε-Nash in both directions against arbitrary raw policies, for any bounded payoffs under which failed reveals are unprofitable | `Vegas.ledger_compileAbstractExtension_isεNash_iff`, and up to 2δW for deferring clients in `Vegas.ledger_compileAbstractExtension_isεNash_approximate`. |
+| Same ledger game with deferral | Prescribed clients, payoff width W and deferral error δ | [`ledger_compileAbstractExtension_approximates`](../Vegas/Game/Concurrent/Deferral.lean) gives observation error δ and Nash tolerance ε + 2δW. |
+| [Program-order ledger](../Vegas/Game/Nash/Abstract.lean) | ε-Nash in both directions, for any payoffs under which disqualification is unprofitable | `Vegas.LedgerSetup.abstract_firstTurnClientProfile_isεNash_iff`, against every ledger policy with or without an audit, and up to 2δW for deferring clients. |
+| [Audited ledger](../Vegas/Game/Client/Implementation.lean) | Bounded raw-menu SE, ledger assessment refinement, ledger SE, settled continuation correctness and clean supported play | `ClientSpec.preserves` implements every abstract SE with `AssessmentFaithful`. |
 
 A [ClientGame](../Vegas/Game/Client/Specification.lean) fixes evidence and
 deposits for the given ledger. Its observation samples settlement jointly
@@ -86,7 +86,7 @@ uses the decoded clients' actual execution. In the
 for every fixed nonnegative forfeit there is a reward in {2, 1/2} and a
 builder probability strictly between zero and one that work for **all**
 strictly funded deposits. For each such deposit a nearest ledger SE exists
-and has strictly positive distance from the intended typed readout. The
+and has strictly positive distance from the abstract typed readout. The
 distance may depend on the deposit.
 
 ## When a single choice must meet many comparisons
@@ -127,7 +127,7 @@ both assessments exit immediately. Their root comparisons agree. Exempting
 the only observation leaves no way to deter a profitable switch at the
 unreached decision, so only the assessment prescribing reward passes.
 
-For a given intended law, `exists_clean_implementation_iff` eliminates the
+For a given abstract law, `exists_clean_implementation_iff` eliminates the
 unknown charge from the implementation question. A faithful, consistent
 assessment must realize the joint readout and base-payoff law and pass the
 aggregate tests after exempting every observation on its initialized

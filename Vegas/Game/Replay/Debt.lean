@@ -4,7 +4,7 @@ module
 
 public import Vegas.Game.Replay.StepClosed
 public import Vegas.Game.Replay.StaticData
-public import Vegas.Source.Intended.SameCells
+public import Vegas.Source.Abstract.SameCells
 public import Vegas.EventGraph.Canonical.RecordedReplay
 public import Vegas.EventGraph.Prefix.BindingObservation
 
@@ -15,7 +15,7 @@ public import Vegas.EventGraph.Prefix.BindingObservation
 An existing source residual transports debt through arbitrary supported graph
 continuations. At completion this produces an owned failed reveal. A matching
 initialized source trace also supplies provenance of disqualifications, yielding the
-fixed-exit branch. Debt can be transferred from another source point through
+branch of the disqualification utility. Debt can be transferred from another source point through
 its own observation without identifying hidden foreign values.
 -/
 
@@ -30,7 +30,7 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 private theorem SourceResidual.terminal_owed_of_replay_prefix
     {setup : Setup (Player := Player) (L := L)}
     {profile : BehavioralProfile setup.program} {rank : Nat}
-    {before final : setup.informationGraph.Config}
+    {before final : setup.programOrderGraph.Config}
     (residual : SourceResidual setup profile rank before)
     (path : Relation.ReflTransGen EventGraph.Config.Step before final)
     (terminal : final.cut.Terminal) (who : Player) (point : ProtocolState setup.program)
@@ -64,7 +64,7 @@ private theorem SourceResidual.terminal_owed_of_replay_prefix
 theorem SourceResidual.failedReveals_of_owesFailure_path
     {setup : Setup (Player := Player) (L := L)}
     {profile : BehavioralProfile setup.program} {rank : Nat}
-    {before final : setup.informationGraph.Config}
+    {before final : setup.programOrderGraph.Config}
     (residual : SourceResidual setup profile rank before)
     (path : Relation.ReflTransGen EventGraph.Config.Step before final)
     (terminal : final.cut.Terminal) (who : Player) (point : ProtocolState setup.program)
@@ -168,7 +168,7 @@ theorem SourceResidual.failedReveals_of_matching_binding_records
     (deps : setup.dataflowGraph.Dependencies)
     (serial : (setup.dataflowGraph.withDependencies deps).ActorSerial)
     {profile : BehavioralProfile setup.program} {rank : Nat}
-    {sourceGhost : setup.informationGraph.Config}
+    {sourceGhost : setup.programOrderGraph.Config}
     (residual : SourceResidual setup profile rank sourceGhost)
     (initial : State L setup.context) (deviator : Player)
     (origin ghost final : (setup.dataflowGraph.withDependencies deps).Config) (start : Nat)
@@ -196,19 +196,20 @@ theorem SourceResidual.failedReveals_of_matching_binding_records
           rankedConfig_terminal (graph := setup.dataflowGraph.withDependencies deps)
             final terminal⟩)) := by
   let G := setup.dataflowGraph.withDependencies deps
-  let orderedFinal : setup.informationGraph.Config := rankedConfig (graph := G) final terminal
+  let orderedFinal : setup.programOrderGraph.Config := rankedConfig (graph := G) final terminal
   have finalReach := Config.Step.path_reachable finalPath originReach
-  have orderedReach : EventGraph.Config.Reachable (graph := setup.informationGraph)
+  have orderedReach : EventGraph.Config.Reachable (graph := setup.programOrderGraph)
       (setup.eventInputs initial) orderedFinal :=
     serial.rankedConfig_reachable _ final finalReach terminal
   have initialPath : Relation.ReflTransGen EventGraph.Config.Step
-      (Config.initial (graph := setup.informationGraph) (setup.eventInputs initial))
+      (Config.initial (graph := setup.programOrderGraph) (setup.eventInputs initial))
       orderedFinal := by
-    have all (state : setup.informationGraph.Config)
-        (reachable : EventGraph.Config.Reachable (graph := setup.informationGraph)
+    have all (state : setup.programOrderGraph.Config)
+        (reachable : EventGraph.Config.Reachable (graph := setup.programOrderGraph)
           (setup.eventInputs initial) state) :
         Relation.ReflTransGen EventGraph.Config.Step
-          (Config.initial (graph := setup.informationGraph) (setup.eventInputs initial)) state := by
+          (Config.initial (graph := setup.programOrderGraph) (setup.eventInputs initial))
+          state := by
       induction reachable with
       | initial => exact .refl
       | step previous event ready action next member ih =>
@@ -246,15 +247,15 @@ theorem SourceResidual.failedReveals_of_matching_binding_records
   have replayStore : replayLedger.store = replay.store := by
     funext field
     cases field <;> rfl
-  have maskedSource : setup.informationGraph.playerStore deviator sourceGhost.store =
-      setup.informationGraph.playerStore deviator replay.store := by
+  have maskedSource : setup.programOrderGraph.playerStore deviator sourceGhost.store =
+      setup.programOrderGraph.playerStore deviator replay.store := by
     rw [ghostStore, replayStore] at masked
     exact masked
   obtain ⟨nextRank, ⟨nextResidual⟩⟩ :=
     (SourceResidual.initial setup profile initial).path prefixPath
   have sameRank : nextRank = rank := nextResidual.reads.checkpoint.ordered.unique replayOrdered
   subst nextRank
-  have replayOwed := owesFailure_of_decoded_playerStore_eq (graph := setup.informationGraph)
+  have replayOwed := owesFailure_of_decoded_playerStore_eq (graph := setup.programOrderGraph)
     deviator setup.program
     (ContextRefs.initial setup.context (outputLayout setup.program)) []
     (Revelations.initial setup.context) (outputRef setup.program) rank

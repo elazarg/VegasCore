@@ -26,10 +26,10 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 /-- A sole authored response for a ready event receives a receipt before time advances. -/
 theorem rosterBuilder_protectedInclusion (graph : EventGraph Player L)
     (inputs : PMF graph.Inputs)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize))
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph.sequentialize))
     (rosters : graph.EventId → List Player)
-    (network : (NetworkPolicy (rosterTimeouts graph)) leaks) :
-    ProtectedInclusion (rosterTimeouts graph) leaks (rosterInitialDistribution graph inputs)
+    (network : (NetworkPolicy (rosterDeadlines graph)) leaks) :
+    InclusionBound (rosterDeadlines graph) leaks (rosterInitialDistribution graph inputs)
       (rosterPlan graph rosters).length
       (rosterBuilder graph leaks rosters network) (fun _ => 0) :=
   RosterCalendarInvariant.protectedInclusion graph inputs leaks rosters
@@ -39,10 +39,10 @@ theorem rosterBuilder_protectedInclusion (graph : EventGraph Player L)
 /-- The fixed command horizon completes the graph under arbitrary responses. -/
 theorem rosterBuilder_completesPlay (graph : EventGraph Player L)
     (inputs : PMF graph.Inputs)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize))
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph.sequentialize))
     (rosters : graph.EventId → List Player)
-    (network : (NetworkPolicy (rosterTimeouts graph)) leaks) :
-    CompletesPlay (rosterTimeouts graph) leaks (rosterInitialDistribution graph inputs)
+    (network : (NetworkPolicy (rosterDeadlines graph)) leaks) :
+    CompletesPlay (rosterDeadlines graph) leaks (rosterInitialDistribution graph inputs)
       (rosterPlan graph rosters).length
       (rosterBuilder graph leaks rosters network) :=
   RosterCalendarInvariant.completesPlay graph inputs leaks rosters
@@ -53,14 +53,14 @@ theorem rosterBuilder_completesPlay (graph : EventGraph Player L)
 inclusion and terminal completion. Each event's actor must occur in its roster. -/
 theorem rosterBuilder_timely (graph : EventGraph Player L)
     (inputs : PMF graph.Inputs)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize))
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph.sequentialize))
     (rosters : graph.EventId → List Player)
-    (network : (NetworkPolicy (rosterTimeouts graph)) leaks)
+    (network : (NetworkPolicy (rosterDeadlines graph)) leaks)
     (opportunities : ActorOpportunities graph rosters) :
-    TimelyBuilder (rosterTimeouts graph) leaks (rosterInitialDistribution graph inputs)
+    TimelyBuilder (rosterDeadlines graph) leaks (rosterInitialDistribution graph inputs)
       (rosterPlan graph rosters).length
       (rosterBuilder graph leaks rosters network) (fun event => event.val) (fun _ => 0) where
-  opportunity := RosterCalendarInvariant.opportunity graph inputs leaks rosters
+  reaction := RosterCalendarInvariant.reaction graph inputs leaks rosters
     (rosterBuilder graph leaks rosters network)
     (fun _ trace => RosterCalendarInvariant.history graph inputs leaks rosters network trace)
     opportunities
@@ -70,7 +70,7 @@ theorem rosterBuilder_timely (graph : EventGraph Player L)
 omit [DecidableEq Player] in
 /-- Reaction and protected inclusion fit strictly within every rank deadline. -/
 theorem rosterBuilder_meetsDeadlines (graph : EventGraph Player L) :
-    MeetsDeadlines (rosterTimeouts graph) (fun event => event.val) (fun _ => 0) := by
+    MeetsDeadlines (rosterDeadlines graph) (fun event => event.val) (fun _ => 0) := by
   intro event _
   change event.val + 0 < event.val + 1
   omega

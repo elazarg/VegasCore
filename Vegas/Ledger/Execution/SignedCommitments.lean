@@ -40,12 +40,12 @@ variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L] {graph : Vegas.EventGraph Player L}
 
 /-- Registering opening data leaves every fixed candidate as it was. -/
-theorem Submission.register_lookup_of_not_fresh (submission : Submission graph)
+theorem PreparedPacket.register_lookup_of_not_fresh (submission : PreparedPacket graph)
     (state : State graph) (who : Player) (handle : Handle graph)
     (fixed : state.candidates.lookup handle ≠ .fresh) :
     (submission.register state who).candidates.lookup handle =
       state.candidates.lookup handle := by
-  unfold Submission.register
+  unfold PreparedPacket.register
   split
   · split
     · exact state.candidates.lookup_prepare_eq_of_not_fresh handle _ _ _ fixed
@@ -53,9 +53,9 @@ theorem Submission.register_lookup_of_not_fresh (submission : Submission graph)
   · rfl
 
 /-- Registering opening data changes no accepted handle. -/
-theorem Submission.register_accepted (submission : Submission graph) (state : State graph)
+theorem PreparedPacket.register_accepted (submission : PreparedPacket graph) (state : State graph)
     (who : Player) : (submission.register state who).accepted = state.accepted := by
-  unfold Submission.register
+  unfold PreparedPacket.register
   split
   · split <;> rfl
   · rfl
@@ -68,13 +68,13 @@ def FixesCandidates (before after : State graph) : Prop :=
 def KeepsInputHandles (before after : State graph) : Prop :=
   ∀ input, after.accepted (.inl input) = before.accepted (.inl input)
 
-variable (timeouts : EventTimeouts graph)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+variable (deadlines : EventDeadlines graph)
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
 
-/-- An accepted call either is a commitment, freezing its handle and installing
+/-- An accepted packet either is a commitment, freezing its handle and installing
 it at its event for its sender, or changes neither table. -/
-theorem handle_tables_cases (state next : State graph) (message : Message Player (Payload graph))
-    (accepted : handle timeouts state message = some next) :
+theorem handle_tables_cases (state next : State graph) (message : Message Player (Packet graph))
+    (accepted : handle deadlines state message = some next) :
     (∃ event candidate, message.payload = .commitment event candidate ∧
       next.candidates = state.candidates.freeze candidate ∧
       next.accepted = Function.update state.accepted (.inr event) (some candidate) ∧
@@ -84,26 +84,27 @@ theorem handle_tables_cases (state next : State graph) (message : Message Player
   cases packet with
   | commitment event candidate =>
       exact Or.inl ⟨event, candidate, rfl,
-        handle_commitment_tables timeouts state next id event candidate accepted⟩
+        handle_commitment_tables deadlines state next id event candidate accepted⟩
   | opening event candidate raw =>
-      exact Or.inr (handle_resolution_tables timeouts state next _
+      exact Or.inr (handle_resolution_tables deadlines state next _
         (fun _ _ same => by cases same) accepted)
   | malformed raw =>
-      exact Or.inr (handle_resolution_tables timeouts state next _
+      exact Or.inr (handle_resolution_tables deadlines state next _
         (fun _ _ same => by cases same) accepted)
 
 /-- Inclusion with automatic completion has the ledger admission table effect. -/
 theorem reactiveHandle_tables_cases (state next : State graph)
-    (message : Message Player (WitnessedPacket graph))
-    (accepted : (reactiveApplication timeouts leaks).handle state message = some next) :
-    (∃ event candidate, message.payload.call = .commitment event candidate ∧
+    (message : Message Player (EnvelopeContent graph))
+    (accepted : (reactiveApplication deadlines leaks).handle state message = some next) :
+    (∃ event candidate, message.payload.packet = .commitment event candidate ∧
       next.candidates = state.candidates.freeze candidate ∧
       next.accepted = Function.update state.accepted (.inr event) (some candidate) ∧
       candidate.1 = message.id.1) ∨
     (next.accepted = state.accepted ∧ next.candidates = state.candidates) := by
-  obtain ⟨onLedger, handled, nextEq⟩ := reactiveHandle_call accepted
+  obtain ⟨onLedger, handled, nextEq⟩ := reactiveHandle_packet accepted
   rw [← nextEq]
-  rcases handle_tables_cases timeouts state onLedger ⟨message.id, message.payload.call⟩ handled with
+  rcases handle_tables_cases deadlines state onLedger ⟨message.id, message.payload.packet⟩
+    handled with
     ⟨event, candidate, call, candidates, handles, owner⟩ | ⟨handles, candidates⟩
   · exact Or.inl ⟨event, candidate, call, onLedger.drain_tables.2.1.trans candidates,
       onLedger.drain_tables.1.trans handles, owner⟩
@@ -113,13 +114,13 @@ theorem reactiveHandle_tables_cases (state next : State graph)
 /-- Environment steps preserve a candidate lookup when each pending
 commitment's freeze preserves that lookup. -/
 theorem environment_lookup_of_freeze
-    (execution next : (reactiveApplication timeouts leaks).Execution)
-    (command : (reactiveApplication timeouts leaks).Command)
-    (reached : next ∈ (execution.environmentStep (reactiveApplication timeouts leaks)
+    (execution next : (reactiveApplication deadlines leaks).Execution)
+    (command : (reactiveApplication deadlines leaks).Command)
+    (reached : next ∈ (execution.environmentStep (reactiveApplication deadlines leaks)
       command).support)
     (key : Handle graph)
     (keep : ∀ message ∈ execution.network.pending, ∀ event handle,
-      message.payload.call = .commitment event handle → handle.1 = message.id.1 →
+      message.payload.packet = .commitment event handle → handle.1 = message.id.1 →
       (execution.application.candidates.freeze handle).lookup key =
         execution.application.candidates.lookup key) :
     next.application.candidates.lookup key = execution.application.candidates.lookup key := by
@@ -140,14 +141,14 @@ theorem environment_lookup_of_freeze
   | application command =>
       obtain ⟨updated, supported, rfl⟩ := PMF.support_map .. ▸ reached
       obtain ⟨state, changed, rfl⟩ := PMF.support_map .. ▸ supported
-      rw [(reactiveApplication_environment_tables timeouts leaks execution.application state
+      rw [(reactiveApplication_environment_tables deadlines leaks execution.application state
         command changed).2]
   | «include» id =>
       unfold ReactiveApplication.Execution.environmentStep at reached
       rw [PMF.support_map] at reached
       obtain ⟨updated, supported, rfl⟩ := reached
       cases (PMF.mem_support_pure_iff _ _).mp supported
-      change (execution.includePending (reactiveApplication timeouts leaks)
+      change (execution.includePending (reactiveApplication deadlines leaks)
         id).application.candidates.lookup _ = _
       cases found : execution.network.lookup id with
       | none =>
@@ -155,19 +156,19 @@ theorem environment_lookup_of_freeze
             found]
       | some message =>
           have present : message ∈ execution.network.pending := List.mem_of_find?_eq_some found
-          cases accepted : (reactiveApplication timeouts leaks).handle execution.application message
-            with
+          cases accepted : (reactiveApplication deadlines leaks).handle execution.application
+            message with
           | none =>
               simp only [ReactiveApplication.Execution.includePending,
                 MessageNetwork.includePending, found, accepted, Option.getD_none]
           | some after =>
               have applicationEq :
-                  (execution.includePending (reactiveApplication timeouts leaks) id).application =
+                  (execution.includePending (reactiveApplication deadlines leaks) id).application =
                     after := by
                 simp only [ReactiveApplication.Execution.includePending,
                   MessageNetwork.includePending, found, accepted, Option.getD_some]
               rw [applicationEq]
-              rcases reactiveHandle_tables_cases timeouts leaks execution.application after
+              rcases reactiveHandle_tables_cases deadlines leaks execution.application after
                   message accepted with
                 ⟨event, handle, packet, frozen, _accepted, handleOwner⟩ | ⟨_accepted, same⟩
               · rw [frozen]
@@ -176,51 +177,51 @@ theorem environment_lookup_of_freeze
 
 /-- **Fixed candidates stay fixed** under every ledger operation. -/
 theorem fixesCandidates_step :
-    (reactiveApplication timeouts leaks).StepRelation FixesCandidates where
+    (reactiveApplication deadlines leaks).StepRelation FixesCandidates where
   refl _ _ fixed := fixed
   submit state who material handle fixed := by
-    change (submitStep (material.call.register state who) who
-      material.call.packet).candidates.lookup handle ≠ .fresh
-    have registered := material.call.register_lookup_of_not_fresh state who handle fixed
+    change (submitStep (material.prepared.register state who) who
+      material.prepared.packet).candidates.lookup handle ≠ .fresh
+    have registered := material.prepared.register_lookup_of_not_fresh state who handle fixed
     rw [submitStep_lookup_of_not_fresh _ _ _ _ (registered ▸ fixed), registered]
     exact fixed
   handle state message next accepted handle fixed := by
-    rcases reactiveHandle_tables_cases timeouts leaks state next message accepted with
+    rcases reactiveHandle_tables_cases deadlines leaks state next message accepted with
       ⟨_, candidate, _, candidates, _⟩ | ⟨_, candidates⟩
     · rw [candidates, state.candidates.lookup_freeze_eq_of_not_fresh handle candidate fixed]
       exact fixed
     · rw [candidates]
       exact fixed
   environment state command next reached handle fixed := by
-    rw [(reactiveApplication_environment_tables timeouts leaks state next command reached).2]
+    rw [(reactiveApplication_environment_tables deadlines leaks state next command reached).2]
     exact fixed
 
 /-- **Initial input handles stay accepted** under every ledger operation. -/
 theorem keepsInputHandles_step :
-    (reactiveApplication timeouts leaks).StepRelation KeepsInputHandles where
+    (reactiveApplication deadlines leaks).StepRelation KeepsInputHandles where
   refl _ _ := rfl
   submit state who material input := by
-    change (submitStep (material.call.register state who) who
-      material.call.packet).accepted (.inl input) = _
-    rw [submitStep_accepted, Submission.register_accepted]
+    change (submitStep (material.prepared.register state who) who
+      material.prepared.packet).accepted (.inl input) = _
+    rw [submitStep_accepted, PreparedPacket.register_accepted]
   handle state message next accepted input := by
-    rcases reactiveHandle_tables_cases timeouts leaks state next message accepted with
+    rcases reactiveHandle_tables_cases deadlines leaks state next message accepted with
       ⟨event, _, _, _, acceptedEq, _⟩ | ⟨acceptedEq, _⟩
     · rw [acceptedEq, Function.update_of_ne (by simp)]
     · rw [acceptedEq]
   environment state command next reached input := by
-    rw [(reactiveApplication_environment_tables timeouts leaks state next command reached).1]
+    rw [(reactiveApplication_environment_tables deadlines leaks state next command reached).1]
 
 /-- An accepted inclusion either installs, for a binding event, the handle its
 envelope commits to, or leaves every accepted handle of a binding event as it
 was. -/
-theorem includePending_accepted (execution : (reactiveApplication timeouts leaks).Execution)
+theorem includePending_accepted (execution : (reactiveApplication deadlines leaks).Execution)
     (id : MessageId Player) (event : graph.EventId) (candidate : Handle graph)
-    (installed : (execution.includePending (reactiveApplication timeouts leaks)
+    (installed : (execution.includePending (reactiveApplication deadlines leaks)
       id).application.accepted (.inr event) = some candidate) :
     execution.application.accepted (.inr event) = some candidate ∨
       ∃ envelope, execution.network.lookup id = some envelope ∧
-        envelope.payload.call = .commitment event candidate ∧ candidate.1 = envelope.sender := by
+        envelope.payload.packet = .commitment event candidate ∧ candidate.1 = envelope.sender := by
   unfold ReactiveApplication.Execution.includePending MessageNetwork.includePending at installed
   cases found : execution.network.lookup id with
   | none =>
@@ -229,13 +230,13 @@ theorem includePending_accepted (execution : (reactiveApplication timeouts leaks
   | some envelope =>
       simp only [found] at installed
       cases accepted :
-          (reactiveApplication timeouts leaks).handle execution.application envelope with
+          (reactiveApplication deadlines leaks).handle execution.application envelope with
       | none =>
           simp only [accepted, Option.getD_none] at installed
           exact Or.inl installed
       | some next =>
           simp only [accepted, Option.getD_some] at installed
-          rcases reactiveHandle_tables_cases timeouts leaks execution.application next envelope
+          rcases reactiveHandle_tables_cases deadlines leaks execution.application next envelope
               accepted with
             ⟨named, committed, call, _, acceptedEq, owner⟩ | ⟨acceptedEq, _⟩
           · rw [acceptedEq] at installed
@@ -251,44 +252,44 @@ theorem includePending_accepted (execution : (reactiveApplication timeouts leaks
 
 /-- A response leaves every other player's recall and appends one entry to
 the responder's, which records the envelope the response emits. -/
-theorem respond_recall (execution : (reactiveApplication timeouts leaks).Execution)
-    (who observer : Player) (action : (reactiveApplication timeouts leaks).Action) :
-    (execution.respond (reactiveApplication timeouts leaks) who action).logs observer =
+theorem respond_recall (execution : (reactiveApplication deadlines leaks).Execution)
+    (who observer : Player) (action : (reactiveApplication deadlines leaks).Action) :
+    (execution.respond (reactiveApplication deadlines leaks) who action).logs observer =
       if observer = who then execution.logs who ++
-        [⟨execution.observe (reactiveApplication timeouts leaks) who, action,
+        [⟨execution.observe (reactiveApplication deadlines leaks) who, action,
           action.transmission.map fun material =>
             ⟨(who, execution.network.nextSerial who),
-              (reactiveApplication timeouts leaks).packet
-                ((reactiveApplication timeouts leaks).submit execution.application who material)
+              (reactiveApplication deadlines leaks).packet
+                ((reactiveApplication deadlines leaks).submit execution.application who material)
                 who (execution.network.known who) material⟩⟩]
       else execution.logs observer := by
   rcases action with ⟨_ | material⟩ <;> rfl
 
 /-- Every envelope a player recalls emitting is signed by it and carries the
 packet of the submission it recalls. -/
-def EmissionsRecorded (execution : (reactiveApplication timeouts leaks).Execution) : Prop :=
+def EmissionsRecorded (execution : (reactiveApplication deadlines leaks).Execution) : Prop :=
   ∀ who, ∀ entry ∈ execution.logs who, ∀ message, entry.emitted = some message →
     message.sender = who ∧ ∃ material, entry.action.transmission = some material ∧
-      message.payload.call = material.call.packet
+      message.payload.packet = material.prepared.packet
 
 /-- **Own signed data behind commitments and accepted handles.** -/
-structure SignedCommitments (execution : (reactiveApplication timeouts leaks).Execution) :
+structure SignedCommitments (execution : (reactiveApplication deadlines leaks).Execution) :
     Prop where
-  provenance : execution.Provenance (reactiveApplication timeouts leaks)
-  emissions : EmissionsRecorded timeouts leaks execution
-  ownFixed : ∀ who, ∀ message ∈ (reactiveApplication timeouts leaks).outputs (execution.logs who),
-    ∀ event slot, message.payload.call = .commitment event (who, slot) →
+  provenance : execution.Provenance (reactiveApplication deadlines leaks)
+  emissions : EmissionsRecorded deadlines leaks execution
+  ownFixed : ∀ who, ∀ message ∈ (reactiveApplication deadlines leaks).outputs (execution.logs who),
+    ∀ event slot, message.payload.packet = .commitment event (who, slot) →
       execution.application.candidates.lookup (who, slot) ≠ .fresh
   acceptedSigned : ∀ event candidate,
     execution.application.accepted (.inr event) = some candidate →
-      ∃ message ∈ (reactiveApplication timeouts leaks).outputs (execution.logs candidate.1),
-        message.payload.call = .commitment event candidate
+      ∃ message ∈ (reactiveApplication deadlines leaks).outputs (execution.logs candidate.1),
+        message.payload.packet = .commitment event candidate
   inputHandles : ∀ input candidate, execution.application.accepted (.inl input) = some candidate →
     candidate.2 = .initial input
 
 theorem signedCommitments_initial (inputs : graph.Inputs) :
-    SignedCommitments timeouts leaks
-      (ReactiveApplication.Execution.initial (reactiveApplication timeouts leaks)
+    SignedCommitments deadlines leaks
+      (ReactiveApplication.Execution.initial (reactiveApplication deadlines leaks)
         (State.initial inputs)) where
   provenance := MessageNetwork.Satisfies.empty
   emissions _ _ member := (List.not_mem_nil member).elim
@@ -303,21 +304,21 @@ theorem signedCommitments_initial (inputs : graph.Inputs) :
     rfl
 
 /-- The invariant survives every response, whatever its content. -/
-theorem SignedCommitments.respond {execution : (reactiveApplication timeouts leaks).Execution}
-    (valid : SignedCommitments timeouts leaks execution) (who : Player)
-    (action : (reactiveApplication timeouts leaks).Action) :
-    SignedCommitments timeouts leaks (execution.respond (reactiveApplication timeouts leaks) who
+theorem SignedCommitments.respond {execution : (reactiveApplication deadlines leaks).Execution}
+    (valid : SignedCommitments deadlines leaks execution) (who : Player)
+    (action : (reactiveApplication deadlines leaks).Action) :
+    SignedCommitments deadlines leaks (execution.respond (reactiveApplication deadlines leaks) who
       action) := by
-  let app := reactiveApplication timeouts leaks
-  have fixes := (fixesCandidates_step timeouts leaks).respond execution who action
-  have inputs := (keepsInputHandles_step timeouts leaks).respond execution who action
+  let app := reactiveApplication deadlines leaks
+  have fixes := (fixesCandidates_step deadlines leaks).respond execution who action
+  have inputs := (keepsInputHandles_step deadlines leaks).respond execution who action
   have acceptedSame : (execution.respond app who action).application.accepted =
       execution.application.accepted := by
     rcases action with ⟨_ | material⟩
     · rfl
-    · change (submitStep (material.call.register execution.application who) who
-        material.call.packet).accepted = _
-      rw [submitStep_accepted, Submission.register_accepted]
+    · change (submitStep (material.prepared.register execution.application who) who
+        material.prepared.packet).accepted = _
+      rw [submitStep_accepted, PreparedPacket.register_accepted]
   have outputsMono (observer : Player) :
       app.outputs (execution.logs observer) ⊆
         app.outputs ((execution.respond app who action).logs observer) := by
@@ -352,9 +353,9 @@ theorem SignedCommitments.respond {execution : (reactiveApplication timeouts lea
         rcases action with ⟨_ | material⟩
         · cases emitted
         · cases Option.some.inj emitted
-          change (submitStep (material.call.register execution.application observer) observer
-            material.call.packet).candidates.lookup (observer, slot) ≠ .fresh
-          change material.call.packet = _ at call
+          change (submitStep (material.prepared.register execution.application observer) observer
+            material.prepared.packet).candidates.lookup (observer, slot) ≠ .fresh
+          change material.prepared.packet = _ at call
           rw [call]
           exact submitStep_commitment_fixed _ observer event slot
     · exact fixes _ (valid.ownFixed observer message
@@ -369,17 +370,17 @@ theorem SignedCommitments.respond {execution : (reactiveApplication timeouts lea
 
 /-- The invariant survives every environment step. -/
 theorem SignedCommitments.environmentStep
-    {execution next : (reactiveApplication timeouts leaks).Execution}
-    (valid : SignedCommitments timeouts leaks execution)
-    (command : (reactiveApplication timeouts leaks).Command)
-    (reached : next ∈ (execution.environmentStep (reactiveApplication timeouts leaks)
+    {execution next : (reactiveApplication deadlines leaks).Execution}
+    (valid : SignedCommitments deadlines leaks execution)
+    (command : (reactiveApplication deadlines leaks).Command)
+    (reached : next ∈ (execution.environmentStep (reactiveApplication deadlines leaks)
       command).support) :
-    SignedCommitments timeouts leaks next := by
-  let app := reactiveApplication timeouts leaks
+    SignedCommitments deadlines leaks next := by
+  let app := reactiveApplication deadlines leaks
   have recallSame := app.environmentStep_recall execution next command reached
-  have fixes := (fixesCandidates_step timeouts leaks).environmentStep execution next command
+  have fixes := (fixesCandidates_step deadlines leaks).environmentStep execution next command
     reached
-  have inputs := (keepsInputHandles_step timeouts leaks).environmentStep execution next command
+  have inputs := (keepsInputHandles_step deadlines leaks).environmentStep execution next command
     reached
   refine ⟨app.environment_provenance execution next command valid.provenance reached, ?_, ?_, ?_,
     ?_⟩
@@ -393,7 +394,7 @@ theorem SignedCommitments.environmentStep
     rw [recallSame]
     have origin : execution.application.accepted (.inr event) = some candidate ∨
         ∃ envelope ∈ app.outputs (execution.logs candidate.1),
-          envelope.payload.call = .commitment event candidate := by
+          envelope.payload.packet = .commitment event candidate := by
       cases command with
       | wait =>
           simp only [ReactiveApplication.Execution.environmentStep, PMF.pure_map] at reached
@@ -406,7 +407,7 @@ theorem SignedCommitments.environmentStep
       | «include» id =>
           simp only [ReactiveApplication.Execution.environmentStep, PMF.pure_map] at reached
           cases (PMF.mem_support_pure_iff _ _).mp reached
-          rcases includePending_accepted timeouts leaks execution id event candidate accepted with
+          rcases includePending_accepted deadlines leaks execution id event candidate accepted with
             old | ⟨envelope, found, call, owner⟩
           · exact Or.inl old
           · right
@@ -417,7 +418,7 @@ theorem SignedCommitments.environmentStep
       | application command =>
           obtain ⟨updated, supported, rfl⟩ := PMF.support_map .. ▸ reached
           obtain ⟨state, changed, rfl⟩ := PMF.support_map .. ▸ supported
-          rw [(reactiveApplication_environment_tables timeouts leaks execution.application state
+          rw [(reactiveApplication_environment_tables deadlines leaks execution.application state
             command changed).1]
             at accepted
           exact Or.inl accepted
@@ -429,25 +430,25 @@ theorem SignedCommitments.environmentStep
     exact valid.inputHandles input candidate accepted
 
 /-- The invariant is a ledger invariant under every builder. -/
-theorem signedCommitments_invariant (builder : (reactiveApplication timeouts leaks).Builder) :
-    (reactiveApplication timeouts leaks).RunInvariant builder
-      (SignedCommitments timeouts leaks) where
-  respond _ who action valid := valid.respond timeouts leaks who action
-  environment _ _ command valid _ reached := valid.environmentStep timeouts leaks command reached
+theorem signedCommitments_invariant (builder : (reactiveApplication deadlines leaks).Builder) :
+    (reactiveApplication deadlines leaks).RunInvariant builder
+      (SignedCommitments deadlines leaks) where
+  respond _ who action valid := valid.respond deadlines leaks who action
+  environment _ _ command valid _ reached := valid.environmentStep deadlines leaks command reached
 
 /-- **Signed commitments along every history.** Under an initial law of
 initial ledger states, every history of the ledger, under arbitrary responses
 and builder choices, satisfies the invariant. -/
-theorem signedCommitments_history (initial : PMF (reactiveApplication timeouts leaks).State)
+theorem signedCommitments_history (initial : PMF (reactiveApplication deadlines leaks).State)
     (initialized : ∀ state ∈ initial.support, ∃ inputs, state = State.initial inputs)
-    (horizon : Nat) (builder : (reactiveApplication timeouts leaks).Builder)
-    {control : (reactiveApplication timeouts leaks).Control}
-    (trace : ((reactiveApplication timeouts leaks).protocol initial horizon builder).Trace
+    (horizon : Nat) (builder : (reactiveApplication deadlines leaks).Builder)
+    {control : (reactiveApplication deadlines leaks).Control}
+    (trace : ((reactiveApplication deadlines leaks).protocol initial horizon builder).Trace
       (some control)) :
-    SignedCommitments timeouts leaks control.execution :=
-  (signedCommitments_invariant timeouts leaks builder).history initial horizon
+    SignedCommitments deadlines leaks control.execution :=
+  (signedCommitments_invariant deadlines leaks builder).history initial horizon
     (fun state supported => by
       obtain ⟨inputs, rfl⟩ := initialized state supported
-      exact signedCommitments_initial timeouts leaks inputs) trace
+      exact signedCommitments_initial deadlines leaks inputs) trace
 
 end Vegas.Ledger

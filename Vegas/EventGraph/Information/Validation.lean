@@ -105,9 +105,9 @@ output.  Foreign private bindings are neither needed nor exposed. -/
 theorem EventCode.resolveOutput?_playerStore {owner : Player} {payload : L.Ty}
     (binding : FieldRef graph.layout (.binding owner payload))
     (checks : List (GuardCheck graph.layout payload))
-    (store : Store graph.layout) (disclose : Bool) :
-    EventCode.resolveOutput? binding checks disclose (graph.playerStore owner store) =
-      EventCode.resolveOutput? binding checks disclose store := by
+    (store : Store graph.layout) (attempt : Bool) :
+    EventCode.resolveOutput? binding checks attempt (graph.playerStore owner store) =
+      EventCode.resolveOutput? binding checks attempt store := by
   simp only [EventCode.resolveOutput?]
   rw [binding.get?_playerStore owner store rfl]
   congr 1

@@ -12,7 +12,7 @@ public import VegasExamples.OddsEvens.RawEquilibrium
 
 The two-Boolean source and periodic ledger are shared with Odds–Evens. Utilities on its
 two successful publications are the coordination payouts. The uniform traffic certificate
-uses the full interval of base payoffs, including exit.
+uses the full interval of base payoffs, including disqualification.
 -/
 
 noncomputable section
@@ -60,29 +60,29 @@ theorem venue_supported (who bit : Bool) : bit ∈ (venueLaw who).support := by
     cases who <;> exact mem_support_mix_left _ (by norm_num) (by norm_num) (by norm_num) (by simp)
 
 theorem bitProfile_full (law : Player → PMF Bool) (positive : ∀ who bit, bit ∈ (law who).support)
-    (who : Bool) (site : setup.intendedModel.InformationSite who)
-    (choice : setup.intendedModel.Choice who site.1) :
+    (who : Bool) (site : setup.abstractModel.InformationSite who)
+    (choice : setup.abstractModel.Choice who site.1) :
     choice ∈ (bitProfile law who site.1).support := by
-  obtain ⟨bit, rfl⟩ := intendedBitChoice_surjective who site.1 choice
+  obtain ⟨bit, rfl⟩ := abstractBitChoice_surjective who site.1 choice
   exact (PMF.mem_support_map_iff ..).2 ⟨bit, positive who bit, rfl⟩
 
-theorem full : ∀ who (site : setup.intendedModel.InformationSite who)
-    (choice : setup.intendedModel.Choice who site.1),
+theorem full : ∀ who (site : setup.abstractModel.InformationSite who)
+    (choice : setup.abstractModel.Choice who site.1),
     choice ∈ (bitProfile venueLaw who site.1).support := bitProfile_full venueLaw venue_supported
 
-def assessment := setup.intendedModel.bayesAssessment (bitProfile venueLaw) full
-  setup.intended_decision_antichain
+def assessment := setup.abstractModel.bayesAssessment (bitProfile venueLaw) full
+  setup.abstract_decision_antichain
 
 def publicationReward (cash : PublicationResult Bool → PublicationResult Bool → Player → ℝ)
-    (h : setup.intendedProtocol.History) (who : Bool) : ℝ :=
+    (h : setup.abstractProtocol.History) (who : Bool) : ℝ :=
   (setup.protocolReadout h.state).elim 0 (fun c =>
     publicationUtility cash (setup.parameterOutcome (fun _ => ()) c) who)
 
 theorem ordinary_publication_value
     (cash : PublicationResult Bool → PublicationResult Bool → Player → ℝ)
     (bound : ℝ) (bounded : ∀ o i, |publicationUtility cash o i| ≤ bound)
-    (p : Profile setup.intendedModel.behavioralSignature) (who : Bool) :
-    expect (setup.intendedModel.runBehavioral p (instructionCount program + 1))
+    (p : Profile setup.abstractModel.behavioralSignature) (who : Bool) :
+    expect (setup.abstractModel.runBehavioral p (instructionCount program + 1))
       (publicationReward cash · who) =
       expect (firstBitDistribution p) (fun a => expect (secondBitDistribution p)
         (fun b => cash (.success a) (.success b) who)) := by
@@ -103,7 +103,7 @@ theorem ordinary_publication_value
     exact bounded _ _
 
 /-- A fixed opponent mixture with constant pure-choice value also gives the
-same value against every intended behavioral deviation. -/
+same value against every abstract behavioral deviation. -/
 theorem publication_value_of_indifferent
     (cash : PublicationResult Bool → PublicationResult Bool → Player → ℝ)
     (bound : ℝ) (bounded : ∀ o i, |publicationUtility cash o i| ≤ bound)
@@ -112,10 +112,10 @@ theorem publication_value_of_indifferent
       mean false)
     (receiver : ∀ b, expect (law false) (fun a => cash (.success a) (.success b) true) =
       mean true)
-    (who : Player) (replacement : setup.intendedModel.BehavioralPolicy who) :
-    let p := Profile.update (sig := setup.intendedModel.behavioralSignature)
+    (who : Player) (replacement : setup.abstractModel.BehavioralPolicy who) :
+    let p := Profile.update (sig := setup.abstractModel.behavioralSignature)
       (bitProfile law) who replacement
-    expect (setup.intendedModel.runBehavioral p (instructionCount program + 1))
+    expect (setup.abstractModel.runBehavioral p (instructionCount program + 1))
       (publicationReward cash · who) = mean who := by
   cases who with
   | false =>
@@ -137,10 +137,10 @@ theorem receiver_venue_value (b : Bool) :
   cases b <;> norm_num [publicationCash, CoordinationDisclosure.cash]
 
 private theorem indifferent (who : Player)
-    (replacement : setup.intendedModel.BehavioralPolicy who) :
-    let p := Profile.update (sig := setup.intendedModel.behavioralSignature)
+    (replacement : setup.abstractModel.BehavioralPolicy who) :
+    let p := Profile.update (sig := setup.abstractModel.behavioralSignature)
       (bitProfile venueLaw) who replacement
-    expect (setup.intendedModel.runBehavioral p (instructionCount program + 1))
+    expect (setup.abstractModel.runBehavioral p (instructionCount program + 1))
       (publicationReward publicationCash · who) = 7 / 2 := by
   refine publication_value_of_indifferent publicationCash 20
     (fun o i => (abs_of_nonneg (bounds_utility o i).1).trans_le (bounds_utility o i).2)
@@ -151,8 +151,8 @@ private theorem indifferent (who : Player)
     (payoffIntegrable_of_finite ..), expect_pure, expect_pure]
   cases a <;> norm_num [publicationCash, CoordinationDisclosure.cash]
 
-theorem intended_expected_payoff (who : Bool) :
-    expect (setup.intendedModel.runBehavioral assessment.strategy (instructionCount program + 1))
+theorem abstract_expected_payoff (who : Bool) :
+    expect (setup.abstractModel.runBehavioral assessment.strategy (instructionCount program + 1))
       (fun h => (setup.protocolReadout h.state).elim 0 fun c =>
         utility (setup.parameterOutcome (fun _ => ()) c) who) = 7 / 2 := by
   have mean := indifferent who (bitProfile venueLaw who)
@@ -164,24 +164,24 @@ payoff determine a sequential source assessment for the publication game. -/
 theorem source_sequential_of_indifferent
     (cash : PublicationResult Bool → PublicationResult Bool → Player → ℝ)
     (law : Player → PMF Bool) (positive : ∀ who bit, bit ∈ (law who).support)
-    (mean : Player → ℝ) (indiff : ∀ who (alt : setup.intendedModel.BehavioralPolicy who),
-      expect (setup.intendedModel.runBehavioral (Profile.update
-        (sig := setup.intendedModel.behavioralSignature) (bitProfile law) who alt)
+    (mean : Player → ℝ) (indiff : ∀ who (alt : setup.abstractModel.BehavioralPolicy who),
+      expect (setup.abstractModel.runBehavioral (Profile.update
+        (sig := setup.abstractModel.behavioralSignature) (bitProfile law) who alt)
         (instructionCount program + 1))
       (publicationReward cash · who) = mean who) :
-    setup.IntendedSequentialEquilibrium (fun _ => ()) (publicationUtility cash)
-      (setup.intendedModel.bayesAssessment (bitProfile law) (bitProfile_full law positive)
-        setup.intended_decision_antichain) :=
+    setup.AbstractSequentialEquilibrium (fun _ => ()) (publicationUtility cash)
+      (setup.abstractModel.bayesAssessment (bitProfile law) (bitProfile_full law positive)
+        setup.abstract_decision_antichain) :=
   bayesAssessment_equilibrium_of_rootValue (bitProfile law) (bitProfile_full law positive)
     (fun who h => publicationReward cash h who) mean indiff
 
-/-- Both venue mixtures are fully supported and every unilateral intended policy earns 7/2. -/
+/-- Both venue mixtures are fully supported and every unilateral abstract policy earns 7/2. -/
 theorem source_sequential :
-    setup.IntendedSequentialEquilibrium (fun _ => ()) utility assessment :=
+    setup.AbstractSequentialEquilibrium (fun _ => ()) utility assessment :=
   source_sequential_of_indifferent publicationCash venueLaw venue_supported (fun _ => 7 / 2)
     indifferent
 
-local notation "rt" => OddsEvensLedger.timeouts
+local notation "rt" => OddsEvensLedger.deadlines
 local notation "wire" => OddsEvensLedger.leaks
 
 /-- With quarter coverage and payoffs in [0,20], a deposit of 80 funds the actual raw ledger. -/
@@ -190,6 +190,6 @@ def specification : ClientSpec setup rt wire bounds OddsEvensLedger.horizon Odds
   OddsEvensRaw.boundedSpecification utility 20 80 (by norm_num) (by norm_num) bounds_utility
 
 theorem funded_equilibrium : Nonempty (ClientCompilation specification assessment) :=
-  intended_raw_sequentialEquilibrium_preserved specification assessment source_sequential
+  abstract_raw_sequentialEquilibrium_preserved specification assessment source_sequential
 
 end Vegas.Examples.CoordinationLedger

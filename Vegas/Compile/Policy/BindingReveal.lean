@@ -157,13 +157,14 @@ theorem withDependencies_binding_subject
   exact ⟨reveal, (eventOwner?_eq_actor program reveal).symm.trans owned, publication, subject⟩
 
 /-- **Compiled bindings are revealed.** -/
-theorem toInformationGraph_bindingsRevealed {Γ : SourceCtx Player L} {openNames : Finset VarId}
+theorem toProgramOrderGraph_bindingsRevealed {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames) :
-    (toInformationGraph program).BindingsRevealed := by
+    (toProgramOrderGraph program).BindingsRevealed := by
   intro event owner payload binding
   obtain ⟨index, owned, publication, subject⟩ :=
-    withDependencies_binding_subject program (toInformationGraph program).dependencies event binding
+    withDependencies_binding_subject program (toProgramOrderGraph program).dependencies
+      event binding
   exact ⟨index, owned, publication,
-    ((toInformationGraph program).nodes index).resolutionField?_mem_readFields _ subject⟩
+    ((toProgramOrderGraph program).nodes index).resolutionField?_mem_readFields _ subject⟩
 
 end Vegas

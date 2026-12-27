@@ -30,27 +30,27 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 /-- A response registers private material while retaining the graph configuration
 and the public application view. -/
-theorem reactive_respond_application (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (execution : (reactiveApplication timeouts leaks).Execution) (who : Player)
-    (action : (reactiveApplication timeouts leaks).Action) :
-    (execution.respond (reactiveApplication timeouts leaks) who action).application.config =
+theorem reactive_respond_application (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (execution : (reactiveApplication deadlines leaks).Execution) (who : Player)
+    (action : (reactiveApplication deadlines leaks).Action) :
+    (execution.respond (reactiveApplication deadlines leaks) who action).application.config =
         execution.application.config ∧
-      (execution.respond (reactiveApplication timeouts leaks) who action).application.publicView =
+      (execution.respond (reactiveApplication deadlines leaks) who action).application.publicView =
         execution.application.publicView := by
   rcases action with ⟨transmission⟩
   cases transmission with
   | none => exact ⟨rfl, rfl⟩
   | some material =>
-      exact ⟨(submitStep_config _ who material.call.packet).trans
-        (material.call.register_facts who execution.application).1,
-        (submitStep_publicView _ who material.call.packet).trans
-          (material.call.register_facts who execution.application).2⟩
+      exact ⟨(submitStep_config _ who material.prepared.packet).trans
+        (material.prepared.register_facts who execution.application).1,
+        (submitStep_publicView _ who material.prepared.packet).trans
+          (material.prepared.register_facts who execution.application).2⟩
 
 /-- A command of the builder stutters or performs one supported graph step. -/
-theorem environmentStep_graph_steps (timeouts : EventTimeouts graph)
+theorem environmentStep_graph_steps (deadlines : EventDeadlines graph)
     (state next : State graph) (command : EnvironmentCommand graph)
-    (supported : next ∈ (environmentStep timeouts state command).support) :
+    (supported : next ∈ (environmentStep deadlines state command).support) :
     Relation.ReflTransGen EventGraph.Config.Step state.config next.config := by
   cases command with
   | advanceClock =>
@@ -58,51 +58,51 @@ theorem environmentStep_graph_steps (timeouts : EventTimeouts graph)
       subst next
       exact .refl
   | executeSample event =>
-      rcases (environmentStep_executeSample_config_readySince timeouts state next event
+      rcases (environmentStep_executeSample_config_readySince deadlines state next event
         supported).2 with same | ⟨ready, action, moved, _⟩
       · rw [same.1]
       · exact .single ⟨event, ready, action, moved⟩
   | expire event =>
-      rcases (environmentStep_expire_config_readySince timeouts state next event supported).2
+      rcases (environmentStep_expire_config_readySince deadlines state next event supported).2
         with same | ⟨ready, action, moved, _⟩
       · rw [same.1]
       · exact .single ⟨event, ready, action, moved⟩
 
 /-- All application operations follow finite paths of the sole graph executor. -/
-theorem reactiveApplication_graphSteps (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)) :
-    (reactiveApplication timeouts leaks).StepRelation (fun before after =>
+theorem reactiveApplication_graphSteps (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)) :
+    (reactiveApplication deadlines leaks).StepRelation (fun before after =>
       Relation.ReflTransGen EventGraph.Config.Step before.config after.config) where
   refl := fun _ => .refl
   submit state who material := by
     change Relation.ReflTransGen EventGraph.Config.Step state.config
-      (submitStep (material.call.register state who) who material.call.packet).config
-    rw [submitStep_config, (material.call.register_facts who state).1]
+      (submitStep (material.prepared.register state who) who material.prepared.packet).config
+    rw [submitStep_config, (material.prepared.register_facts who state).1]
   handle state message next accepted := by
-    obtain ⟨onLedger, handled, nextEq⟩ := reactiveHandle_call accepted
+    obtain ⟨onLedger, handled, nextEq⟩ := reactiveHandle_packet accepted
     rw [← nextEq]
     obtain ⟨event, _, ready, action, moved⟩ :=
-      handle_config_mem_step timeouts state onLedger ⟨message.id, message.payload.call⟩ handled
+      handle_config_mem_step deadlines state onLedger ⟨message.id, message.payload.packet⟩ handled
     exact (Relation.ReflTransGen.single ⟨event, ready, action, moved⟩).trans
       onLedger.drain_graph_steps
   environment state command next supported := by
-    change next ∈ ((environmentStep timeouts state command).map State.drain).support at supported
+    change next ∈ ((environmentStep deadlines state command).map State.drain).support at supported
     obtain ⟨onLedger, moved, rfl⟩ := PMF.support_map .. ▸ supported
-    exact (environmentStep_graph_steps timeouts state onLedger command moved).trans
+    exact (environmentStep_graph_steps deadlines state onLedger command moved).trans
       onLedger.drain_graph_steps
 
 /-- A response can register material but cannot change the graph configuration.
 Consequently every round has the configuration of its environment step. -/
-theorem reactive_round_environment (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (builder : (reactiveApplication timeouts leaks).Builder)
-    (players : Player → (reactiveApplication timeouts leaks).Policy)
-    (before after : (reactiveApplication timeouts leaks).Execution)
-    (reached : after ∈ ((reactiveApplication timeouts leaks).round builder players
+theorem reactive_round_environment (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (builder : (reactiveApplication deadlines leaks).Builder)
+    (players : Player → (reactiveApplication deadlines leaks).Policy)
+    (before after : (reactiveApplication deadlines leaks).Execution)
+    (reached : after ∈ ((reactiveApplication deadlines leaks).round builder players
       before).support) :
-    ∃ command middle, middle ∈ (before.environmentStep (reactiveApplication timeouts leaks)
+    ∃ command middle, middle ∈ (before.environmentStep (reactiveApplication deadlines leaks)
       command).support ∧ after.application.config = middle.application.config := by
-  let app := reactiveApplication timeouts leaks
+  let app := reactiveApplication deadlines leaks
   obtain ⟨command, _, dispatched⟩ := (PMF.mem_support_bind_iff _ _ _).mp reached
   obtain ⟨middle, moved, resumed⟩ := (PMF.mem_support_bind_iff _ _ _).mp dispatched
   have configEq : after.application.config = middle.application.config := by
@@ -116,47 +116,47 @@ theorem reactive_round_environment (timeouts : EventTimeouts graph)
         change after ∈ (app.resume players (command.actor? app) middle).support at resumed
         rw [actor] at resumed
         obtain ⟨response, _, rfl⟩ := PMF.support_map .. ▸ resumed
-        exact (reactive_respond_application timeouts leaks middle who response).1
+        exact (reactive_respond_application deadlines leaks middle who response).1
   exact ⟨command, middle, moved, configEq⟩
 
 /-- A builder round follows a finite path of the graph executor, including
 all automatic completions triggered by its command. -/
-theorem reactive_round_graph_steps (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (builder : (reactiveApplication timeouts leaks).Builder)
-    (players : Player → (reactiveApplication timeouts leaks).Policy)
-    (before after : (reactiveApplication timeouts leaks).Execution)
-    (reached : after ∈ ((reactiveApplication timeouts leaks).round builder players
+theorem reactive_round_graph_steps (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (builder : (reactiveApplication deadlines leaks).Builder)
+    (players : Player → (reactiveApplication deadlines leaks).Policy)
+    (before after : (reactiveApplication deadlines leaks).Execution)
+    (reached : after ∈ ((reactiveApplication deadlines leaks).round builder players
       before).support) :
     Relation.ReflTransGen Config.Step before.application.config after.application.config := by
   obtain ⟨command, middle, moved, same⟩ :=
-    reactive_round_environment timeouts leaks builder players before after reached
+    reactive_round_environment deadlines leaks builder players before after reached
   rw [same]
-  exact (reactiveApplication_graphSteps timeouts leaks).environmentStep before middle
+  exact (reactiveApplication_graphSteps deadlines leaks).environmentStep before middle
     command moved
 
 /-- A round cannot change the graph configuration before its unique ready
 event completes, even when the command may perform automatic completion. -/
-theorem reactive_round_config_eq_of_pending (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (builder : (reactiveApplication timeouts leaks).Builder)
-    (players : Player → (reactiveApplication timeouts leaks).Policy)
-    (event : graph.EventId) (before after : (reactiveApplication timeouts leaks).Execution)
+theorem reactive_round_config_eq_of_pending (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (builder : (reactiveApplication deadlines leaks).Builder)
+    (players : Player → (reactiveApplication deadlines leaks).Policy)
+    (event : graph.EventId) (before after : (reactiveApplication deadlines leaks).Execution)
     (unique : ∀ other, before.application.config.cut.Ready other → other = event)
     (pending : event ∉ after.application.config.cut.completed)
-    (reached : after ∈ ((reactiveApplication timeouts leaks).round builder players
+    (reached : after ∈ ((reactiveApplication deadlines leaks).round builder players
       before).support) : after.application.config = before.application.config :=
   Config.Step.path_eq_of_ready_of_not_completed event unique pending
-    (reactive_round_graph_steps timeouts leaks builder players before after reached)
+    (reactive_round_graph_steps deadlines leaks builder players before after reached)
 
 /-- Every finite ledger round sequence follows a supported graph path, including automatic
 completions performed by the rounds. -/
-theorem reactive_runRounds_graph_steps (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (builder : (reactiveApplication timeouts leaks).Builder)
-    (players : Player → (reactiveApplication timeouts leaks).Policy)
-    (count : Nat) (before after : (reactiveApplication timeouts leaks).Execution)
-    (reached : after ∈ ((reactiveApplication timeouts leaks).runRounds builder players
+theorem reactive_runRounds_graph_steps (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (builder : (reactiveApplication deadlines leaks).Builder)
+    (players : Player → (reactiveApplication deadlines leaks).Policy)
+    (count : Nat) (before after : (reactiveApplication deadlines leaks).Execution)
+    (reached : after ∈ ((reactiveApplication deadlines leaks).runRounds builder players
       count before).support) :
     Relation.ReflTransGen Config.Step before.application.config after.application.config := by
   induction count generalizing before with
@@ -165,18 +165,18 @@ theorem reactive_runRounds_graph_steps (timeouts : EventTimeouts graph)
       exact .refl
   | succ count ih =>
       obtain ⟨middle, first, rest⟩ := (PMF.mem_support_bind_iff _ _ _).mp reached
-      exact (reactive_round_graph_steps timeouts leaks builder players before middle first).trans
+      exact (reactive_round_graph_steps deadlines leaks builder players before middle first).trans
         (ih middle rest)
 
 /-- Every stopped ledger execution follows a finite supported graph path.
 The path may contain several automatic completions in one builder round. -/
-theorem reactive_runUntil_graph_steps (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (builder : (reactiveApplication timeouts leaks).Builder)
-    (players : Player → (reactiveApplication timeouts leaks).Policy)
-    (stop : (reactiveApplication timeouts leaks).Execution → Prop) [DecidablePred stop]
-    (count : Nat) (before after : (reactiveApplication timeouts leaks).Execution)
-    (reached : after ∈ ((reactiveApplication timeouts leaks).runUntil builder players
+theorem reactive_runUntil_graph_steps (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (builder : (reactiveApplication deadlines leaks).Builder)
+    (players : Player → (reactiveApplication deadlines leaks).Policy)
+    (stop : (reactiveApplication deadlines leaks).Execution → Prop) [DecidablePred stop]
+    (count : Nat) (before after : (reactiveApplication deadlines leaks).Execution)
+    (reached : after ∈ ((reactiveApplication deadlines leaks).runUntil builder players
       stop count before).support) :
     Relation.ReflTransGen Config.Step before.application.config after.application.config := by
   induction count generalizing before with
@@ -191,29 +191,29 @@ theorem reactive_runUntil_graph_steps (timeouts : EventTimeouts graph)
         exact .refl
       · simp only [ReactiveApplication.runUntil, stopped, ↓reduceIte] at reached
         obtain ⟨middle, moved, rest⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ reached)
-        exact (reactive_round_graph_steps timeouts leaks builder players before middle
+        exact (reactive_round_graph_steps deadlines leaks builder players before middle
           moved).trans
           (ih middle rest)
 
 /-- Only a handled message or a ledger environment operation can change the graph.
 Both run automatic completion after the ledger transition. -/
-theorem reactive_environmentStep_ledger (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (before after : (reactiveApplication timeouts leaks).Execution)
-    (command : (reactiveApplication timeouts leaks).Command)
-    (reached : after ∈ (before.environmentStep (reactiveApplication timeouts leaks)
+theorem reactive_environmentStep_ledger (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (before after : (reactiveApplication deadlines leaks).Execution)
+    (command : (reactiveApplication deadlines leaks).Command)
+    (reached : after ∈ (before.environmentStep (reactiveApplication deadlines leaks)
       command).support) :
     after.application.config = before.application.config ∨
       ∃ onLedger : State graph, after.application.config = onLedger.drain.config ∧
-        ((∃ message, handle timeouts before.application message = some onLedger) ∨
+        ((∃ message, handle deadlines before.application message = some onLedger) ∨
           ∃ operation, onLedger ∈
-            (environmentStep timeouts before.application operation).support) := by
-  let app := reactiveApplication timeouts leaks
+            (environmentStep deadlines before.application operation).support) := by
+  let app := reactiveApplication deadlines leaks
   apply app.environmentStep_cases before after command reached
     (predicate := fun _ next => next.application.config = before.application.config ∨
       ∃ onLedger : State graph, next.application.config = onLedger.drain.config ∧
-        ((∃ message, handle timeouts before.application message = some onLedger) ∨
-          ∃ operation, onLedger ∈ (environmentStep timeouts before.application operation).support))
+        ((∃ message, handle deadlines before.application message = some onLedger) ∨
+          ∃ operation, onLedger ∈ (environmentStep deadlines before.application operation).support))
   · exact Or.inl rfl
   · exact fun _ _ _ => Or.inl rfl
   · intro id
@@ -225,21 +225,21 @@ theorem reactive_environmentStep_ledger (timeouts : EventTimeouts graph)
       cases accepted : app.handle before.application message with
       | none => exact Or.inl rfl
       | some state =>
-        obtain ⟨onLedger, handled, drained⟩ := reactiveHandle_call accepted
+        obtain ⟨onLedger, handled, drained⟩ := reactiveHandle_packet accepted
         exact Or.inr ⟨onLedger, congrArg State.config drained.symm, Or.inl ⟨_, handled⟩⟩
   · intro operation state changed
-    change state ∈ ((environmentStep timeouts before.application operation).map
+    change state ∈ ((environmentStep deadlines before.application operation).map
       State.drain).support at changed
     obtain ⟨onLedger, moved, rfl⟩ := PMF.support_map .. ▸ changed
     exact Or.inr ⟨onLedger, rfl, Or.inr ⟨operation, moved⟩⟩
 
 /-- A ledger command ending before any disqualification stutters or performs
 one supported graph step. Automatic tails are empty in this internally clear region. -/
-theorem reactive_environmentStep_config_eq_or_step (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (execution next : (reactiveApplication timeouts leaks).Execution)
-    (command : (reactiveApplication timeouts leaks).Command)
-    (reached : next ∈ (execution.environmentStep (reactiveApplication timeouts leaks)
+theorem reactive_environmentStep_config_eq_or_step (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (execution next : (reactiveApplication deadlines leaks).Execution)
+    (command : (reactiveApplication deadlines leaks).Command)
+    (reached : next ∈ (execution.environmentStep (reactiveApplication deadlines leaks)
       command).support)
     (clear : next.application.config.disqualified = ∅) :
     next.application.config = execution.application.config ∨
@@ -247,14 +247,14 @@ theorem reactive_environmentStep_config_eq_or_step (timeouts : EventTimeouts gra
         (action : graph.Action event),
         next.application.config ∈
           (execution.application.config.step event ready action).support := by
-  rcases reactive_environmentStep_ledger timeouts leaks execution next command reached with
+  rcases reactive_environmentStep_ledger deadlines leaks execution next command reached with
     same | ⟨onLedger, same, transition⟩
   · exact Or.inl same
   rw [same, onLedger.drain_disqualified] at clear
   rw [same, onLedger.drain_eq_of_empty clear]
   rcases transition with ⟨message, handled⟩ | ⟨operation, moved⟩
   · obtain ⟨event, _, ready, action, member⟩ :=
-      handle_config_mem_step timeouts execution.application onLedger message handled
+      handle_config_mem_step deadlines execution.application onLedger message handled
     exact Or.inr ⟨event, ready, action, member⟩
   · cases operation with
     | advanceClock =>
@@ -262,39 +262,39 @@ theorem reactive_environmentStep_config_eq_or_step (timeouts : EventTimeouts gra
         subst onLedger
         exact Or.inl rfl
     | executeSample event =>
-        rcases (environmentStep_executeSample_config_readySince timeouts execution.application
+        rcases (environmentStep_executeSample_config_readySince deadlines execution.application
           onLedger event moved).2 with ⟨same, _⟩ | ⟨ready, action, sampled, _⟩
         · exact Or.inl same
         · exact Or.inr ⟨event, ready, action, sampled⟩
     | expire event =>
-        rcases environmentStep_expire_config_eq_or_mem_step timeouts execution.application onLedger
+        rcases environmentStep_expire_config_eq_or_mem_step deadlines execution.application onLedger
           event moved with same | ⟨ready, action, expired⟩
         · exact Or.inl same
         · exact Or.inr ⟨event, ready, action, expired⟩
 
 /-- Arbitrary raw responses and builder choices refine finite supported graph paths. -/
-theorem reactive_protocol_graph_steps (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+theorem reactive_protocol_graph_steps (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
     (initial : PMF (State graph)) (horizon : Nat)
-    (builder : (reactiveApplication timeouts leaks).Builder)
-    (before after : (reactiveApplication timeouts leaks).Control)
-    (joint : Player → Option (reactiveApplication timeouts leaks).Action)
-    (supported : some after ∈ ((reactiveApplication timeouts leaks).transition
+    (builder : (reactiveApplication deadlines leaks).Builder)
+    (before after : (reactiveApplication deadlines leaks).Control)
+    (joint : Player → Option (reactiveApplication deadlines leaks).Action)
+    (supported : some after ∈ ((reactiveApplication deadlines leaks).transition
       initial horizon builder (some before) joint).support) :
     Relation.ReflTransGen EventGraph.Config.Step before.execution.application.config
       after.execution.application.config :=
-  (reactiveApplication_graphSteps timeouts leaks).transition
+  (reactiveApplication_graphSteps deadlines leaks).transition
     initial horizon builder before after joint supported
 
 /-- A ledger protocol transition ending with no disqualifications either stutters
 or performs one supported graph step. Automatic tails are empty in this region. -/
-theorem reactive_protocol_config_eq_or_step_of_clear (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+theorem reactive_protocol_config_eq_or_step_of_clear (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
     (initial : PMF (State graph)) (horizon : Nat)
-    (builder : (reactiveApplication timeouts leaks).Builder)
-    (before after : (reactiveApplication timeouts leaks).Control)
-    (joint : Player → Option (reactiveApplication timeouts leaks).Action)
-    (supported : some after ∈ ((reactiveApplication timeouts leaks).transition
+    (builder : (reactiveApplication deadlines leaks).Builder)
+    (before after : (reactiveApplication deadlines leaks).Control)
+    (joint : Player → Option (reactiveApplication deadlines leaks).Action)
+    (supported : some after ∈ ((reactiveApplication deadlines leaks).transition
       initial horizon builder (some before) joint).support)
     (clear : after.execution.application.config.disqualified = ∅) :
     after.execution.application.config = before.execution.application.config ∨
@@ -305,7 +305,7 @@ theorem reactive_protocol_config_eq_or_step_of_clear (timeouts : EventTimeouts g
   cases actor with
   | some who =>
       cases Option.some.inj ((PMF.mem_support_pure_iff _ _).mp supported)
-      exact Or.inl (reactive_respond_application timeouts leaks execution who _).1
+      exact Or.inl (reactive_respond_application deadlines leaks execution who _).1
   | none =>
       cases remaining with
       | zero =>
@@ -316,30 +316,30 @@ theorem reactive_protocol_config_eq_or_step_of_clear (timeouts : EventTimeouts g
             Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ supported)
           obtain ⟨next, reached, same⟩ := PMF.support_map .. ▸ moved
           cases Option.some.inj same
-          exact reactive_environmentStep_config_eq_or_step timeouts leaks execution next command
+          exact reactive_environmentStep_config_eq_or_step deadlines leaks execution next command
             reached clear
 
 /-- No ledger transition can restore a disqualified player. -/
-theorem reactive_protocol_disqualified_mono (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+theorem reactive_protocol_disqualified_mono (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
     (initial : PMF (State graph)) (horizon : Nat)
-    (builder : (reactiveApplication timeouts leaks).Builder)
-    (before after : (reactiveApplication timeouts leaks).Control)
-    (joint : Player → Option (reactiveApplication timeouts leaks).Action)
-    (supported : some after ∈ ((reactiveApplication timeouts leaks).transition
+    (builder : (reactiveApplication deadlines leaks).Builder)
+    (before after : (reactiveApplication deadlines leaks).Control)
+    (joint : Player → Option (reactiveApplication deadlines leaks).Action)
+    (supported : some after ∈ ((reactiveApplication deadlines leaks).transition
       initial horizon builder (some before) joint).support) :
     before.execution.application.config.disqualified ⊆
       after.execution.application.config.disqualified :=
   EventGraph.Config.Step.path_disqualified_mono
-    (reactive_protocol_graph_steps timeouts leaks initial horizon builder before after joint
+    (reactive_protocol_graph_steps deadlines leaks initial horizon builder before after joint
       supported)
 
-private theorem environment_primary_or_stutter (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (before after : (reactiveApplication timeouts leaks).Execution)
-    (command : (reactiveApplication timeouts leaks).Command)
+private theorem environment_primary_or_stutter (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (before after : (reactiveApplication deadlines leaks).Execution)
+    (command : (reactiveApplication deadlines leaks).Command)
     (quiescent : ∀ event, ¬ before.application.AutomaticReady event)
-    (reached : after ∈ (before.environmentStep (reactiveApplication timeouts leaks)
+    (reached : after ∈ (before.environmentStep (reactiveApplication deadlines leaks)
       command).support) :
     after.application.config = before.application.config ∨
       ∃ (event : graph.EventId) (ready : before.application.config.cut.Ready event)
@@ -350,13 +350,13 @@ private theorem environment_primary_or_stutter (timeouts : EventTimeouts graph)
       onLedger.drain.config = before.application.config := by
     rw [onLedger.drain_eq_of_clear (fun event eligible => quiescent event (by
       simpa only [State.AutomaticReady, same] using eligible)), same]
-  rcases reactive_environmentStep_ledger timeouts leaks before after command reached with
+  rcases reactive_environmentStep_ledger deadlines leaks before after command reached with
     same | ⟨onLedger, same, transition⟩
   · exact Or.inl same
   rw [same]
   rcases transition with ⟨message, handled⟩ | ⟨operation, moved⟩
   · obtain ⟨event, _, ready, action, member⟩ :=
-      handle_config_mem_step timeouts before.application onLedger message handled
+      handle_config_mem_step deadlines before.application onLedger message handled
     exact Or.inr ⟨event, ready, action, onLedger, member, rfl⟩
   · cases operation with
     | advanceClock =>
@@ -364,23 +364,23 @@ private theorem environment_primary_or_stutter (timeouts : EventTimeouts graph)
         subst onLedger
         exact Or.inl (drainStutter _ rfl)
     | executeSample event =>
-        rcases (environmentStep_executeSample_config_readySince timeouts before.application
+        rcases (environmentStep_executeSample_config_readySince deadlines before.application
           onLedger event moved).2 with ⟨same, _⟩ | ⟨ready, action, sampled, _⟩
         · exact Or.inl (drainStutter onLedger same)
         · exact Or.inr ⟨event, ready, action, onLedger, sampled, rfl⟩
     | expire event =>
-        rcases environmentStep_expire_config_eq_or_mem_step timeouts before.application onLedger
+        rcases environmentStep_expire_config_eq_or_mem_step deadlines before.application onLedger
           event moved with same | ⟨ready, action, expired⟩
         · exact Or.inl (drainStutter onLedger same)
         · exact Or.inr ⟨event, ready, action, onLedger, expired, rfl⟩
 
-private theorem round_primary_or_stutter (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (builder : (reactiveApplication timeouts leaks).Builder)
-    (players : Player → (reactiveApplication timeouts leaks).Policy)
-    (before after : (reactiveApplication timeouts leaks).Execution)
+private theorem round_primary_or_stutter (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (builder : (reactiveApplication deadlines leaks).Builder)
+    (players : Player → (reactiveApplication deadlines leaks).Policy)
+    (before after : (reactiveApplication deadlines leaks).Execution)
     (quiescent : ∀ event, ¬ before.application.AutomaticReady event)
-    (reached : after ∈ ((reactiveApplication timeouts leaks).round builder players
+    (reached : after ∈ ((reactiveApplication deadlines leaks).round builder players
       before).support) :
     after.application.config = before.application.config ∨
       ∃ (event : graph.EventId) (ready : before.application.config.cut.Ready event)
@@ -388,23 +388,23 @@ private theorem round_primary_or_stutter (timeouts : EventTimeouts graph)
         onLedger.config ∈ (before.application.config.step event ready action).support ∧
           after.application.config = onLedger.drain.config := by
   obtain ⟨command, middle, moved, configEq⟩ :=
-    reactive_round_environment timeouts leaks builder players before after reached
+    reactive_round_environment deadlines leaks builder players before after reached
   rw [configEq]
-  exact environment_primary_or_stutter timeouts leaks before middle command quiescent moved
+  exact environment_primary_or_stutter deadlines leaks before middle command quiescent moved
 
 /-- At a unique ready event of a quiescent state, a completed stopped run is one
 supported primary graph step followed by ledger automatic completion. Arbitrary
 earlier rounds may stutter without changing the starting graph configuration. -/
-theorem runUntil_completed_primary_drain (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (builder : (reactiveApplication timeouts leaks).Builder)
-    (players : Player → (reactiveApplication timeouts leaks).Policy)
+theorem runUntil_completed_primary_drain (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (builder : (reactiveApplication deadlines leaks).Builder)
+    (players : Player → (reactiveApplication deadlines leaks).Policy)
     (event : graph.EventId) (count : Nat)
-    (before after : (reactiveApplication timeouts leaks).Execution)
+    (before after : (reactiveApplication deadlines leaks).Execution)
     (ready : before.application.config.cut.Ready event)
     (unique : ∀ query, before.application.config.cut.Ready query → query = event)
     (quiescent : ∀ query, ¬ before.application.AutomaticReady query)
-    (reached : after ∈ ((reactiveApplication timeouts leaks).runUntil builder players
+    (reached : after ∈ ((reactiveApplication deadlines leaks).runUntil builder players
       (fun current => event ∈ current.application.config.cut.completed) count before).support)
     (completed : event ∈ after.application.config.cut.completed) :
     ∃ (action : graph.Action event) (onLedger : State graph),
@@ -418,15 +418,15 @@ theorem runUntil_completed_primary_drain (timeouts : EventTimeouts graph)
       simp only [ReactiveApplication.runUntil, ready.1, ite_false] at reached
       obtain ⟨middle, moved, rest⟩ := (PMF.mem_support_bind_iff _ _ _).mp reached
       by_cases done : event ∈ middle.application.config.cut.completed
-      · rw [(reactiveApplication timeouts leaks).runUntil_of_stop builder players _ count
+      · rw [(reactiveApplication deadlines leaks).runUntil_of_stop builder players _ count
           middle done, PMF.mem_support_pure_iff] at rest
         subst after
-        rcases round_primary_or_stutter timeouts leaks builder players before middle quiescent
+        rcases round_primary_or_stutter deadlines leaks builder players before middle quiescent
           moved with same | ⟨query, queryReady, action, onLedger, primary, drained⟩
         · exact (ready.1 (same ▸ done)).elim
         · cases unique query queryReady
           exact ⟨action, onLedger, primary, drained⟩
-      · have same := reactive_round_config_eq_of_pending timeouts leaks builder players event
+      · have same := reactive_round_config_eq_of_pending deadlines leaks builder players event
           before middle unique done moved
         obtain ⟨action, onLedger, primary, drained⟩ := ih middle (same ▸ ready)
           (by simpa only [same] using unique)
@@ -435,11 +435,11 @@ theorem runUntil_completed_primary_drain (timeouts : EventTimeouts graph)
         simpa only [same] using primary
 
 private theorem handle_binding_disqualified
-    {graph : Vegas.EventGraph Player L} (timeouts : EventTimeouts graph)
-    (state next : Ledger.State graph) (message : Message Player (Payload graph))
+    {graph : Vegas.EventGraph Player L} (deadlines : EventDeadlines graph)
+    (state next : Ledger.State graph) (message : Message Player (Packet graph))
     (bindings : ∀ event, state.config.cut.Ready event →
       ∃ owner payload, graph.outputLayout event = .binding owner payload)
-    (accepted : handle timeouts state message = some next) :
+    (accepted : handle deadlines state message = some next) :
     next.config.disqualified = state.config.disqualified := by
   rcases message with ⟨id, packet⟩
   cases packet with
@@ -447,7 +447,7 @@ private theorem handle_binding_disqualified
   | commitment event candidate =>
       obtain ⟨_active, ready, _meets, owner, payload, outputEq, codeEq, _view, _sender,
         _handleOwner, _vacant, _unused, nextEq⟩ :=
-        (handle_commitment_iff timeouts state next id event candidate).mp accepted
+        (handle_commitment_iff deadlines state next id event candidate).mp accepted
       rw [nextEq]
       change (state.config.complete event ready
         (cast (congrArg EventField.Action outputEq.symm)
@@ -463,53 +463,53 @@ private theorem handle_binding_disqualified
       obtain ⟨_active, ready, _meets, owner, payload, binding, checks, outputEq, _codeEq,
         _value, _result, _view, _sender, _handleOwner, _associated, _rawEq, _verified,
         _stored, _resolved, _nextEq⟩ :=
-        (handle_opening_iff timeouts state next id event candidate raw).mp accepted
+        (handle_opening_iff deadlines state next id event candidate raw).mp accepted
       obtain ⟨other, ty, kind⟩ := bindings event ready
       cases kind.symm.trans outputEq
 
 /-- A round ending clear has no automatic tail and changes at most one graph event. -/
 theorem reactive_round_config_eq_or_step_of_clear
-    (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (builder : (reactiveApplication timeouts leaks).Builder)
-    (players : Player → (reactiveApplication timeouts leaks).Policy)
-    (before after : (reactiveApplication timeouts leaks).Execution)
-    (reached : after ∈ ((reactiveApplication timeouts leaks).round builder players
+    (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (builder : (reactiveApplication deadlines leaks).Builder)
+    (players : Player → (reactiveApplication deadlines leaks).Policy)
+    (before after : (reactiveApplication deadlines leaks).Execution)
+    (reached : after ∈ ((reactiveApplication deadlines leaks).round builder players
       before).support) (clear : after.application.config.disqualified = ∅) :
     after.application.config = before.application.config ∨
       ∃ (event : graph.EventId) (ready : before.application.config.cut.Ready event)
         (action : graph.Action event), after.application.config ∈
           (before.application.config.step event ready action).support := by
   obtain ⟨command, middle, moved, same⟩ :=
-    reactive_round_environment timeouts leaks builder players before after reached
+    reactive_round_environment deadlines leaks builder players before after reached
   rw [same] at clear ⊢
-  exact reactive_environmentStep_config_eq_or_step timeouts leaks before middle command moved clear
+  exact reactive_environmentStep_config_eq_or_step deadlines leaks before middle command moved clear
 
 /-- A ready event has an actual ready time and its time budget has elapsed. -/
-structure State.Due (timeouts : EventTimeouts graph) (state : State graph)
+structure State.Due (deadlines : EventDeadlines graph) (state : State graph)
     (event : graph.EventId) : Prop where
   ready : state.config.cut.Ready event
   elapsed : ∃ entered, state.readySince event = some entered ∧
-    timeouts.duration event ≤ state.clock - entered
+    deadlines.duration event ≤ state.clock - entered
 
 omit [DecidableEq Player] in
-theorem State.Due.not_within {timeouts : EventTimeouts graph} {state : State graph}
-    {event : graph.EventId} (due : state.Due timeouts event) :
-    ¬ state.WithinDeadline timeouts event := by
+theorem State.Due.not_within {deadlines : EventDeadlines graph} {state : State graph}
+    {event : graph.EventId} (due : state.Due deadlines event) :
+    ¬ state.WithinDeadline deadlines event := by
   obtain ⟨entered, activated, late⟩ := due.elapsed
   simpa only [State.WithinDeadline, activated] using Nat.not_lt.mpr late
 
 /-- A builder can force any due failure in one round, independently of all clients. -/
-theorem State.Due.exists_round {timeouts : EventTimeouts graph}
-    {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
-    {execution : (reactiveApplication timeouts leaks).Execution} {event : graph.EventId}
-    (due : execution.application.Due timeouts event)
-    (players : Player → (reactiveApplication timeouts leaks).Policy) :
-    ∃ builder, ∀ next, next ∈ ((reactiveApplication timeouts leaks).round builder players
+theorem State.Due.exists_round {deadlines : EventDeadlines graph}
+    {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)}
+    {execution : (reactiveApplication deadlines leaks).Execution} {event : graph.EventId}
+    (due : execution.application.Due deadlines event)
+    (players : Player → (reactiveApplication deadlines leaks).Policy) :
+    ∃ builder, ∀ next, next ∈ ((reactiveApplication deadlines leaks).round builder players
         execution).support →
       next.application.config =
         (execution.application.completeFailure event due.ready).drain.config := by
-  let app := reactiveApplication timeouts leaks
+  let app := reactiveApplication deadlines leaks
   let command : app.Command := .application (.expire event)
   let builder : app.Builder := fun _ _ => PMF.pure command
   refine ⟨builder, ?_⟩
@@ -522,12 +522,12 @@ theorem State.Due.exists_round {timeouts : EventTimeouts graph}
     rwa [law] at supported
   obtain ⟨_, step, rfl⟩ := PMF.support_map .. ▸ moved
   obtain ⟨state, changed, rfl⟩ := PMF.support_map .. ▸ step
-  change state ∈ ((environmentStep timeouts execution.application (.expire event)).map
+  change state ∈ ((environmentStep deadlines execution.application (.expire event)).map
     State.drain).support at changed
   obtain ⟨onLedger, expired, rfl⟩ := PMF.support_map .. ▸ changed
   cases (PMF.mem_support_pure_iff _ _).mp expired
   obtain ⟨entered, activated, late⟩ := due.elapsed
-  change (expire timeouts execution.application event).drain.config = _
+  change (expire deadlines execution.application event).drain.config = _
   unfold expire
   rw [dite_eq_left due.ready]
   split
@@ -540,32 +540,32 @@ theorem State.Due.exists_round {timeouts : EventTimeouts graph}
 
 /-- At an owned frontier, it suffices to check handled messages and the mechanical
 failures of due events. The predicate must also survive automatic completion. -/
-theorem reactive_round_owned_iff (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (players : Player → (reactiveApplication timeouts leaks).Policy)
-    (before : (reactiveApplication timeouts leaks).Execution)
+theorem reactive_round_owned_iff (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (players : Player → (reactiveApplication deadlines leaks).Policy)
+    (before : (reactiveApplication deadlines leaks).Execution)
     (owned : ∀ event, before.application.config.cut.Ready event →
       ∃ owner, graph.actor? event = some owner)
     (P : graph.Config → Prop) (initial : P before.application.config)
     (drain : ∀ onLedger : State graph, P onLedger.drain.config ↔ P onLedger.config)
-    (accept : ∀ onLedger message, handle timeouts before.application message = some onLedger →
+    (accept : ∀ onLedger message, handle deadlines before.application message = some onLedger →
       P onLedger.config) :
-    (∀ builder after, after ∈ ((reactiveApplication timeouts leaks).round builder players
+    (∀ builder after, after ∈ ((reactiveApplication deadlines leaks).round builder players
       before).support → P after.application.config) ↔
-    ∀ event (due : before.application.Due timeouts event),
+    ∀ event (due : before.application.Due deadlines event),
       P (before.application.completeFailure event due.ready).config := by
   constructor
   · intro all event due
     obtain ⟨builder, forced⟩ := due.exists_round players
     obtain ⟨next, reached⟩ :=
-      ((reactiveApplication timeouts leaks).round builder players before).support_nonempty
+      ((reactiveApplication deadlines leaks).round builder players before).support_nonempty
     have result := all builder next reached
     rwa [forced next reached, drain] at result
   intro expiry builder after reached
   obtain ⟨command, middle, moved, same⟩ :=
-    reactive_round_environment timeouts leaks builder players before after reached
+    reactive_round_environment deadlines leaks builder players before after reached
   rw [same]
-  rcases reactive_environmentStep_ledger timeouts leaks before middle command moved with
+  rcases reactive_environmentStep_ledger deadlines leaks before middle command moved with
     unchanged | ⟨onLedger, result, transition⟩
   · rwa [unchanged]
   rw [result]
@@ -579,13 +579,13 @@ theorem reactive_round_owned_iff (timeouts : EventTimeouts graph)
   | executeSample event =>
     by_cases ready : before.application.config.cut.Ready event
     · obtain ⟨owner, actor⟩ := owned event ready
-      rw [environmentStep_executeSample_of_nonsample timeouts _ event ready] at supported
+      rw [environmentStep_executeSample_of_nonsample deadlines _ event ready] at supported
       · cases (PMF.mem_support_pure_iff _ _).mp supported
         exact initial
       · intro payload law outputEq codeEq _
         rw [nodeView_sample_actor outputEq codeEq] at actor
         contradiction
-    · rw [environmentStep_executeSample_of_not_ready timeouts _ event ready] at supported
+    · rw [environmentStep_executeSample_of_not_ready deadlines _ event ready] at supported
       cases (PMF.mem_support_pure_iff _ _).mp supported
       exact initial
   | expire event =>
@@ -596,32 +596,32 @@ theorem reactive_round_owned_iff (timeouts : EventTimeouts graph)
       cases activated : before.application.readySince event with
       | none => exact initial
       | some entered =>
-        by_cases late : timeouts.duration event ≤ before.application.clock - entered
+        by_cases late : deadlines.duration event ≤ before.application.clock - entered
         · simpa only [late, ↓reduceDIte] using expiry event ⟨ready, entered, activated, late⟩
         · simpa only [late, ↓reduceDIte] using initial
     · simpa only [expire, dite_eq_right ready] using initial
 
 /-- At a binding frontier, every property of the set of disqualified players that holds initially
 survives all builders exactly when it survives adding each due binding's owner. -/
-theorem reactive_round_binding_disqualifications_iff (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (players : Player → (reactiveApplication timeouts leaks).Policy)
-    (execution : (reactiveApplication timeouts leaks).Execution)
+theorem reactive_round_binding_disqualifications_iff (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (players : Player → (reactiveApplication deadlines leaks).Policy)
+    (execution : (reactiveApplication deadlines leaks).Execution)
     (bindings : ∀ event, execution.application.config.cut.Ready event →
       ∃ owner payload, graph.outputLayout event = .binding owner payload)
     (P : Finset Player → Prop) (initial : P execution.application.config.disqualified) :
-    (∀ builder next, next ∈ ((reactiveApplication timeouts leaks).round builder players
+    (∀ builder next, next ∈ ((reactiveApplication deadlines leaks).round builder players
       execution).support → P next.application.config.disqualified) ↔
-    ∀ event owner, execution.application.Due timeouts event → graph.actor? event = some owner →
+    ∀ event owner, execution.application.Due deadlines event → graph.actor? event = some owner →
       P (insert owner execution.application.config.disqualified) := by
   have owned event (ready : execution.application.config.cut.Ready event) :
       ∃ owner, graph.actor? event = some owner := by
     obtain ⟨owner, _, kind⟩ := bindings event ready
     exact ⟨owner, (graph.nodes event).actor_eq_of_binding kind⟩
-  rw [reactive_round_owned_iff timeouts leaks players execution owned
+  rw [reactive_round_owned_iff deadlines leaks players execution owned
     (fun config => P config.disqualified) initial (fun state => by rw [state.drain_disqualified])
     (fun onLedger message handled => by
-      rwa [handle_binding_disqualified timeouts _ onLedger message bindings handled])]
+      rwa [handle_binding_disqualified deadlines _ onLedger message bindings handled])]
   constructor
   · intro all event owner due actor
     rw [← State.completeFailure_disqualified _ event due.ready owner actor]
@@ -634,18 +634,18 @@ theorem reactive_round_binding_disqualifications_iff (timeouts : EventTimeouts g
 /-- If every ready event is a commitment, and those of the `prompt` players are within their
 deadlines, then one round disqualifies one of the other owners, or it disqualifies nobody and
 completes at most one event. -/
-theorem reactive_round_bindings_clear_or_disqualified (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (builder : (reactiveApplication timeouts leaks).Builder)
-    (players : Player → (reactiveApplication timeouts leaks).Policy)
-    (execution next : (reactiveApplication timeouts leaks).Execution) (prompt : Player → Prop)
+theorem reactive_round_bindings_clear_or_disqualified (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (builder : (reactiveApplication deadlines leaks).Builder)
+    (players : Player → (reactiveApplication deadlines leaks).Policy)
+    (execution next : (reactiveApplication deadlines leaks).Execution) (prompt : Player → Prop)
     (clear : execution.application.config.disqualified = ∅)
     (bindings : ∀ event, execution.application.config.cut.Ready event →
       ∃ owner payload, graph.outputLayout event = .binding owner payload)
     (meets : ∀ event owner, execution.application.config.cut.Ready event →
       graph.actor? event = some owner → prompt owner →
-      execution.application.WithinDeadline timeouts event)
-    (reached : next ∈ ((reactiveApplication timeouts leaks).round builder players
+      execution.application.WithinDeadline deadlines event)
+    (reached : next ∈ ((reactiveApplication deadlines leaks).round builder players
       execution).support) :
     (∃ event owner, execution.application.config.cut.Ready event ∧
         graph.actor? event = some owner ∧ ¬ prompt owner ∧
@@ -657,7 +657,7 @@ theorem reactive_round_bindings_clear_or_disqualified (timeouts : EventTimeouts 
               (execution.application.config.step event ready action).support)) := by
   refine or_iff_not_imp_left.mpr fun safe => ?_
   have empty : next.application.config.disqualified = ∅ := by
-    refine (reactive_round_binding_disqualifications_iff timeouts leaks players execution bindings
+    refine (reactive_round_binding_disqualifications_iff deadlines leaks players execution bindings
       (fun disqualified => (¬ ∃ event owner, execution.application.config.cut.Ready event ∧
         graph.actor? event = some owner ∧ ¬ prompt owner ∧ owner ∈ disqualified) →
           disqualified = ∅) (fun _ => clear)).mpr ?_ builder next reached safe
@@ -665,27 +665,27 @@ theorem reactive_round_bindings_clear_or_disqualified (timeouts : EventTimeouts 
     by_cases timely : prompt owner
     · exact (due.not_within (meets event owner due.ready actor timely)).elim
     · exact (live ⟨event, owner, due.ready, actor, timely, Finset.mem_insert_self _ _⟩).elim
-  exact ⟨empty, reactive_round_config_eq_or_step_of_clear timeouts leaks builder players
+  exact ⟨empty, reactive_round_config_eq_or_step_of_clear deadlines leaks builder players
     execution next reached empty⟩
 
 /-- A stopped block run ending clear remains within its source interval.
 No restriction is placed on the raw ledger policies. -/
 theorem blockRun_within_of_clear
-    (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (builder : (reactiveApplication timeouts leaks).Builder)
-    (players : Player → (reactiveApplication timeouts leaks).Policy)
-    (stop : (reactiveApplication timeouts leaks).Execution → Prop) [DecidablePred stop]
+    (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (builder : (reactiveApplication deadlines leaks).Builder)
+    (players : Player → (reactiveApplication deadlines leaks).Policy)
+    (stop : (reactiveApplication deadlines leaks).Execution → Prop) [DecidablePred stop]
     {start finish : Nat} (shaped : BlockShaped (graph := graph) start finish)
     (completed : ∀ current, BlockDone finish current.application.config → stop current) :
-    ∀ count (origin final : (reactiveApplication timeouts leaks).Execution),
+    ∀ count (origin final : (reactiveApplication deadlines leaks).Execution),
       origin.application.config.cut.Within start finish →
-      final ∈ ((reactiveApplication timeouts leaks).runUntil builder players
+      final ∈ ((reactiveApplication deadlines leaks).runUntil builder players
         stop count origin).support →
       final.application.config.disqualified = ∅ →
       final.application.config.cut.Within start finish := by
   classical
-  let app := reactiveApplication timeouts leaks
+  let app := reactiveApplication deadlines leaks
   intro count
   induction count with
   | zero =>
@@ -704,14 +704,14 @@ theorem blockRun_within_of_clear
             (app.runUntil builder players stop count)).support at reached
         rw [ite_eq_right halted] at reached
         obtain ⟨middle, moved, rest⟩ := (PMF.mem_support_bind_iff _ _ _).mp reached
-        have tailPath := reactive_runUntil_graph_steps timeouts leaks builder players stop
+        have tailPath := reactive_runUntil_graph_steps deadlines leaks builder players stop
           count middle final rest
         have middleClear : middle.application.config.disqualified = ∅ := by
           apply Finset.eq_empty_iff_forall_notMem.mpr
           intro owner member
           have later := Config.Step.path_disqualified_mono tailPath member
           simp only [clear, Finset.notMem_empty] at later
-        have primary := reactive_round_config_eq_or_step_of_clear timeouts leaks builder players
+        have primary := reactive_round_config_eq_or_step_of_clear deadlines leaks builder players
           origin middle moved middleClear
         have nextWithin : middle.application.config.cut.Within start finish := by
           rcases primary with same | ⟨event, ready, action, selected⟩
@@ -725,19 +725,19 @@ theorem blockRun_within_of_clear
 
 /-- Stopping at a clear target completion leaves every dependent event unfinished. -/
 theorem reactive_runUntil_dependent_pending_of_clear
-    (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (builder : (reactiveApplication timeouts leaks).Builder)
-    (players : Player → (reactiveApplication timeouts leaks).Policy)
+    (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (builder : (reactiveApplication deadlines leaks).Builder)
+    (players : Player → (reactiveApplication deadlines leaks).Policy)
     (target later : graph.EventId) (dependent : target ∈ graph.order.predecessors later) :
-    ∀ (count : Nat) (origin final : (reactiveApplication timeouts leaks).Execution),
+    ∀ (count : Nat) (origin final : (reactiveApplication deadlines leaks).Execution),
       target ∉ origin.application.config.cut.completed →
-      final ∈ ((reactiveApplication timeouts leaks).runUntil builder players
+      final ∈ ((reactiveApplication deadlines leaks).runUntil builder players
         (fun current => target ∈ current.application.config.cut.completed) count origin).support →
       final.application.config.disqualified = ∅ →
       later ∉ final.application.config.cut.completed := by
   classical
-  let app := reactiveApplication timeouts leaks
+  let app := reactiveApplication deadlines leaks
   have future {config : graph.Config} (pending : target ∉ config.cut.completed) :
       later ∉ config.cut.completed :=
     fun done => pending (config.cut.predecessor_closed done dependent)
@@ -755,7 +755,7 @@ theorem reactive_runUntil_dependent_pending_of_clear
       · rw [app.runUntil_of_stop builder players _ count middle stopped,
           PMF.mem_support_pure_iff] at rest
         subst final
-        rcases reactive_round_config_eq_or_step_of_clear timeouts leaks builder players origin
+        rcases reactive_round_config_eq_or_step_of_clear deadlines leaks builder players origin
           middle moved clear with same | ⟨event, ready, action, stepped⟩
         · exact future (same ▸ pending)
         · have cuts := origin.application.config.step_cut event ready action

@@ -14,7 +14,7 @@ namespace Vegas.Examples.BoundedPrivateValueAuction
 open SourceProgram Ledger GameTheory GameTheory.Math.Probability
 open CommitRevealAuction (Player)
 
-abbrev graph := (setup uniformPrior).informationGraph
+abbrev graph := (setup uniformPrior).programOrderGraph
 
 def bounds : MessageBounds graph where
   candidateCount := 2

@@ -26,11 +26,11 @@ namespace Vegas
 open Interaction Ledger EventGraph GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+  {graph : Vegas.EventGraph Player L} {deadlines : EventDeadlines graph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)}
   {inputs : PMF graph.Inputs}
 
-local notation "app" => reactiveApplication timeouts leaks
+local notation "app" => reactiveApplication deadlines leaks
 
 omit [DecidableEq Player] in
 /-- When a commitment expires, its action is the omission. -/
@@ -52,10 +52,10 @@ variable {event : graph.EventId} {owner : Player} {payload : L.Ty}
   {result : PublicationResult (L.Val payload)}
 
 /-- Every packet that the owner has sent for the event commits to `result`. -/
-private def CallsCommit (binding : graph.outputLayout event = .binding owner payload)
+private def PacketsCommit (binding : graph.outputLayout event = .binding owner payload)
     (result : PublicationResult (L.Val payload)) (execution : (app).Execution) : Prop :=
   ∀ message ∈ (app).outputs (execution.logs owner),
-    message.payload.call.event? graph = some event →
+    message.payload.packet.event? graph = some event →
       AcceptanceWitness event message execution.application.config
         (cast (congrArg EventField.Action binding.symm) (some result))
         (cast (congrArg EventField.Value binding.symm) result) execution.application
@@ -70,35 +70,35 @@ private def RecordsCommit (binding : graph.outputLayout event = .binding owner p
 section Client
 
 variable {bound : graph.EventId → Nat} {turns : Nat} {reference : graph.BehavioralProfile}
-  {players : Player → (reactiveApplication timeouts leaks).Policy}
+  {players : Player → (reactiveApplication deadlines leaks).Policy}
 
 /-- What the client sends for the event is the commitment to `result`. -/
 private theorem fixed_commitment_response (commits : CommitsTo reference binding result)
     {execution : (app).Execution} {response : (app).Action}
-    (supported : response ∈ (turnPolicy timeouts leaks bound turns firstTurnTiming reference owner
+    (supported : response ∈ (turnPolicy deadlines leaks bound turns firstTurnTiming reference owner
       (execution.logs owner) (execution.observe (app) owner)).support)
     {material : (app).Submission} (sends : response.transmission = some material)
-    (named : material.call.packet.event? graph = some event) :
+    (named : material.prepared.packet.event? graph = some event) :
     execution.application.publicView.ownTurn? owner = some event ∧
-      response = canonicalResponse timeouts leaks owner (execution.logs owner)
+      response = canonicalResponse deadlines leaks owner (execution.logs owner)
         (execution.observe (app) owner) event
           (cast (congrArg EventField.Action binding.symm) (some result)) := by
   have owned := EventCode.actor_eq_of_binding (graph.nodes event) binding
   have fixed : ∀ view active, reference owner event owned view active = PMF.pure _ := commits
-  have submitted : submittedEvent? timeouts leaks response = some event := by
+  have submitted : submittedEvent? deadlines leaks response = some event := by
     simp only [submittedEvent?, sends]
     exact named
-  have turn := turnPolicy_submitsAtTurn timeouts leaks bound turns
+  have turn := turnPolicy_submitsAtTurn deadlines leaks bound turns
     firstTurnTiming reference owner _ _ response supported event submitted
   refine ⟨turn, ?_⟩
-  have first : turnIndex timeouts leaks owner event (execution.logs owner)
+  have first : turnIndex deadlines leaks owner event (execution.logs owner)
       (execution.observe (app) owner) = some 0 := by
     by_contra later
     rw [turnPolicy_later owned turn later, PMF.mem_support_pure_iff] at supported
     cases supported
     cases sends
   rw [turnPolicy_first owned first] at supported
-  unfold referenceOpportunity at supported
+  unfold referenceTurn at supported
   split at supported
   · cases (PMF.mem_support_pure_iff _ _).mp supported
     cases sends
@@ -122,11 +122,11 @@ private theorem fixed_commitment_response (commits : CommitsTo reference binding
 
 private theorem fixed_commitment_witness (commits : CommitsTo reference binding result)
     {execution : (app).Execution} {response : (app).Action}
-    (supported : response ∈ (turnPolicy timeouts leaks bound turns firstTurnTiming reference owner
+    (supported : response ∈ (turnPolicy deadlines leaks bound turns firstTurnTiming reference owner
       (execution.logs owner) (execution.observe (app) owner)).support)
     {material : (app).Submission} (sends : response.transmission = some material)
-    (named : material.call.packet.event? graph = some event) :
-    AcceptanceWitness event (sentEnvelope timeouts leaks execution owner material)
+    (named : material.prepared.packet.event? graph = some event) :
+    AcceptanceWitness event (sentEnvelope deadlines leaks execution owner material)
       execution.application.config (cast (congrArg EventField.Action binding.symm) (some result))
       (cast (congrArg EventField.Value binding.symm) result)
       (execution.respond (app) owner response).application := by
@@ -145,17 +145,17 @@ private theorem fixed_commitment_witness (commits : CommitsTo reference binding 
   rw [same, ← valueEq]
   exact witness
 
-private theorem CallsCommit.respond (commits : CommitsTo reference binding result)
-    (follows : players owner = turnPolicy timeouts leaks bound turns firstTurnTiming reference
+private theorem PacketsCommit.respond (commits : CommitsTo reference binding result)
+    (follows : players owner = turnPolicy deadlines leaks bound turns firstTurnTiming reference
       owner)
     {execution : (app).Execution} (actor : Player) {response : (app).Action}
-    (valid : CallsCommit binding result execution)
+    (valid : PacketsCommit binding result execution)
     (supported : response ∈ (players actor (execution.logs actor)
       (execution.observe (app) actor)).support) :
-    CallsCommit binding result (execution.respond (app) actor response) := by
+    PacketsCommit binding result (execution.respond (app) actor response) := by
   have old (message) (member : message ∈ (app).outputs (execution.logs owner))
-      (named : message.payload.call.event? graph = some event) :=
-    ((valid message member named).keep ((keepsFixedCandidates_step timeouts leaks).respond
+      (named : message.payload.packet.event? graph = some event) :=
+    ((valid message member named).keep ((keepsFixedCandidates_step deadlines leaks).respond
       execution actor response)).binding_rebase
         (current := (execution.respond app actor response).application.config) binding
   intro message member named
@@ -182,27 +182,27 @@ private theorem CallsCommit.respond (commits : CommitsTo reference binding resul
 
 end Client
 
-private theorem CallsCommit.environment {execution next : (app).Execution}
-    {command : (app).Command} (valid : CallsCommit binding result execution)
+private theorem PacketsCommit.environment {execution next : (app).Execution}
+    {command : (app).Command} (valid : PacketsCommit binding result execution)
     (reached : next ∈ (execution.environmentStep (app) command).support) :
-    CallsCommit binding result next := by
+    PacketsCommit binding result next := by
   have recallEq := (app).environmentStep_recall execution next command reached
   intro message member named
   rw [recallEq] at member
   exact ((valid message member named).keep
-    ((keepsFixedCandidates_step timeouts leaks).environmentStep execution next command
+    ((keepsFixedCandidates_step deadlines leaks).environmentStep execution next command
       reached)).binding_rebase binding
 
 private theorem RecordsCommit.environment {execution next : (app).Execution}
     {command : (app).Command} (provenance : execution.Provenance (app))
-    (calls : CallsCommit binding result execution)
+    (calls : PacketsCommit binding result execution)
     (records : RecordsCommit binding result execution)
     (reached : next ∈ (execution.environmentStep (app) command).support) :
     RecordsCommit binding result next := by
   intro active completed
   have owned : graph.actor? event = some owner :=
     EventCode.actor_eq_of_binding (graph.nodes event) binding
-  have path := (reactiveApplication_graphSteps timeouts leaks).environmentStep execution next
+  have path := (reactiveApplication_graphSteps deadlines leaks).environmentStep execution next
     command reached
   have beforeActive : owner ∉ execution.application.config.disqualified :=
     fun inactive => active (Config.Step.path_disqualified_mono path inactive)
@@ -217,7 +217,7 @@ private theorem RecordsCommit.environment {execution next : (app).Execution}
     intro earlier
     exact previous ((execution.application.config.history_exact record.event).mp
       (List.mem_map.mpr ⟨record, earlier, rfl⟩))
-  rcases reactive_new_completion_cases timeouts leaks execution next command reached record fresh
+  rcases reactive_new_completion_cases deadlines leaks execution next command reached record fresh
       present with accepted | expired | ownerless | automatic
   · obtain ⟨message, pending, onLedger, _, _, named, sender, handled, drained, _⟩ := accepted
     have senderEq : message.sender = owner := Option.some.inj (sender.symm.trans owned)
@@ -226,7 +226,7 @@ private theorem RecordsCommit.environment {execution next : (app).Execution}
     rw [senderEq] at remembered
     have recalled : message ∈ (app).outputs (execution.logs owner) :=
       List.mem_filterMap.mpr ⟨entry, remembered, emitted⟩
-    obtain ⟨ready, actual, ledgerEq⟩ := (calls message recalled named).complete timeouts rfl
+    obtain ⟨ready, actual, ledgerEq⟩ := (calls message recalled named).complete deadlines rfl
       handled
     have committed : onLedger.config.Committed binding result := by
       constructor
@@ -262,7 +262,7 @@ theorem fixed_commitment_recorded {bound : graph.EventId → Nat} {turns horizon
     {builder : (app).Builder} {reference : graph.BehavioralProfile}
     {players : Player → (app).Policy} {honest : Player → Prop}
     (commits : CommitsTo reference binding result)
-    (follows : players owner = turnPolicy timeouts leaks bound turns firstTurnTiming reference
+    (follows : players owner = turnPolicy deadlines leaks bound turns firstTurnTiming reference
       owner)
     {execution : (app).Execution}
     (history : HonestHistory inputs horizon builder bound honest execution) (member : honest owner)
@@ -274,16 +274,16 @@ theorem fixed_commitment_recorded {bound : graph.EventId → Nat} {turns horizon
     owner ∈ next.application.config.disqualified ∨
       next.application.config.Committed binding result := by
   obtain ⟨trace⟩ := history.trace
-  have signed := signedCommitments_history timeouts leaks
+  have signed := signedCommitments_history deadlines leaks
     (inputs.map State.initial) (fun state supported => by
       obtain ⟨initial, _, rfl⟩ := PMF.support_map .. ▸ supported
       exact ⟨_, rfl⟩) horizon builder trace
-  have clean : CallsCommit binding result execution := by
+  have clean : PacketsCommit binding result execution := by
     intro message sent named
     obtain ⟨entry, remembered, emitted⟩ := List.mem_filterMap.mp sent
     obtain ⟨_, material, transmission, packet⟩ := signed.emissions owner entry remembered message
       emitted
-    have submitted : submittedEvent? timeouts leaks entry.action = some event := by
+    have submitted : submittedEvent? deadlines leaks entry.action = some event := by
       simp only [submittedEvent?, transmission]
       rw [← packet]
       exact named
@@ -291,12 +291,12 @@ theorem fixed_commitment_recorded {bound : graph.EventId → Nat} {turns horizon
     exact (untouched owner entry remembered
       (entry.beforeView.application.publicView.ownTurn?_spec owner event turn).1).elim
   have invariant : (app).PolicyInvariant players fun execution => execution.Provenance (app) ∧
-      CallsCommit binding result execution ∧ RecordsCommit binding result execution :=
+      PacketsCommit binding result execution ∧ RecordsCommit binding result execution :=
     { respond := fun execution actor response valid supported => by
         refine ⟨(app).respond_provenance execution actor response valid.1,
           valid.2.1.respond commits follows actor supported, ?_⟩
         intro active completed
-        have same := (reactive_respond_application timeouts leaks execution actor response).1
+        have same := (reactive_respond_application deadlines leaks execution actor response).1
         rw [same] at active completed ⊢
         exact valid.2.2 active completed
       environment := fun execution next command valid reached =>

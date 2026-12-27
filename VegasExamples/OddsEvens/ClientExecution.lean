@@ -27,14 +27,14 @@ theorem respondWithCoin_roundsFrom (installed : Player → Bool)
     app.roundsFrom (inputs.map State.initial) builder
       (fun who => if installed who then policy who else other who) rounds := by
   let valid (execution : app.Execution) :=
-    CandidateRecall OddsEvensLedger.timeouts OddsEvensLedger.leaks execution ∧
+    CandidateRecall OddsEvensLedger.deadlines OddsEvensLedger.leaks execution ∧
       execution.Provenance app
   have invariant (players : Player → app.Policy) : app.PolicyInvariant players valid := {
     respond := fun execution who action before _ => ⟨candidateRecall_respond
-      OddsEvensLedger.timeouts OddsEvensLedger.leaks execution who action before.1,
+      OddsEvensLedger.deadlines OddsEvensLedger.leaks execution who action before.1,
       app.respond_provenance execution who action before.2⟩
     environment := fun execution next command before reached => ⟨candidateRecall_environment
-      OddsEvensLedger.timeouts OddsEvensLedger.leaks execution next command before.1 before.2
+      OddsEvensLedger.deadlines OddsEvensLedger.leaks execution next command before.1 before.2
       reached, app.environment_provenance execution next command before.2 reached⟩ }
   unfold ReactiveApplication.roundsFrom
   rw [PMF.bind_map, PMF.bind_map]
@@ -48,7 +48,7 @@ theorem respondWithCoin_roundsFrom (installed : Player → Bool)
       apply respondWithCoin_distribution_of_slot
       rw [countCompletedBindings_eq, bindingSlotFresh_eq]
       exact boundedCanonicalSlot_eq who _ _ (reactiveFreshSlot_le_recall
-        OddsEvensLedger.timeouts OddsEvensLedger.leaks execution who ok.1)
+        OddsEvensLedger.deadlines OddsEvensLedger.leaks execution who ok.1)
   · exact ⟨fun who serial _ => State.initial_candidate input who (.prepared serial),
       MessageNetwork.Satisfies.empty⟩
 

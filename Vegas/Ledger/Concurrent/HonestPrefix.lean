@@ -22,11 +22,11 @@ namespace Vegas
 open Interaction Ledger EventGraph
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+  {graph : Vegas.EventGraph Player L} {deadlines : EventDeadlines graph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)}
   {inputs : PMF graph.Inputs}
 
-local notation "app" => reactiveApplication timeouts leaks
+local notation "app" => reactiveApplication deadlines leaks
 
 /-- The `honest` players have followed the rules, exactly the events before `rank` are complete,
 and no player has seen a later event ready. -/
@@ -43,7 +43,7 @@ theorem Ledger.PrefixBoundary.honest {horizon turns rank : Nat} {builder : (app)
     (boundary : PrefixBoundary (inputs.map State.initial) builder players rank execution)
     (serial : graph.ActorSerial)
     (follows : ∀ owner, honest owner →
-      players owner = turnPolicy timeouts leaks bound turns firstTurnTiming reference owner)
+      players owner = turnPolicy deadlines leaks bound turns firstTurnTiming reference owner)
     (bounded : execution.environmentRecall.length ≤ horizon) :
     HonestPrefix inputs horizon builder bound honest rank execution where
   toHonestHistory := .of_roundsFrom serial follows boundary.supported bounded

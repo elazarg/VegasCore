@@ -128,6 +128,6 @@ theorem preserving_deviation_le_half (q : Chance)
   have param : setup.parameterOutcome parameter (finalConfig d.1 d.2 true safe true) =
       ((d.1, d.2), publicOutcome program (finalConfig d.1 d.2 true safe true)) :=
     Prod.ext (parameter_sourceInitial ..) rfl
-  rw [param, (intended_forfeit reward forfeit d.1 d.2).1]
+  rw [param, (abstract_forfeit reward forfeit d.1 d.2).1]
 
 end Vegas.Examples.LateOpeningLedger

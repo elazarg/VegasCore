@@ -19,14 +19,14 @@ namespace Vegas.Examples.CoalitionPrediction
 open SourceProgram Ledger Interaction GameTheory.Math.Probability
 
 abbrev fairSetup := setup (uniformLaw Bool)
-abbrev graph := fairSetup.informationGraph
-abbrev deadlines := rosterTimeouts fairSetup.dataflowGraph
-abbrev leaks := MessageNetwork.ObservationRule.allPending (Principal := Player)
-  (Payload := WitnessedPacket graph)
+abbrev graph := fairSetup.programOrderGraph
+abbrev deadlines := rosterDeadlines fairSetup.dataflowGraph
+abbrev leaks := MessageNetwork.LeakRule.allPending (Principal := Player)
+  (Payload := EnvelopeContent graph)
 abbrev app := application fairSetup deadlines leaks
 
-/-- Before the receiver's prediction the builder also calls the sender. At the second
-event the builder calls the client. Inclusion, ticks and expirations follow the roster. -/
+/-- Before the receiver's prediction the builder also activates the sender. At the second
+event the builder activates the client. Inclusion, ticks and expirations follow the roster. -/
 def roster (e : graph.EventId) : List Player :=
   if e.val = 0 then [sender, receiver] else [client]
 
@@ -49,9 +49,9 @@ theorem builder_meets_deadlines : MeetsDeadlines deadlines (fun e => e.val) (fun
   rosterBuilder_meetsDeadlines fairSetup.dataflowGraph
 
 def clients (guess : Bool) : Player → app.Policy :=
-  compiledClient fairSetup fairSetup.informationDependencies deadlines.duration leaks
+  compiledClient fairSetup fairSetup.programOrderDependencies deadlines.duration leaks
     (fun _ => 0) 0 firstTurnTiming
-    (normalizeDisclosureProfile program (instructions guess))
+    (normalizeAttemptProfile program (instructions guess))
 
 /-- The signal is the presence of a fixed packet in the pending pool. -/
 def marker : app.Action :=
@@ -81,9 +81,9 @@ private theorem client_fixed (bit : Bool) : coalition client = fixed bit client 
     · funext impossible; exact ((by decide : receiver ≠ client) impossible).elim
     · rfl
   unfold clients compiledClient Ledger.turnPolicy
-    Ledger.turnFamily Ledger.referenceOpportunity
-    Ledger.referencePolicy compileEventProfile normalizeDisclosureProfile
-    normalizeDisclosureProfileFrom
+    Ledger.turnFamily Ledger.referenceTurn
+    Ledger.referencePolicy compileEventProfile normalizeAttemptProfile
+    normalizeAttemptProfileFrom
   rw [same]
 
 private abbrev start (bit : Bool) : app.Execution :=

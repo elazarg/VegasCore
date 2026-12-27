@@ -8,11 +8,11 @@ public import GameTheory.Math.Probability.ExpectationConditioning
 
 @[expose] public section
 
-/-! # Information-local behavioral policies at a commitment interface
+/-! # Information-local behavioral policies at an admission rule
 
 Admission constrains the support of each binding law. Encoding retains that
 law exactly; it neither conditions away forbidden choices nor renormalizes.
-The interface still separately restricts the execution history tree.
+The admission rule still separately restricts the execution history tree.
 -/
 
 noncomputable section
@@ -24,7 +24,7 @@ open GameTheory.Protocol GameTheory.Math.Probability
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 def BehavioralPolicy.Admitted {who : Player} : {Γ : SourceCtx Player L} → {O : Finset VarId} →
-    (program : SourceProgram Player L Γ O) → CommitmentInterface program →
+    (program : SourceProgram Player L Γ O) → AdmissionRules program →
     BehavioralPolicy who program → Prop
   | _, _, .ret _, _, _ => True
   | _, _, .sample _ _ _ next, admission, policy => Admitted next admission policy
@@ -53,14 +53,14 @@ def BehavioralPolicy.protocolAction {who : Player} :
       Sum.elim
         (fun view => if own : owner = who then
           if active : who ∉ view.disqualified then
-            (policy.1 own view active).map (fun disclose => some (.reveal owner name disclose))
+            (policy.1 own view active).map (fun attempt => some (.reveal owner name attempt))
           else PMF.pure none
           else PMF.pure none)
         (protocolAction next policy.2)
 
 theorem BehavioralPolicy.protocolAction_mem_menu {who : Player} :
     {Γ : SourceCtx Player L} → {O : Finset VarId} →
-    (program : SourceProgram Player L Γ O) → (admission : CommitmentInterface program) →
+    (program : SourceProgram Player L Γ O) → (admission : AdmissionRules program) →
     (policy : BehavioralPolicy who program) → policy.Admitted program admission →
     ∀ view action, action ∈ (policy.protocolAction program view).support →
       ProtocolView.menu who program admission view action
@@ -104,8 +104,8 @@ theorem BehavioralPolicy.protocolAction_mem_menu {who : Player} :
           · by_cases active : who ∉ current.disqualified
             · simp only [protocolAction, Sum.elim_inl, dite_eq_left own,
                 dite_eq_left active, PMF.support_map] at member
-              obtain ⟨disclose, _, rfl⟩ := member
-              exact ⟨by simp [ProtocolView.actor, own, active], disclose, by simp [own]⟩
+              obtain ⟨attempt, _, rfl⟩ := member
+              exact ⟨by simp [ProtocolView.actor, own, active], attempt, by simp [own]⟩
             · simp only [protocolAction, Sum.elim_inl, dite_eq_left own,
                 dite_eq_right active, PMF.mem_support_pure_iff _ _] at member
               subst action
@@ -118,7 +118,7 @@ theorem BehavioralPolicy.protocolAction_mem_menu {who : Player} :
           exact protocolAction_mem_menu next admission policy.2 permitted later action member
 
 def BehavioralPolicy.toProtocol {who : Player} {Γ : SourceCtx Player L} {O : Finset VarId}
-    (program : SourceProgram Player L Γ O) (admission : CommitmentInterface program)
+    (program : SourceProgram Player L Γ O) (admission : AdmissionRules program)
     (policy : BehavioralPolicy who program) (permitted : policy.Admitted program admission)
     (view : ProtocolView who program) :
     PMF {action : Option (OwnAction Player L) //
@@ -128,7 +128,7 @@ def BehavioralPolicy.toProtocol {who : Player} {Γ : SourceCtx Player L} {O : Fi
 
 @[simp] theorem BehavioralPolicy.toProtocol_map_val {who : Player}
     {Γ : SourceCtx Player L} {O : Finset VarId}
-    (program : SourceProgram Player L Γ O) (admission : CommitmentInterface program)
+    (program : SourceProgram Player L Γ O) (admission : AdmissionRules program)
     (policy : BehavioralPolicy who program) (permitted : policy.Admitted program admission)
     (view : ProtocolView who program) :
     (policy.toProtocol program admission permitted view).map Subtype.val =
@@ -136,7 +136,7 @@ def BehavioralPolicy.toProtocol {who : Player} {Γ : SourceCtx Player L} {O : Fi
 
 def BehavioralPolicy.fromProtocol {who : Player} :
     {Γ : SourceCtx Player L} → {O : Finset VarId} →
-    (program : SourceProgram Player L Γ O) → (admission : CommitmentInterface program) →
+    (program : SourceProgram Player L Γ O) → (admission : AdmissionRules program) →
     ((view : ProtocolView who program) → PMF
       {action : Option (OwnAction Player L) //
         ProtocolView.menu who program admission view action}) → BehavioralPolicy who program
@@ -149,12 +149,12 @@ def BehavioralPolicy.fromProtocol {who : Player} :
         fromProtocol next (fun site => admission (some site)) (fun view => policy (Sum.inr view)))
   | _, _, .reveal _ _ _ _ _ _ next, admission, policy =>
       (fun _ view _active =>
-        (policy (Sum.inl view)).map (fun choice => OwnAction.disclosure choice.1),
+        (policy (Sum.inl view)).map (fun choice => OwnAction.attempt choice.1),
         fromProtocol next admission (fun view => policy (Sum.inr view)))
 
 theorem BehavioralPolicy.admitted_fromProtocol {who : Player} :
     {Γ : SourceCtx Player L} → {O : Finset VarId} →
-    (program : SourceProgram Player L Γ O) → (admission : CommitmentInterface program) →
+    (program : SourceProgram Player L Γ O) → (admission : AdmissionRules program) →
     (policy : (view : ProtocolView who program) → PMF
       {action : Option (OwnAction Player L) //
         ProtocolView.menu who program admission view action}) →
@@ -181,7 +181,7 @@ theorem BehavioralPolicy.admitted_fromProtocol {who : Player} :
 
 theorem BehavioralPolicy.from_toProtocol {who : Player} :
     {Γ : SourceCtx Player L} → {O : Finset VarId} →
-    (program : SourceProgram Player L Γ O) → (admission : CommitmentInterface program) →
+    (program : SourceProgram Player L Γ O) → (admission : AdmissionRules program) →
     (policy : BehavioralPolicy who program) → (permitted : policy.Admitted program admission) →
     fromProtocol program admission (policy.toProtocol program admission permitted) = policy
   | _, _, .ret _, _, policy, _ => by cases policy; rfl
@@ -202,12 +202,12 @@ theorem BehavioralPolicy.from_toProtocol {who : Player} :
         dsimp only [fromProtocol]
         rw [toProtocol, map_pmfToSubtype]
         simp only [protocolAction, Sum.elim_inl, dite_eq_left own, dite_eq_left active,
-          PMF.map_comp, Function.comp_def, OwnAction.disclosure]
+          PMF.map_comp, Function.comp_def, OwnAction.attempt]
         exact PMF.map_id _
       · exact from_toProtocol next admission policy.2 permitted
 
 theorem protocolDistribution_idle {who : Player} {Γ : SourceCtx Player L} {O : Finset VarId}
-    (program : SourceProgram Player L Γ O) (admission : CommitmentInterface program)
+    (program : SourceProgram Player L Γ O) (admission : AdmissionRules program)
     (view : ProtocolView who program) (inactive : ProtocolView.actor who program view ≠ some who)
     (law : PMF {action : Option (OwnAction Player L) //
       ProtocolView.menu who program admission view action}) :
@@ -227,7 +227,7 @@ theorem protocolDistribution_idle {who : Player} {Γ : SourceCtx Player L} {O : 
 
 theorem BehavioralPolicy.protocolAction_fromProtocol {who : Player} :
     {Γ : SourceCtx Player L} → {O : Finset VarId} →
-    (program : SourceProgram Player L Γ O) → (admission : CommitmentInterface program) →
+    (program : SourceProgram Player L Γ O) → (admission : AdmissionRules program) →
     (policy : (view : ProtocolView who program) → PMF
       {action : Option (OwnAction Player L) //
         ProtocolView.menu who program admission view action}) →
@@ -286,8 +286,8 @@ theorem BehavioralPolicy.protocolAction_fromProtocol {who : Player} :
               | some action =>
                   simp only [ProtocolView.menu, selected, ProtocolView.available,
                     Sum.elim_inl, Set.mem_ofPred_eq] at legal
-                  obtain ⟨disclose, actionEq⟩ := legal.2
-                  simp [selected, actionEq, OwnAction.disclosure]
+                  obtain ⟨attempt, actionEq⟩ := legal.2
+                  simp [selected, actionEq, OwnAction.attempt]
             · simp only [protocolAction, Sum.elim_inl, dite_eq_left own,
                 dite_eq_right active]
               exact (protocolDistribution_idle _ admission (Sum.inl current)
@@ -317,9 +317,9 @@ theorem BehavioralPolicy.protocolAction_commit_binding {Γ : SourceCtx Player L}
       OwnAction.binding_commit]
     exact PMF.map_id _
 
-/-- Decoding the owner's disclosure response gives exactly the evaluator's
+/-- Decoding the owner's attempt response gives exactly the evaluator's
 choice law, with automatic withholding after disqualification. -/
-theorem BehavioralPolicy.protocolAction_reveal_disclosure {Γ : SourceCtx Player L}
+theorem BehavioralPolicy.protocolAction_reveal_attempt {Γ : SourceCtx Player L}
     {O : Finset VarId} {published name : VarId} {owner : Player} {payload : L.Ty}
     {fresh : published ∉ Γ.map Prod.fst} {source : HasVar Γ name (.commitment owner payload)}
     {unresolved : name ∈ O}
@@ -328,14 +328,14 @@ theorem BehavioralPolicy.protocolAction_reveal_disclosure {Γ : SourceCtx Player
     (view : DecisionView owner Γ) :
     ((profile owner).protocolAction
         (.reveal published owner name fresh source unresolved next) (Sum.inl view)).map
-        OwnAction.disclosure =
+        OwnAction.attempt =
       if inactive : owner ∈ view.disqualified then PMF.pure false
         else revealKernel profile view inactive := by
   by_cases inactive : owner ∈ view.disqualified
-  · simp [protocolAction, inactive, PMF.pure_map, OwnAction.disclosure]
+  · simp [protocolAction, inactive, PMF.pure_map, OwnAction.attempt]
   · simp only [protocolAction, Sum.elim_inl, dite_true, not_false_eq_true,
       inactive, dite_false, revealKernel, PMF.map_comp, Function.comp_def,
-      OwnAction.disclosure]
+      OwnAction.attempt]
     exact PMF.map_id _
 
 end Vegas.SourceProgram

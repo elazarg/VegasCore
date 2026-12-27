@@ -14,15 +14,15 @@ open OddsEvens OddsEvensLedgerClient Ledger Interaction
 
 /-- The messages that can supply an opening certificate at this activation. -/
 def openingKnownPackets (past : List app.PlayerEntry) (view : app.PlayerView) :
-    List (Message Player (WitnessedPacket compiled)) :=
+    List (Message Player (EnvelopeContent compiled)) :=
   past.filterMap ReactiveApplication.PlayerEntry.emitted ++
     view.messages.leaked ++ view.messages.ledger
 
 /-- Compare the certificate resolved by an identifier with a Boolean opening. -/
-def openingForwardMatches (known : List (Message Player (WitnessedPacket compiled)))
+def openingForwardMatches (known : List (Message Player (EnvelopeContent compiled)))
     (handle : Bool × Slot 0) (bit : Bool) (id : Bool × Nat) : Bool :=
   let evidence := (known.find? fun packet => (packet.id : Bool × Nat) == id).bind
-    (·.payload.evidence)
+    (·.payload.certificate)
   evidence.any fun fact => decide ((fact.handle : Bool × Slot 0) = handle ∧
     booleanValue fact.raw = some bit)
 
@@ -34,8 +34,8 @@ def matchesCandidate (candidate : CommitmentCandidate (Raw simpleExpr)) (bit : B
 
 /-- Use the first known reference to the owned certificate, when it exists.
 An identifier resolves through the first packet bearing it. -/
-def openingEvidence (who : Player) (past : List app.PlayerEntry) (view : app.PlayerView)
-    (handle : Bool × Slot 0) (bit : Bool) : EvidenceRequest compiled :=
+def openingCertificate (who : Player) (past : List app.PlayerEntry) (view : app.PlayerView)
+    (handle : Bool × Slot 0) (bit : Bool) : CertificateRequest compiled :=
   let candidate : CommitmentCandidate (Raw simpleExpr) := view.application.candidates handle.2
   if handle.1 = who ∧ matchesCandidate candidate bit = true then
     let known := openingKnownPackets past view
@@ -56,7 +56,7 @@ def writeOpeningPacket (who : Player) (past : List app.PlayerEntry) (view : app.
     let handle ← accepted
     if handle.1 = who then
       let raw : Raw simpleExpr := ⟨.bool, bit⟩
-      some ⟨⟨.opening event handle raw, none⟩, openingEvidence who past view handle bit⟩
+      some ⟨⟨.opening event handle raw, none⟩, openingCertificate who past view handle bit⟩
     else none⟩
 
 /-- Encode the successful opening request for Even or Odd from the raw activation. -/
@@ -78,10 +78,10 @@ private theorem booleanValue_eq_some (raw : Raw simpleExpr) (bit : Bool) :
   rcases raw with ⟨type, value⟩
   cases type <;> simp [booleanValue]
 
-private theorem openingEvidence_eq (who : Player) (past : List app.PlayerEntry)
+private theorem openingCertificate_eq (who : Player) (past : List app.PlayerEntry)
     (view : app.PlayerView) (handle : Bool × Slot 0) (bit : Bool) :
-    openingEvidence who past view handle bit =
-      (EvidenceRequest.owned (⟨handle, ⟨.bool, bit⟩⟩ : OpeningFact compiled)).normalize
+    openingCertificate who past view handle bit =
+      (CertificateRequest.owned (⟨handle, ⟨.bool, bit⟩⟩ : OpeningCertificate compiled)).normalize
         who view.application.candidates (ReactiveApplication.ResponseMenu.knownPackets past view) :=
   by
     classical
@@ -93,22 +93,22 @@ private theorem openingEvidence_eq (who : Player) (past : List app.PlayerEntry)
     have search :
         (openingKnownPackets past view).find? (fun message =>
           openingForwardMatches (openingKnownPackets past view) handle bit message.id) =
-        EvidenceRequest.forwardingPacket (ReactiveApplication.ResponseMenu.knownPackets past view)
-          (⟨handle, ⟨.bool, bit⟩⟩ : OpeningFact compiled) := by
-      unfold EvidenceRequest.forwardingPacket openingKnownPackets
+        CertificateRequest.forwardingPacket (ReactiveApplication.ResponseMenu.knownPackets past
+          view) (⟨handle, ⟨.bool, bit⟩⟩ : OpeningCertificate compiled) := by
+      unfold CertificateRequest.forwardingPacket openingKnownPackets
         ReactiveApplication.ResponseMenu.knownPackets ReactiveApplication.outputs
       congr 1
       funext message
-      unfold openingForwardMatches EvidenceRequest.forwardedEvidence
-      have ids (packet : Message Player (WitnessedPacket compiled)) :
+      unfold openingForwardMatches CertificateRequest.forwardedCertificate
+      have ids (packet : Message Player (EnvelopeContent compiled)) :
           ((packet.id : Bool × Nat) == message.id) = decide (packet.id = message.id) :=
         Bool.eq_iff_iff.mpr (by simp)
       simp only [ids]
-      generalize ((List.find? (fun packet : Message Player (WitnessedPacket compiled) =>
+      generalize ((List.find? (fun packet : Message Player (EnvelopeContent compiled) =>
         decide (packet.id = message.id))
         (past.filterMap ReactiveApplication.PlayerEntry.emitted ++
           view.messages.leaked ++ view.messages.ledger)).bind
-            (·.payload.evidence)) = evidence
+            (·.payload.certificate)) = evidence
       cases evidence with
       | none => rfl
       | some fact =>
@@ -117,16 +117,16 @@ private theorem openingEvidence_eq (who : Player) (past : List app.PlayerEntry)
           apply decide_eq_decide.mpr
           rcases fact with ⟨recorded, raw⟩
           simp [booleanValue_eq_some]
-    simp only [openingEvidence, EvidenceRequest.normalize, EvidenceRequest.resolve]
+    simp only [openingCertificate, CertificateRequest.normalize, CertificateRequest.resolve]
     by_cases verified : handle.1 = who ∧
         view.application.candidates handle.2 = .openable ⟨.bool, bit⟩
     · have checked := (and_congr_right fun _ => catalogue).mpr verified
-      simp only [ite_eq_left checked, ite_eq_left verified, EvidenceRequest.canonical, search]
-      cases EvidenceRequest.forwardingPacket
+      simp only [ite_eq_left checked, ite_eq_left verified, CertificateRequest.canonical, search]
+      cases CertificateRequest.forwardingPacket
         (ReactiveApplication.ResponseMenu.knownPackets past view)
-        (⟨handle, ⟨.bool, bit⟩⟩ : OpeningFact compiled) <;> rfl
+        (⟨handle, ⟨.bool, bit⟩⟩ : OpeningCertificate compiled) <;> rfl
     · have rejected := fun checked => verified ((and_congr_right fun _ => catalogue).mp checked)
-      simp only [ite_eq_right rejected, ite_eq_right verified, EvidenceRequest.canonical]
+      simp only [ite_eq_right rejected, ite_eq_right verified, CertificateRequest.canonical]
 
 private theorem openPacket_eq (who : Player) (past : List app.PlayerEntry)
     (view : app.PlayerView) (event : compiled.EventId) (owner : Player)
@@ -163,13 +163,13 @@ private theorem openPacket_eq (who : Player) (past : List app.PlayerEntry)
                 by_cases owned : handle.1 = who
                 · simp only [owned, ↓reduceIte, Option.map_some,
                     ReactiveApplication.SubmissionNormalization.action, reactiveNormalization,
-                    WitnessedSubmission.normalizeReactive, disclosureSubmission,
-                    Submission.normalizeReactive_none, Submission.candidateAfter_opening,
-                    EvidenceRequest.normalize_owned_nil, true_and, openingEvidence_eq]
+                    Submission.normalizeReactive, attemptSubmission,
+                    PreparedPacket.normalizeReactive_none, PreparedPacket.candidateAfter_opening,
+                    CertificateRequest.normalize_owned_nil, true_and, openingCertificate_eq]
                   by_cases verified : view.application.candidates handle.2 = .openable ⟨.bool, bit⟩
                   · simp [owned, verified]
-                  · simp [verified, owned, EvidenceRequest.normalize, EvidenceRequest.resolve,
-                        EvidenceRequest.canonical]
+                  · simp [verified, owned, CertificateRequest.normalize, CertificateRequest.resolve,
+                        CertificateRequest.canonical]
                 · simp [owned, ReactiveApplication.SubmissionNormalization.action]
 
 /-- The executable Even opening agrees with the prescribed canonical action. -/

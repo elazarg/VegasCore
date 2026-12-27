@@ -100,13 +100,13 @@ theorem settled_congr {e f : (app leaks).Execution} (first : Books e) (second : 
     simp only [reactiveApplication_handle]
     split
     · have handled := handle_playerView_congr_of_sender deadlines _ _ who
-        ⟨(who, e.network.nextSerial who), payload.call⟩ submitted rfl
+        ⟨(who, e.network.nextSerial who), payload.packet⟩ submitted rfl
       cases left : Ledger.handle deadlines
           ((app leaks).submit f.application who material)
-          ⟨(who, e.network.nextSerial who), payload.call⟩ <;>
+          ⟨(who, e.network.nextSerial who), payload.packet⟩ <;>
         cases right : Ledger.handle deadlines
           ((app leaks).submit e.application who material)
-          ⟨(who, e.network.nextSerial who), payload.call⟩ <;>
+          ⟨(who, e.network.nextSerial who), payload.packet⟩ <;>
         rw [left, right] at handled
       · exact submitted
       · cases handled
@@ -198,8 +198,8 @@ def plan (who : Player) (start : ℕ) (guess : (app leaks).PlayerView → Bool) 
 theorem accepted_result {state next : (app leaks).State} (kept : Kept state)
     {message : Message Player (app leaks).Payload} {event : graph.EventId}
     (accepted : (app leaks).handle state message = some next)
-    (named : message.payload.call.event? graph = some event) :
-    ∃ value, Effect state message.sender message.payload.call event value ∧
+    (named : message.payload.packet.event? graph = some event) :
+    ∃ value, Effect state message.sender message.payload.packet event value ∧
       result next.config event = some value := by
   obtain ⟨actual, value, effect, _, _, _, _, update⟩ := handle_result kept accepted
   have same : actual = event := by
@@ -232,12 +232,12 @@ theorem settled_commit {e : (app leaks).Execution} (kept : Kept e.application)
     (app leaks).packet state who (e.network.known who) material⟩
   have ready : e.application.config.cut.Ready (commit who) :=
     commit_ready (result_eq_none.mp open_)
-  have call : message.payload.call = .commitment (commit who) (who, .prepared serial) := rfl
-  have valid : message.payload.tokenValid = true :=
-    (WitnessedPacket.tokenValid_iff _).mpr ⟨commit who, rfl,
-      (reactiveApplication_packet_token deadlines leaks e.application who
+  have call : message.payload.packet = .commitment (commit who) (who, .prepared serial) := rfl
+  have valid : message.payload.credentialValid = true :=
+    (EnvelopeContent.credentialValid_iff _).mpr ⟨commit who, rfl,
+      (reactiveApplication_packet_credential deadlines leaks e.application who
         (e.network.known who) material).trans
-        (PublicView.tokenFor_of_eventReady _ _ (commit who) rfl
+        (PublicView.credentialFor_of_eventReady _ _ (commit who) rfl
           ((State.publicView_eventReady _ _).mpr ready))⟩
   have active : who ∉ state.config.disqualified := by
     intro disqualified
@@ -272,7 +272,7 @@ theorem settled_commit {e : (app leaks).Execution} (kept : Kept e.application)
     (who, .prepared serial) who .bool (output_commit who) (code_commit who) (node_commit who)
     (by rw [config]; exact ready) meets active rfl rfl vacant unused
   obtain ⟨next, accepted⟩ : ∃ next, (app leaks).handle state message = some next := by
-    rw [reactiveApplication_handle_of_tokenValid deadlines leaks state message valid]
+    rw [reactiveApplication_handle_of_credentialValid deadlines leaks state message valid]
     exact ⟨_, congrArg (Option.map State.drain) onLedger⟩
   obtain ⟨value, effect, known⟩ := accepted_result kept' accepted (event := commit who) rfl
   change result ((app leaks).handle state message |>.getD state).config _ = _
@@ -305,18 +305,18 @@ theorem settled_open {e : (app leaks).Execution} (kept : Kept e.application)
       (.inr (commit who)) = some handle from installed]
   rw [action]
   let material : (app leaks).Submission :=
-    disclosureSubmission (.opening (reveal who) handle ⟨.bool, bit⟩)
+    attemptSubmission (.opening (reveal who) handle ⟨.bool, bit⟩)
   obtain ⟨kept', _, config, view⟩ := submit_result kept quiet who material
   let state := (app leaks).submit e.application who material
   let message : Message Player (app leaks).Payload := ⟨(who, e.network.nextSerial who),
     (app leaks).packet state who (e.network.known who) material⟩
   have ready : e.application.config.cut.Ready (reveal who) :=
     reveal_ready (result_eq_none.mp open_) fun p => result_ne_none.mp (all p)
-  have valid : message.payload.tokenValid = true :=
-    (WitnessedPacket.tokenValid_iff _).mpr ⟨reveal who, rfl,
-      (reactiveApplication_packet_token deadlines leaks e.application who
+  have valid : message.payload.credentialValid = true :=
+    (EnvelopeContent.credentialValid_iff _).mpr ⟨reveal who, rfl,
+      (reactiveApplication_packet_credential deadlines leaks e.application who
         (e.network.known who) material).trans
-        (PublicView.tokenFor_of_eventReady _ _ (reveal who) rfl
+        (PublicView.credentialFor_of_eventReady _ _ (reveal who) rfl
           ((State.publicView_eventReady _ _).mpr ready))⟩
   have active : who ∉ state.config.disqualified := by
     intro disqualified
@@ -344,7 +344,7 @@ theorem settled_open {e : (app leaks).Execution} (kept : Kept e.application)
       rw [config, stored]
       rfl)
   obtain ⟨next, accepted⟩ : ∃ next, (app leaks).handle state message = some next := by
-    rw [reactiveApplication_handle_of_tokenValid deadlines leaks state message valid]
+    rw [reactiveApplication_handle_of_credentialValid deadlines leaks state message valid]
     exact ⟨_, congrArg (Option.map State.drain) onLedger⟩
   obtain ⟨value, effect, known⟩ := accepted_result kept' accepted (event := reveal who) rfl
   change result ((app leaks).handle state message |>.getD state).config _ = _

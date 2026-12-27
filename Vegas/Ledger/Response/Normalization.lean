@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Ledger.Execution.Application
-public import Vegas.Ledger.Response.EvidenceNormalization
+public import Vegas.Ledger.Response.CertificateNormalization
 public import Interaction.Alias.Normalization
 
 @[expose] public section
@@ -27,46 +27,46 @@ open Interaction
 variable {Player : Type}
   {L : IExpr} [IExpr.ResultTypes L] {graph : Vegas.EventGraph Player L}
 
-def openingEffective (who : Player) (view : PlayerView graph) : Payload graph → Prop
+def openingEffective (who : Player) (view : PlayerView graph) : Packet graph → Prop
   | .commitment _ (owner, .prepared serial) =>
       owner = who ∧ view.candidates (.prepared serial) = .fresh
   | _ => False
 
 open Classical in
-def Submission.normalizeReactive (who : Player) (view : PlayerView graph)
-    (submission : Submission graph) : Submission graph :=
+def PreparedPacket.normalizeReactive (who : Player) (view : PlayerView graph)
+    (submission : PreparedPacket graph) : PreparedPacket graph :=
   ⟨submission.packet, if openingEffective who view submission.packet then submission.opening
     else none⟩
 
-theorem Submission.normalizeReactive_packet (who : Player) (view : PlayerView graph)
-    (submission : Submission graph) :
+theorem PreparedPacket.normalizeReactive_packet (who : Player) (view : PlayerView graph)
+    (submission : PreparedPacket graph) :
     (submission.normalizeReactive who view).packet = submission.packet := rfl
 
-theorem Submission.normalizeReactive_idempotent (who : Player) (view : PlayerView graph)
-    (submission : Submission graph) :
+theorem PreparedPacket.normalizeReactive_idempotent (who : Player) (view : PlayerView graph)
+    (submission : PreparedPacket graph) :
     (submission.normalizeReactive who view).normalizeReactive who view =
       submission.normalizeReactive who view := by
   classical
   simp only [normalizeReactive]
   split <;> rfl
 
-theorem Submission.normalizeReactive_none (who : Player) (view : PlayerView graph)
-    (packet : Payload graph) :
-    (⟨packet, none⟩ : Submission graph).normalizeReactive who view = ⟨packet, none⟩ := by
+theorem PreparedPacket.normalizeReactive_none (who : Player) (view : PlayerView graph)
+    (packet : Packet graph) :
+    (⟨packet, none⟩ : PreparedPacket graph).normalizeReactive who view = ⟨packet, none⟩ := by
   simp only [normalizeReactive, ite_self]
 
 variable [DecidableEq Player]
 
-theorem Submission.candidateAfter_opening (who : Player) (event : graph.EventId)
+theorem PreparedPacket.candidateAfter_opening (who : Player) (event : graph.EventId)
     (handle : Handle graph) (raw : Raw L) (material : Option (Raw L))
     (candidates : CandidateSlot graph → CommitmentCandidate (Raw L)) :
-    (⟨.opening event handle raw, material⟩ : Submission graph).candidateAfter who candidates =
+    (⟨.opening event handle raw, material⟩ : PreparedPacket graph).candidateAfter who candidates =
       candidates := by
   funext slot
   rfl
 
-theorem Submission.normalizeReactive_candidateAfter (who : Player)
-    (view : PlayerView graph) (submission : Submission graph)
+theorem PreparedPacket.normalizeReactive_candidateAfter (who : Player)
+    (view : PlayerView graph) (submission : PreparedPacket graph)
     (slot : CandidateSlot graph) :
     (submission.normalizeReactive who view).candidateAfter who view.candidates slot =
       submission.candidateAfter who view.candidates slot := by
@@ -91,11 +91,11 @@ theorem Submission.normalizeReactive_candidateAfter (who : Player)
           · simp [normalizeReactive, openingEffective, owned, candidateAfter]
   | opening | malformed => rfl
 
-theorem Submission.normalizeReactive_register (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)) (who : Player)
-    (state : State graph) (submission : Submission graph) :
+theorem PreparedPacket.normalizeReactive_register (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)) (who : Player)
+    (state : State graph) (submission : PreparedPacket graph) :
     (submission.normalizeReactive who
-        ((reactiveApplication timeouts leaks).observePlayer state who)).register state who =
+        ((reactiveApplication deadlines leaks).observePlayer state who)).register state who =
       submission.register state who := by
   classical
   rcases submission with ⟨packet, material⟩
@@ -122,53 +122,56 @@ theorem Submission.normalizeReactive_register (timeouts : EventTimeouts graph)
   | opening event candidate raw | malformed raw =>
       cases material <;> simp [normalizeReactive, openingEffective, register]
 
-def WitnessedSubmission.normalizeReactive (who : Player) (view : PlayerView graph)
-    (known : List (Message Player (WitnessedPacket graph)))
-    (submission : WitnessedSubmission graph) : WitnessedSubmission graph :=
-  ⟨submission.call.normalizeReactive who view,
-    submission.evidence.normalize who (submission.call.candidateAfter who view.candidates) known⟩
+def Submission.normalizeReactive (who : Player) (view : PlayerView graph)
+    (known : List (Message Player (EnvelopeContent graph)))
+    (submission : Submission graph) : Submission graph :=
+  ⟨submission.prepared.normalizeReactive who view,
+    submission.certificate.normalize who (submission.prepared.candidateAfter
+      who view.candidates) known⟩
 
-theorem WitnessedSubmission.normalizeReactive_idempotent
+theorem Submission.normalizeReactive_idempotent
     (who : Player) (view : PlayerView graph)
-    (known : List (Message Player (WitnessedPacket graph)))
-    (submission : WitnessedSubmission graph) :
+    (known : List (Message Player (EnvelopeContent graph)))
+    (submission : Submission graph) :
     (submission.normalizeReactive who view known).normalizeReactive who view known =
       submission.normalizeReactive who view known := by
-  have candidates : (submission.call.normalizeReactive who view).candidateAfter
-      who view.candidates = submission.call.candidateAfter who view.candidates :=
-    funext (Submission.normalizeReactive_candidateAfter who view submission.call)
-  simp only [normalizeReactive, Submission.normalizeReactive_idempotent,
-    candidates, EvidenceRequest.normalize_idempotent]
+  have candidates : (submission.prepared.normalizeReactive who view).candidateAfter
+      who view.candidates = submission.prepared.candidateAfter who view.candidates :=
+    funext (PreparedPacket.normalizeReactive_candidateAfter who view submission.prepared)
+  simp only [normalizeReactive, PreparedPacket.normalizeReactive_idempotent,
+    candidates, CertificateRequest.normalize_idempotent]
 
-theorem WitnessedSubmission.normalizeReactive_emit
-    (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+theorem Submission.normalizeReactive_emit
+    (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
     (state : State graph) (who : Player)
-    (known : List (Message Player (WitnessedPacket graph)))
-    (submission : WitnessedSubmission graph) :
+    (known : List (Message Player (EnvelopeContent graph)))
+    (submission : Submission graph) :
     (submission.normalizeReactive who
-      ((reactiveApplication timeouts leaks).observePlayer state who) known).emit
-        (submitStep (submission.call.register state who) who submission.call.packet) who known =
+      ((reactiveApplication deadlines leaks).observePlayer state who) known).emit
+        (submitStep (submission.prepared.register state who) who submission.prepared.packet)
+          who known =
       submission.emit
-        (submitStep (submission.call.register state who) who submission.call.packet) who known := by
-  have candidates := funext (submission.call.candidateAfter_eq who state)
+        (submitStep (submission.prepared.register state who) who submission.prepared.packet) who
+        known := by
+  have candidates := funext (submission.prepared.candidateAfter_eq who state)
   rw [emit_eq_resolve, emit_eq_resolve]
-  simp only [normalizeReactive, Submission.normalizeReactive_packet]
-  change WitnessedPacket.mk submission.call.packet
-      (EvidenceRequest.resolve who _ known (submission.evidence.normalize who
-        (submission.call.candidateAfter who (fun slot => state.candidates.lookup (who, slot)))
+  simp only [normalizeReactive, PreparedPacket.normalizeReactive_packet]
+  change EnvelopeContent.mk submission.prepared.packet
+      (CertificateRequest.resolve who _ known (submission.certificate.normalize who
+        (submission.prepared.candidateAfter who (fun slot => state.candidates.lookup (who, slot)))
           known)) _ = _
-  rw [candidates, EvidenceRequest.resolve_normalize]
+  rw [candidates, CertificateRequest.resolve_normalize]
 
-def reactiveNormalization (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)) :
-    (reactiveApplication timeouts leaks).SubmissionNormalization where
-  normalize := WitnessedSubmission.normalizeReactive
-  idempotent := WitnessedSubmission.normalizeReactive_idempotent
-  packet := WitnessedSubmission.normalizeReactive_emit timeouts leaks
+def reactiveNormalization (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)) :
+    (reactiveApplication deadlines leaks).SubmissionNormalization where
+  normalize := Submission.normalizeReactive
+  idempotent := Submission.normalizeReactive_idempotent
+  packet := Submission.normalizeReactive_emit deadlines leaks
   submit state who known submission := by
     change submitStep _ who _ = submitStep _ who _
-    dsimp only [WitnessedSubmission.normalizeReactive]
-    rw [Submission.normalizeReactive_register, Submission.normalizeReactive_packet]
+    dsimp only [Submission.normalizeReactive]
+    rw [PreparedPacket.normalizeReactive_register, PreparedPacket.normalizeReactive_packet]
 
 end Vegas.Ledger

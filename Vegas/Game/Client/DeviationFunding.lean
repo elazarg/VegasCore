@@ -19,39 +19,39 @@ open SourceProgram Interaction Ledger GameTheory GameTheory.Protocol
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player]
   {L : IExpr} [IExpr.ResultTypes L]
-  {setup : Setup (Player := Player) (L := L)} {timeouts : EventTimeouts setup.informationGraph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
-  {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {builder : (application setup timeouts leaks).Builder}
+  {setup : Setup (Player := Player) (L := L)} {deadlines : EventDeadlines setup.programOrderGraph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph)}
+  {bounds : MessageBounds setup.programOrderGraph} {horizon : Nat}
+  {builder : (application setup deadlines leaks).Builder}
   {Parameter : Type} {parameter : State L setup.context → Parameter}
   {utility : Parameter × PublicOutcome setup.program → Player → ℝ}
   {disqualifiedPayoff : Player → ℝ}
 
 local notation "Initial" => initialDistribution setup
-local notation "app" => application setup timeouts leaks
-local notation "raw" => bounds.rawMenu timeouts leaks
+local notation "app" => application setup deadlines leaks
+local notation "raw" => bounds.rawMenu deadlines leaks
 local notation "model" => ReactiveApplication.ResponseMenu.information
-  (bounds.rawMenu timeouts leaks) Initial horizon builder
+  (bounds.rawMenu deadlines leaks) Initial horizon builder
 
-local notation "base" => disqualificationBase setup timeouts parameter utility disqualifiedPayoff
+local notation "base" => disqualificationBase setup deadlines parameter utility disqualifiedPayoff
   leaks
-local notation "sourceRun" => setup.intendedModel.runBehavioral
+local notation "sourceRun" => setup.abstractModel.runBehavioral
 
 /-- Reproducing the source's complete typed outcome distribution fixes the
 incumbent's expected gross payoff, including for utilities of the initial draw.
 Charges on equilibrium paths are accounted for separately. -/
 theorem expected_base_eq_of_source_law (formed : setup.WellFormed)
-    (intended : setup.intendedModel.BehavioralAssessment)
+    (abstract : setup.abstractModel.BehavioralAssessment)
     (profile : Profile (model).behavioralSignature)
     (preserves : ((raw).run Initial horizon builder profile).map
-      (fun h => sourceReadout setup timeouts leaks h.state) =
-      (sourceRun intended.strategy (instructionCount setup.program + 1)).map
+      (fun h => sourceReadout setup deadlines leaks h.state) =
+      (sourceRun abstract.strategy (instructionCount setup.program + 1)).map
         (fun h => setup.protocolReadout h.state)) (who : Player) :
     expect ((raw).run Initial horizon builder profile) (fun h => base h.state who) =
-      expect (sourceRun intended.strategy (instructionCount setup.program + 1))
+      expect (sourceRun abstract.strategy (instructionCount setup.program + 1))
         (fun h => (setup.protocolReadout h.state).elim 0
           (fun t => utility (setup.parameterOutcome parameter t) who)) := by
-  let read := fun s => sourceReadout setup timeouts leaks s
+  let read := fun s => sourceReadout setup deadlines leaks s
   let val := fun o => disqualificationReadoutUtility setup parameter utility disqualifiedPayoff o
       who
   have projected := congrArg (fun law => expect law val) preserves
@@ -59,16 +59,16 @@ theorem expected_base_eq_of_source_law (formed : setup.WellFormed)
   refine Eq.trans (expect_congr_on_support ?_) (projected.trans (expect_congr_on_support ?_))
   · intro h reached
     have image : read h.state ∈ (((raw).run Initial horizon builder profile).map
-        (fun j => sourceReadout setup timeouts leaks j.state)).support :=
+        (fun j => sourceReadout setup deadlines leaks j.state)).support :=
       (PMF.mem_support_map_iff ..).2 ⟨h, reached, rfl⟩
     rw [preserves] at image
     obtain ⟨j, source, same⟩ := (PMF.mem_support_map_iff ..).1 image
-    rw [← setup.intendedModel.runBehavioralTerminalFrom_initHistory
-      setup.intended_bounded.wellFoundedHistories _ setup.intended_bounded] at source
-    have stopped := setup.intendedModel.runBehavioralTerminalFrom_support_terminal _ _ _ j source
+    rw [← setup.abstractModel.runBehavioralTerminalFrom_initHistory
+      setup.abstract_bounded.wellFoundedHistories _ setup.abstract_bounded] at source
+    have stopped := setup.abstractModel.runBehavioralTerminalFrom_support_terminal _ _ _ j source
     obtain ⟨t, actual⟩ := setup.exists_protocolReadout_of_terminal
-      (CommitmentInterface.values setup.program) stopped
-    exact disqualificationBase_eq_readout_of_readout setup timeouts parameter utility
+      (AdmissionRules.values setup.program) stopped
+    exact disqualificationBase_eq_readout_of_readout setup deadlines parameter utility
       disqualifiedPayoff
       leaks h.state t (same.symm.trans actual) who
   · intro h _
@@ -77,7 +77,7 @@ theorem expected_base_eq_of_source_law (formed : setup.WellFormed)
     | some t =>
       exact disqualificationTerminalUtility_of_not_disqualified setup parameter utility
         disqualifiedPayoff
-        (setup.not_disqualified_of_intendedState (setup.intendedState_trace formed h.trace)
+        (setup.not_disqualified_of_regularState (setup.regularState_trace formed h.trace)
           who readout)
 
 omit [Fintype Player] in
@@ -93,7 +93,7 @@ private theorem expected_audited_payoff {Outcome : Type} [Finite Outcome]
     expect_const_mul]
 
 /-- Root optimality bounds the gross payoff of every admissible ledger replacement
-by the incumbent net payoff plus the replacement's expected audit payment and Nash error. -/
+by the incumbent net payoff plus the replacement's expected charge of the audit and Nash error. -/
 theorem ledger_deviation_gross_le [(app).FiniteNature Initial builder]
     (profile : Profile (model).behavioralSignature)
     (audit : List (app).TrafficRecord → PMF (Player → Bool)) (deposit : Player → ℝ) (error : ℝ)
@@ -134,15 +134,15 @@ payoff is bounded by the extra expected audit probability times the candidate
 deposit, plus the allowed root Nash error. Both audit probabilities use the
 actual ledger histories. -/
 theorem ledger_deviation_gain_le_audit [(app).FiniteNature Initial builder]
-    (formed : setup.WellFormed) (intended : setup.intendedModel.BehavioralAssessment)
+    (formed : setup.WellFormed) (abstract : setup.abstractModel.BehavioralAssessment)
     (profile : Profile (model).behavioralSignature)
     (audit : List (app).TrafficRecord → PMF (Player → Bool)) (deposit : Player → ℝ) (error : ℝ)
     (optimal : IsεNash ((model).toBehavioralGameForm (2 * horizon + 1))
       (fun h i => TerminalAudit.utility (base) (app).stateTraffic audit deposit h.state i)
       error profile)
     (preserves : ((raw).run Initial horizon builder profile).map
-      (fun h => sourceReadout setup timeouts leaks h.state) =
-      (sourceRun intended.strategy (instructionCount setup.program + 1)).map
+      (fun h => sourceReadout setup deadlines leaks h.state) =
+      (sourceRun abstract.strategy (instructionCount setup.program + 1)).map
         (fun h => setup.protocolReadout h.state)) (who : Player) (alternative : (app).Policy)
     (admitted : (raw).Admissible Initial horizon builder who alternative) :
     let players := (raw).decodeProfile Initial horizon builder profile
@@ -150,7 +150,7 @@ theorem ledger_deviation_gain_le_audit [(app).FiniteNature Initial builder]
       (Function.update players who alternative) none
     let charge := fun s => TerminalAudit.charge (app).stateTraffic audit s who
     expect deviating (fun s => base s who) -
-        expect (sourceRun intended.strategy (instructionCount setup.program + 1))
+        expect (sourceRun abstract.strategy (instructionCount setup.program + 1))
           (fun h => (setup.protocolReadout h.state).elim 0
             (fun t => utility (setup.parameterOutcome parameter t) who)) ≤
       (expect deviating charge -
@@ -163,7 +163,7 @@ theorem ledger_deviation_gain_le_audit [(app).FiniteNature Initial builder]
   dsimp only at compared
   rw [expected_audited_payoff, expected_base_eq_of_source_law
     (disqualifiedPayoff := disqualifiedPayoff)
-    formed intended profile preserves who] at compared
+    formed abstract profile preserves who] at compared
   change expect deviating _ ≤ _ at compared
   dsimp only [charge]
   linarith

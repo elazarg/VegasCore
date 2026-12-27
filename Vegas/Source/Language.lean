@@ -4,7 +4,7 @@ module
 
 public import Vegas.Source.Language.Basic
 public import Vegas.Source.Language.Semantics
-public import Vegas.Source.Language.CommitmentInterface
+public import Vegas.Source.Language.AdmissionRules
 public import Vegas.Source.Language.Metadata
 public import Vegas.Source.Language.Setup
 public import Vegas.Source.Language.InitialState

@@ -9,14 +9,14 @@ public import Vegas.EventGraph.Canonical.PrefixRestriction
 
 @[expose] public section
 
-/-! # Accepted calls and the outputs they produce
+/-! # Accepted packets and the outputs they produce
 
 Every operation of the ledger keeps the meaning of a fixed candidate
 (`Vegas.Ledger.keepsFixedCandidates_step`) and every stored field
 (`Vegas.Ledger.keepsStore_step`).
 
 If a packet for an event is accepted, then the state holds a witness of it: the accepted handle
-or the disclosure that the packet carries (`Vegas.Ledger.AcceptanceWitness`). The
+or the attempt that the packet carries (`Vegas.Ledger.AcceptanceWitness`). The
 witness is kept until the event completes, and it determines the completion
 (`Vegas.Ledger.AcceptanceWitness.step_eq_pure`).
 -/
@@ -70,63 +70,64 @@ def KeepsFixedCandidates (before after : State graph) : Prop :=
 def KeepsStore (before after : State graph) : Prop :=
   ∀ field value, before.config.store field = some value → after.config.store field = some value
 
-variable (timeouts : EventTimeouts graph)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+variable (deadlines : EventDeadlines graph)
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
 
 /-- **Fixed meanings stay fixed** under every ledger operation. -/
 theorem keepsFixedCandidates_step :
-    (reactiveApplication timeouts leaks).StepRelation KeepsFixedCandidates where
+    (reactiveApplication deadlines leaks).StepRelation KeepsFixedCandidates where
   refl _ _ _ := rfl
   submit state who material handle fixed := by
-    change (submitStep (material.call.register state who) who
-      material.call.packet).candidates.lookup handle = _
-    have registered := material.call.register_lookup_of_not_fresh state who handle fixed
+    change (submitStep (material.prepared.register state who) who
+      material.prepared.packet).candidates.lookup handle = _
+    have registered := material.prepared.register_lookup_of_not_fresh state who handle fixed
     rw [submitStep_lookup_of_not_fresh _ _ _ _ (registered ▸ fixed), registered]
   handle state message next accepted handle fixed := by
-    obtain ⟨onLedger, handled, rfl⟩ := reactiveHandle_call accepted
+    obtain ⟨onLedger, handled, rfl⟩ := reactiveHandle_packet accepted
     rw [onLedger.drain_tables.2.1]
-    rcases handle_tables_cases timeouts state onLedger _ handled with
+    rcases handle_tables_cases deadlines state onLedger _ handled with
       ⟨_, candidate, _, candidates, _⟩ | ⟨_, candidates⟩
     · rw [candidates, state.candidates.lookup_freeze_eq_of_not_fresh handle candidate fixed]
     · rw [candidates]
   environment state command next reached handle _ := by
-    rw [(reactiveApplication_environment_tables timeouts leaks state next command reached).2]
+    rw [(reactiveApplication_environment_tables deadlines leaks state next command reached).2]
 
 /-- **Stored fields stay stored** under every ledger operation. -/
-theorem keepsStore_step : (reactiveApplication timeouts leaks).StepRelation KeepsStore where
+theorem keepsStore_step : (reactiveApplication deadlines leaks).StepRelation KeepsStore where
   refl _ _ _ stored := stored
   submit state who material field value stored := by
-    change (submitStep (material.call.register state who) who
-      material.call.packet).config.store field = some value
+    change (submitStep (material.prepared.register state who) who
+      material.prepared.packet).config.store field = some value
     rw [submitStep_config]
-    unfold Submission.register
+    unfold PreparedPacket.register
     split
     · split <;> exact stored
     · exact stored
   handle state message next accepted field value stored := by
-    obtain ⟨onLedger, handled, rfl⟩ := reactiveHandle_call accepted
+    obtain ⟨onLedger, handled, rfl⟩ := reactiveHandle_packet accepted
     exact onLedger.drain_store_of_some field value
-      (handle_store_of_some timeouts state onLedger _ handled field value stored)
+      (handle_store_of_some deadlines state onLedger _ handled field value stored)
   environment state command next reached field value stored := by
-    change next ∈ ((environmentStep timeouts state command).map State.drain).support at reached
+    change next ∈ ((environmentStep deadlines state command).map State.drain).support at reached
     obtain ⟨onLedger, moved, rfl⟩ := PMF.support_map .. ▸ reached
     exact onLedger.drain_store_of_some field value
-      (environmentStep_store_of_some timeouts state onLedger command moved field value stored)
+      (environmentStep_store_of_some deadlines state onLedger command moved field value stored)
 
-/-- A call's fixed meaning certifies its actual action and typed output when accepted at `sent`. -/
+/-- A packet's fixed meaning certifies its actual action and typed output when accepted at `sent`.
+-/
 def AcceptanceWitness (event : graph.EventId)
-    (message : Message Player (WitnessedPacket graph)) (sent : graph.Config)
+    (message : Message Player (EnvelopeContent graph)) (sent : graph.Config)
     (action : graph.Action event) (output : (graph.outputLayout event).Value)
     (state : State graph) : Prop :=
   (∃ candidate owner payload, ∃ layoutEq : graph.outputLayout event = .binding owner payload,
-    message.payload.call = .commitment event candidate ∧
+    message.payload.packet = .commitment event candidate ∧
       state.candidates.lookup candidate ≠ .fresh ∧
       action = cast (congrArg EventField.Action layoutEq.symm)
         (some (state.bindingResult candidate payload)) ∧
       output = cast (congrArg EventField.Value layoutEq.symm)
         (state.bindingResult candidate payload)) ∨
   (∃ candidate raw owner payload binding checks outputEq codeEq result,
-    message.payload.call = .opening event candidate raw ∧
+    message.payload.packet = .opening event candidate raw ∧
       nodeView graph event = .resolve owner payload binding checks outputEq codeEq ∧
       EventCode.resolveOutput? binding checks true sent.store = some result ∧
       action = cast (congrArg EventField.Action outputEq.symm) true ∧
@@ -134,7 +135,7 @@ def AcceptanceWitness (event : graph.EventId)
 
 omit [DecidableEq Player] in
 theorem AcceptanceWitness.keep {event : graph.EventId}
-    {message : Message Player (WitnessedPacket graph)} {sent : graph.Config}
+    {message : Message Player (EnvelopeContent graph)} {sent : graph.Config}
     {action : graph.Action event}
     {output : (graph.outputLayout event).Value} {before after : State graph}
     (witness : AcceptanceWitness event message sent action output before)
@@ -155,14 +156,14 @@ theorem AcceptanceWitness.keep {event : graph.EventId}
       exact result
   · exact Or.inr opening
 
-/-- A certified accepted call performs its actual graph action with its exact typed result. -/
+/-- A certified accepted packet performs its actual graph action with its exact typed result. -/
 theorem AcceptanceWitness.complete
-    {event : graph.EventId} {message : Message Player (WitnessedPacket graph)}
+    {event : graph.EventId} {message : Message Player (EnvelopeContent graph)}
     {sent : graph.Config} {action : graph.Action event} {output : (graph.outputLayout event).Value}
     {state next : State graph}
     (witness : AcceptanceWitness event message sent action output state)
     (sameConfig : state.config = sent)
-    (accepted : handle timeouts state ⟨message.id, message.payload.call⟩ = some next) :
+    (accepted : handle deadlines state ⟨message.id, message.payload.packet⟩ = some next) :
     ∃ ready : sent.cut.Ready event, sent.actualDecision event action = some action ∧
       next.config = sent.complete event ready action output := by
   subst sent
@@ -172,7 +173,7 @@ theorem AcceptanceWitness.complete
   · rw [call] at accepted
     obtain ⟨active, ready, _, otherOwner, otherPayload, otherLayout, otherCode, _, sender,
       _, _, _, ledgerEq⟩ :=
-      (handle_commitment_iff timeouts state next message.id event candidate).mp accepted
+      (handle_commitment_iff deadlines state next message.id event candidate).mp accepted
     have sameKind := layoutEq.symm.trans otherLayout
     cases sameKind
     have activeOwner : owner ∉ state.config.disqualified := by simpa only [sender] using active
@@ -185,7 +186,7 @@ theorem AcceptanceWitness.complete
     obtain ⟨active, ready, _, otherOwner, otherPayload, otherBinding, otherChecks,
       otherOutput, otherCode, _, otherResult, actualNode, sender, _, _, _, _, _,
       actualResult, ledgerEq⟩ :=
-      (handle_opening_iff timeouts state next message.id event candidate raw).mp accepted
+      (handle_opening_iff deadlines state next message.id event candidate raw).mp accepted
     rw [node] at actualNode
     cases actualNode
     rw [resolved] at actualResult
@@ -197,10 +198,10 @@ theorem AcceptanceWitness.complete
     change state.config.complete event ready _ _ = state.config.complete event ready action output
     rw [decision, outputValue]
 
-/-- A ready active owner's typed accepted call determines the exact law
+/-- A ready active owner's typed accepted packet determines the exact law
 of the graph step. -/
 theorem AcceptanceWitness.step_eq_pure
-    {event : graph.EventId} {message : Message Player (WitnessedPacket graph)}
+    {event : graph.EventId} {message : Message Player (EnvelopeContent graph)}
     {sent : graph.Config} {action : graph.Action event} {output : (graph.outputLayout event).Value}
     {state : State graph}
     (witness : AcceptanceWitness event message sent action output state)
@@ -237,9 +238,9 @@ theorem AcceptanceWitness.step_eq_pure
       rw [ite_eq_right active, resolved]
       rfl
 
-/-- The certified typed result of an accepted call is in the graph step's support. -/
+/-- The certified typed result of an accepted packet is in the graph step's support. -/
 theorem AcceptanceWitness.complete_mem_step
-    {event : graph.EventId} {message : Message Player (WitnessedPacket graph)}
+    {event : graph.EventId} {message : Message Player (EnvelopeContent graph)}
     {sent : graph.Config} {action : graph.Action event} {output : (graph.outputLayout event).Value}
     {state : State graph}
     (witness : AcceptanceWitness event message sent action output state)
@@ -252,7 +253,7 @@ theorem AcceptanceWitness.complete_mem_step
 omit [DecidableEq Player] in
 /-- A binding acceptance certificate does not depend on the source store at submission. -/
 theorem AcceptanceWitness.binding_rebase {event : graph.EventId}
-    {message : Message Player (WitnessedPacket graph)} {sent current : graph.Config}
+    {message : Message Player (EnvelopeContent graph)} {sent current : graph.Config}
     {action : graph.Action event} {output : (graph.outputLayout event).Value}
     {state : State graph} {owner : Player} {payload : L.Ty}
     (binding : graph.outputLayout event = .binding owner payload)
@@ -266,7 +267,7 @@ theorem AcceptanceWitness.binding_rebase {event : graph.EventId}
 omit [DecidableEq Player] in
 /-- A certified binding action contains exactly its certified stored result. -/
 theorem AcceptanceWitness.binding_action_output {event : graph.EventId}
-    {message : Message Player (WitnessedPacket graph)} {sent : graph.Config}
+    {message : Message Player (EnvelopeContent graph)} {sent : graph.Config}
     {action : graph.Action event} {output : (graph.outputLayout event).Value}
     {state : State graph} {owner : Player} {payload : L.Ty}
     (binding : graph.outputLayout event = .binding owner payload)

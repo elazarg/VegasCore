@@ -18,11 +18,11 @@ open Interaction EventGraph GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L}
-  {timeouts : EventTimeouts graph.sequentialize}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize)}
+  {deadlines : EventDeadlines graph.sequentialize}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph.sequentialize)}
 
 local notation "G" => graph.sequentialize
-local notation "app" => reactiveApplication timeouts leaks
+local notation "app" => reactiveApplication deadlines leaks
 
 /-- At an actual ledger prefix, the current conditional traffic law yields
 one graph decision and a conditional traffic law at the next primary graph
@@ -31,17 +31,17 @@ def LedgerPrefixPolicyStep (builder : (app).Builder) (players : Player → (app)
     (inputs : PMF (G).Inputs) (horizon : Nat) (reference : (G).BehavioralProfile)
       (deviator : Player)
     (event : (G).EventId) : Prop :=
-  let boundary := ledgerPrefix timeouts leaks builder players inputs horizon
+  let boundary := ledgerPrefix deadlines leaks builder players inputs horizon
   let config := fun rank (execution : (app).Execution) =>
     Config.rankPrefix rank execution.application.config
-  let traffic := bindingTraffic timeouts leaks deviator
+  let traffic := bindingTraffic deadlines leaks deviator
   let observe := (G).playerObserve deviator
-  ∀ noise : (G).PlayerObservation deviator → PMF (BindingTraffic timeouts leaks),
+  ∀ noise : (G).PlayerObservation deviator → PMF (BindingTraffic deadlines leaks),
     (boundary event.val).map (fun before => (config event.val before, traffic before)) =
       ((boundary event.val).map (config event.val)).bind (fun before =>
         (noise (observe before)).map fun extra => (before, extra)) →
     ∃ policy : (G).BehavioralPolicy deviator,
-    ∃ nextNoise : (G).PlayerObservation deviator → PMF (BindingTraffic timeouts leaks),
+    ∃ nextNoise : (G).PlayerObservation deviator → PMF (BindingTraffic deadlines leaks),
       (boundary (event.val + 1)).map (fun after => (config (event.val + 1) after, traffic after)) =
         (((boundary event.val).map (config event.val)).bind ((G).runPlan
           ((G).policyPlan (Function.update reference deviator policy) (G).canonicalScheduler)
@@ -53,12 +53,12 @@ program. -/
 theorem ledgerPrefix_zero_traffic (builder : (app).Builder)
     (players : Player → (app).Policy) (inputs : PMF (G).Inputs) (horizon : Nat) (deviator : Player)
       :
-    let start := ledgerPrefix timeouts leaks builder players inputs horizon 0
+    let start := ledgerPrefix deadlines leaks builder players inputs horizon 0
     let config := fun execution : (app).Execution =>
       Config.rankPrefix 0 execution.application.config
     start.map config = inputs.map Config.initial ∧
-      ∃ noise : (G).PlayerObservation deviator → PMF (BindingTraffic timeouts leaks),
-        start.map (fun before => (config before, bindingTraffic timeouts leaks deviator before)) =
+      ∃ noise : (G).PlayerObservation deviator → PMF (BindingTraffic deadlines leaks),
+        start.map (fun before => (config before, bindingTraffic deadlines leaks deviator before)) =
           (start.map config).bind fun before =>
             (noise ((G).playerObserve deviator before)).map fun extra => (before, extra) := by
   intro start config
@@ -70,7 +70,7 @@ theorem ledgerPrefix_zero_traffic (builder : (app).Builder)
     apply congrArg (fun f => inputs.map f)
     funext seed
     exact atZero seed
-  obtain ⟨noise, factor⟩ := initial_bindingTraffic_factorization timeouts leaks deviator inputs
+  obtain ⟨noise, factor⟩ := initial_bindingTraffic_factorization deadlines leaks deviator inputs
   refine ⟨init, noise, ?_⟩
   rw [init]
   change ((inputs.map _).map _) = _
@@ -105,10 +105,10 @@ theorem ledgerPrefix_policy_of_steps
     (builder : (app).Builder) (players : Player → (app).Policy)
     (inputs : PMF (G).Inputs) (horizon : Nat) (reference : (G).BehavioralProfile)
       (deviator : Player)
-    (completes : CompletesPlay timeouts leaks (inputs.map State.initial) horizon builder)
+    (completes : CompletesPlay deadlines leaks (inputs.map State.initial) horizon builder)
     (steps : ∀ event, LedgerPrefixPolicyStep builder players inputs horizon reference deviator
       event) :
-    let boundary := ledgerPrefix timeouts leaks builder players inputs horizon
+    let boundary := ledgerPrefix deadlines leaks builder players inputs horizon
     ∃ policy : (G).BehavioralPolicy deviator,
       (∀ rank, rank ≤ (G).order.eventCount →
         (boundary rank).map (fun execution => Config.rankPrefix rank execution.application.config) =
@@ -124,21 +124,21 @@ theorem ledgerPrefix_policy_of_steps
   intro boundary
   let config := fun rank (execution : (app).Execution) =>
     Config.rankPrefix rank execution.application.config
-  let traffic := bindingTraffic timeouts leaks deviator
+  let traffic := bindingTraffic deadlines leaks deviator
   let observe := (G).playerObserve deviator
   let marginal := fun rank => (boundary rank).map (config rank)
   let joint := fun rank => (boundary rank).map fun exec => (config rank exec, traffic exec)
   let WithNoise := fun rank
-      (noise : (G).PlayerObservation deviator → PMF (BindingTraffic timeouts leaks)) =>
+      (noise : (G).PlayerObservation deviator → PMF (BindingTraffic deadlines leaks)) =>
       joint rank = (marginal rank).bind fun before =>
       (noise (observe before)).map fun extra => (before, extra)
   obtain ⟨init, initialNoise⟩ :=
-    ledgerPrefix_zero_traffic (timeouts := timeouts) (leaks := leaks) builder players inputs
+    ledgerPrefix_zero_traffic (deadlines := deadlines) (leaks := leaks) builder players inputs
       horizon deviator
   have fst (rank : Nat) : (joint rank).map Prod.fst = marginal rank := by
     simp only [joint, marginal, PMF.map_comp, Function.comp_def]
   have project {rank : Nat} {ideal : PMF (G).Config}
-      {noise : (G).PlayerObservation deviator → PMF (BindingTraffic timeouts leaks)}
+      {noise : (G).PlayerObservation deviator → PMF (BindingTraffic deadlines leaks)}
       (factor : joint rank = ideal.bind fun next =>
         (noise (observe next)).map fun extra => (next, extra)) :
       marginal rank = ideal := by
@@ -183,7 +183,7 @@ theorem ledgerPrefix_policy_of_steps
         refine (laws event).trans (bind_congr_on_support _ ?_)
         intro primary member
         obtain ⟨execution, supported, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp member
-        have ordered := (ledgerPrefix_supported timeouts leaks builder players inputs horizon
+        have ordered := (ledgerPrefix_supported deadlines leaks builder players inputs horizon
           completes rank (Nat.le_of_lt event.isLt) execution supported).ordered
         change (G).runPlan _ 1 (config rank execution) = (G).runPlan _ 1 (config rank execution)
         rw [runPlan_one_at_prefix _ _ event ordered, runPlan_one_at_prefix _ _ event ordered]
@@ -196,11 +196,11 @@ theorem ledgerPrefix_policy_of_steps
       intro seed _
       exact ((G).runPlan_add plan rank 1 _).symm
   refine ⟨policy, allRanks, ?_⟩
-  rw [roundsFrom_config_eq_ledgerPrefix timeouts leaks builder players inputs horizon completes]
+  rw [roundsFrom_config_eq_ledgerPrefix deadlines leaks builder players inputs horizon completes]
   refine Eq.trans ?_ (allRanks (G).order.eventCount le_rfl)
   apply map_congr_on_support _
   intro final member
-  obtain ⟨⟨actual, lower, atBoundary⟩, _⟩ := ledgerPrefix_supported timeouts leaks builder
+  obtain ⟨⟨actual, lower, atBoundary⟩, _⟩ := ledgerPrefix_supported deadlines leaks builder
     players inputs horizon completes (G).order.eventCount le_rfl final member
   have full := le_antisymm atBoundary.ordered.1 lower
   exact (Config.rankPrefix_of_path (full ▸ atBoundary.ordered) .refl).symm

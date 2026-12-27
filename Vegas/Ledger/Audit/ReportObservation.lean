@@ -19,8 +19,8 @@ variable {Player : Type} [DecidableEq Player]
 
 /-- Keep observed violations for which every lower serial from the same sender
 is accounted for. The observer can check the serials using the signed IDs. -/
-noncomputable def observedCountReports (seen : List (Message Player (WitnessedPacket graph))) :
-    List (Message Player (WitnessedPacket graph)) :=
+noncomputable def observedCountReports (seen : List (Message Player (EnvelopeContent graph))) :
+    List (Message Player (EnvelopeContent graph)) :=
   seen.filter fun message =>
     (List.range message.id.2).all (fun n =>
       seen.any (fun other => other.id == (message.sender, n))) &&
@@ -28,9 +28,9 @@ noncomputable def observedCountReports (seen : List (Message Player (WitnessedPa
 
 /-- Under the network's unique-ID invariant, an authentic archive reports
 exactly the visible forbidden packets with a complete sender prefix. -/
-theorem mem_observedCountReports (network : MessageNetwork Player (WitnessedPacket graph))
-    (unique : network.UniqueIds) (seen : List (Message Player (WitnessedPacket graph)))
-    (authentic : seen ⊆ network.inputs) (message : Message Player (WitnessedPacket graph)) :
+theorem mem_observedCountReports (network : MessageNetwork Player (EnvelopeContent graph))
+    (unique : network.UniqueIds) (seen : List (Message Player (EnvelopeContent graph)))
+    (authentic : seen ⊆ network.inputs) (message : Message Player (EnvelopeContent graph)) :
     message ∈ observedCountReports seen ↔
       message ∈ seen ∧
       (∀ n < message.id.2, (message.sender, n) ∈ seen.map Message.id) ∧
@@ -58,20 +58,20 @@ theorem mem_observedCountReports (network : MessageNetwork Player (WitnessedPack
 /-- At a legal prefix, an archive containing this sender's complete stream
 supplies a single report exactly when the traffic audit contains a violation
 by that sender. Other senders' traffic may be entirely absent. -/
-theorem observedCountReports_sender_history (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+theorem observedCountReports_sender_history (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
     (initial : PMF (State graph)) (horizon : ℕ)
-    (builder : (reactiveApplication timeouts leaks).Builder)
-    (control : (reactiveApplication timeouts leaks).Control)
-    (trace : ((reactiveApplication timeouts leaks).protocol initial horizon builder).Trace
+    (builder : (reactiveApplication deadlines leaks).Builder)
+    (control : (reactiveApplication deadlines leaks).Control)
+    (trace : ((reactiveApplication deadlines leaks).protocol initial horizon builder).Trace
       (some control))
-    (sender : Player) (seen : List (Message Player (WitnessedPacket graph)))
+    (sender : Player) (seen : List (Message Player (EnvelopeContent graph)))
     (authentic : seen ⊆ control.execution.network.inputs)
     (complete : ∀ m ∈ control.execution.network.inputs, m.sender = sender → m ∈ seen) :
     ((observedCountReports seen).find? (fun m => m.sender == sender)).isSome ↔
       ∃ m ∈ control.execution.network.inputs, m.sender = sender ∧
         countPermits control.execution.network.inputs m = false := by
-  let app := reactiveApplication timeouts leaks
+  let app := reactiveApplication deadlines leaks
   have unique := app.uniqueIds_history builder initial horizon control trace
   have ordered := app.inputSerialsInOrder_history builder initial horizon trace
   have serials := ordered sender
@@ -99,24 +99,24 @@ theorem observedCountReports_sender_history (timeouts : EventTimeouts graph)
 missing predecessor determines whether the binding is first for its event. -/
 theorem binding_countVerdicts_differ (sender : Player) (event : graph.EventId)
     (owned : bindingOwnedBy graph sender event = true) (raw : Raw L) :
-    ∃ (message first prior : Message Player (WitnessedPacket graph)),
+    ∃ (message first prior : Message Player (EnvelopeContent graph)),
       message.id = (sender, 1) ∧ first.id = (sender, 0) ∧ prior.id = first.id ∧
       message.payload = ⟨.commitment event (sender, .prepared 0), none, some ⟨event⟩⟩ ∧
-      first.payload.call = .malformed raw ∧ prior.payload = message.payload ∧
+      first.payload.packet = .malformed raw ∧ prior.payload = message.payload ∧
       countPermits [first, message] message = true ∧
       countPermits [prior, message] message = false := by
-  let packet : WitnessedPacket graph :=
+  let packet : EnvelopeContent graph :=
     ⟨.commitment event (sender, .prepared 0), none, some ⟨event⟩⟩
-  let message : Message Player (WitnessedPacket graph) := ⟨(sender, 1), packet⟩
-  let first : Message Player (WitnessedPacket graph) := ⟨(sender, 0), ⟨.malformed raw, none, none⟩⟩
-  let prior : Message Player (WitnessedPacket graph) := ⟨(sender, 0), packet⟩
+  let message : Message Player (EnvelopeContent graph) := ⟨(sender, 1), packet⟩
+  let first : Message Player (EnvelopeContent graph) := ⟨(sender, 0), ⟨.malformed raw, none, none⟩⟩
+  let prior : Message Player (EnvelopeContent graph) := ⟨(sender, 0), packet⟩
   refine ⟨message, first, prior, rfl, rfl, rfl, rfl, rfl, rfl,
     (countPermits_eq_true_iff ..).mpr ?_, ?_⟩
   · have earlier {other} (h : EarlierOwnPacket [first, message] message other) : other = first := by
       rcases (by simpa using h.1 : other = first ∨ other = message) with eq | rfl
       · exact eq
       · exact (Nat.lt_irrefl _ h.2.2).elim
-    refine ⟨WitnessedPacket.tokenValid_commitment .., ⟨owned, rfl, rfl, ⟨0, rfl⟩, ?_⟩, ?_⟩
+    refine ⟨EnvelopeContent.credentialValid_commitment .., ⟨owned, rfl, rfl, ⟨0, rfl⟩, ?_⟩, ?_⟩
     · intro other h named
       rw [earlier h]
       intro eq
@@ -133,21 +133,22 @@ theorem binding_countVerdicts_differ (sender : Player) (event : graph.EventId)
 event, an authentic subarchive gives the same verdict exactly when it
 contains an earlier signed commitment for that event and handle. -/
 theorem opening_permitted_iff_commitment_observed
-    (actual seen : List (Message Player (WitnessedPacket graph))) (authentic : seen ⊆ actual)
-    (message : Message Player (WitnessedPacket graph)) (event binding : graph.EventId)
-    (handle : Handle graph) (raw : Raw L) (call : message.payload.call = .opening event handle raw)
+    (actual seen : List (Message Player (EnvelopeContent graph))) (authentic : seen ⊆ actual)
+    (message : Message Player (EnvelopeContent graph)) (event binding : graph.EventId)
+    (handle : Handle graph) (raw : Raw L)
+    (call : message.payload.packet = .opening event handle raw)
     (resolves : match nodeView graph event with
       | .resolve _ _ ref .. => ref.field = .inr binding
       | _ => False)
     (lawful : countPermits actual message = true) :
     countPermits seen message = true ↔ ∃ prior, EarlierOwnPacket seen message prior ∧
-      prior.payload.call = .commitment binding handle := by
-  obtain ⟨token, correct, first⟩ := (countPermits_eq_true_iff ..).mp lawful
+      prior.payload.packet = .commitment binding handle := by
+  obtain ⟨credential, correct, first⟩ := (countPermits_eq_true_iff ..).mp lawful
   have firstSeen : FirstForEvent (EarlierOwnPacket seen message) message :=
     fun prior h => first prior ⟨authentic h.1, h.2⟩
   rw [countPermits_eq_true_iff]
-  unfold CountPermits CountPermitsAmong CountCallCorrect
-  unfold CountCallCorrect at correct
+  unfold CountPermits CountPermitsAmong CountPacketCorrect
+  unfold CountPacketCorrect at correct
   simp only [call] at correct ⊢
   cases view : nodeView graph event with
   | bind | sample => simp [view] at resolves
@@ -158,13 +159,13 @@ theorem opening_permitted_iff_commitment_observed
     constructor
     · rintro ⟨_, ⟨_, _, _, witness⟩, _⟩
       exact witness
-    · exact fun witness => ⟨token, ⟨certified, ownerEq, typed, witness⟩, firstSeen⟩
+    · exact fun witness => ⟨credential, ⟨certified, ownerEq, typed, witness⟩, firstSeen⟩
 
 /-- Before a submission is leaked or included, its passive view is identical
 to silence. This holds for every observer even when the count verdict forbids
 the signed packet. -/
-theorem forbiddenSubmission_sameView (sender observer : Player) (call : Payload graph) :
-    let net : MessageNetwork Player (WitnessedPacket graph) := .empty
+theorem forbiddenSubmission_sameView (sender observer : Player) (call : Packet graph) :
+    let net : MessageNetwork Player (EnvelopeContent graph) := .empty
     let (message, after) := net.submit sender ⟨call, none, none⟩
     message ∈ after.inputs ∧ countPermits after.inputs message = false ∧
       after.observe observer = net.observe observer := by

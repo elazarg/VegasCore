@@ -81,8 +81,8 @@ executor preserves its settled-content verdict, independently of receipt changes
 theorem State.settledContent_iff_of_path {before after : State graph}
     (path : Relation.ReflTransGen EventGraph.Config.Step before.config after.config)
     (beforeReceipts afterReceipts : List (MessageId Player × Bool))
-    (message : Message Player (WitnessedPacket graph)) (event : graph.EventId)
-    (named : message.payload.call.event? graph = some event)
+    (message : Message Player (EnvelopeContent graph)) (event : graph.EventId)
+    (named : message.payload.packet.event? graph = some event)
     (completed : event ∈ before.config.cut.completed) :
     (⟨after.publicView, afterReceipts⟩ : SettledRecord graph).SettledContent message ↔
       (⟨before.publicView, beforeReceipts⟩ : SettledRecord graph).SettledContent message := by
@@ -94,8 +94,8 @@ theorem State.settledContent_iff_of_path {before after : State graph}
     rfl
   have member : event ∈ before.publicView.observation.completionOrder :=
     (before.config.history_exact event).mpr completed
-  rcases message with ⟨id, ⟨call, evidence, token⟩⟩
-  cases call with
+  rcases message with ⟨id, ⟨packet, evidence, credential⟩⟩
+  cases packet with
   | malformed raw => rfl
   | commitment actual candidate =>
       change some actual = some event at named

@@ -69,10 +69,10 @@ theorem firstTurnTiming_deferralError {graph : EventGraph Player L} (turns : Nat
     (firstTurnTiming : TurnTiming graph turns).deferralError = 0 := by
   simp [TurnTiming.deferralError, firstTurnTiming_deferral]
 
-variable {graph : EventGraph Player L} (timeouts : EventTimeouts graph)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+variable {graph : EventGraph Player L} (deadlines : EventDeadlines graph)
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
 
-local notation "app" => reactiveApplication timeouts leaks
+local notation "app" => reactiveApplication deadlines leaks
 
 /-- A reference graph profile's decision at the player's turn, realized by the
 canonical decision. -/
@@ -86,28 +86,28 @@ def referencePolicy (reference : graph.BehavioralProfile)
           let observed := identity ▸ view.application.observation
           if inactive : who ∈ observed.disqualified then PMF.pure ⟨none⟩ else
             (reference who event owned observed inactive).map
-              (canonicalResponse timeouts leaks who past view event)
+              (canonicalResponse deadlines leaks who past view event)
         else PMF.pure ⟨none⟩
   else PMF.pure ⟨none⟩
 
-/-- One opportunity of a reference's turn-counted policy: silence once the event
-is recorded in the owner's recall or once a fresh call could no longer be
+/-- One turn of a reference's turn-counted policy: silence once the event
+is recorded in the owner's recall or once a fresh packet could no longer be
 included before the deadline within `bound event` slots; otherwise make the
 reference decision, retaining silence if it emits nothing. -/
-def referenceOpportunity (bound : graph.EventId → Nat)
+def referenceTurn (bound : graph.EventId → Nat)
     (reference : graph.BehavioralProfile) (who : Player)
     (event : graph.EventId) :
     (app).Policy := fun past view =>
-  if eventRecorded timeouts leaks past event then
+  if eventRecorded deadlines leaks past event then
     (app).silentPolicy past view
-  else if view.application.publicView.InclusionFitsDeadline timeouts bound event then
-    (referencePolicy timeouts leaks reference who past view).bind fun response =>
+  else if view.application.publicView.InclusionFitsDeadline deadlines bound event then
+    (referencePolicy deadlines leaks reference who past view).bind fun response =>
       if response.transmission = none then
         (app).silentPolicy past view
       else PMF.pure response
   else (app).silentPolicy past view
 
-/-- The opportunity index of `who`'s current input at `event`: the number of its
+/-- The turn index of `who`'s current input at `event`: the number of its
 recorded turns at `event`, when `event` is its turn now. -/
 def turnIndex (who : Player) (event : graph.EventId)
     (past : List (app).PlayerEntry)
@@ -123,8 +123,8 @@ def turnFamily (bound : graph.EventId → Nat)
     (event : graph.EventId) (turns : Nat) (slot : Fin (turns + 1)) :
     (app).Policy :=
   (app).turnScheduledPolicy
-    (turnIndex timeouts leaks who event)
-    (some slot) (referenceOpportunity timeouts leaks bound reference who event)
+    (turnIndex deadlines leaks who event)
+    (some slot) (referenceTurn deadlines leaks bound reference who event)
     (app).silentPolicy
 
 /-- A reference's turn-counted policy: at its own turn an owner follows the
@@ -138,15 +138,15 @@ def turnPolicy (bound : graph.EventId → Nat) (turns : Nat)
   | some event =>
       if owned : graph.actor? event = some who then
         ((app).policyMixture (timing event who owned)
-          (turnFamily timeouts leaks bound reference who event turns)).policy past view
+          (turnFamily deadlines leaks bound reference who event turns)).policy past view
       else (app).silentPolicy past view
 
-variable {timeouts leaks}
+variable {deadlines leaks}
 
 /-- The first turn is the owner's current event with no earlier activation selecting it. -/
 theorem turnIndex_eq_zero_iff {who : Player} {event : graph.EventId}
     {past : List (app).PlayerEntry} {view : (app).PlayerView} :
-    turnIndex timeouts leaks who event past view = some 0 ↔
+    turnIndex deadlines leaks who event past view = some 0 ↔
       view.application.publicView.ownTurn? who = some event ∧
         ∀ entry ∈ past, entry.beforeView.application.publicView.ownTurn? who ≠ some event := by
   unfold turnIndex
@@ -163,11 +163,11 @@ theorem firstTurnPolicy_at_turn {bound : graph.EventId → Nat} {turns : Nat}
     {past : List (app).PlayerEntry} {view : (app).PlayerView} {event : graph.EventId}
     (owned : graph.actor? event = some who) (serving : view.application.publicView.ownTurn? who =
       some event) :
-    turnPolicy timeouts leaks bound turns firstTurnTiming
+    turnPolicy deadlines leaks bound turns firstTurnTiming
       reference who
       past view =
-      turnFamily timeouts leaks bound reference who event turns 0 past view := by
-  let family := turnFamily timeouts leaks bound reference who event turns
+      turnFamily deadlines leaks bound reference who event turns 0 past view := by
+  let family := turnFamily deadlines leaks bound reference who event turns
   have pin : ((app).policyMixture (PMF.pure (0 : Fin (turns + 1))) family).posterior past =
       PMF.pure 0 := by
     simpa only [List.nil_append] using (app).policyMixture_posterior_pure_append
@@ -182,11 +182,11 @@ theorem turnPolicy_first {bound : graph.EventId → Nat} {turns : Nat}
     {reference : graph.BehavioralProfile} {who : Player}
     {past : List (app).PlayerEntry} {view : (app).PlayerView} {event : graph.EventId}
     (owned : graph.actor? event = some who)
-    (first : turnIndex timeouts leaks who event past view = some 0) :
-    turnPolicy timeouts leaks bound turns firstTurnTiming
+    (first : turnIndex deadlines leaks who event past view = some 0) :
+    turnPolicy deadlines leaks bound turns firstTurnTiming
       reference who
       past view =
-      referenceOpportunity timeouts leaks bound reference who event past view := by
+      referenceTurn deadlines leaks bound reference who event past view := by
   rw [firstTurnPolicy_at_turn owned (turnIndex_eq_zero_iff.mp first).1]
   exact (app).turnScheduledPolicy_selected _ (0 : Fin (turns + 1)) _ _ past view first
 
@@ -195,8 +195,8 @@ theorem turnPolicy_later {bound : graph.EventId → Nat} {turns : Nat}
     {reference : graph.BehavioralProfile} {who : Player}
     {past : List (app).PlayerEntry} {view : (app).PlayerView} {event : graph.EventId}
     (owned : graph.actor? event = some who) (serving : view.application.publicView.ownTurn? who =
-      some event) (later : turnIndex timeouts leaks who event past view ≠ some 0) :
-    turnPolicy timeouts leaks bound turns firstTurnTiming
+      some event) (later : turnIndex deadlines leaks who event past view ≠ some 0) :
+    turnPolicy deadlines leaks bound turns firstTurnTiming
       reference who
       past view =
       PMF.pure ⟨none⟩ := by
@@ -204,12 +204,12 @@ theorem turnPolicy_later {bound : graph.EventId → Nat} {turns : Nat}
   exact (app).turnScheduledPolicy_unselected _ (some (0 : Fin (turns + 1))) _ _ past view
     (fun slot selected => by cases selected; exact later)
 
-/-- An input that is not the player's turn at `event` is not an opportunity. -/
+/-- An input that is not the player's turn at `event` has no turn index. -/
 theorem turnIndex_of_not_turn (who : Player) (event : graph.EventId)
     (past : List (app).PlayerEntry)
     (view : (app).PlayerView)
     (other : view.application.publicView.ownTurn? who ≠ some event) :
-    turnIndex timeouts leaks who event past view = none := by
+    turnIndex deadlines leaks who event past view = none := by
   simp only [turnIndex, other, ↓reduceIte]
 
 /-- At its own turn a player follows the event's timing mixture. -/
@@ -222,10 +222,10 @@ theorem turnPolicy_at_turn (bound : graph.EventId → Nat)
     (event : graph.EventId)
     (owned : graph.actor? event = some who)
     (serving : view.application.publicView.ownTurn? who = some event) :
-    turnPolicy timeouts leaks bound turns timing reference who past
+    turnPolicy deadlines leaks bound turns timing reference who past
       view =
       ((app).policyMixture (timing event who owned)
-        (turnFamily timeouts leaks bound reference who event turns)).policy past
+        (turnFamily deadlines leaks bound reference who event turns)).policy past
         view := by
   simp only [turnPolicy, serving, owned, ↓reduceDIte]
 
@@ -235,21 +235,21 @@ theorem turnPolicy_eq_of_owner
     (timing : TurnTiming graph turns)
     (left right : graph.BehavioralProfile) (owner : Player)
     (same : left owner = right owner) :
-    turnPolicy timeouts leaks bound turns timing left owner =
-      turnPolicy timeouts leaks bound turns timing right owner := by
-  have policies : referencePolicy timeouts leaks left owner =
-      referencePolicy timeouts leaks right owner := by
+    turnPolicy deadlines leaks bound turns timing left owner =
+      turnPolicy deadlines leaks bound turns timing right owner := by
+  have policies : referencePolicy deadlines leaks left owner =
+      referencePolicy deadlines leaks right owner := by
     funext past view
     simp only [referencePolicy, same]
   have opportunities (event : graph.EventId) :
-      referenceOpportunity timeouts leaks bound left owner event =
-        referenceOpportunity timeouts leaks
+      referenceTurn deadlines leaks bound left owner event =
+        referenceTurn deadlines leaks
           bound right owner event := by
     funext past view
-    simp only [referenceOpportunity, policies]
+    simp only [referenceTurn, policies]
   have families (event : graph.EventId) :
-      turnFamily timeouts leaks bound left owner event turns =
-        turnFamily timeouts leaks bound right owner event turns := by
+      turnFamily deadlines leaks bound left owner event turns =
+        turnFamily deadlines leaks bound right owner event turns := by
     funext slot
     simp only [turnFamily, opportunities]
   funext past view
@@ -265,13 +265,13 @@ theorem turnPolicy_eq_of_kernel_at_turn
     (same : ∀ event, view.application.publicView.ownTurn? who = some event →
       ∀ actor observation active,
         left who event actor observation active = right who event actor observation active) :
-    turnPolicy timeouts leaks bound turns
+    turnPolicy deadlines leaks bound turns
         firstTurnTiming left who past view =
-      turnPolicy timeouts leaks bound turns
+      turnPolicy deadlines leaks bound turns
         firstTurnTiming right who past view := by
   classical
-  have policies : referencePolicy timeouts leaks left who past view =
-      referencePolicy timeouts leaks right who past view := by
+  have policies : referencePolicy deadlines leaks left who past view =
+      referencePolicy deadlines leaks right who past view := by
     unfold referencePolicy
     split
     · cases serving : view.application.publicView.ownTurn? who with
@@ -290,10 +290,10 @@ theorem turnPolicy_eq_of_kernel_at_turn
   | none => simp only [turnPolicy, serving]
   | some event =>
       have actor := (view.application.publicView.ownTurn?_spec who event serving).2
-      by_cases first : turnIndex timeouts
+      by_cases first : turnIndex deadlines
         leaks who event past view = some 0
       · rw [turnPolicy_first actor first, turnPolicy_first actor first]
-        unfold referenceOpportunity
+        unfold referenceTurn
         rw [policies]
       · rw [turnPolicy_later actor serving first, turnPolicy_later actor serving first]
 
@@ -304,13 +304,13 @@ theorem referencePolicy_at_turn (reference : graph.BehavioralProfile)
     (event : graph.EventId)
     (selected : execution.application.publicView.ownTurn? who = some event)
     (owned : graph.actor? event = some who) :
-    referencePolicy timeouts leaks reference who (execution.logs who)
+    referencePolicy deadlines leaks reference who (execution.logs who)
         (execution.observe (app) who) =
       if inactive : who ∈ execution.application.config.disqualified then PMF.pure ⟨none⟩ else
         (reference who event owned
           (id (graph.playerObserve who execution.application.config))
           inactive).map
-          (canonicalResponse timeouts leaks who
+          (canonicalResponse deadlines leaks who
             (execution.logs who)
             (execution.observe (app) who) event) := by
   unfold referencePolicy

@@ -25,14 +25,14 @@ open GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol Intera
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)}
-  {timeouts : EventTimeouts setup.informationGraph}
-  {bounds : MessageBounds setup.informationGraph}
+  {deadlines : EventDeadlines setup.programOrderGraph}
+  {bounds : MessageBounds setup.programOrderGraph}
 
 /-- The message bounds cover every value of every initial binding input. -/
 def Ledger.MessageBounds.CoversInputValues (bounds : MessageBounds
-  setup.informationGraph) :
+  setup.programOrderGraph) :
     Prop :=
-  ∀ input owner payload, setup.informationGraph.inputLayout input = .binding owner payload →
+  ∀ input owner payload, setup.programOrderGraph.inputLayout input = .binding owner payload →
     ∀ value : L.Val payload, (⟨payload, value⟩ : Raw L) ∈ bounds.values
 
 omit [IExpr.ResultTypes L] in
@@ -51,15 +51,15 @@ private theorem openable_of_candidateOfValue (owner : Player)
       | failure => cases found
       | success typed => cases found; exact ⟨inputOwner, payload, typed, rfl, rfl⟩
 
-variable {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
+variable {leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph)}
 
 variable {horizon : Nat}
-  {builder : (application setup timeouts leaks).Builder}
+  {builder : (application setup deadlines leaks).Builder}
 
 /-- Every initial state of the supplied ledger has its openable candidates
 within the bounds when the bounds cover the initial binding inputs. -/
 theorem candidateValues_initial (covers : bounds.CoversInputValues)
-    (state : Ledger.State setup.informationGraph) (member : state ∈ (initialDistribution
+    (state : Ledger.State setup.programOrderGraph) (member : state ∈ (initialDistribution
       setup).support) :
     bounds.CandidateValues state := by
   rw [initialDistribution, ledgerInitialDistribution, PMF.support_map] at member

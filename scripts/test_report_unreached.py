@@ -24,8 +24,8 @@ class MentionTests(unittest.TestCase):
 
     def test_fully_qualified_theorem_does_not_count_its_twins(self):
         names = REPORT.mentions_in(
-            "Vegas.SequentialPhase.intended_sequentialEquilibrium_preserved _\n")
-        self.assertEqual(names, {"Vegas.SequentialPhase.intended_sequentialEquilibrium_preserved"})
+            "Vegas.SequentialPhase.abstract_sequentialEquilibrium_preserved _\n")
+        self.assertEqual(names, {"Vegas.SequentialPhase.abstract_sequentialEquilibrium_preserved"})
 
     def test_unicode_names_are_not_split(self):
         name = "Vegas.LedgerSetup.isεNash_firstTurnClientProfile_iff"
@@ -38,9 +38,9 @@ class MentionTests(unittest.TestCase):
         self.assertLessEqual(pins, REPORT.mentions_in(text))
 
     def test_comments_and_strings_are_not_mentions(self):
-        text = ('/-- See `forceDisclose_expect_le`. -/\n'
+        text = ('/-- See `forceAttempt_expect_le`. -/\n'
                 '-- scheduled_terminalState_distribution\n'
-                'def note := "openingCompiled_eq_intended"\n')
+                'def note := "openingCompiled_eq_abstract"\n')
         self.assertEqual(REPORT.mentions_in(text), set())
 
     def test_tactics_and_short_local_names_are_not_mentions(self):

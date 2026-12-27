@@ -10,7 +10,7 @@ public import Vegas.Ledger.Builder.Timely
 
 /-! # The builder is timely
 
-The ledger of this game meets the timeliness contract, whatever the players send
+The ledger of this game meets the timeliness conditions, whatever the players send
 (`Vegas.Examples.GuessingGame.timely`), and the deadlines leave room for a turn and a block
 (`Vegas.Examples.GuessingGame.meets`). Each player has a turn for its commitment before the clock
 moves, and what it sends at that turn gets a receipt in the next block. The packet that the lottery
@@ -58,7 +58,7 @@ theorem ready_by {c : (app leaks).Control} (valid : OnSchedule c) {event : graph
   · exact commit_ready unfinished
   · refine reveal_ready unfinished fun other => result_ne_none.mp (valid.committed other ?_)
     have late : 14 ≤ served (reveal who) := by cases who <;> decide
-    have := (firstCall_le other).2.2.1
+    have := (firstPacket_le other).2.2.1
     omega
 
 /-- After the turn of a player there is a block for it, or the lottery one tick after the start. -/
@@ -213,10 +213,10 @@ theorem supplied_history {state : (app leaks).ProtocolState}
 /-- The clock tells how many commands there were. -/
 theorem hour_late : ∀ n ≤ 22, (0 < hour n → 3 ≤ n) ∧ (2 < hour n → 16 ≤ n) := by decide
 
-/-- **The builder meets the timeliness contract.** -/
+/-- **The builder meets the timeliness conditions.** -/
 theorem timely : TimelyBuilder deadlines leaks (initial leaks) horizon (builder risk leaks)
     delay allowance where
-  opportunity c trace event owner entered acting ready activated later := by
+  reaction c trace event owner entered acting ready activated later := by
     have supplied := supplied_history trace c rfl
     refine supplied.activated event owner acting ?_ entered activated
     have clock : c.execution.application.clock = hour _ := supplied.schedule.clock

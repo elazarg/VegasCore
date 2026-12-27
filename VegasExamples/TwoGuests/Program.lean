@@ -3,8 +3,8 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Expr.Simple
-public import Vegas.Game.Program.Payments
-public import Vegas.Game.Program.IntendedHistory
+public import Vegas.Game.Program.Payouts
+public import Vegas.Game.Program.AbstractHistory
 
 @[expose] public section
 
@@ -125,10 +125,10 @@ def setup (n : Nat) : Setup (Player := Player) (L := simpleExpr) where
   context := []
   namesNodup := by simp
   initialDistribution := PMF.pure (Env.empty (CellVal simpleExpr))
-  obligations := ∅
+  sealedInputs := ∅
   program := program n
-  accounts := rfl
-  exitTransfers := fun _ => 0
+  sealedInputs_eq := rfl
+  disqualificationTransfers := fun _ => 0
 
 theorem eval_guestCash {Γ : CtxSimple} {n : Nat} (car final : Expr Γ (.result (door n)))
     (env : PlainEnv Γ) :
@@ -143,12 +143,12 @@ theorem eval_hostCash {Γ : CtxSimple} {n : Nat}
   simp only [hostCash, hostPay, evalExpr, evalExprDeps]
   simp only [decide_eq_true_eq]
 
-/-- The executable payout expressions compute the payment table. -/
+/-- The executable payout expressions compute the payout table. -/
 theorem publicTransfers_eq {n : Nat} (outcome : PublicOutcome (program n)) (who : Player) :
     (program n).publicTransfers outcome who =
       pay (outcome.values.get .here) (outcome.values.get (.there (.there .here)))
         (outcome.values.get (.there .here)) who := by
-  have entries : (program n).publicPayoffs outcome =
+  have entries : (program n).publicPayouts outcome =
       [host, ann, bob].map fun who => (who, pay (outcome.values.get .here)
         (outcome.values.get (.there (.there .here))) (outcome.values.get (.there .here)) who) := by
     change [(host, evalExpr _ outcome.values), (ann, evalExpr _ outcome.values),
@@ -159,7 +159,8 @@ theorem publicTransfers_eq {n : Nat} (outcome : PublicOutcome (program n)) (who 
   rw [entries]
   cases who <;> simp [transferAmount]
 
-/-- Each player's utility is the money it receives, with the exit transfer after a disqualification.
+/-- Each player's utility is the money it receives, with the disqualification transfer after a
+disqualification.
 -/
 def utility {n : Nat} (result : Unit × PublicOutcome (program n)) (who : Player) : ℝ :=
   (setup n).transfers result.2 who

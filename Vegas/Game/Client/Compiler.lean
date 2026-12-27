@@ -8,7 +8,7 @@ public import Interaction.Equilibrium.MenuRationality
 
 @[expose] public section
 
-/-! # A uniform semantic compiler for intended equilibrium clients
+/-! # A uniform semantic compiler for abstract equilibrium clients
 
 The compiler selects a consistent ledger completion at compile time.
 Its output certifies equilibrium within the bounded raw response menu and
@@ -29,42 +29,42 @@ open SourceProgram Interaction Ledger GameTheory GameTheory.Protocol
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player]
   {L : IExpr} [IExpr.ResultTypes L]
-  (setup : Setup (Player := Player) (L := L)) (timeouts : EventTimeouts setup.informationGraph)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
-  (bounds : MessageBounds setup.informationGraph) (horizon : Nat)
-  (builder : (application setup timeouts leaks).Builder)
+  (setup : Setup (Player := Player) (L := L)) (deadlines : EventDeadlines setup.programOrderGraph)
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph))
+  (bounds : MessageBounds setup.programOrderGraph) (horizon : Nat)
+  (builder : (application setup deadlines leaks).Builder)
   {Parameter : Type} (parameter : State L setup.context → Parameter)
   (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
   (disqualifiedPayoff : Player → ℝ)
 
 local notation "Initial" => initialDistribution setup
-local notation "app" => application setup timeouts leaks
-local notation "raw" => bounds.rawMenu timeouts leaks
+local notation "app" => application setup deadlines leaks
+local notation "raw" => bounds.rawMenu deadlines leaks
 local notation "model" => ReactiveApplication.ResponseMenu.information
-  (bounds.rawMenu timeouts leaks) Initial horizon builder
+  (bounds.rawMenu deadlines leaks) Initial horizon builder
 
-variable {setup timeouts leaks bounds horizon builder parameter utility disqualifiedPayoff}
+variable {setup deadlines leaks bounds horizon builder parameter utility disqualifiedPayoff}
 
-variable (spec : ClientSpec setup timeouts leaks bounds horizon builder
+variable (spec : ClientSpec setup deadlines leaks bounds horizon builder
   parameter utility disqualifiedPayoff)
 
 namespace ClientSpec
 
 /-- Select a common consistent bounded-menu completion as part of the semantic
 artifact. Clients decode this selected strategy. -/
-def compile (intended : setup.intendedModel.BehavioralAssessment)
-    (equilibrium : setup.IntendedSequentialEquilibrium parameter utility intended) :
-    ClientCompilation spec intended :=
-  Classical.choice (intended_raw_sequentialEquilibrium_preserved spec intended equilibrium)
+def compile (abstract : setup.abstractModel.BehavioralAssessment)
+    (equilibrium : setup.AbstractSequentialEquilibrium parameter utility abstract) :
+    ClientCompilation spec abstract :=
+  Classical.choice (abstract_raw_sequentialEquilibrium_preserved spec abstract equilibrium)
 
 end ClientSpec
 
 namespace ClientCompilation
 
-variable {spec} {intended : setup.intendedModel.BehavioralAssessment}
-  (compiled : ClientCompilation spec intended)
+variable {spec} {abstract : setup.abstractModel.BehavioralAssessment}
+  (compiled : ClientCompilation spec abstract)
 
-/-- Ledger clients for every source game and supplied intended equilibrium. -/
+/-- Ledger clients for every game with disqualification and supplied abstract equilibrium. -/
 def clients : Player → (app).Policy :=
   (raw).decodeProfile Initial horizon builder compiled.assessment.strategy
 
@@ -182,7 +182,7 @@ theorem clients_stateDistribution :
 /-- Correctness of the ledger clients, including joint typed readout and settled payoff. -/
 theorem clients_outcomeDistribution :
     ((app).finish Initial horizon builder compiled.clients none).bind (spec.game.observation) =
-    (setup.intendedModel.runBehavioral intended.strategy
+    (setup.abstractModel.runBehavioral abstract.strategy
       (instructionCount setup.program + 1)).map
       (programReadoutDisqualification setup parameter utility disqualifiedPayoff) := by
   have same := congrArg (fun law => law.bind spec.game.observation)
@@ -191,7 +191,7 @@ theorem clients_outcomeDistribution :
   exact same.symm.trans compiled.outcomeDistribution_eq
 
 /-- No player is disqualified in a supported ordinary-client execution, with any
-pending-observation rule satisfying the compilation specification. -/
+pending-leak rule satisfying the compilation specification. -/
 theorem clients_noneDisqualified (state : (app).ProtocolState)
     (supported : state ∈ ((app).finish Initial horizon builder compiled.clients none).support)
     (control : (app).Control) (current : state = some control) :
@@ -205,7 +205,7 @@ theorem clients_noCharges (state : (app).ProtocolState)
     (supported : state ∈ ((app).finish Initial horizon builder compiled.clients none).support)
     (who : Player) :
     TerminalAudit.charge (app).stateTraffic
-      (countAudit timeouts leaks spec.game.evidenceCollector.sample) state who = 0 := by
+      (countAudit deadlines leaks spec.game.evidenceCollector.sample) state who = 0 := by
   rw [← compiled.clients_stateDistribution] at supported
   obtain ⟨history, reached, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp supported
   exact compiled.noCharges history reached who
@@ -243,7 +243,7 @@ theorem ledgerClients_outcomeDistribution
     (unobserved : leaks.DeliversNothing) :
     ((app).finish Initial horizon builder compiled.ledgerClients none).bind
       spec.game.observation =
-    (setup.intendedModel.runBehavioral intended.strategy
+    (setup.abstractModel.runBehavioral abstract.strategy
       (instructionCount setup.program + 1)).map
       (programReadoutDisqualification setup parameter utility disqualifiedPayoff) := by
   rw [compiled.ledgerClients_finish_eq_clients unobserved]
@@ -253,13 +253,13 @@ end ClientCompilation
 
 namespace ClientSpec
 
-/-- Compiler correctness within the bounded raw menu: intended-assessment
+/-- Compiler correctness within the bounded raw menu: abstract-assessment
 refinement, equilibrium, exact ledger strategies and the joint source law. -/
-theorem compile_correct (intended : setup.intendedModel.BehavioralAssessment)
-    (equilibrium : setup.IntendedSequentialEquilibrium parameter utility intended) :
-    let compiled := spec.compile intended equilibrium
-    Nonempty (ClientAssessmentRefinement setup timeouts leaks bounds horizon builder
-      intended compiled.assessment) ∧
+theorem compile_correct (abstract : setup.abstractModel.BehavioralAssessment)
+    (equilibrium : setup.AbstractSequentialEquilibrium parameter utility abstract) :
+    let compiled := spec.compile abstract equilibrium
+    Nonempty (ClientAssessmentRefinement setup deadlines leaks bounds horizon builder
+      abstract compiled.assessment) ∧
     compiled.assessment.IsSequentialEquilibrium
       ((raw).decisionInformationAntichain Initial horizon builder)
       ((raw).bounded Initial horizon builder).wellFoundedHistories
@@ -267,7 +267,7 @@ theorem compile_correct (intended : setup.intendedModel.BehavioralAssessment)
     (∀ who, (raw).restrictPolicy Initial horizon builder who (compiled.clients who) =
       compiled.assessment.strategy who) ∧
     ((app).finish Initial horizon builder compiled.clients none).bind (spec.game.observation) =
-      (setup.intendedModel.runBehavioral intended.strategy
+      (setup.abstractModel.runBehavioral abstract.strategy
         (instructionCount setup.program + 1)).map
         (programReadoutDisqualification setup parameter utility disqualifiedPayoff) := by
   intro compiled
@@ -275,13 +275,13 @@ theorem compile_correct (intended : setup.intendedModel.BehavioralAssessment)
     compiled.clients_outcomeDistribution⟩
 
 /-- Ledger-client correctness within the bounded raw menu, with strategy agreement at every
-legal decision, when the interface does not deliver pending observations. -/
-theorem compile_ledger_correct (intended : setup.intendedModel.BehavioralAssessment)
-    (equilibrium : setup.IntendedSequentialEquilibrium parameter utility intended)
+legal decision, when the leak rule shows no pending envelopes. -/
+theorem compile_ledger_correct (abstract : setup.abstractModel.BehavioralAssessment)
+    (equilibrium : setup.AbstractSequentialEquilibrium parameter utility abstract)
     (unobserved : leaks.DeliversNothing) :
-    let compiled := spec.compile intended equilibrium
-    Nonempty (ClientAssessmentRefinement setup timeouts leaks bounds horizon builder
-      intended compiled.assessment) ∧
+    let compiled := spec.compile abstract equilibrium
+    Nonempty (ClientAssessmentRefinement setup deadlines leaks bounds horizon builder
+      abstract compiled.assessment) ∧
     compiled.assessment.IsSequentialEquilibrium
       ((raw).decisionInformationAntichain Initial horizon builder)
       ((raw).bounded Initial horizon builder).wellFoundedHistories
@@ -293,7 +293,7 @@ theorem compile_ledger_correct (intended : setup.intendedModel.BehavioralAssessm
       compiled.assessment.strategy who ((model).infoOf who history.trace)) ∧
     ((app).finish Initial horizon builder compiled.ledgerClients none).bind
       spec.game.observation =
-      (setup.intendedModel.runBehavioral intended.strategy
+      (setup.abstractModel.runBehavioral abstract.strategy
         (instructionCount setup.program + 1)).map
         (programReadoutDisqualification setup parameter utility disqualifiedPayoff) := by
   intro compiled

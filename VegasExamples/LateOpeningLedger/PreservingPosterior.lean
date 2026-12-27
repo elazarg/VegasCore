@@ -56,7 +56,7 @@ theorem canonical_settlement (q : Chance) (offers : 0 < q.1) (drops : q.1 < 1)
     0 15 e final trace reached
   have raw := menu.toRawTrace _ _ _ last
   obtain ⟨src, decoded⟩ := ledgerReadout_exists_of_terminal setup
-    setup.informationDependencies deadlines.duration leaks ⟨0, none, final⟩
+    setup.programOrderDependencies deadlines.duration leaks ⟨0, none, final⟩
     (completes q _ raw ⟨rfl, rfl⟩)
   change sourceReadout setup deadlines leaks (app.finished final) = some src at decoded
   let other := Function.update p alice (fun _ _ => PMF.pure (⟨none⟩ : app.Action))

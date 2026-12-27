@@ -177,26 +177,26 @@ a specified set of exceptional sets of disqualified players exactly when each du
 allowed singleton. No restriction is placed on the client responses. -/
 theorem reactive_round_publication_disqualifications_iff
     {profile : graph.BehavioralProfile} (independent : ReadyIndependent profile)
-    (opens : graph.OpensPublications profile) (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (players : Player → (reactiveApplication timeouts leaks).Policy)
-    (execution : (reactiveApplication timeouts leaks).Execution)
+    (opens : graph.OpensPublications profile) (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (players : Player → (reactiveApplication deadlines leaks).Policy)
+    (execution : (reactiveApplication deadlines leaks).Execution)
     (law : outcomeDistribution profile Config.disqualified execution.application.config = PMF.pure
       ∅)
     (publications : ∀ event, execution.application.config.cut.Ready event →
       (graph.outputLayout event).IsPublication)
     (exception : Finset Player → Prop) :
-    (∀ builder next, next ∈ ((reactiveApplication timeouts leaks).round builder players
+    (∀ builder next, next ∈ ((reactiveApplication deadlines leaks).round builder players
       execution).support →
       exception next.application.config.disqualified ∨
         (next.application.config.disqualified = ∅ ∧ canonicalDistribution profile
           next.application.config = canonicalDistribution profile execution.application.config)) ↔
-    ∀ event owner, execution.application.Due timeouts event →
+    ∀ event owner, execution.application.Due deadlines event →
       graph.actor? event = some owner → exception {owner} := by
   have clear := disqualified_eq_empty_of_outcomeDistribution profile execution.application.config
       law
-  rw [reactive_round_publication_iff independent opens timeouts leaks players execution publications
-    (fun config => exception config.disqualified ∨ (config.disqualified = ∅ ∧
+  rw [reactive_round_publication_iff independent opens deadlines leaks players execution
+    publications (fun config => exception config.disqualified ∨ (config.disqualified = ∅ ∧
       canonicalDistribution profile config =
         canonicalDistribution profile execution.application.config))
     (fun config same => Or.inr ⟨disqualified_eq_empty_of_outcomeDistribution profile config

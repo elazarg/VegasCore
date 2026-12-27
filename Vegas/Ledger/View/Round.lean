@@ -31,10 +31,10 @@ open GameTheory.Math.Probability Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L]
-  {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+  {graph : Vegas.EventGraph Player L} {deadlines : EventDeadlines graph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)}
 
-local notation "app" => reactiveApplication timeouts leaks
+local notation "app" => reactiveApplication deadlines leaks
 
 omit [DecidableEq Player] in
 /-- Equal public views have equal completed cuts. -/
@@ -45,7 +45,7 @@ theorem cut_eq_of_publicView_eq {left right : Ledger.State graph}
 
 /-- Executions that look the same to `who` give `who` the same observation. -/
 theorem observe_eq_of_bindingTraffic (who : Player) {left right : (app).Execution}
-    (same : bindingTraffic timeouts leaks who left = bindingTraffic timeouts leaks who right) :
+    (same : bindingTraffic deadlines leaks who left = bindingTraffic deadlines leaks who right) :
     left.observe app who = right.observe app who := by
   have networks : left.network = right.network := congrArg Prod.fst same
   have receipts : left.receipts = right.receipts := congrArg (fun value => value.2.1) same
@@ -58,7 +58,7 @@ theorem observe_eq_of_bindingTraffic (who : Player) {left right : (app).Executio
 
 /-- Executions that look the same to a player give the builder the same observation. -/
 theorem observeEnvironment_eq_of_bindingTraffic (who : Player) {left right : (app).Execution}
-    (same : bindingTraffic timeouts leaks who left = bindingTraffic timeouts leaks who right) :
+    (same : bindingTraffic deadlines leaks who left = bindingTraffic deadlines leaks who right) :
     left.observeEnvironment app = right.observeEnvironment app := by
   have networks : left.network = right.network := congrArg Prod.fst same
   have receipts : left.receipts = right.receipts := congrArg (fun value => value.2.1) same
@@ -71,21 +71,21 @@ theorem observeEnvironment_eq_of_bindingTraffic (who : Player) {left right : (ap
 
 /-- Executions still look the same after the builder's log is replaced by the same list. -/
 theorem bindingTraffic_with_environmentRecall (who : Player) {left right : (app).Execution}
-    (same : bindingTraffic timeouts leaks who left = bindingTraffic timeouts leaks who right)
+    (same : bindingTraffic deadlines leaks who left = bindingTraffic deadlines leaks who right)
     (entries : List (app).EnvironmentEntry) :
-    bindingTraffic timeouts leaks who { left with environmentRecall := entries } =
-      bindingTraffic timeouts leaks who { right with environmentRecall := entries } := by
+    bindingTraffic deadlines leaks who { left with environmentRecall := entries } =
+      bindingTraffic deadlines leaks who { right with environmentRecall := entries } := by
   dsimp only [Ledger.bindingTraffic] at same ⊢
   exact congrArg (fun read => (read.1, read.2.1, entries, read.2.2.2)) same
 
 /-- Executions still look the same after the same command is recorded. -/
 theorem bindingTraffic_record (who : Player) {left right : (app).Execution}
-    (same : bindingTraffic timeouts leaks who left = bindingTraffic timeouts leaks who right)
+    (same : bindingTraffic deadlines leaks who left = bindingTraffic deadlines leaks who right)
     (command : (app).Command) :
-    bindingTraffic timeouts leaks who
+    bindingTraffic deadlines leaks who
         { left with environmentRecall := left.environmentRecall ++
           [⟨left.observeEnvironment app, command⟩] } =
-      bindingTraffic timeouts leaks who
+      bindingTraffic deadlines leaks who
         { right with environmentRecall := right.environmentRecall ++
           [⟨right.observeEnvironment app, command⟩] } := by
   have environments : left.environmentRecall = right.environmentRecall :=
@@ -97,29 +97,29 @@ theorem bindingTraffic_record (who : Player) {left right : (app).Execution}
 that are due and records the command. -/
 private theorem environmentStep_application_of_pure (execution : (app).Execution)
     (command : EnvironmentCommand graph)
-    (unchanged : environmentStep timeouts execution.application command =
+    (unchanged : environmentStep deadlines execution.application command =
       PMF.pure execution.application) :
     execution.environmentStep app (.application command) = PMF.pure
       { execution with
         application := execution.application.drain
         environmentRecall := execution.environmentRecall ++
           [⟨execution.observeEnvironment app, .application command⟩] } := by
-  change (((environmentStep timeouts execution.application command).map
+  change (((environmentStep deadlines execution.application command).map
       State.drain).map fun state => { execution with application := state }).map _ = _
   rw [unchanged, PMF.pure_map, PMF.pure_map, PMF.pure_map]
 
 /-- If the ledger handles a pending packet in the same way for `who` in two executions that look
 the same to `who`, then they still look the same after the packet is included. -/
 theorem include_bindingTraffic_of_handled {who : Player} {left right : (app).Execution}
-    (same : bindingTraffic timeouts leaks who left = bindingTraffic timeouts leaks who right)
+    (same : bindingTraffic deadlines leaks who left = bindingTraffic deadlines leaks who right)
     (id : MessageId Player)
     (handled : ∀ message, left.network.lookup id = some message →
-      (handle timeouts left.application ⟨message.id, message.payload.call⟩).map
+      (handle deadlines left.application ⟨message.id, message.payload.packet⟩).map
           (fun state => state.playerView who) =
-        (handle timeouts right.application ⟨message.id, message.payload.call⟩).map
+        (handle deadlines right.application ⟨message.id, message.payload.packet⟩).map
           (fun state => state.playerView who)) :
-    bindingTraffic timeouts leaks who (left.includePending app id) =
-      bindingTraffic timeouts leaks who (right.includePending app id) := by
+    bindingTraffic deadlines leaks who (left.includePending app id) =
+      bindingTraffic deadlines leaks who (right.includePending app id) := by
   have networks : left.network = right.network := congrArg Prod.fst same
   have views : left.application.playerView who = right.application.playerView who :=
     congrArg (fun value => value.2.2.2.2.1) same
@@ -138,22 +138,22 @@ theorem include_bindingTraffic_of_handled {who : Player} {left right : (app).Exe
       exact Prod.ext (by rw [networks]) (Prod.ext receipts
         (Prod.ext environments (Prod.ext recalled (Prod.ext views publics))))
   | some message =>
-      apply bindingTraffic_include_of_handler timeouts leaks left right
+      apply bindingTraffic_include_of_handler deadlines leaks left right
           who same id message found
       simp only [reactiveApplication_handle]
       split
       · have beforeDrain := handled message found
-        cases first : handle timeouts left.application
-            ⟨message.id, message.payload.call⟩ with
+        cases first : handle deadlines left.application
+            ⟨message.id, message.payload.packet⟩ with
         | none =>
-            cases second : handle timeouts right.application
-                ⟨message.id, message.payload.call⟩ with
+            cases second : handle deadlines right.application
+                ⟨message.id, message.payload.packet⟩ with
             | none => rfl
             | some state => simp only [first, second, Option.map_none, Option.map_some,
                 reduceCtorEq] at beforeDrain
         | some state =>
-            cases second : handle timeouts right.application
-                ⟨message.id, message.payload.call⟩ with
+            cases second : handle deadlines right.application
+                ⟨message.id, message.payload.packet⟩ with
             | none => simp only [first, second, Option.map_none, Option.map_some,
                 reduceCtorEq] at beforeDrain
             | some next =>
@@ -165,32 +165,32 @@ theorem include_bindingTraffic_of_handled {who : Player} {left right : (app).Exe
 /-- An application command shows `who` the same in two executions that look the same to `who`:
 clocks and deadlines are public, and a random draw depends only on public data. -/
 theorem application_environmentStep_traffic_congr {who : Player} {left right : (app).Execution}
-    (same : bindingTraffic timeouts leaks who left = bindingTraffic timeouts leaks who right)
+    (same : bindingTraffic deadlines leaks who left = bindingTraffic deadlines leaks who right)
     (command : EnvironmentCommand graph) :
-    (left.environmentStep app (.application command)).map (bindingTraffic timeouts leaks who) =
+    (left.environmentStep app (.application command)).map (bindingTraffic deadlines leaks who) =
       (right.environmentStep app (.application command)).map
-        (bindingTraffic timeouts leaks who) := by
-  have pureCase : environmentStep timeouts left.application command =
+        (bindingTraffic deadlines leaks who) := by
+  have pureCase : environmentStep deadlines left.application command =
       PMF.pure left.application →
-      environmentStep timeouts right.application command =
+      environmentStep deadlines right.application command =
         PMF.pure right.application →
       (left.environmentStep app (.application command)).map
-          (bindingTraffic timeouts leaks who) =
+          (bindingTraffic deadlines leaks who) =
         (right.environmentStep app (.application command)).map
-          (bindingTraffic timeouts leaks who) := by
+          (bindingTraffic deadlines leaks who) := by
     intro leftPure rightPure
     rw [environmentStep_application_of_pure left command leftPure,
       environmentStep_application_of_pure right command rightPure, PMF.pure_map,
       PMF.pure_map]
     exact congrArg PMF.pure
-      (bindingTraffic_drain timeouts leaks _ _ who
+      (bindingTraffic_drain deadlines leaks _ _ who
         (bindingTraffic_record (leaks := leaks) who same _))
   cases command with
   | advanceClock =>
-      exact bindingTraffic_maintenance timeouts leaks left right who
+      exact bindingTraffic_maintenance deadlines leaks left right who
           same .advanceClock (fun _ impossible => by cases impossible)
   | expire other =>
-      exact bindingTraffic_maintenance timeouts leaks left right who
+      exact bindingTraffic_maintenance deadlines leaks left right who
           same (.expire other) (fun _ impossible => by cases impossible)
   | executeSample other =>
       have publics : left.application.publicView = right.application.publicView :=
@@ -202,7 +202,7 @@ theorem application_environmentStep_traffic_congr {who : Player} {left right : (
           exact otherReady
         cases node : nodeView graph other with
         | sample payload law outputEq codeEq =>
-            exact bindingTraffic_sample timeouts leaks left right who
+            exact bindingTraffic_sample deadlines leaks left right who
               same other otherReady rightReady payload law outputEq codeEq node
         | bind owner payload outputEq codeEq =>
             apply pureCase
@@ -236,25 +236,25 @@ has the same effect for `who`, then so does the round. -/
 theorem round_traffic_congr_of_answers (builder : (app).Builder)
     (leftPlayers rightPlayers : Player → (app).Policy) (who : Player)
     (shared : leftPlayers who = rightPlayers who) {left right : (app).Execution}
-    (same : bindingTraffic timeouts leaks who left = bindingTraffic timeouts leaks who right)
+    (same : bindingTraffic deadlines leaks who left = bindingTraffic deadlines leaks who right)
     (answers : ∀ actor, actor ≠ who → (.activate actor : (app).Command) ∈
         (builder right.environmentRecall (right.observeEnvironment app)).support →
       ∀ sample ∈ ((app).observePending actor (right.observationContext _)).support,
         let leftActive := left.sampledActivation app actor sample
         let rightActive := right.sampledActivation app actor sample
-        bindingTraffic timeouts leaks who leftActive =
-            bindingTraffic timeouts leaks who rightActive →
+        bindingTraffic deadlines leaks who leftActive =
+            bindingTraffic deadlines leaks who rightActive →
           ((leftPlayers actor (leftActive.logs actor) (leftActive.observe app actor)).map
-              (leftActive.respond app actor)).map (bindingTraffic timeouts leaks who) =
+              (leftActive.respond app actor)).map (bindingTraffic deadlines leaks who) =
             ((rightPlayers actor (rightActive.logs actor) (rightActive.observe app actor)).map
-              (rightActive.respond app actor)).map (bindingTraffic timeouts leaks who))
+              (rightActive.respond app actor)).map (bindingTraffic deadlines leaks who))
     (handled : ∀ id message, left.network.lookup id = some message →
-      (handle timeouts left.application ⟨message.id, message.payload.call⟩).map
+      (handle deadlines left.application ⟨message.id, message.payload.packet⟩).map
           (fun state => state.playerView who) =
-        (handle timeouts right.application ⟨message.id, message.payload.call⟩).map
+        (handle deadlines right.application ⟨message.id, message.payload.packet⟩).map
           (fun state => state.playerView who)) :
-    ((app).round builder leftPlayers left).map (bindingTraffic timeouts leaks who) =
-      ((app).round builder rightPlayers right).map (bindingTraffic timeouts leaks who) := by
+    ((app).round builder leftPlayers left).map (bindingTraffic deadlines leaks who) =
+      ((app).round builder rightPlayers right).map (bindingTraffic deadlines leaks who) := by
   have environments : left.environmentRecall = right.environmentRecall :=
     congrArg (fun value => value.2.2.1) same
   have observed := observeEnvironment_eq_of_bindingTraffic who same
@@ -262,9 +262,9 @@ theorem round_traffic_congr_of_answers (builder : (app).Builder)
   · intro actor selected sample sampled
     let leftActive := left.sampledActivation app actor sample
     let rightActive := right.sampledActivation app actor sample
-    have activated : bindingTraffic timeouts leaks who leftActive =
-        bindingTraffic timeouts leaks who rightActive :=
-      bindingTraffic_activation timeouts leaks left right who actor same sample
+    have activated : bindingTraffic deadlines leaks who leftActive =
+        bindingTraffic deadlines leaks who rightActive :=
+      bindingTraffic_activation deadlines leaks left right who actor same sample
     by_cases isWho : actor = who
     · subst actor
       have recalled : leftActive.logs who = rightActive.logs who :=
@@ -275,7 +275,7 @@ theorem round_traffic_congr_of_answers (builder : (app).Builder)
           (rightActive.respond app who)).map _
       rw [shared, recalled, observe_eq_of_bindingTraffic who activated, PMF.map_comp, PMF.map_comp]
       exact map_congr_on_support _ fun response _ =>
-        bindingTraffic_owner_response timeouts leaks leftActive rightActive who activated response
+        bindingTraffic_owner_response deadlines leaks leftActive rightActive who activated response
     · exact answers actor isWho selected sample sampled activated
   · intro command selected inactive
     cases command with
@@ -297,23 +297,23 @@ theorem silentRound_traffic_congr (builder : (app).Builder) (players : Player �
     {left right : (app).Execution}
     (own : ∀ event, left.application.config.cut.Ready event →
       graph.actor? event = none ∨ graph.actor? event = some who)
-    (same : bindingTraffic timeouts leaks who left = bindingTraffic timeouts leaks who right) :
-    ((app).round builder players left).map (bindingTraffic timeouts leaks who) =
-      ((app).round builder players right).map (bindingTraffic timeouts leaks who) := by
+    (same : bindingTraffic deadlines leaks who left = bindingTraffic deadlines leaks who right) :
+    ((app).round builder players left).map (bindingTraffic deadlines leaks who) =
+      ((app).round builder players right).map (bindingTraffic deadlines leaks who) := by
   have cuts : left.application.config.cut = right.application.config.cut :=
     cut_eq_of_publicView_eq (congrArg (fun value => value.2.2.2.2.2) same)
   refine round_traffic_congr_of_answers builder players players who rfl same ?_ ?_
   · intro actor other _ sample _ leftActive rightActive activated
     simp only [silent actor other, ReactiveApplication.silentPolicy_apply, PMF.pure_map]
     exact congrArg PMF.pure
-      (bindingTraffic_silent timeouts leaks _ _ who actor activated ⟨none⟩ rfl)
+      (bindingTraffic_silent deadlines leaks _ _ who actor activated ⟨none⟩ rfl)
   · intro id message _
     by_cases sender : message.sender = who
-    · exact handle_playerView_congr_of_sender timeouts left.application right.application who
-        ⟨message.id, message.payload.call⟩ (congrArg (fun value => value.2.2.2.2.1) same) sender
+    · exact handle_playerView_congr_of_sender deadlines left.application right.application who
+        ⟨message.id, message.payload.packet⟩ (congrArg (fun value => value.2.2.2.2.1) same) sender
     · rw [handle_foreign_sender_none left.application own
-          ⟨message.id, message.payload.call⟩ sender,
+          ⟨message.id, message.payload.packet⟩ sender,
         handle_foreign_sender_none right.application (cuts ▸ own)
-          ⟨message.id, message.payload.call⟩ sender]
+          ⟨message.id, message.payload.packet⟩ sender]
 
 end Vegas

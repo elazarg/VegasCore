@@ -30,11 +30,11 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 section Checkpoint
 
-variable {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+variable {graph : Vegas.EventGraph Player L} {deadlines : EventDeadlines graph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)}
   {inputs : PMF graph.Inputs}
 
-local notation "app" => reactiveApplication timeouts leaks
+local notation "app" => reactiveApplication deadlines leaks
 
 /-- The joint law of the configuration and of the traffic when the event is complete. The prior may
 contain executions in which the owner is already disqualified; there the ledger has completed the
@@ -42,20 +42,20 @@ event before the run starts. -/
 private theorem foreign_checkpoint_traffic_factor (serial : graph.ActorSerial)
     {horizon turns : Nat} (builder : (app).Builder) (delay bound : graph.EventId → Nat)
     (reference : graph.BehavioralProfile)
-    (timely : TimelyBuilder timeouts leaks (inputs.map State.initial) horizon builder
+    (timely : TimelyBuilder deadlines leaks (inputs.map State.initial) horizon builder
       delay bound)
-    (meets : MeetsDeadlines timeouts delay bound)
+    (meets : MeetsDeadlines deadlines delay bound)
     (deviator owner : Player) (deviation : (app).Policy) (foreign : owner ≠ deviator)
     (event : graph.EventId) (owned : graph.actor? event = some owner)
     (solitary : graph.Solitary event) (prior : PMF (app).Execution)
     (config : (app).Execution → graph.Config) :
-    let traffic := bindingTraffic timeouts leaks deviator
+    let traffic := bindingTraffic deadlines leaks deviator
     let observe := graph.playerObserve deviator
-    let players := Function.update (turnPolicy timeouts leaks bound turns firstTurnTiming reference)
-      deviator deviation
+    let players := Function.update (turnPolicy deadlines leaks bound turns firstTurnTiming
+      reference) deviator deviation
     let stop := fun final : (app).Execution => event ∈ final.application.config.cut.completed
     let phase := (app).runUntilHorizon builder players stop horizon
-    ∀ noise : graph.PlayerObservation deviator → PMF (BindingTraffic timeouts leaks),
+    ∀ noise : graph.PlayerObservation deviator → PMF (BindingTraffic deadlines leaks),
       prior.map (fun start => (config start, traffic start)) =
         (prior.map config).bind (fun before =>
           (noise (observe before)).map fun extra => (before, extra)) →
@@ -67,7 +67,7 @@ private theorem foreign_checkpoint_traffic_factor (serial : graph.ActorSerial)
       (∀ start ∈ prior.support, owner ∉ (config start).disqualified →
         ∀ action ∈ (actionDistribution reference (config start) event).support,
           AcceptedAction (config start) event action) →
-      ∃ nextNoise : graph.PlayerObservation deviator → PMF (BindingTraffic timeouts leaks),
+      ∃ nextNoise : graph.PlayerObservation deviator → PMF (BindingTraffic deadlines leaks),
         (prior.bind fun start => (phase start).map fun final =>
           (final.application.config, traffic final)) =
         prior.bind fun start =>
@@ -77,12 +77,12 @@ private theorem foreign_checkpoint_traffic_factor (serial : graph.ActorSerial)
           else PMF.pure (config start, traffic start) := by
   classical
   intro traffic observe players stop phase noise factor ready onLedger boundary bounded accepted
-  have follows : players owner = turnPolicy timeouts leaks bound turns firstTurnTiming reference
+  have follows : players owner = turnPolicy deadlines leaks bound turns firstTurnTiming reference
       owner := Function.update_of_ne foreign _ _
-  let fixed := fun action => Function.update (turnPolicy timeouts leaks bound turns firstTurnTiming
+  let fixed := fun action => Function.update (turnPolicy deadlines leaks bound turns firstTurnTiming
     (fixAction reference event action)) deviator deviation
   have fixes (action : graph.Action event) : Function.update players owner
-      (turnPolicy timeouts leaks bound turns firstTurnTiming (fixAction reference event action)
+      (turnPolicy deadlines leaks bound turns firstTurnTiming (fixAction reference event action)
         owner) = fixed action :=
     update_turnPolicy_fixAction bound turns reference action owned foreign deviation
   have activeConfig (start : (app).Execution) (member : start ∈ prior.support)
@@ -100,7 +100,7 @@ private theorem foreign_checkpoint_traffic_factor (serial : graph.ActorSerial)
       refine ⟨ready start member, ?_⟩
       rw [owned]
       exact inactive
-    exact (automatic_checkpoint_ledger_stutter timeouts leaks builder players horizon start
+    exact (automatic_checkpoint_ledger_stutter deadlines leaks builder players horizon start
       (config start) (onLedger start member) event eligible
       (fun _ other => solitary _ other (ready start member))).1
   have history (start : (app).Execution) (member : start ∈ prior.support)
@@ -182,7 +182,7 @@ private theorem foreign_checkpoint_traffic_factor (serial : graph.ActorSerial)
         (fixed action) (horizon - start.environmentRecall.length - used) used start final
         (by simpa only [Nat.sub_add_cancel within] using startTrace) rounds
       exact (State.drainConfig_of_quiescent final.application
-        (legalFacts timeouts leaks inputs horizon builder _ endTrace).quiescent).symm.trans
+        (legalFacts deadlines leaks inputs horizon builder _ endTrace).quiescent).symm.trans
           drained
   have rollback (start : (app).Execution) (member : start ∈ prior.support)
       (action : graph.Action event) :
@@ -256,20 +256,20 @@ private theorem foreign_checkpoint_traffic_factor (serial : graph.ActorSerial)
 
 end Checkpoint
 
-variable {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph.sequentialize}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize)}
+variable {graph : Vegas.EventGraph Player L} {deadlines : EventDeadlines graph.sequentialize}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph.sequentialize)}
 
 local notation "G" => graph.sequentialize
-local notation "app" => reactiveApplication timeouts leaks
+local notation "app" => reactiveApplication deadlines leaks
 
 /-- At an event of another player, the deviating player may keep its policy: the profile takes the
 same step in the program. -/
 theorem ledgerPrefix_foreign_policyStep {horizon turns : Nat} (builder : (app).Builder)
     (delay bound : (G).EventId → Nat) (inputs : PMF (G).Inputs)
     (reference : (G).BehavioralProfile)
-    (timely : TimelyBuilder timeouts leaks (inputs.map State.initial) horizon builder
+    (timely : TimelyBuilder deadlines leaks (inputs.map State.initial) horizon builder
       delay bound)
-    (meets : MeetsDeadlines timeouts delay bound)
+    (meets : MeetsDeadlines deadlines delay bound)
     (deviator owner : Player) (deviation : (app).Policy) (foreign : owner ≠ deviator)
     (event : (G).EventId) (owned : (G).actor? event = some owner)
     (accepted : ∀ initial ∈ inputs.support, ∀ config : (G).Config, config.Reachable initial →
@@ -277,17 +277,17 @@ theorem ledgerPrefix_foreign_policyStep {horizon turns : Nat} (builder : (app).B
       ∀ action ∈ (actionDistribution reference config event).support,
         AcceptedAction config event action) :
     LedgerPrefixPolicyStep builder
-      (Function.update (turnPolicy timeouts leaks bound turns firstTurnTiming reference) deviator
+      (Function.update (turnPolicy deadlines leaks bound turns firstTurnTiming reference) deviator
         deviation) inputs horizon reference deviator event := by
   intro noise factor
-  let players := Function.update (turnPolicy timeouts leaks bound turns firstTurnTiming reference)
+  let players := Function.update (turnPolicy deadlines leaks bound turns firstTurnTiming reference)
     deviator deviation
-  let prior := ledgerPrefix timeouts leaks builder players inputs horizon event.val
+  let prior := ledgerPrefix deadlines leaks builder players inputs horizon event.val
   let config := fun execution : (app).Execution =>
     Config.rankPrefix event.val execution.application.config
   have solitary := graph.sequentialize_solitary event
   have facts (execution : (app).Execution) (member : execution ∈ prior.support) :=
-    ledgerPrefix_supported timeouts leaks builder players inputs horizon timely.completes
+    ledgerPrefix_supported deadlines leaks builder players inputs horizon timely.completes
       event.val event.isLt.le execution member
   have exactConfig (execution : (app).Execution) (member : execution ∈ prior.support)
       (active : owner ∉ (config execution).disqualified) :
@@ -302,7 +302,7 @@ theorem ledgerPrefix_foreign_policyStep {horizon turns : Nat} (builder : (app).B
       rwa [← exactConfig execution member active])
   have serial : (G).ActorSerial := fun next => (graph.sequentialize_solitary next).ownerSolitary
   obtain ⟨nextNoise, joint⟩ := foreign_checkpoint_traffic_factor (graph := G)
-    (timeouts := timeouts) (leaks := leaks) (inputs := inputs) serial builder delay bound
+    (deadlines := deadlines) (leaks := leaks) (inputs := inputs) serial builder delay bound
     reference timely meets deviator owner deviation foreign event owned solitary
     prior config noise factor
     (fun execution member => (facts execution member).ready)
@@ -314,7 +314,7 @@ theorem ledgerPrefix_foreign_policyStep {horizon turns : Nat} (builder : (app).B
         players execution.environmentRecall.length (facts execution member).within execution
         (boundary execution member active).supported
       obtain ⟨initial, present, invariant⟩ :=
-        reactive_history_invariant timeouts leaks inputs horizon builder trace
+        reactive_history_invariant deadlines leaks inputs horizon builder trace
       exact accepted initial present (config execution)
         (exactConfig execution member active ▸ invariant.reachable)
         (facts execution member).ready active action chosen)

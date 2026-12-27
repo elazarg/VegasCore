@@ -26,7 +26,7 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 /-- The contract completes an event by itself exactly where the program skips a turn. -/
 theorem skips_iff_automaticReady {profile : BehavioralProfile setup.program} {rank : Nat}
-    {onLedger : Ledger.State setup.informationGraph} {point : ProtocolState setup.program}
+    {onLedger : Ledger.State setup.programOrderGraph} {point : ProtocolState setup.program}
     (residual : SourceResidual setup profile rank onLedger.config)
     (decoded : decodedPoint setup onLedger.config = some point) :
     PublicState.Skips setup.program (ProtocolState.shown setup.program point) ↔
@@ -41,7 +41,7 @@ theorem skips_iff_automaticReady {profile : BehavioralProfile setup.program} {ra
       obtain rfl : event.val = rank := by omega
       exact prefix_.ready event.isLt
     refine ⟨event, ready, ?_⟩
-    rw [show setup.informationGraph.actor? event = some owner from
+    rw [show setup.programOrderGraph.actor? event = some owner from
       (eventOwner?_eq_actor _ _).symm.trans owned]
     exact (mem_disqualified_of_decoded decoded).mp gone
   · rintro ⟨event, eligible⟩
@@ -51,7 +51,7 @@ theorem skips_iff_automaticReady {profile : BehavioralProfile setup.program} {ra
 
 /-- The contract stays at a program point while it completes the events of failed players. -/
 theorem SourceResidual.exists_drain {profile : BehavioralProfile setup.program} {rank : Nat}
-    {onLedger : Ledger.State setup.informationGraph}
+    {onLedger : Ledger.State setup.programOrderGraph}
     (residual : SourceResidual setup profile rank onLedger.config) :
     ∃ rank, Nonempty (SourceResidual setup profile rank onLedger.drain.config) :=
   State.drainFuel_induction (fun next => ∃ rank,
@@ -67,12 +67,12 @@ variable {omits : Bool} (O : ProgramOutline setup omits)
 
 /-- **The contract skips the turns of failed players as the program does.** -/
 theorem drain_settles {profile : BehavioralProfile setup.program} {rank : Nat}
-    {onLedger : Ledger.State setup.informationGraph}
+    {onLedger : Ledger.State setup.programOrderGraph}
     (residual : SourceResidual setup profile rank onLedger.config)
     {first : (setup.offeredProtocol omits).History}
     (state : first.state = decodedPoint setup onLedger.config) :
     (O.outline.settle first).state = decodedPoint setup onLedger.drain.config := by
-  suffices passes : ∀ {last : Ledger.State setup.informationGraph},
+  suffices passes : ∀ {last : Ledger.State setup.programOrderGraph},
       Relation.ReflTransGen Ledger.State.AutomaticStep onLedger last →
         ∃ later, Relation.ReflTransGen O.outline.Skipped first later ∧
           later.state = decodedPoint setup last.config ∧

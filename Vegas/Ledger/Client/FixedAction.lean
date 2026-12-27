@@ -23,19 +23,19 @@ namespace Vegas
 open EventGraph Ledger Interaction GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+  {graph : Vegas.EventGraph Player L} {deadlines : EventDeadlines graph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)}
 
-local notation "app" => reactiveApplication timeouts leaks
+local notation "app" => reactiveApplication deadlines leaks
 
 /-- The client changes only at the first turn for the event. -/
 theorem turnPolicy_fixAction_of_not_first {bound : graph.EventId → Nat} {turns : Nat}
     {client : graph.BehavioralProfile} {event : graph.EventId} {action : graph.Action event}
     {who : Player} {past : List (app).PlayerEntry} {view : (app).PlayerView}
-    (notFirst : turnIndex timeouts leaks who event past view ≠ some 0) :
-    turnPolicy timeouts leaks bound turns firstTurnTiming (fixAction client event action) who
+    (notFirst : turnIndex deadlines leaks who event past view ≠ some 0) :
+    turnPolicy deadlines leaks bound turns firstTurnTiming (fixAction client event action) who
         past view =
-      turnPolicy timeouts leaks bound turns firstTurnTiming client who past view := by
+      turnPolicy deadlines leaks bound turns firstTurnTiming client who past view := by
   by_cases serving : view.application.publicView.ownTurn? who = some event
   · have owned := (view.application.publicView.ownTurn?_spec who event serving).2
     rw [turnPolicy_later owned serving notFirst, turnPolicy_later owned serving notFirst]
@@ -48,8 +48,8 @@ theorem turnPolicy_fixAction_of_not_first {bound : graph.EventId → Nat} {turns
 theorem turnPolicy_fixAction_of_ne (bound : graph.EventId → Nat) (turns : Nat)
     (client : graph.BehavioralProfile) {event : graph.EventId} (action : graph.Action event)
     {owner who : Player} (owned : graph.actor? event = some owner) (other : who ≠ owner) :
-    turnPolicy timeouts leaks bound turns firstTurnTiming (fixAction client event action) who =
-      turnPolicy timeouts leaks bound turns firstTurnTiming client who := by
+    turnPolicy deadlines leaks bound turns firstTurnTiming (fixAction client event action) who =
+      turnPolicy deadlines leaks bound turns firstTurnTiming client who := by
   funext past view
   apply turnPolicy_fixAction_of_not_first
   intro first
@@ -63,11 +63,11 @@ theorem update_turnPolicy_fixAction (bound : graph.EventId → Nat) (turns : Nat
     (client : graph.BehavioralProfile) {event : graph.EventId} (action : graph.Action event)
     {owner who : Player} (owned : graph.actor? event = some owner) (other : owner ≠ who)
     (deviation : (app).Policy) :
-    Function.update (Function.update (turnPolicy timeouts leaks bound turns firstTurnTiming client)
+    Function.update (Function.update (turnPolicy deadlines leaks bound turns firstTurnTiming client)
         who deviation) owner
-        (turnPolicy timeouts leaks bound turns firstTurnTiming (fixAction client event action)
+        (turnPolicy deadlines leaks bound turns firstTurnTiming (fixAction client event action)
           owner) =
-      Function.update (turnPolicy timeouts leaks bound turns firstTurnTiming
+      Function.update (turnPolicy deadlines leaks bound turns firstTurnTiming
         (fixAction client event action)) who deviation := by
   funext player
   by_cases isOwner : player = owner
@@ -85,10 +85,10 @@ theorem referencePolicy_fixAction_cases (client : graph.BehavioralProfile) {even
     (action : graph.Action event) {who : Player} {past : List (app).PlayerEntry}
     {view : (app).PlayerView}
     (serving : view.application.publicView.ownTurn? who = some event) :
-    referencePolicy timeouts leaks (fixAction client event action) who past view =
+    referencePolicy deadlines leaks (fixAction client event action) who past view =
         PMF.pure ⟨none⟩ ∨
-      referencePolicy timeouts leaks (fixAction client event action) who past view =
-        PMF.pure (canonicalResponse timeouts leaks who past view event action) := by
+      referencePolicy deadlines leaks (fixAction client event action) who past view =
+        PMF.pure (canonicalResponse deadlines leaks who past view event action) := by
   have owned := (view.application.publicView.ownTurn?_spec who event serving).2
   unfold referencePolicy
   split
@@ -104,14 +104,14 @@ theorem referencePolicy_fixAction_cases (client : graph.BehavioralProfile) {even
 theorem referencePolicy_fixAction (client : graph.BehavioralProfile) {event : graph.EventId}
     (action : graph.Action event) {owner : Player} (current : (app).Execution)
     (serving : current.application.publicView.ownTurn? owner = some event) :
-    referencePolicy timeouts leaks (fixAction client event action) owner (current.logs owner)
+    referencePolicy deadlines leaks (fixAction client event action) owner (current.logs owner)
         (current.observe (app) owner) =
-      PMF.pure (canonicalResponse timeouts leaks owner (current.logs owner)
+      PMF.pure (canonicalResponse deadlines leaks owner (current.logs owner)
         (current.observe (app) owner) event action) := by
   have owned := (current.application.publicView.ownTurn?_spec owner event serving).2
   rw [referencePolicy_at_turn (fixAction client event action) owner current event serving owned]
   by_cases inactive : owner ∈ current.application.config.disqualified
-  · rw [dite_eq_left inactive, canonicalResponse_disqualified timeouts leaks owner
+  · rw [dite_eq_left inactive, canonicalResponse_disqualified deadlines leaks owner
       (current.logs owner) (current.observe (app) owner) event action inactive]
   · rw [dite_eq_right inactive, fixAction_self, PMF.pure_map]
 
@@ -121,14 +121,14 @@ theorem turnPolicy_fixAction_silent (bound : graph.EventId → Nat) (turns : Nat
     (silent : SilentAction event action) {who : Player} {past : List (app).PlayerEntry}
     {view : (app).PlayerView}
     (serving : view.application.publicView.ownTurn? who = some event) :
-    turnPolicy timeouts leaks bound turns firstTurnTiming (fixAction client event action) who
+    turnPolicy deadlines leaks bound turns firstTurnTiming (fixAction client event action) who
       past view = PMF.pure ⟨none⟩ := by
   have owned := (view.application.publicView.ownTurn?_spec who event serving).2
-  by_cases first : turnIndex timeouts leaks who event past view = some 0
-  · have quiet := canonicalResponse_silent (timeouts := timeouts) (leaks := leaks) who past
+  by_cases first : turnIndex deadlines leaks who event past view = some 0
+  · have quiet := canonicalResponse_silent (deadlines := deadlines) (leaks := leaks) who past
       view event action silent
     rw [turnPolicy_first owned first]
-    unfold referenceOpportunity
+    unfold referenceTurn
     rcases referencePolicy_fixAction_cases client action (past := past) serving with law | law <;>
       simp only [law, PMF.pure_bind, quiet, ite_true, ReactiveApplication.silentPolicy_apply,
         ite_self]

@@ -31,8 +31,8 @@ theorem EventCode.binding_success_of_resolve_success
     {owner : Player} {payload : L.Ty}
     (binding : FieldRef graph.layout (.binding owner payload))
     (checks : List (GuardCheck graph.layout payload))
-    (disclose : Bool) (store : Store graph.layout) (value : L.Val payload)
-    (resolved : EventCode.resolveOutput? binding checks disclose store =
+    (attempt : Bool) (store : Store graph.layout) (value : L.Val payload)
+    (resolved : EventCode.resolveOutput? binding checks attempt store =
       some (.success value)) :
     binding.get? store = some (.success value) := by
   unfold EventCode.resolveOutput? at resolved
@@ -40,10 +40,10 @@ theorem EventCode.binding_success_of_resolve_success
   | none => simp [boundEq] at resolved
   | some bound =>
       cases checksEq : GuardCheck.allAccepted? checks store
-          (if disclose then bound else .failure) with
+          (if attempt then bound else .failure) with
       | none => simp [boundEq, checksEq] at resolved
       | some accepted =>
-          cases disclose <;> cases accepted <;>
+          cases attempt <;> cases accepted <;>
             simp_all
 
 /-- A successful publication has passed every deferred check on the published
@@ -52,14 +52,14 @@ theorem EventCode.guards_pass_of_resolve_success
     {owner : Player} {payload : L.Ty}
     (binding : FieldRef graph.layout (.binding owner payload))
     (checks : List (GuardCheck graph.layout payload))
-    (disclose : Bool) (store : Store graph.layout) (value : L.Val payload)
-    (resolved : EventCode.resolveOutput? binding checks disclose store =
+    (attempt : Bool) (store : Store graph.layout) (value : L.Val payload)
+    (resolved : EventCode.resolveOutput? binding checks attempt store =
       some (.success value)) :
     GuardCheck.allAccepted? checks store (.success value) = some true := by
-  have stored := EventCode.binding_success_of_resolve_success binding checks disclose
+  have stored := EventCode.binding_success_of_resolve_success binding checks attempt
     store value resolved
   unfold EventCode.resolveOutput? at resolved
-  cases disclose with
+  cases attempt with
   | false =>
       cases accepted : GuardCheck.allAccepted? checks store .failure with
       | none => simp [stored, accepted] at resolved
@@ -80,7 +80,7 @@ private theorem option_value_cast_roundtrip
 
 variable [DecidableEq Player]
 
-/-- Completing a resolution stores exactly the result of its effective disclosure,
+/-- Completing a resolution stores exactly the result of its effective attempt,
 with disqualified owners withheld automatically. The statement transports the endpoint
 value back across the public-output identification so callers need not expose
 the evaluator's dependent casts. -/
@@ -100,7 +100,7 @@ theorem Config.resolution_step_output
       cast (congrArg Option (congrArg EventField.Value outputEq))
         (next.outputs event) := by
   let requested := cast (congrArg EventField.Action outputEq) action
-  let disclose := if owner ∈ config.disqualified then false else requested
+  let attempt := if owner ∈ config.disqualified then false else requested
   have readsEq : (graph.nodes event).readFields =
       insert binding.field (GuardCheck.listReadFields checks) := by
     calc
@@ -118,15 +118,15 @@ theorem Config.resolution_step_output
     apply config.read_available ready
     rw [readsEq]
     exact fieldMem
-  have defined := EventCode.resolveOutput?_isSome binding checks disclose
+  have defined := EventCode.resolveOutput?_isSome binding checks attempt
     config.store available
-  cases resolved : EventCode.resolveOutput? binding checks disclose config.store with
+  cases resolved : EventCode.resolveOutput? binding checks attempt config.store with
   | none => simp [resolved] at defined
   | some result =>
       have graphLaw := config.step_eq_map_of_code event ready outputEq
         (.resolve owner payload binding checks) codeEq requested (PMF.pure result)
       rw [EventCode.resolve_eval?] at graphLaw
-      change (EventCode.resolveOutput? binding checks disclose config.store).map PMF.pure =
+      change (EventCode.resolveOutput? binding checks attempt config.store).map PMF.pure =
         some (PMF.pure result) → _ at graphLaw
       rw [resolved] at graphLaw
       specialize graphLaw rfl
@@ -338,7 +338,7 @@ theorem Config.Reachable.binding_output {inputs : graph.Inputs} {config : graph.
         exact before.binding_step_output event owner payload outputEq codeEq next ready action
           supported
 
-/-- A successful recorded publication retains an actual disclosure decision,
+/-- A successful recorded publication retains an actual attempt decision,
 including after later supported graph completions. -/
 theorem Config.Reachable.publication_decision_of_success
     {inputs : graph.Inputs} {config : graph.Config} (reachable : config.Reachable inputs)
@@ -381,7 +381,7 @@ theorem Config.Reachable.publication_decision_of_success
           (⟨.inr completed, outputEq⟩ : FieldRef graph.layout (.publication payload)).get?
             after.store at resolved
         rw [published] at resolved
-        have disclosed : (if owner ∈ before.disqualified then false else
+        have attempted : (if owner ∈ before.disqualified then false else
             cast (congrArg EventField.Action outputEq) action) = true := by
           cases chosen : (if owner ∈ before.disqualified then false else
               cast (congrArg EventField.Action outputEq) action) with
@@ -397,13 +397,13 @@ theorem Config.Reachable.publication_decision_of_success
                   | some accepted => cases accepted <;> simp [boundEq, checkEq] at resolved
         have active : owner ∉ before.disqualified := by
           intro inactive
-          simp only [inactive, ite_true, Bool.false_eq_true] at disclosed
+          simp only [inactive, ite_true, Bool.false_eq_true] at attempted
         have actor : (graph.nodes completed).actor = some owner := by
           rw [← EventCode.actor_cast outputEq (graph.nodes completed), codeEq]
           rfl
         have actual := before.actualDecision_of_active completed owner actor active action
         have requested : cast (congrArg EventField.Action outputEq) action = true := by
-          simpa only [active, ite_false] using disclosed
+          simpa only [active, ite_false] using attempted
         change (before.actualDecision completed action).map
           (cast (congrArg EventField.Action outputEq)) = some true
         rw [actual, Option.map_some, requested]

@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import VegasExamples.LateLeak.SettleLateIntended
+public import VegasExamples.LateLeak.SettleLateProtected
 public import GameTheory.Analysis.Protocol.SequentialExistence
 
 @[expose] public section
@@ -95,7 +95,7 @@ theorem settleLate_decisionRecall (G : SettleLateParameters) (late : Bool) :
   rw [← firstView] at menu
   exact settleLatePlay_eq_of_view late menu (firstView.trans secondView.symm)
 
-/-- The intended and the late settle-late game each have a sequential
+/-- The protected and the late settle-late game each have a sequential
 equilibrium. -/
 theorem settleLate_exists_sequentialEquilibrium (G : SettleLateParameters) (late : Bool) :
     ∃ A : (settleLateModel G late).BehavioralAssessment,

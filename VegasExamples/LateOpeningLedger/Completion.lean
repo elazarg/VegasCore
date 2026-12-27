@@ -10,7 +10,7 @@ public import Vegas.Ledger.Execution.StateInvariant
 /-! # The padded public scheduler completes every raw execution
 
 Expiry forces Alice's publication by clock three, Bob's binding by clock six,
-and Bob's publication by clock ten. Earlier accepted calls can only advance
+and Bob's publication by clock ten. Earlier accepted packets can only advance
 these milestones. The proof allows arbitrary raw player submissions throughout.
 -/
 
@@ -302,7 +302,7 @@ theorem command_budget (q : Chance) (control : app.Control)
   command_budget_history q trace
 
 /-- Every legal terminal execution has completed all three events, even when
-the players submit arbitrary malformed calls, duplicates or private material. -/
+the players submit arbitrary malformed packets, duplicates or private material. -/
 theorem completes (q : Chance) :
     (CompletesPlay deadlines) leaks initial horizon (builder q) := by
   intro control trace stopped

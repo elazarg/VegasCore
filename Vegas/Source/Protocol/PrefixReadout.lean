@@ -59,7 +59,7 @@ private theorem initialDisqualifications_runFrom
       exact Disqualifications.back_record _ _
   | reveal published owner name fresh selected unresolved next ih =>
       rw [runFrom_reveal, PMF.support_bind] at reached
-      obtain ⟨disclose, _, present⟩ := Set.mem_iUnion₂.mp reached
+      obtain ⟨attempt, _, present⟩ := Set.mem_iUnion₂.mp reached
       rw [instructionCount, Function.iterate_succ_apply', ih _ _ _ present]
       exact Disqualifications.back_record _ _
 
@@ -222,7 +222,7 @@ theorem behavioralStatePrefix_readout_eq [Fintype Player]
           rw [ProtocolState.behavioralStatePrefix_reveal, runFrom_reveal]
           simp only [Config.view_disqualified, PMF.map_bind, PMF.map_comp, Function.comp_def,
             terminalPrefixReadout, ProtocolState.prefixReadout, Sum.elim_inr]
-          exact bind_congr_on_support _ fun disclose _ => ih _ _ _
+          exact bind_congr_on_support _ fun attempt _ => ih _ _ _
 
 /-- Joint source observations retain their dependence under a distributed initialization. -/
 theorem Setup.behavioralStatePath_readout_eq [Fintype Player] {Obs : Type*}

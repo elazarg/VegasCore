@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Source.Language.Semantics
-public import Vegas.Source.Language.CommitmentInterface
+public import Vegas.Source.Language.AdmissionRules
 
 @[expose] public section
 
@@ -115,7 +115,7 @@ def actor (who : Player) : {Γ : SourceCtx Player L} → {O : Finset VarId} →
 /-- Available actions depend on the public program point and its admission
 interface. In particular they do not depend on another player's hidden value. -/
 def available (who : Player) : {Γ : SourceCtx Player L} → {O : Finset VarId} →
-    (program : SourceProgram Player L Γ O) → CommitmentInterface program →
+    (program : SourceProgram Player L Γ O) → AdmissionRules program →
     ProtocolView who program → Set (OwnAction Player L)
   | _, _, .ret _ => fun _ _ => ∅
   | _, _, .sample _ _ _ next => fun admission =>
@@ -126,11 +126,11 @@ def available (who : Player) : {Γ : SourceCtx Player L} → {O : Finset VarId} 
           (admission none).Admits choice ∧ action = .commit owner name payload choice })
         (available who next (fun site => admission (some site)))
   | _, _, .reveal _ owner name _ _ _ next => fun admission =>
-      Sum.elim (fun _ => { action | ∃ disclose, action = .reveal owner name disclose })
+      Sum.elim (fun _ => { action | ∃ attempt, action = .reveal owner name attempt })
         (available who next admission)
 
 def menu (who : Player) {Γ : SourceCtx Player L} {O : Finset VarId}
-    (program : SourceProgram Player L Γ O) (admission : CommitmentInterface program)
+    (program : SourceProgram Player L Γ O) (admission : AdmissionRules program)
     (view : ProtocolView who program) (choice : Option (OwnAction Player L)) : Prop :=
   match choice with
   | some action =>

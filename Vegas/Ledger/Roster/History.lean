@@ -25,16 +25,16 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 /-- Every supported tagged builder command preserves the ledger calendar. -/
 theorem RosterCalendarPhase.environment
     {graph : EventGraph Player L}
-    {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize)}
+    {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph.sequentialize)}
     {rosters : graph.EventId → List Player} {event :
       graph.EventId}
     {offset entryClock : Nat} {obsolete : Bool}
     {control : (rosterApplication graph leaks).Control}
-    (network : (NetworkPolicy (rosterTimeouts graph)) leaks)
+    (network : (NetworkPolicy (rosterDeadlines graph)) leaks)
     (phase : RosterCalendarPhase graph leaks rosters event offset entryClock obsolete control)
     {inputs : graph.sequentialize.Inputs} (invariant : control.execution.application.Invariant
       inputs)
-    (stable : EntryEventStable (rosterTimeouts graph) leaks control.execution)
+    (stable : EntryEventStable (rosterDeadlines graph) leaks control.execution)
     (quiescent : ∀ query, ¬ control.execution.application.AutomaticReady query)
     (origins : control.execution.Provenance (rosterApplication graph leaks))
     (recalled : control.execution.InputRecall (rosterApplication graph leaks))
@@ -83,7 +83,7 @@ theorem RosterCalendarPhase.environment
         simp only [rosterBuilder, found, atEnd, owned, Option.map_some, interactionInstruction,
           PMF.mem_support_pure_iff] at selected
         subst command
-        have actorNone : ((reactiveLatest (rosterTimeouts graph)) leaks event owner
+        have actorNone : ((reactiveLatest (rosterDeadlines graph)) leaks event owner
             (control.execution.observeEnvironment
               (rosterApplication graph leaks))).actor?
             (rosterApplication graph leaks) = none := by
@@ -124,9 +124,9 @@ theorem RosterCalendarPhase.environment
 
 theorem RosterCalendarInvariant.transition
     (graph : EventGraph Player L) (inputs : PMF graph.Inputs)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize))
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph.sequentialize))
     (rosters : graph.EventId → List Player)
-    (network : (NetworkPolicy (rosterTimeouts graph)) leaks)
+    (network : (NetworkPolicy (rosterDeadlines graph)) leaks)
     (before after : (rosterApplication graph leaks).ProtocolState)
     (prior : ((rosterApplication graph leaks).protocol (rosterInitialDistribution graph inputs)
       (rosterPlan graph rosters).length (rosterBuilder graph leaks rosters network)).Trace before)
@@ -143,8 +143,8 @@ theorem RosterCalendarInvariant.transition
       exact RosterCalendarInvariant.initial graph inputs leaks rosters state supported
   | some control =>
       obtain ⟨⟨_, invariant⟩, origins, recalled, retained, sound⟩ :=
-        roster_trace_facts (rosterTimeouts graph) leaks inputs _ _ prior
-      have facts := Ledger.legalFacts (rosterTimeouts graph) leaks inputs
+        roster_trace_facts (rosterDeadlines graph) leaks inputs _ _ prior
+      have facts := Ledger.legalFacts (rosterDeadlines graph) leaks inputs
         (rosterPlan graph rosters).length
         (rosterBuilder graph leaks rosters network) control prior
       rcases control with ⟨remaining, actor, execution⟩
@@ -172,9 +172,9 @@ theorem RosterCalendarInvariant.transition
 /-- Every initialized raw history retains the public roster calendar certificate. -/
 theorem RosterCalendarInvariant.history
     (graph : EventGraph Player L) (inputs : PMF graph.Inputs)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize))
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph.sequentialize))
     (rosters : graph.EventId → List Player)
-    (network : (NetworkPolicy (rosterTimeouts graph)) leaks) :
+    (network : (NetworkPolicy (rosterDeadlines graph)) leaks) :
     ∀ {state} (_trace : ((rosterApplication graph leaks).protocol
       (rosterInitialDistribution graph inputs)
       (rosterPlan graph rosters).length (rosterBuilder graph leaks rosters network)).Trace state),

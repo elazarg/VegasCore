@@ -14,7 +14,7 @@ public import Vegas.Ledger.Execution.EventStability
 /-! # Traffic facts for settled ledger executions
 
 The traffic certificate relates emitted packets, input recall, receipts,
-readiness tokens and completed content at arbitrary ledger histories.
+readiness credentials and completed content at arbitrary ledger histories.
 Packet content along finite graph paths is handled by the ledger settled
 stability API; accepted-message origins use the generic receipt accessor.
 -/
@@ -30,15 +30,15 @@ variable {Player : Type} [DecidableEq Player]
 
 section Facts
 
-variable {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+variable {graph : Vegas.EventGraph Player L} {deadlines : EventDeadlines graph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)}
   {inputs : PMF graph.Inputs}
 
-local notation "app" => reactiveApplication timeouts leaks
+local notation "app" => reactiveApplication deadlines leaks
 
 /-- An envelope the network has carried as an input. -/
 def Emitted (execution : (app).Execution)
-    (message : Message Player (WitnessedPacket graph)) : Prop :=
+    (message : Message Player (EnvelopeContent graph)) : Prop :=
   message ∈ execution.network.inputs
 
 /-- One builder command keeps the inputs and the next serials. It either keeps
@@ -52,7 +52,7 @@ theorem environmentStep_shape
         command).support) : next.network.inputs = execution.network.inputs ∧
     next.network.nextSerial = execution.network.nextSerial ∧
     ((next.receipts = execution.receipts ∧ next.network.ledger = execution.network.ledger ∧ ∀ safe :
-        Message Player (WitnessedPacket graph) → Prop,
+        Message Player (EnvelopeContent graph) → Prop,
         execution.network.Satisfies safe → next.network.Satisfies safe) ∨ ∃ id message,
         execution.network.lookup id = some message ∧ next.network =
         (execution.network.includePending id).2 ∧ next.receipts = execution.receipts ++
@@ -88,7 +88,7 @@ theorem environmentStep_shape
           simp only [found]
 
 /-- The facts every legal history keeps, for every builder and arbitrary
-responses, that tie the receipts and tokens to the traffic. -/
+responses, that tie the receipts and credentials to the traffic. -/
 structure SettledFacts (execution : (app).Execution) :
     Prop where
   serials : execution.network.SerialsBeforeNext
@@ -99,32 +99,32 @@ structure SettledFacts (execution : (app).Execution) :
   /-- Every allocated identifier was emitted. -/
   allocated : ∀ who serial, serial < execution.network.nextSerial who →
     ∃ message, Emitted execution message ∧ message.id = (who, serial)
-  /-- A readiness token names an event whose prerequisites have completed. -/
-  issued : ∀ message, Emitted execution message → ∀ token,
-    message.payload.token = some token →
-    ∀ predecessor ∈ graph.order.predecessors token.event,
+  /-- A readiness credential names an event whose prerequisites have completed. -/
+  issued : ∀ message, Emitted execution message → ∀ credential,
+    message.payload.credential = some credential →
+    ∀ predecessor ∈ graph.order.predecessors credential.event,
       predecessor ∈ execution.application.config.cut.completed
-  /-- An accepting receipt names a ledger envelope with a valid token, whose
+  /-- An accepting receipt names a ledger envelope with a valid credential, whose
   event has completed and whose sender is that event's actor. -/
   accepted : ∀ id, (id, true) ∈ execution.receipts →
     ∃ message ∈ execution.network.ledger, message.id = id ∧
-      message.payload.tokenValid = true ∧
-      ∃ event, message.payload.call.event? graph = some event ∧
+      message.payload.credentialValid = true ∧
+      ∃ event, message.payload.packet.event? graph = some event ∧
         event ∈ execution.application.config.cut.completed ∧
         graph.actor? event = some message.sender
   /-- The contract accepts at most one identifier per event. -/
   single : ∀ first ∈ execution.network.ledger, ∀ second ∈ execution.network.ledger,
     (first.id, true) ∈ execution.receipts → (second.id, true) ∈ execution.receipts →
-    ∀ event, first.payload.call.event? graph = some event →
-      second.payload.call.event? graph = some event → first.id = second.id
+    ∀ event, first.payload.packet.event? graph = some event →
+      second.payload.packet.event? graph = some event → first.id = second.id
   /-- Once a later identifier of an author is accepted, the event of each of the
-  author's earlier identifiers with a valid token for an event the author acts
+  author's earlier identifiers with a valid credential for an event the author acts
   at has completed. -/
   ordered : ∀ earlier later, Emitted execution earlier →
     Emitted execution later → earlier.sender = later.sender →
     earlier.id.2 < later.id.2 → (later.id, true) ∈ execution.receipts →
-    earlier.payload.tokenValid = true →
-    ∀ event, earlier.payload.call.event? graph = some event →
+    earlier.payload.credentialValid = true →
+    ∀ event, earlier.payload.packet.event? graph = some event →
       graph.actor? event = some earlier.sender →
       event ∈ execution.application.config.cut.completed
 
@@ -151,7 +151,7 @@ theorem SettledFacts.receipt_published
 theorem SettledFacts.emitted_serial
     {execution : (app).Execution}
     (facts : SettledFacts execution)
-    {message : Message Player (WitnessedPacket graph)}
+    {message : Message Player (EnvelopeContent graph)}
     (emitted : Emitted execution message) :
     message.id.2 < execution.network.nextSerial message.id.1 := by
   exact facts.serials.inputs message emitted
@@ -182,7 +182,7 @@ theorem settledFacts_initial (state : (app).State) :
 /-- A response only appends inputs. -/
 theorem respond_emitted_mono (execution : (app).Execution)
     (who : Player) (action : (app).Action)
-    {message : Message Player (WitnessedPacket graph)}
+    {message : Message Player (EnvelopeContent graph)}
     (emitted : Emitted execution message) :
     Emitted
         (execution.respond (app) who action) message := by
@@ -199,7 +199,7 @@ input is an envelope the network already carried. -/
 theorem respond_emitted {execution : (app).Execution}
     (_facts : SettledFacts execution) (who : Player)
     (action : (app).Action)
-    (message : Message Player (WitnessedPacket graph))
+    (message : Message Player (EnvelopeContent graph))
     (emitted : Emitted (execution.respond (app) who action) message) :
     Emitted execution message ∨
       ∃ material, action.transmission = some material ∧
@@ -240,22 +240,23 @@ theorem respond_nextSerial (execution : (app).Execution)
       · left
         simp [ReactiveApplication.Execution.respond, MessageNetwork.submit, same]
 
-/-- The token a submission's emission carries names an event whose
+/-- The credential a submission's emission carries names an event whose
 prerequisites have completed. -/
-theorem packet_token_issued (state : (app).State)
-    (who : Player) (known : List (Message Player (WitnessedPacket graph)))
+theorem packet_credential_issued (state : (app).State)
+    (who : Player) (known : List (Message Player (EnvelopeContent graph)))
     (material : (app).Submission)
-    (token : ReadinessToken graph)
+    (credential : ReadinessCredential graph)
     (carried :
         ((app).packet
         ((app).submit state who material) who known
-        material).token = some token) : ∀ predecessor ∈ graph.order.predecessors
-    token.event,
+        material).credential = some credential) : ∀ predecessor ∈ graph.order.predecessors
+    credential.event,
       predecessor ∈ state.config.cut.completed := by
-  rw [reactiveApplication_packet_token] at carried
-  unfold PublicView.tokenFor at carried
+  rw [reactiveApplication_packet_credential] at carried
+  unfold PublicView.credentialFor at carried
   obtain ⟨event, _, issued⟩ := Option.bind_eq_some_iff.mp carried
-  obtain ⟨rfl, settled⟩ := (state.publicView.readinessToken?_eq_some_iff event token).mp issued
+  obtain ⟨rfl, settled⟩ := (state.publicView.readinessCredential?_eq_some_iff
+    event credential).mp issued
   intro predecessor member
   exact (state.config.history_exact predecessor).mp (settled predecessor member)
 
@@ -265,18 +266,18 @@ theorem settledFacts_respond (execution : (app).Execution)
     SettledFacts
         (execution.respond (app) who action) := by
   have configEq :=
-      (reactive_respond_application timeouts leaks execution who action).1
+      (reactive_respond_application deadlines leaks execution who action).1
   have receiptsEq := (app).respond_receipts execution who action
   have ledgerEq := (app).respond_ledger execution who action
   have identity := ((app).messageIdentityInvariant (fun _ _ => PMF.pure .wait)).respond execution
     who action ⟨facts.serials, facts.unique⟩
-  have fresh : ∀ material (token : ReadinessToken graph),
+  have fresh : ∀ material (credential : ReadinessCredential graph),
       ((app).packet ((app).submit execution.application who material) who
-        (execution.network.known who) material).token = some token →
-      ∀ predecessor ∈ graph.order.predecessors token.event,
+        (execution.network.known who) material).credential = some credential →
+      ∀ predecessor ∈ graph.order.predecessors credential.event,
         predecessor ∈ execution.application.config.cut.completed :=
-    fun material token carried =>
-      packet_token_issued execution.application who _ material token carried
+    fun material credential carried =>
+      packet_credential_issued execution.application who _ material credential carried
   refine
     { serials := identity.1
       unique := identity.2
@@ -312,11 +313,11 @@ theorem settledFacts_respond (execution : (app).Execution)
         rcases action with ⟨transmission⟩
         cases submitted
         exact List.mem_append_right _ (List.mem_singleton.mpr rfl)
-  · intro message emitted token carried
+  · intro message emitted credential carried
     rw [configEq]
     rcases respond_emitted facts who action message emitted with prior | ⟨material, _, rfl⟩
-    · exact facts.issued message prior token carried
-    · exact fresh material token carried
+    · exact facts.issued message prior credential carried
+    · exact fresh material credential carried
   · intro id member
     rw [receiptsEq] at member
     rw [ledgerEq, configEq]
@@ -345,8 +346,8 @@ theorem settledFacts_respond (execution : (app).Execution)
 
 /-- An included envelope carries its lookup identifier and lands on the ledger. -/
 theorem includePending_found
-    (network : MessageNetwork Player (WitnessedPacket graph))
-    (id : MessageId Player) (message : Message Player (WitnessedPacket graph))
+    (network : MessageNetwork Player (EnvelopeContent graph))
+    (id : MessageId Player) (message : Message Player (EnvelopeContent graph))
     (found : network.lookup id = some message) : message.id = id ∧ message ∈ network.pending ∧
       (network.includePending id).2.ledger = network.ledger ++ [message] := by
   refine ⟨?_, List.mem_of_find?_eq_some found, ?_⟩
@@ -354,21 +355,21 @@ theorem includePending_found
     simpa only [decide_eq_true_eq] using identified
   · simp only [MessageNetwork.includePending, found]
 
-/-- What an accepting inclusion establishes: the envelope's token is valid, its
+/-- What an accepting inclusion establishes: the envelope's credential is valid, its
 event was ready and has completed, and its sender is the event's actor. -/
 theorem accepted_inclusion (state next : (app).State)
-    (message : Message Player (WitnessedPacket graph))
+    (message : Message Player (EnvelopeContent graph))
     (handled : (app).handle state message = some next) :
-    message.payload.tokenValid = true ∧
-      ∃ event, message.payload.call.event? graph = some event ∧
+    message.payload.credentialValid = true ∧
+      ∃ event, message.payload.packet.event? graph = some event ∧
         state.config.cut.Ready event ∧ event ∈ next.config.cut.completed ∧
         graph.actor? event = some message.sender := by
   obtain ⟨valid, next, call, drained⟩ := reactiveApplication_handle_eq_some
-    timeouts leaks state next message handled
+    deadlines leaks state next message handled
   obtain ⟨event, named, ready, action, member⟩ :=
-    handle_config_mem_step timeouts state next _ call
+    handle_config_mem_step deadlines state next _ call
   refine ⟨valid, event, named, ready, ?_, handle_sender_actor
-    timeouts state next _ call event named⟩
+    deadlines state next _ call event named⟩
   rw [← drained]
   apply next.drainFuel_completed_subset next.config.remaining
   rw [state.config.step_cut event ready action next.config member]
@@ -383,7 +384,7 @@ theorem settledFacts_environment
     SettledFacts next := by
   obtain ⟨inputsEq, serialEq, effect⟩ :=
     environmentStep_shape execution next command reached
-  have path := (reactiveApplication_graphSteps timeouts
+  have path := (reactiveApplication_graphSteps deadlines
     leaks).environmentStep execution next command reached
   have identity := ((app).messageIdentityInvariant (fun _ _ => PMF.pure command)).environment
     execution next command ⟨facts.serials, facts.unique⟩ (by simp) reached
@@ -416,8 +417,8 @@ theorem settledFacts_environment
     rw [serialEq] at lower
     obtain ⟨message, emitted, identified⟩ := facts.allocated who serial lower
     exact ⟨message, (emittedEq message).mpr emitted, identified⟩
-  · intro message emitted token carried predecessor member
-    exact completedMono _ (facts.issued message ((emittedEq message).mp emitted) token carried
+  · intro message emitted credential carried predecessor member
+    exact completedMono _ (facts.issued message ((emittedEq message).mp emitted) credential carried
       predecessor member)
   · rcases effect with ⟨receiptsEq, ledgerEq, _⟩ |
         ⟨id, message, found, networkEq, receiptsEq, applicationEq⟩
@@ -480,11 +481,11 @@ theorem settledFacts_environment
           · exact List.mem_singleton.mp new
       intro first firstMember second secondMember firstAccepted secondAccepted event
         firstNamed secondNamed
-      have readyFresh : ∀ (other : Message Player (WitnessedPacket graph)),
+      have readyFresh : ∀ (other : Message Player (EnvelopeContent graph)),
           other ∈ execution.network.ledger → (other.id, true) ∈ execution.receipts →
-          other.payload.call.event? graph = some event →
+          other.payload.packet.event? graph = some event →
           ((app).handle execution.application message).isSome = true →
-          message.payload.call.event? graph = some event → False := by
+          message.payload.packet.event? graph = some event → False := by
         intro other otherMember otherAccepted otherNamed isSome messageNamed
         obtain ⟨after, handled⟩ := Option.isSome_iff_exists.mp isSome
         obtain ⟨_, readyEvent, named, ready, _, _⟩ :=
@@ -526,12 +527,12 @@ theorem settledFacts_environment
         obtain ⟨after, handled⟩ := Option.isSome_iff_exists.mp isSome.symm
         obtain ⟨_, accepted', _, ready, completed, actor⟩ :=
           accepted_inclusion execution.application after message handled
-        obtain ⟨tokenEvent, tokenNamed, tokenEq⟩ :=
-          (WitnessedPacket.tokenValid_iff earlier.payload).mp valid
-        rw [named] at tokenNamed
-        cases Option.some.inj tokenNamed
+        obtain ⟨credentialEvent, credentialNamed, credentialEq⟩ :=
+          (EnvelopeContent.credentialValid_iff earlier.payload).mp valid
+        rw [named] at credentialNamed
+        cases Option.some.inj credentialNamed
         have settled := facts.issued earlier ((emittedEq earlier).mp earlierEmitted) ⟨event⟩
-          tokenEq
+          credentialEq
         by_cases done : event ∈ execution.application.config.cut.completed
         · exact completedMono event done
         · have readyEarlier : execution.application.config.cut.Ready event :=

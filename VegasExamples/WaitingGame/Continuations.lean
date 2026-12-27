@@ -68,7 +68,7 @@ theorem published_or_failed {e : (app leaks).Execution} (done : OnSchedule ⟨0,
     have budget : 0 + e.environmentRecall.length = horizon := done.budget
     exact (Nat.zero_add _).symm.trans budget
   have over := done.over who (by
-    change lastCall who ≤ e.environmentRecall.length
+    change lastPacket who ≤ e.environmentRecall.length
     rw [finished]
     cases who <;> decide)
   obtain ⟨value, known⟩ := Option.ne_none_iff_exists'.mp over

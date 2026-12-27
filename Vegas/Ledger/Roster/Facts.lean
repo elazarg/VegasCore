@@ -52,8 +52,8 @@ theorem receipt_of_published {app : ReactiveApplication Player} (execution : app
 
 section Selection
 
-variable {graph : EventGraph Player L} (timeouts : EventTimeouts graph)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+variable {graph : EventGraph Player L} (deadlines : EventDeadlines graph)
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
 
 /-- When every packet of its own an owner emits for an event carries the
 identifier of its authored packet, that packet, when unpublished, is pending and its
@@ -61,26 +61,26 @@ identifier is exactly what `reactiveLatest` selects: every pending envelope by
 that author addressed to the event was emitted by the owner, so it carries that
 identifier. -/
 theorem reactiveLatest_sole
-    (execution : (reactiveApplication timeouts leaks).Execution)
-    (origins : execution.Provenance (reactiveApplication timeouts leaks))
-    (recalled : execution.InputRecall (reactiveApplication timeouts leaks))
+    (execution : (reactiveApplication deadlines leaks).Execution)
+    (origins : execution.Provenance (reactiveApplication deadlines leaks))
+    (recalled : execution.InputRecall (reactiveApplication deadlines leaks))
     (retained : execution.network.PendingOrPublished)
     (event : graph.EventId) (owner : Player)
-    (earlier later : List (reactiveApplication timeouts leaks).PlayerEntry)
-    (entry : (reactiveApplication timeouts leaks).PlayerEntry)
-    (message : Message Player (WitnessedPacket graph))
+    (earlier later : List (reactiveApplication deadlines leaks).PlayerEntry)
+    (entry : (reactiveApplication deadlines leaks).PlayerEntry)
+    (message : Message Player (EnvelopeContent graph))
     (split : execution.logs owner = earlier ++ entry :: later)
     (emitted : entry.emitted = some message) (authored : message.sender = owner)
-    (addressed : message.payload.call.event? graph = some event)
-    (sole : ∀ other ∈ earlier ++ later, ¬ EmitsOtherFor timeouts leaks other event message.id)
+    (addressed : message.payload.packet.event? graph = some event)
+    (sole : ∀ other ∈ earlier ++ later, ¬ EmitsOtherFor deadlines leaks other event message.id)
     (unpublished : message.id ∉ execution.network.ledger.map Message.id) :
     message ∈ execution.network.pending ∧
-      reactiveLatest timeouts leaks event owner
-        (execution.observeEnvironment (reactiveApplication timeouts leaks)) =
+      reactiveLatest deadlines leaks event owner
+        (execution.observeEnvironment (reactiveApplication deadlines leaks)) =
           .include message.id := by
-  have output : message ∈ (reactiveApplication timeouts leaks).outputs (execution.logs owner) :=
+  have output : message ∈ (reactiveApplication deadlines leaks).outputs (execution.logs owner) :=
     List.mem_filterMap.mpr ⟨entry, by rw [split]; simp, emitted⟩
-  have pending := ((reactiveApplication timeouts leaks).pending_iff_recalled execution owner
+  have pending := ((reactiveApplication deadlines leaks).pending_iff_recalled execution owner
     message authored unpublished origins recalled retained).mpr output
   refine ⟨pending, ?_⟩
   unfold reactiveLatest
@@ -93,7 +93,7 @@ theorem reactiveLatest_sole
     simp only [decide_eq_true_eq] at good
     obtain ⟨selectedAuthored, selectedAddressed, selectedUnpublished⟩ := good
     have selectedPending := List.mem_reverse.mp (List.mem_of_find?_eq_some found)
-    have selectedOutput := ((reactiveApplication timeouts leaks).pending_iff_recalled execution
+    have selectedOutput := ((reactiveApplication deadlines leaks).pending_iff_recalled execution
       owner selected selectedAuthored selectedUnpublished origins recalled retained).mp
         selectedPending
     obtain ⟨other, member, otherEmitted⟩ := List.mem_filterMap.mp selectedOutput
@@ -114,11 +114,11 @@ theorem reactiveLatest_sole
 
 /-- Including the identifier of a pending envelope records a receipt for it. -/
 theorem includePending_receipt_of_pending
-    (execution : (reactiveApplication timeouts leaks).Execution)
-    (message : Message Player (WitnessedPacket graph))
+    (execution : (reactiveApplication deadlines leaks).Execution)
+    (message : Message Player (EnvelopeContent graph))
     (pending : message ∈ execution.network.pending) :
     ∃ accepted, (message.id, accepted) ∈
-      (execution.includePending (reactiveApplication timeouts leaks) message.id).receipts := by
+      (execution.includePending (reactiveApplication deadlines leaks) message.id).receipts := by
   unfold ReactiveApplication.Execution.includePending MessageNetwork.includePending
   cases found : execution.network.lookup message.id with
   | none =>
@@ -133,39 +133,39 @@ end Selection
 /-- Builder-independent facts at every legal roster-ledger history: the
 ledger invariant, envelope provenance, input recall, retention of known
 envelopes, and receipts for published envelopes. -/
-theorem roster_trace_facts {graph : EventGraph Player L} (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+theorem roster_trace_facts {graph : EventGraph Player L} (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
     (inputs : PMF graph.Inputs)
-    (horizon : Nat) (builder : (reactiveApplication timeouts leaks).Builder)
-    {control : (reactiveApplication timeouts leaks).Control}
-    (trace : ((reactiveApplication timeouts leaks).protocol (inputs.map State.initial)
+    (horizon : Nat) (builder : (reactiveApplication deadlines leaks).Builder)
+    {control : (reactiveApplication deadlines leaks).Control}
+    (trace : ((reactiveApplication deadlines leaks).protocol (inputs.map State.initial)
       horizon builder).Trace (some control)) :
     (∃ inputs, control.execution.application.Invariant inputs) ∧
-      control.execution.Provenance (reactiveApplication timeouts leaks) ∧
-      control.execution.InputRecall (reactiveApplication timeouts leaks) ∧
+      control.execution.Provenance (reactiveApplication deadlines leaks) ∧
+      control.execution.InputRecall (reactiveApplication deadlines leaks) ∧
       control.execution.network.PendingOrPublished ∧
-      control.execution.ReceiptsSound (reactiveApplication timeouts leaks) (fun _ => True) := by
-  have valid := reactive_history_invariant timeouts leaks inputs horizon builder trace
-  have receipts : (reactiveApplication timeouts leaks).RunInvariant builder
-      (fun execution => execution.ReceiptsSound (reactiveApplication timeouts leaks)
+      control.execution.ReceiptsSound (reactiveApplication deadlines leaks) (fun _ => True) := by
+  have valid := reactive_history_invariant deadlines leaks inputs horizon builder trace
+  have receipts : (reactiveApplication deadlines leaks).RunInvariant builder
+      (fun execution => execution.ReceiptsSound (reactiveApplication deadlines leaks)
           (fun _ => True)) :=
     { respond := fun execution who action valid =>
-        (reactiveApplication timeouts leaks).receiptsSound_respond _ execution who
+        (reactiveApplication deadlines leaks).receiptsSound_respond _ execution who
         action valid
       environment := fun execution next command valid _ reached =>
-        (reactiveApplication timeouts leaks).receiptsSound_environmentStep _ execution
+        (reactiveApplication deadlines leaks).receiptsSound_environmentStep _ execution
         next command valid (fun _ _ _ => trivial) reached }
   refine ⟨?_, ?_, ?_, ?_, ?_⟩
   · obtain ⟨inputs, _supported, invariant⟩ := valid
     exact ⟨inputs, invariant⟩
-  · exact (reactiveApplication timeouts leaks).history_provenance
+  · exact (reactiveApplication deadlines leaks).history_provenance
         (inputs.map State.initial) horizon builder trace
-  · exact (reactiveApplication timeouts leaks).history_inputRecall
+  · exact (reactiveApplication deadlines leaks).history_inputRecall
         (inputs.map State.initial) horizon builder trace
-  · exact (reactiveApplication timeouts leaks).pendingOrPublished_history builder
+  · exact (reactiveApplication deadlines leaks).pendingOrPublished_history builder
         (inputs.map State.initial) horizon trace
   · exact receipts.history (inputs.map State.initial) horizon
-      (fun state _ => (reactiveApplication timeouts leaks).receiptsSound_initial _
+      (fun state _ => (reactiveApplication deadlines leaks).receiptsSound_initial _
           state) trace
 
 end Vegas

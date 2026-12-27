@@ -5,7 +5,7 @@ module
 public import GameTheoryExtensions.Math.Probability.ObservedChoice
 public import Vegas.EventGraph.Canonical.PolicyPatch
 public import Vegas.Game.Ledger.BindingObservation
-public import Vegas.Game.Program.IntendedPreservation
+public import Vegas.Game.Program.AbstractPreservation
 public import Vegas.Game.Ledger.BindingRecord
 public import Vegas.Game.Concurrent.Deviation.Commitments
 
@@ -28,17 +28,17 @@ open SourceProgram SourceProgram.Setup EventGraph Ledger Interaction
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
-/-- If a move of one player leaves it owing no failure, then intended moves reach the state after
-it. -/
-private theorem SourceResidual.intendedHistory_of_not_owes
+/-- If a move of one player leaves it owing no failure, then moves of the abstract game reach the
+state after it. -/
+private theorem SourceResidual.abstractHistory_of_not_owes
     {setup : Setup (Player := Player) (L := L)} {profile : BehavioralProfile setup.program}
-    (wellFormed : setup.WellFormed) {rank : Nat} (event : setup.informationGraph.EventId)
-    (atRank : event.val = rank) {ghost : setup.informationGraph.Config}
+    (wellFormed : setup.WellFormed) {rank : Nat} (event : setup.programOrderGraph.EventId)
+    (atRank : event.val = rank) {ghost : setup.programOrderGraph.Config}
     (residual : SourceResidual setup profile rank ghost)
-    (history : setup.intendedProtocol.History)
+    (history : setup.abstractProtocol.History)
     (historyAt : history.state = orderedPrefix? setup rank ghost)
-    (mover : Player) (owned : setup.informationGraph.actor? event = some mover)
-    (active : mover ∉ ghost.disqualified) (action : setup.informationGraph.Action event)
+    (mover : Player) (owned : setup.programOrderGraph.actor? event = some mover)
+    (active : mover ∉ ghost.disqualified) (action : setup.programOrderGraph.Action event)
     (choice : OwnAction Player L)
     (decodedAction : decodeEventAction setup.program event action = some choice)
     (after : ProtocolState residual.program)
@@ -46,7 +46,7 @@ private theorem SourceResidual.intendedHistory_of_not_owes
       (ProtocolState.entry residual.program residual.source)
       (fun who => if who = mover then some choice else none)).support)
     (safe : ¬ setup.OwesFailureState mover (some (residual.point.lift after))) :
-    ∃ next : setup.intendedProtocol.History, next.state = some (residual.point.lift after) := by
+    ∃ next : setup.abstractProtocol.History, next.state = some (residual.point.lift after) := by
   classical
   subst atRank
   let state := residual.point.lift (ProtocolState.entry residual.program residual.source)
@@ -61,10 +61,10 @@ private theorem SourceResidual.intendedHistory_of_not_owes
     exact actor.trans (Option.filter_eq_some_iff.mpr
       ⟨(eventOwner?_eq_actor ..).trans owned, decide_eq_true
         (show mover ∉ ghost.disqualifications.disqualified from active)⟩)
-  have running : ¬ setup.intendedProtocol.terminal history.state := by
+  have running : ¬ setup.abstractProtocol.terminal history.state := by
     rw [atHistory]
     exact ProtocolState.not_terminal_of_actor mover mover setup.program state (actors mover)
-  let admission := CommitmentInterface.forfeiture setup.program
+  let admission := AdmissionRules.full setup.program
   have available (who : Player) : choice ∈ ProtocolView.available who setup.program admission
       (ProtocolState.observe who setup.program state) :=
     decodeSourcePrefix?_available who event.val setup.program _ _ _ _ ghost.store
@@ -75,8 +75,9 @@ private theorem SourceResidual.intendedHistory_of_not_owes
         some who := by
     rw [actors who]
     exact fun equal => other (Option.some.inj equal).symm
-  have legal : (setup.executionProtocol admission).Legal history.state joint := by
-    apply ExecutionProtocol.legal_of_legalOption (E := setup.executionProtocol admission) running
+  have legal : (setup.disqualificationProtocol admission).Legal history.state joint := by
+    apply ExecutionProtocol.legal_of_legalOption
+      (E := setup.disqualificationProtocol admission) running
     intro who
     by_cases same : who = mover
     · subst who
@@ -85,7 +86,7 @@ private theorem SourceResidual.intendedHistory_of_not_owes
       rw [atHistory]
       exact ⟨actors mover, available mover⟩
     · rw [show joint who = none by simp only [joint, same, ↓reduceIte]]
-      change ¬ (setup.executionProtocol admission).active history.state who
+      change ¬ (setup.disqualificationProtocol admission).active history.state who
       rw [atHistory]
       exact idle who same
   have reached : some (residual.point.lift after) ∈
@@ -95,17 +96,17 @@ private theorem SourceResidual.intendedHistory_of_not_owes
       ((ProtocolState.step setup.program state joint).map some).support
     rw [residual.point.steps, PMF.map_comp]
     exact (PMF.mem_support_map_iff _ _ _).mpr ⟨after, selected, rfl⟩
-  have intended := setup.intended_option_of_not_owesFailure admission wellFormed history joint
+  have abstract := setup.abstract_option_of_not_owesFailure admission wellFormed history joint
     legal mover (some (residual.point.lift after)) reached safe
-  refine residual.intendedHistory_of_legal_step history historyAt joint
+  refine residual.abstractHistory_of_legal_step history historyAt joint
     (ExecutionProtocol.legal_of_legalOption running fun who => ?_) after selected
   by_cases same : who = mover
   · subst who
-    apply (setup.intendedModel.menu_adequate mover history.trace (joint mover)).mp
+    apply (setup.abstractModel.menu_adequate mover history.trace (joint mover)).mp
     rw [setup.offered_info]
-    exact intended
+    exact abstract
   · rw [show joint who = none by simp only [joint, same, ↓reduceIte]]
-    change ¬ setup.intendedProtocol.active history.state who
+    change ¬ setup.abstractProtocol.active history.state who
     rw [atHistory]
     exact idle who same
 
@@ -150,7 +151,7 @@ variable {setup : Setup (Player := Player) (L := L)} {Parameter : Type}
   {fresh : name ∉ Γ.map Prod.fst} {guard : SourceGuard L Γ owner name payload}
   {next : SourceProgram Player L ((name, .commitment owner payload) :: Γ) (insert name names)}
   {point : ProgramPoint setup D.profile (.commit name owner fresh guard next) rank}
-  {hidden : Config Player L Γ × setup.informationGraph.Config}
+  {hidden : Config Player L Γ × setup.programOrderGraph.Config}
 
 /-- The players of the program always commit to something. -/
 private theorem Position.submitted (position : D.Position point hidden)
@@ -161,13 +162,13 @@ private theorem Position.submitted (position : D.Position point hidden)
   have active : owner ∉ hidden.2.disqualified := position.reads.disqualified_eq ▸ position.active
       owner
   have possible : point.commitAction choice ∈
-      (actionDistribution (setup.informationGraph.prefixProfile D.reference) hidden.2
+      (actionDistribution (setup.programOrderGraph.prefixProfile D.reference) hidden.2
         point.event).support := by
     rw [position.commit_distribution _ rfl]
     exact (PMF.mem_support_map_iff _ _ _).mpr ⟨choice, chosen, rfl⟩
   rw [actionDistribution_of_actor _ _ point.commit_actor, dite_eq_right active] at possible
   have submitted := EventField.submitted_cast point.commit_layout _
-    ((setup.informationGraph.submitsBindings_submitProfile
+    ((setup.programOrderGraph.submitsBindings_submitProfile
       (compileEventProfile setup.program D.profile)).prefix owner _ _ _ _ _ possible)
   simp only [cast_cast, cast_eq] at submitted
   exact Option.isSome_iff_exists.mp submitted
@@ -176,24 +177,24 @@ section Other
 
 /-- What the table says that another player commits at the point. -/
 private def tabled (point : ProgramPoint setup D.profile (.commit name owner fresh guard next) rank)
-    (other : owner ≠ D.deviator) (seen : setup.informationGraph.PublicObservation ×
-      ((who : {who : Player // who ≠ D.deviator}) → setup.informationGraph.PlayerObservation who.1))
-        :
+    (other : owner ≠ D.deviator) (seen : setup.programOrderGraph.PublicObservation ×
+      ((who : {who : Player // who ≠ D.deviator}) →
+        setup.programOrderGraph.PlayerObservation who.1)) :
     PublicationResult (L.Val payload) :=
   (cast (congrArg (fun field => Option field.Value) point.commit_layout)
     ((seen.2 ⟨owner, other⟩).store (.inr point.event))).getD .failure
 
 private theorem tabled_of_output (other : owner ≠ D.deviator)
-    (table : setup.informationGraph.Config) (result : PublicationResult (L.Val payload))
+    (table : setup.programOrderGraph.Config) (result : PublicationResult (L.Val payload))
     (stored : table.outputs point.event = some (point.commitValue result)) :
     tabled point other (D.others table) = result := by
-  have visible : setup.informationGraph.fieldVisibleTo owner (.inr point.event) :=
-    EventCode.output_visible_of_actor (setup.informationGraph.nodes point.event) owner
+  have visible : setup.programOrderGraph.fieldVisibleTo owner (.inr point.event) :=
+    EventCode.output_visible_of_actor (setup.programOrderGraph.nodes point.event) owner
       point.commit_actor
-  have seen : (setup.informationGraph.playerObserve owner table).store (.inr point.event) =
+  have seen : (setup.programOrderGraph.playerObserve owner table).store (.inr point.event) =
       some (point.commitValue result) := by
-    change setup.informationGraph.playerStore owner table.store (.inr point.event) = _
-    rw [setup.informationGraph.playerStore_of_visible owner table.store _ visible]
+    change setup.programOrderGraph.playerStore owner table.store (.inr point.event) = _
+    rw [setup.programOrderGraph.playerStore_of_visible owner table.store _ visible]
     exact stored
   have castSome {left right : EventField Player L} (same : left = right) (value : right.Value) :
       cast (congrArg (fun field => Option field.Value) same)
@@ -201,7 +202,7 @@ private theorem tabled_of_output (other : owner ≠ D.deviator)
     cases same
     rfl
   change (cast (congrArg (fun field => Option field.Value) point.commit_layout)
-    ((setup.informationGraph.playerObserve owner table).store (.inr point.event))).getD .failure =
+    ((setup.programOrderGraph.playerObserve owner table).store (.inr point.event))).getD .failure =
       result
   rw [seen, castSome point.commit_layout result]
   rfl
@@ -215,8 +216,8 @@ private theorem Position.table_commit (position : D.Position point hidden)
       (commitKernel point.restProfile (hidden.1.view owner) (position.active_view owner)).bind
         fun choice => (D.drawTable count (point.commitNext choice hidden).2).map fun table =>
           (point.commitNext choice hidden, D.others table) := by
-  have same : D.passive owner = setup.informationGraph.prefixProfile D.reference owner := by
-    change setup.informationGraph.prefixPolicy owner _ = _
+  have same : D.passive owner = setup.programOrderGraph.prefixProfile D.reference owner := by
+    change setup.programOrderGraph.prefixPolicy owner _ = _
     rw [Function.update_of_ne other]
     rfl
   rw [show D.drawTable (count + 1) hidden.2 = _ from
@@ -242,7 +243,7 @@ theorem BoundedWithin.other [Finite Player] (other : owner ≠ D.deviator) (uppe
   classical
   let _ := Fintype.ofFinite Player
   intro prior at_ ⟨noise, factor⟩
-  let kernel := fun hidden : Config Player L Γ × setup.informationGraph.Config =>
+  let kernel := fun hidden : Config Player L Γ × setup.programOrderGraph.Config =>
     if active : owner ∉ (hidden.1.view owner).disqualified then
       commitKernel point.restProfile (hidden.1.view owner) active
     else PMF.pure none
@@ -327,7 +328,7 @@ theorem BoundedWithin.other [Finite Player] (other : owner ≠ D.deviator) (uppe
         exact same
       pending := fun node later => here.pending node (Nat.le_of_succ_le later) }) (by
     refine ⟨fun view => noise (view.back false), ?_⟩
-    have seen (choice) (hidden : Config Player L Γ × setup.informationGraph.Config) :
+    have seen (choice) (hidden : Config Player L Γ × setup.programOrderGraph.Config) :
         ((commitSuccessor name guard hidden.1 choice).view D.deviator).back false =
           hidden.1.view D.deviator := by
       simpa only [other, decide_false] using
@@ -383,7 +384,7 @@ private theorem Position.commit_sound (position : D.Position point hidden)
     D.Position point.afterCommit (point.commitNext (some result) hidden) := by
   refine position.commit (some result) ?_
   obtain ⟨history, historyAt⟩ := position.history
-  refine position.residual.intendedHistory_of_not_owes D.wellFormed point.event
+  refine position.residual.abstractHistory_of_not_owes D.wellFormed point.event
     (point.event_val _) history (historyAt.trans position.reads.decode.symm) D.deviator
     point.commit_actor (position.reads.disqualified_eq ▸ position.active D.deviator)
     (point.commitAction (some result)) _ (point.commit_decode (some result)) _ ?_ sound.2
@@ -436,7 +437,7 @@ private theorem done (at_ : run.At point start finish)
 private theorem phasePath (reached : final ∈ (run.runUntil (D.Done point.event)).support) :
     Relation.ReflTransGen Config.Step run.execution.application.config
       final.application.config :=
-  reactive_runUntil_graph_steps D.timeouts D.leaks D.builder (D.players run.members) _ _
+  reactive_runUntil_graph_steps D.deadlines D.leaks D.builder (D.players run.members) _ _
     run.execution final reached
 
 /-- The deviating client's results from before the point persist on the ledger. -/
@@ -496,8 +497,8 @@ private theorem view_committed {left right : D.CommittingRun Γ} {leftFinal righ
       ∃ before : D.graph.Config, before.cut.Ready point.event ∧
         Relation.ReflTransGen Config.Step before final.application.config ∧
         D.graph.prefixObservation D.deviator point.event (D.graph.playerObserve D.deviator before) =
-          setup.informationGraph.prefixObservation D.deviator point.event
-            (setup.informationGraph.playerObserve D.deviator run.ghost) := by
+          setup.programOrderGraph.prefixObservation D.deviator point.event
+            (setup.programOrderGraph.playerObserve D.deviator run.ghost) := by
     obtain ⟨onLedger, path, key⟩ := at_.replay
     obtain ⟨_, originReach⟩ := at_.anchored.reachable
     have ordered : onLedger.cut.IsPrefix rank := by
@@ -589,7 +590,7 @@ private theorem CommittingRun.At.commit (at_ : run.At point start finish)
   have stops (current : D.app.Execution) (done : BlockDone finish current.application.config) :
       D.Done point.event current := done point.event late
   have pending := at_.pending point.event eventRank.ge late point.commit_actor
-  have active := runUntil_submitted_binding_active D.timeouts D.leaks D.builder
+  have active := runUntil_submitted_binding_active D.deadlines D.leaks D.builder
     (D.players run.members) point.event D.deviator name payload point.commit_layout
     point.commit_decode _ run.execution final (by rw [at_.clear]; exact Finset.notMem_empty _)
     reached result played
@@ -615,7 +616,7 @@ private theorem CommittingRun.At.commit (at_ : run.At point start finish)
     replay := at_.position.replay_commit _ at_.replay
     own := records
     pending := fun node after _ owned =>
-      reactive_runUntil_dependent_pending_of_clear D.timeouts D.leaks D.builder
+      reactive_runUntil_dependent_pending_of_clear D.deadlines D.leaks D.builder
         (D.players run.members) point.event node (D.relaxed.same_owner_predecessor point.event node
           D.deviator (lt_of_eq_of_lt eventRank after) point.commit_actor owned) _ run.execution
             final
@@ -694,7 +695,7 @@ theorem BoundedWithin.own (commits : CommitRun D.graph start finish) (lower : st
     exact ⟨at_ run supported, reached⟩
   let choice := fun seed : D.CommittingRun Γ × D.app.Execution =>
     (seed.1.hidden, committed point seed.2)
-  let channel := fun next : (Config Player L Γ × setup.informationGraph.Config) ×
+  let channel := fun next : (Config Player L Γ × setup.programOrderGraph.Config) ×
       Option (PublicationResult (L.Val payload)) =>
     ((D.drawTable (finish - rank) next.1.2).map D.others).bind fun table =>
       (nextNoise ((commitSuccessor name guard next.1.1 next.2).view D.deviator)).map
@@ -717,7 +718,7 @@ theorem BoundedWithin.own (commits : CommitRun D.graph start finish) (lower : st
     simp only [PMF.map_bind, PMF.map_comp, Function.comp_def, pmf_map_fun_const,
       PMF.bind_pure] at projected
     exact projected
-  let good := fun next : (Config Player L Γ × setup.informationGraph.Config) ×
+  let good := fun next : (Config Player L Γ × setup.programOrderGraph.Config) ×
       Option (PublicationResult (L.Val payload)) => decide (Sound point next.1.1 next.2)
   obtain ⟨policy, compare⟩ := exists_policy_of_good staged
     (fun seed => (seed.1.commit point seed.2).toRun) (good ∘ choice) (eventCount next)
@@ -758,9 +759,9 @@ theorem BoundedWithin.own (commits : CommitRun D.graph start finish) (lower : st
       refine ⟨policy, ?_⟩
       rwa [PMF.bind_map, PMF.bind_map] at compare)
   obtain ⟨head, headLaw⟩ :=
-    point.exists_commit_policy kernel (setup.informationGraph.prefixProfile D.reference)
+    point.exists_commit_policy kernel (setup.programOrderGraph.prefixProfile D.reference)
   obtain ⟨spliced, splice⟩ := exists_canonical_policy_splice
-    (setup.informationGraph.prefixProfile D.reference) D.deviator head policy rank 1
+    (setup.programOrderGraph.prefixProfile D.reference) D.deviator head policy rank 1
     (eventCount next) (show rank + 1 ≤ D.graph.order.eventCount from
       upper.trans_le commits.bounded)
   refine ⟨spliced, ?_⟩

@@ -45,49 +45,49 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr} [IExp
 section Program
 
 variable {setup : Setup (Player := Player) (L := L)} {omits : Bool} (O : ProgramOutline setup omits)
-  (timeouts : EventTimeouts setup.informationGraph)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
-  (bounds : MessageBounds setup.informationGraph) (horizon : Nat)
-  (builder : (application setup timeouts leaks).Builder)
+  (deadlines : EventDeadlines setup.programOrderGraph)
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph))
+  (bounds : MessageBounds setup.programOrderGraph) (horizon : Nat)
+  (builder : (application setup deadlines leaks).Builder)
 
 /-- **A turn for a decision of the program.** What the player sees of the program is what it sees at
 the decision. Up to the names of its own packets, its information is that of a history of the
 one-packet game in which everyone has played the program, the open event is the player's, and it has
 sent nothing for the event. -/
 structure ProgramTurn {who : Player} (source : (setup.offeredModel omits).InformationSite who)
-    (info : (application setup timeouts leaks).Info) : Prop where
-  projected : source.1 = projectView setup timeouts leaks who info
-  own : (delivery O timeouts leaks bounds horizon builder).Own who
-    ((reactiveNormalization timeouts leaks).info who info)
+    (info : (application setup deadlines leaks).Info) : Prop where
+  projected : source.1 = projectView setup deadlines leaks who info
+  own : (delivery O deadlines leaks bounds horizon builder).Own who
+    ((reactiveNormalization deadlines leaks).info who info)
 
 /-- **An assessment of a ledger game keeps the decisions and beliefs of an assessment of the
 program.** -/
-structure AssessmentFidelity (menu : (application setup timeouts leaks).ResponseMenu)
+structure AssessmentFidelity (menu : (application setup deadlines leaks).ResponseMenu)
     (assessment : (setup.offeredModel omits).BehavioralAssessment)
     (client : (menu.information (initialDistribution setup) horizon
       builder).BehavioralAssessment) : Prop where
   /-- Every decision of the program has a first turn. -/
   coverage : ∀ {who} (source : (setup.offeredModel omits).InformationSite who),
     ∃ site : (menu.information (initialDistribution setup) horizon builder).InformationSite who,
-      ProgramTurn O timeouts leaks bounds horizon builder source site.1 ∧
-        FirstActivation setup timeouts leaks who site.1
+      ProgramTurn O deadlines leaks bounds horizon builder source site.1 ∧
+        FirstActivation setup deadlines leaks who site.1
   /-- At a turn, the belief about the program is the belief at the decision, for all that
   matters. -/
   belief : ∀ {who} (source : (setup.offeredModel omits).InformationSite who)
     (site : (menu.information (initialDistribution setup) horizon builder).InformationSite who),
-    ProgramTurn O timeouts leaks bounds horizon builder source site.1 →
+    ProgramTurn O deadlines leaks bounds horizon builder source site.1 →
       (client.belief who site).map (fun history =>
-          (programHistory? setup timeouts leaks history.1.state).map O.outline.spot) =
+          (programHistory? setup deadlines leaks history.1.state).map O.outline.spot) =
         (assessment.belief who source).map fun history => some (O.outline.spot history.1)
   /-- At a turn, the player draws whether to speak now. If so, it says what the strategy of the
   program says, where an omission is silence. At a first turn it surely speaks. -/
   speech : ∀ {who} (source : (setup.offeredModel omits).InformationSite who)
     (site : (menu.information (initialDistribution setup) horizon builder).InformationSite who),
-    ProgramTurn O timeouts leaks bounds horizon builder source site.1 →
+    ProgramTurn O deadlines leaks bounds horizon builder source site.1 →
       ∃ now : PMF Bool,
-        (FirstActivation setup timeouts leaks who site.1 → now = PMF.pure true) ∧
+        (FirstActivation setup deadlines leaks who site.1 → now = PMF.pure true) ∧
         (client.strategy who site.1).map
-            (fun choice => choice.1.bind (spoken setup timeouts leaks)) =
+            (fun choice => choice.1.bind (spoken setup deadlines leaks)) =
           now.bind fun speaks => if speaks then
             (assessment.strategy who source.1).map fun choice => choice.1.bind OwnAction.sent
           else PMF.pure none
@@ -95,45 +95,45 @@ structure AssessmentFidelity (menu : (application setup timeouts leaks).Response
 end Program
 
 variable (setup : Setup (Player := Player) (L := L))
-  (timeouts : EventTimeouts setup.informationGraph)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
-  (bounds : MessageBounds setup.informationGraph) (horizon : Nat)
-  (builder : (application setup timeouts leaks).Builder)
+  (deadlines : EventDeadlines setup.programOrderGraph)
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph))
+  (bounds : MessageBounds setup.programOrderGraph) (horizon : Nat)
+  (builder : (application setup deadlines leaks).Builder)
 
 local notation "Initial" => initialDistribution setup
-local notation "menu" => bounds.onePacketMenu timeouts leaks
-local notation "N" => onePacketModel setup timeouts leaks bounds Initial horizon builder
+local notation "menu" => bounds.onePacketMenu deadlines leaks
+local notation "N" => onePacketModel setup deadlines leaks bounds Initial horizon builder
 local notation "E" => ReactiveApplication.ResponseMenu.protocol
-  (bounds.onePacketMenu timeouts leaks) Initial horizon builder
+  (bounds.onePacketMenu deadlines leaks) Initial horizon builder
 
 /-- **What the one-packet game keeps if nobody may omit an action.** Decisions and beliefs are those
 of the program, and the strategies are clients of those of the program. At every turn, every
 history that the program allows at the decision is possible. From a clean ledger boundary, also off
 the path, the results have the law of the program. -/
 structure OnePacketAssessmentFidelity
-    (intended : setup.intendedModel.BehavioralAssessment)
+    (abstract : setup.abstractModel.BehavioralAssessment)
     (onLedger : (N).BehavioralAssessment) : Prop where
   wellFormed : setup.WellFormed
-  program : AssessmentFidelity (.whole wellFormed) timeouts leaks bounds horizon builder (menu)
-    intended onLedger
+  program : AssessmentFidelity (.whole wellFormed) deadlines leaks bounds horizon builder (menu)
+    abstract onLedger
   strategy : ∃ late unplanned, onLedger.strategy =
-    (delivery (.whole wellFormed) timeouts leaks bounds horizon builder).client intended.strategy
+    (delivery (.whole wellFormed) deadlines leaks bounds horizon builder).client abstract.strategy
       late unplanned
-  replay : ∀ {who} (source : setup.intendedModel.InformationSite who)
+  replay : ∀ {who} (source : setup.abstractModel.InformationSite who)
     (site : (N).InformationSite who),
-    ProgramTurn (.whole wellFormed) timeouts leaks bounds horizon builder source site.1 →
-    ∀ sourceHistory : setup.intendedModel.InformationHistory who source.1,
+    ProgramTurn (.whole wellFormed) deadlines leaks bounds horizon builder source site.1 →
+    ∀ sourceHistory : setup.abstractModel.InformationHistory who source.1,
       ∃ history : (N).InformationHistory who site.1,
-        programHistory? setup timeouts leaks history.1.state = some sourceHistory.1
+        programHistory? setup deadlines leaks history.1.state = some sourceHistory.1
   continuation : ∀ (rank : Nat) (start : (E).History)
-    (anchor : (application setup timeouts leaks).Execution),
+    (anchor : (application setup deadlines leaks).Execution),
     start.state = some ⟨horizon - anchor.environmentRecall.length, none, anchor⟩ →
-    ReachedBoundary setup timeouts leaks horizon builder rank anchor →
+    ReachedBoundary setup deadlines leaks horizon builder rank anchor →
     ∀ point, orderedPrefix? setup rank anchor.application.config = some point →
-    ProtocolState.Intended setup.program point →
+    ProtocolState.Regular setup.program point →
       ((menu).runFrom Initial horizon builder onLedger.strategy start).map
-          (fun final => sourceReadout setup timeouts leaks final.state) =
-        sourceContinuation setup (setup.intendedOpeningProfile intended.strategy) rank
+          (fun final => sourceReadout setup deadlines leaks final.state) =
+        sourceContinuation setup (setup.abstractOpeningProfile abstract.strategy) rank
           anchor.application.config
 
 end Vegas

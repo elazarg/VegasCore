@@ -37,7 +37,7 @@ theorem compileEventProfile_update
     compileEventProfile program
         (Profile.update (sig := SourceProgram.gameSignature program)
           profile who replacement) =
-      Profile.update (sig := (toInformationGraph program).gameSignature)
+      Profile.update (sig := (toProgramOrderGraph program).gameSignature)
         (compileEventProfile program profile) who
         (compileEventPolicy program who replacement) := by
   funext owner
@@ -61,7 +61,7 @@ private structure IsRest (whole : SourceProgram Player L wholeΓ wholeOpen)
     (embedding : OutputEmbedding (inputLayout wholeΓ) (outputLayout whole) program)
     (offset : Nat) : Prop where
   before : ContextRefsBefore refs embedding
-  actorEq : ∀ index, (toInformationGraph whole).actor? (embedding.event index) =
+  actorEq : ∀ index, (toProgramOrderGraph whole).actor? (embedding.event index) =
     eventOwner? program index
   rankEq : ∀ index, (embedding.event index).val = offset + index.val
   covered : refs.CoversPrefix whole offset
@@ -82,8 +82,8 @@ private theorem IsRest.tail (rest : IsRest whole program refs embedding offset)
   rankEq index := (rest.rankEq _).trans (by simp only [Fin.val_cast, Fin.val_succ]; omega)
   covered := rest.covered.cons whole head _ headField ((rest.rankEq _).trans (by simp))
 
-variable {who : Player} {inputs : (toInformationGraph whole).Inputs}
-  {config : (toInformationGraph whole).Config}
+variable {who : Player} {inputs : (toProgramOrderGraph whole).Inputs}
+  {config : (toProgramOrderGraph whole).Config}
 
 /-- When an event of the rest is due, its owner's observation in the graph is the encoding of a
 view of the program. -/
@@ -91,14 +91,14 @@ private theorem IsRest.exists_view (rest : IsRest whole program refs embedding o
     (reachable : config.Reachable inputs) {index : Fin (eventCount program)}
     (first : index.val = 0) (ordered : config.cut.IsPrefix (embedding.event index).val)
     (ready : config.cut.Ready (embedding.event index))
-    (actor : (toInformationGraph whole).actor? (embedding.event index) = some who)
+    (actor : (toProgramOrderGraph whole).actor? (embedding.event index) = some who)
     (active : who ∉ config.disqualified) :
     ∃ observation, decodeObservation? who refs
-        ((toInformationGraph whole).playerStore who config.store) = some observation ∧
+        ((toProgramOrderGraph whole).playerStore who config.store) = some observation ∧
       encodeDecisionView? whole refs who (embedding.event index)
           ⟨observation, config.disqualifications, decodeCompletions whole
-            ((toInformationGraph whole).ownCompletions who config.history)⟩ =
-        some ((toInformationGraph whole).playerObserve who config) := by
+            ((toProgramOrderGraph whole).ownCompletions who config.history)⟩ =
+        some ((toProgramOrderGraph whole).playerObserve who config) := by
   have rank : (embedding.event index).val = offset := by rw [rest.rankEq, first, Nat.add_zero]
   rw [rank] at ordered
   obtain ⟨observation, decoded⟩ := exists_decodeObservation_of_prefix whole refs embedding
@@ -109,19 +109,20 @@ private theorem IsRest.exists_view (rest : IsRest whole program refs embedding o
 /-- Translating a policy of the graph back to the rest of the program and compiling it again gives
 the policy of the graph at every event that is due. -/
 private theorem compilePolicyTable_backtranslate_eq
-    (replacement : (toInformationGraph whole).BehavioralPolicy who)
+    (replacement : (toProgramOrderGraph whole).BehavioralPolicy who)
     (reachable : config.Reachable inputs) (active : who ∉ config.disqualified)
     (rest : IsRest whole program refs embedding offset) (index : Fin (eventCount program))
     (ordered : config.cut.IsPrefix (embedding.event index).val)
     (ready : config.cut.Ready (embedding.event index))
-    (actor : (toInformationGraph whole).actor? (embedding.event index) = some who) :
+    (actor : (toProgramOrderGraph whole).actor? (embedding.event index) = some who) :
     compilePolicyTable program refs embedding.ref who
         (backtranslatePolicyTable whole who replacement program refs embedding rest.actorEq)
-        index ((toInformationGraph whole).playerObserve who config).store config.disqualifications
-        (decodeCompletions whole ((toInformationGraph whole).playerObserve who config).ownActions) =
+        index ((toProgramOrderGraph whole).playerObserve who config).store config.disqualifications
+        (decodeCompletions whole ((toProgramOrderGraph whole).playerObserve who
+          config).ownActions) =
       cast (congrArg PMF (congrArg Vegas.EventGraph.EventField.Action (embedding.layout_eq index)))
         (replacement (embedding.event index) actor
-          ((toInformationGraph whole).playerObserve who config) active) := by
+          ((toProgramOrderGraph whole).playerObserve who config) active) := by
   induction program generalizing offset with
   | ret payoffs => exact nomatch index
   | sample name fresh law next ih =>
@@ -166,19 +167,19 @@ theorem compileEventPolicy_backtranslate_at_prefix
     {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames)
     (who : Player)
-    (replacement : (toInformationGraph program).BehavioralPolicy who)
-    (inputs : (toInformationGraph program).Inputs)
-    (config : (toInformationGraph program).Config)
+    (replacement : (toProgramOrderGraph program).BehavioralPolicy who)
+    (inputs : (toProgramOrderGraph program).Inputs)
+    (config : (toProgramOrderGraph program).Config)
     (reachable : config.Reachable inputs)
     (offset : Nat) (ordered : config.cut.IsPrefix offset)
     (event : Fin (eventCount program)) (ready : config.cut.Ready event)
     (rank : event.val = offset)
-    (actor : (toInformationGraph program).actor? event = some who)
+    (actor : (toProgramOrderGraph program).actor? event = some who)
     (active : who ∉ config.disqualified) :
     compileEventPolicy program who
         (backtranslateEventPolicy program who replacement)
-        event actor ((toInformationGraph program).playerObserve who config) active =
-      replacement event actor ((toInformationGraph program).playerObserve who config) active := by
+        event actor ((toProgramOrderGraph program).playerObserve who config) active =
+      replacement event actor ((toProgramOrderGraph program).playerObserve who config) active := by
   have rest : IsRest program program (ContextRefs.initial Γ (outputLayout program))
       (outputEmbedding program) 0 :=
     ⟨initialRefsBefore program, fun current => (eventOwner?_eq_actor program current).symm,
@@ -188,6 +189,6 @@ theorem compileEventPolicy_backtranslate_at_prefix
   rw [show (outputEmbedding program).ref = outputRef program from
     funext (outputEmbedding_ref program)] at aligned
   simpa [compileEventPolicy, backtranslateEventPolicy, outputEmbedding,
-    outputEmbedding_ref, toInformationGraph] using aligned
+    outputEmbedding_ref, toProgramOrderGraph] using aligned
 
 end Vegas

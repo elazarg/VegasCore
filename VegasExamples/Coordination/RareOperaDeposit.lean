@@ -14,7 +14,7 @@ noncomputable section
 namespace Vegas.Examples.CoordinationLedger
 
 open SourceProgram Interaction Ledger OddsEvens OddsEvensLedger
-local notation "rt" => OddsEvensLedger.timeouts
+local notation "rt" => OddsEvensLedger.deadlines
 
 private theorem rareOpera_default (t : ℝ) (a b : PublicationResult Bool) (i : Player)
     (failed : (if i then b else a) = .failure) : rareOperaCash t a b i = 0 := by

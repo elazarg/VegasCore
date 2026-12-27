@@ -24,7 +24,7 @@ public import Vegas.Ledger.Contract.Submission
 
 /-! # The contract
 
-The state of the contract of a compiled program and what each call does to it: submissions,
+The state of the contract of a compiled program and what each operation does to it: submissions,
 sampling, clock ticks, expiry, and the automatic completion of events whose player is
 disqualified. The files on observations state what one step changes in the view of a player.
 -/

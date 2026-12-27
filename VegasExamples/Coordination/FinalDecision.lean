@@ -18,7 +18,7 @@ namespace Vegas.Examples.CoordinationLedger
 open Interaction Ledger GameTheory GameTheory.Protocol GameTheory.Enforcement
   GameTheory.Protocol.InformationModel OddsEvens OddsEvensLedger
 
-local notation "rt" => OddsEvensLedger.timeouts
+local notation "rt" => OddsEvensLedger.deadlines
 local notation "raw" => OddsEvens.bounds.rawMenu rt leaks
 local notation "model" =>
   ReactiveApplication.ResponseMenu.information (raw) initial horizon builder
@@ -39,7 +39,7 @@ structure FinalOpening (who : Player) (candidate : Handle compiled) (bit : Bool)
 
 def SendsOpening (who : Player) (candidate : Handle compiled) (bit : Bool) (x : app.Action) :
     Prop := ∃ material, x.transmission = some material ∧
-      material.call.packet = .opening (publicationEvent who) candidate ⟨.bool, bit⟩
+      material.prepared.packet = .opening (publicationEvent who) candidate ⟨.bool, bit⟩
 
 open Classical in
 /-- Across the entire information set, committing to a response at the final
@@ -97,7 +97,7 @@ theorem final_disclosure_choice {bit : Bool} {view : app.PlayerView}
     (misses : ¬ SendsOpening even (even, .prepared 0) bit x) :
     choice ∉ (assessment.strategy even site.1).support := by
   let candidate : Handle compiled := (even, .prepared 0)
-  let packet : Payload compiled := .opening (publicationEvent even) candidate ⟨.bool, bit⟩
+  let packet : Packet compiled := .opening (publicationEvent even) candidate ⟨.bool, bit⟩
   let material : app.Submission := ⟨⟨packet, none⟩, .none⟩
   let response : app.Action := ⟨some material⟩
   have permitted : response ∈ (raw).actions even past view := by

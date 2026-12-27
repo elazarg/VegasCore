@@ -27,24 +27,24 @@ open GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)}
-  {timeouts : EventTimeouts setup.informationGraph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
+  {deadlines : EventDeadlines setup.programOrderGraph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph)}
 
 /-- Every transmitting recall entry emitted the packet of its submission. -/
-def TransmissionsEmitted (execution : (application setup timeouts leaks).Execution) : Prop :=
+def TransmissionsEmitted (execution : (application setup deadlines leaks).Execution) : Prop :=
   ∀ who, ∀ entry ∈ execution.logs who, ∀ material, entry.action.transmission = some material →
-    ∃ message, entry.emitted = some message ∧ message.payload.call = material.call.packet
+    ∃ message, entry.emitted = some message ∧ message.payload.packet = material.prepared.packet
 
 /-- Transmissions are emitted at every history, under arbitrary responses and
 builder choices. -/
-theorem transmissionsEmitted_runInvariant (builder : (application setup timeouts
+theorem transmissionsEmitted_runInvariant (builder : (application setup deadlines
   leaks).Builder) :
-    (application setup timeouts leaks).RunInvariant builder (TransmissionsEmitted (timeouts :=
-      timeouts) (leaks := leaks))
+    (application setup deadlines leaks).RunInvariant builder (TransmissionsEmitted (deadlines :=
+      deadlines) (leaks := leaks))
     where
   respond execution responder action valid := by
     intro who entry member material transmits
-    rw [respond_recall timeouts leaks execution responder who action] at member
+    rw [respond_recall deadlines leaks execution responder who action] at member
     split at member
     · rename_i same
       subst same
@@ -56,18 +56,18 @@ theorem transmissionsEmitted_runInvariant (builder : (application setup timeouts
     · exact valid who entry member material transmits
   environment execution next command valid _ moved := by
     intro who entry member
-    rw [(application setup timeouts leaks).environmentStep_recall
+    rw [(application setup deadlines leaks).environmentStep_recall
       execution next command moved] at member
     exact valid who entry member
 
-variable {horizon : Nat} {builder : (application setup timeouts leaks).Builder}
-  {control : (application setup timeouts leaks).Control}
+variable {horizon : Nat} {builder : (application setup deadlines leaks).Builder}
+  {control : (application setup deadlines leaks).Control}
 
 omit [DecidableEq Player] in
 /-- The public canonical slot depends on the traffic only through its committed
 slots. -/
 theorem publicFreshSlot_congr {graph : EventGraph Player L}
-    {left right : List (Message Player (WitnessedPacket graph))} {who : Player}
+    {left right : List (Message Player (EnvelopeContent graph))} {who : Player}
     (same : ∀ serial, SlotCommitted left who serial ↔ SlotCommitted right who serial)
     (count : Nat) : publicFreshSlot left who count = publicFreshSlot right who count := by
   have committed : SlotCommitted left who = SlotCommitted right who :=
@@ -78,17 +78,17 @@ theorem publicFreshSlot_congr {graph : EventGraph Player L}
 /-- Along every history of the supplied ledger, a player's recall has submitted
 for an event exactly when one of its emitted envelopes names it. -/
 theorem history_eventRecorded_iff
-    (trace : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
+    (trace : ((application setup deadlines leaks).protocol (initialDistribution setup) horizon
       builder).Trace
       (some control))
-    (who : Player) (event : setup.informationGraph.EventId) :
-    eventRecorded timeouts leaks (control.execution.logs who) event = true ↔
-      ∃ message ∈ (application setup timeouts leaks).outputs (control.execution.logs who),
-        message.payload.call.event? setup.informationGraph = some event := by
-  have emitted := (transmissionsEmitted_runInvariant (timeouts := timeouts) builder).history
+    (who : Player) (event : setup.programOrderGraph.EventId) :
+    eventRecorded deadlines leaks (control.execution.logs who) event = true ↔
+      ∃ message ∈ (application setup deadlines leaks).outputs (control.execution.logs who),
+        message.payload.packet.event? setup.programOrderGraph = some event := by
+  have emitted := (transmissionsEmitted_runInvariant (deadlines := deadlines) builder).history
     (initialDistribution setup)
     horizon (fun _ _ _ _ member => (List.not_mem_nil member).elim) trace
-  have signed := signedCommitments_history timeouts leaks (initialDistribution setup)
+  have signed := signedCommitments_history deadlines leaks (initialDistribution setup)
     (ledgerInitialDistribution_initialized setup) horizon builder trace
   constructor
   · intro recorded
@@ -112,21 +112,21 @@ theorem history_eventRecorded_iff
     refine List.any_eq_true.mpr ⟨entry, entryMember, decide_eq_true ?_⟩
     unfold Ledger.submittedEvent?
     rw [sends]
-    change material.call.packet.event? setup.informationGraph = some event
+    change material.prepared.packet.event? setup.programOrderGraph = some event
     rw [← call]
     exact named
 
 /-- Along every history of the supplied ledger, a player has committed to a
 prepared slot exactly when one of its emitted envelopes commits to it. -/
 theorem history_slotCommitted_iff
-    (trace : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
+    (trace : ((application setup deadlines leaks).protocol (initialDistribution setup) horizon
       builder).Trace
       (some control))
     (who : Player) (serial : Nat) :
     SlotCommitted control.execution.network.inputs who serial ↔
-      SlotCommitted ((application setup timeouts leaks).outputs (control.execution.logs who)) who
+      SlotCommitted ((application setup deadlines leaks).outputs (control.execution.logs who)) who
         serial := by
-  have recalled := countRecall_history timeouts leaks trace
+  have recalled := countRecall_history deadlines leaks trace
   rw [← recalled.1 who]
   constructor
   · rintro ⟨message, input, sender, committed⟩
@@ -138,17 +138,17 @@ theorem history_slotCommitted_iff
 ledger, a player's canonical slot is read from its emitted envelopes and its
 number of completed bindings. -/
 theorem history_canonicalFreshSlot
-    (trace : ((application setup timeouts leaks).protocol (initialDistribution setup) horizon
+    (trace : ((application setup deadlines leaks).protocol (initialDistribution setup) horizon
       builder).Trace
       (some control))
     (who : Player) :
-    canonicalFreshSlot who (control.execution.observe (application setup timeouts leaks)
+    canonicalFreshSlot who (control.execution.observe (application setup deadlines leaks)
       who).application =
-      publicFreshSlot ((application setup timeouts leaks).outputs (control.execution.logs who)) who
+      publicFreshSlot ((application setup deadlines leaks).outputs (control.execution.logs who)) who
         (control.execution.application.publicView.bindingCount who) := by
   change canonicalFreshSlot who (control.execution.application.playerView who) = _
-  rw [canonicalFreshSlot_eq_publicFreshSlot (preparedFresh_history (timeouts := timeouts) horizon
+  rw [canonicalFreshSlot_eq_publicFreshSlot (preparedFresh_history (deadlines := deadlines) horizon
     builder trace)]
-  exact publicFreshSlot_congr (history_slotCommitted_iff (timeouts := timeouts) trace who) _
+  exact publicFreshSlot_congr (history_slotCommitted_iff (deadlines := deadlines) trace who) _
 
 end Vegas

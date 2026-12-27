@@ -10,7 +10,7 @@ public import Vegas.Game.Client.Specification
 
 Observation rates are declared lower bounds and may be negative. Clamping that
 bound to zero preserves coverage and makes deposit monotonicity unconditional.
-Translating both ordinary and exit utilities preserves terminal payoff
+Translating both ordinary and disqualification utilities preserves terminal payoff
 differences and the certified deposit.
 -/
 
@@ -22,10 +22,10 @@ open SourceProgram Interaction Ledger GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player]
   {L : IExpr} [IExpr.ResultTypes L]
-  {setup : Setup (Player := Player) (L := L)} {timeouts : EventTimeouts setup.informationGraph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
-  {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {builder : (application setup timeouts leaks).Builder}
+  {setup : Setup (Player := Player) (L := L)} {deadlines : EventDeadlines setup.programOrderGraph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph)}
+  {bounds : MessageBounds setup.programOrderGraph} {horizon : Nat}
+  {builder : (application setup deadlines leaks).Builder}
   {Parameter : Type} {parameter : State L setup.context → Parameter}
   {utility : Parameter × PublicOutcome setup.program → Player → ℝ}
   {disqualifiedPayoff : Player → ℝ}
@@ -33,10 +33,10 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player]
 /-- Any pointwise larger deposit gives another certified specification for the
 same source, ledger and evidence collector. No sign assumption on the old observation-rate
 lower bound is needed. The resulting completion may differ off path. -/
-def withDeposit (spec : ClientSpec setup timeouts leaks bounds horizon builder
+def withDeposit (spec : ClientSpec setup deadlines leaks bounds horizon builder
     parameter utility disqualifiedPayoff) (deposit : Player → ℝ)
     (larger : ∀ who, spec.game.deposit who ≤ deposit who) :
-    ClientSpec setup timeouts leaks bounds horizon builder
+    ClientSpec setup deadlines leaks bounds horizon builder
       parameter utility disqualifiedPayoff where
   __ := spec
   game := { spec.game with deposit := deposit }
@@ -61,37 +61,37 @@ def withDeposit (spec : ClientSpec setup timeouts leaks bounds horizon builder
 
 omit [Fintype Player] in
 /-- An interval for the ordinary readout payoffs gives a sufficient bound on
-the base-payoff gain after accounting for exit and unfinished play. -/
+the base-payoff gain after accounting for disqualification and unfinished play. -/
 theorem basePayoffGap_le_of_readoutBounds
     (lower upper : Player → ℝ)
     (bounded : ∀ (source : Config Player L setup.program.terminalCtx) who,
       lower who ≤ utility (setup.parameterOutcome parameter source) who ∧
         utility (setup.parameterOutcome parameter source) who ≤ upper who)
-    (compliant deviating : (application setup timeouts leaks).ProtocolState) (who : Player) :
-    disqualificationBase setup timeouts parameter utility disqualifiedPayoff leaks deviating who -
-      disqualificationBase setup timeouts parameter utility disqualifiedPayoff leaks compliant who ≤
-      max 0 (max (disqualifiedPayoff who) (upper who)) -
+    (compliant deviating : (application setup deadlines leaks).ProtocolState) (who : Player) :
+    disqualificationBase setup deadlines parameter utility disqualifiedPayoff leaks deviating who -
+      disqualificationBase setup deadlines parameter utility disqualifiedPayoff leaks compliant who
+      ≤ max 0 (max (disqualifiedPayoff who) (upper who)) -
         min 0 (min (disqualifiedPayoff who) (lower who)) := by
-  have boundsAt (state : (application setup timeouts leaks).ProtocolState) :=
-    disqualificationBase_mem_Icc setup timeouts parameter utility disqualifiedPayoff leaks lower
+  have boundsAt (state : (application setup deadlines leaks).ProtocolState) :=
+    disqualificationBase_mem_Icc setup deadlines parameter utility disqualifiedPayoff leaks lower
       upper
       state (fun source _ i => (bounded source i).1) (fun source _ i => (bounded source i).2) who
   exact sub_le_sub (boundsAt deviating).2 (boundsAt compliant).1
 
 omit [Fintype Player] in
-/-- Adding a player-specific constant to ordinary and exit utilities adds the
+/-- Adding a player-specific constant to ordinary and disqualification utilities adds the
 same constant to the base payoff of every legal terminal history. -/
 theorem terminal_base_add_constant
-    (completes : CompletesPlay timeouts leaks (initialDistribution setup) horizon builder)
+    (completes : CompletesPlay deadlines leaks (initialDistribution setup) horizon builder)
     (constant : Player → ℝ)
-    (menu : (application setup timeouts leaks).ResponseMenu)
+    (menu : (application setup deadlines leaks).ResponseMenu)
     (history : (menu.protocol (initialDistribution setup) horizon builder).History)
     (terminal : (menu.protocol (initialDistribution setup) horizon builder).terminal
       history.state) (who : Player) :
-    disqualificationBase setup timeouts parameter (fun outcome i => utility outcome i + constant i)
+    disqualificationBase setup deadlines parameter (fun outcome i => utility outcome i + constant i)
       (fun i => disqualifiedPayoff i + constant i) leaks history.state who =
-    disqualificationBase setup timeouts parameter utility disqualifiedPayoff leaks history.state who
-      +
+    disqualificationBase setup deadlines parameter utility disqualifiedPayoff
+      leaks history.state who +
       constant who := by
   cases state : history.state with
   | none =>
@@ -101,13 +101,13 @@ theorem terminal_base_add_constant
       have trace := menu.toRawTrace (initialDistribution setup) horizon builder history.trace
       rw [state] at trace terminal
       obtain ⟨source, read⟩ := ledgerReadout_exists_of_terminal setup
-        setup.informationDependencies timeouts.duration leaks control
+        setup.programOrderDependencies deadlines.duration leaks control
         (completes control trace terminal)
-      change sourceReadout setup timeouts leaks (some control) = some source at read
-      rw [disqualificationBase_eq_readout_of_readout setup timeouts parameter
+      change sourceReadout setup deadlines leaks (some control) = some source at read
+      rw [disqualificationBase_eq_readout_of_readout setup deadlines parameter
         (fun outcome i => utility outcome i + constant i)
         (fun i => disqualifiedPayoff i + constant i) leaks _ _ read who,
-        disqualificationBase_eq_readout_of_readout setup timeouts parameter utility
+        disqualificationBase_eq_readout_of_readout setup deadlines parameter utility
           disqualifiedPayoff
           leaks _ _ read who, read]
       simp only [disqualificationReadoutUtility, Option.elim_some, disqualificationTerminalUtility,
@@ -115,18 +115,18 @@ theorem terminal_base_add_constant
       split <;> rfl
 
 /-- A change of utility origin preserves the certified deposit and audit.
-The ordinary utility and fixed exit utility receive the same shift, so their
+The ordinary utility and fixed disqualification utility receive the same shift, so their
 differences across terminal histories are preserved. -/
 def addUtilityConstant
-    (spec : ClientSpec setup timeouts leaks bounds horizon builder parameter utility
+    (spec : ClientSpec setup deadlines leaks bounds horizon builder parameter utility
       disqualifiedPayoff) (constant : Player → ℝ) :
-    ClientSpec setup timeouts leaks bounds horizon builder parameter
+    ClientSpec setup deadlines leaks bounds horizon builder parameter
       (fun outcome who => utility outcome who + constant who)
       (fun who => disqualifiedPayoff who + constant who) :=
   { spec with
     game := ⟨spec.game.evidenceCollector, spec.game.deposit⟩
-    exitBelow := fun history source read who =>
-      add_le_add_left (spec.exitBelow history source read who) _
+    disqualifiedPayoff_le := fun history source read who =>
+      add_le_add_left (spec.disqualifiedPayoff_le history source read who) _
     funded := by
       intro compliant deviating who
       rw [terminal_base_add_constant (parameter := parameter) (utility := utility)

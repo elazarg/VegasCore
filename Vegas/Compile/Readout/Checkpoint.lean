@@ -110,7 +110,7 @@ theorem SourceCheckpoint.sample
   refine ⟨complete_sample_agrees name source refs onLedger checkpoint.agrees event ready outputEq
     before value, ?_, ?_, checkpoint.ordered.complete_at event ready eventRank⟩
   · have actor : ((setup.dataflowGraph.withDependencies deps).nodes event).actor = none := by
-      change (toInformationGraph setup.program).actor? event = none
+      change (toProgramOrderGraph setup.program).actor? event = none
       have law := (decodeEventAction_owner setup.program event
         (cast (congrArg EventGraph.EventField.Action outputEq.symm) PUnit.unit)).symm
       rw [eventOwner?_eq_actor] at law
@@ -156,7 +156,7 @@ theorem SourceCheckpoint.commit
         (cast (congrArg EventGraph.EventField.Value outputEq.symm)
           ((commitSuccessor name guard source choice).state.get .here))) := by
   have actor : ((setup.dataflowGraph.withDependencies deps).nodes event).actor = some owner := by
-    change (toInformationGraph setup.program).actor? event = some owner
+    change (toProgramOrderGraph setup.program).actor? event = some owner
     have law := (decodeEventAction_owner setup.program event
       (cast (congrArg EventGraph.EventField.Action outputEq.symm) choice)).symm
     rw [eventOwner?_eq_actor] at law
@@ -198,27 +198,27 @@ theorem SourceCheckpoint.reveal
       .publication payload)
     (before : ∀ {readName cell} (ref : HasVar Γ readName cell),
       FieldBefore event (refs.get ref).field)
-    (disclose : Bool)
+    (attempt : Bool)
     (decoded : decodeEventAction setup.program event
-      (cast (congrArg EventGraph.EventField.Action outputEq.symm) disclose) =
-        some (.reveal owner name disclose)) :
-    SourceCheckpoint setup (revealSuccessor published binding source disclose)
+      (cast (congrArg EventGraph.EventField.Action outputEq.symm) attempt) =
+        some (.reveal owner name attempt)) :
+    SourceCheckpoint setup (revealSuccessor published binding source attempt)
       (refs.cons (name := published) ⟨.inr event, outputEq⟩) (rank + 1)
       (onLedger.complete event ready
-        (cast (congrArg EventGraph.EventField.Action outputEq.symm) disclose)
+        (cast (congrArg EventGraph.EventField.Action outputEq.symm) attempt)
         (cast (congrArg EventGraph.EventField.Value outputEq.symm)
-          (disclosureResult published binding source disclose))) := by
+          (attemptResult published binding source attempt))) := by
   have actor : ((setup.dataflowGraph.withDependencies deps).nodes event).actor = some owner := by
-    change (toInformationGraph setup.program).actor? event = some owner
+    change (toProgramOrderGraph setup.program).actor? event = some owner
     have law := (decodeEventAction_owner setup.program event
-      (cast (congrArg EventGraph.EventField.Action outputEq.symm) disclose)).symm
+      (cast (congrArg EventGraph.EventField.Action outputEq.symm) attempt)).symm
     rw [eventOwner?_eq_actor] at law
     simpa [decoded, sourceActionOwner, EventGraph.actor?] using law
   change (setup.dataflowGraph.nodes event).actor = some owner at actor
   have status : onLedger.disqualified = source.disqualified :=
     congrArg Disqualifications.disqualified checkpoint.disqualifications
   refine ⟨complete_guarded_reveal_agrees published binding source refs onLedger checkpoint.agrees
-    event ready outputEq before disclose, ?_, ?_,
+    event ready outputEq before attempt, ?_, ?_,
     checkpoint.ordered.complete_at event ready eventRank⟩
   · rw [complete_source_history]
     by_cases inactive : owner ∈ source.disqualified <;>
@@ -244,6 +244,6 @@ theorem SourceCheckpoint.reveal
         by_cases inactive : owner ∈ source.disqualified <;>
           simp [EventGraph.EventCode.actualDecision, EventGraph.EventCode.actor,
             EventGraph.EventCode.newlyDisqualified, EventGraph.EventCode.disqualifies,
-            status, inactive, checkpoint.disqualifications, revealSuccessor, disclosureResult]
+            status, inactive, checkpoint.disqualifications, revealSuccessor, attemptResult]
 
 end Vegas

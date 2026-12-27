@@ -17,7 +17,7 @@ local notation "model" q => menu.information initial horizon (builder q)
 
 /-- With a profitable and fallible late opening, a large forfeit forces two
 sender labels to separate. Consistent receiver beliefs then contradict the
-posterior bounds required to implement the intended typed outcome law. -/
+posterior bounds required to implement the abstract typed outcome law. -/
 theorem no_preserving_equilibrium_of_late_inclusion (q : Chance) (offers : 0 < q.1)
     (drops : q.1 < 1) (reward forfeit : ℝ) (positive : 0 < reward) (penalty : 0 ≤ forfeit)
     (costly : reward < q.1 * forfeit)
@@ -68,12 +68,12 @@ theorem triple_forfeit_separation (deposit : Player → ℝ)
     (by norm_num) (by norm_num) (by norm_num [q]) (by norm_num [q]) deposit
     (by linarith) (by linarith) a eq
 
-/-- No raw sequential equilibrium reproduces the typed readout of any intended
+/-- No raw sequential equilibrium reproduces the typed readout of any abstract
 sequential equilibrium at the triple-range forfeit and the stated rate. -/
-theorem triple_forfeit_excludes_intended (deposit : Player → ℝ)
+theorem triple_forfeit_excludes_abstract_distribution (deposit : Player → ℝ)
     (fund : 14 < deposit alice) (strict : 7 < deposit bob)
-    (source : setup.intendedModel.BehavioralAssessment)
-    (selected : setup.IntendedSequentialEquilibrium parameter (grossUtility 2) source) :
+    (source : setup.abstractModel.BehavioralAssessment)
+    (selected : setup.AbstractSequentialEquilibrium parameter (grossUtility 2) source) :
     let q : Chance := ⟨99/100, by constructor <;> norm_num⟩
     ∀ a : (model q).BehavioralAssessment,
       a.IsSequentialEquilibrium (menu.decisionInformationAntichain initial horizon
@@ -82,11 +82,11 @@ theorem triple_forfeit_excludes_intended (deposit : Player → ℝ)
       (app.roundsFrom initial (builder q)
         (menu.decodeProfile initial horizon (builder q) a.strategy) horizon).map
         (fun e => sourceReadout setup deadlines leaks (app.finished e)) ≠
-      (setup.intendedModel.runBehavioralTerminalFrom setup.intended_bounded.wellFoundedHistories
-        source.strategy setup.intendedProtocol.initHistory).map (fun h => setup.protocolReadout
+      (setup.abstractModel.runBehavioralTerminalFrom setup.abstract_bounded.wellFoundedHistories
+        source.strategy setup.abstractProtocol.initHistory).map (fun h => setup.protocolReadout
           h.state) := by
   intro _ a eq
-  rw [intended_safe_readout 2 source selected]
+  rw [abstract_safe_readout 2 source selected]
   exact triple_forfeit_separation deposit fund strict a eq
 
 /-- For each fixed forfeit above the reward, the same ledger game and same reward

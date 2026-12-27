@@ -5,7 +5,7 @@ module
 public import GameTheoryExtensions.Math.Probability.Uniform
 public import Vegas.Expr.Simple
 public import Vegas.Source.Language.InitialState
-public import Vegas.Game.Program.IntendedNash
+public import Vegas.Game.Program.AbstractNash
 public import Vegas.Game.Ledger.Basic
 
 @[expose] public section
@@ -49,10 +49,10 @@ def setup : Setup (Player := Player) (L := simpleExpr) where
   context := initialCtx
   namesNodup := by decide
   initialDistribution := (uniformLaw Bool).map draw
-  obligations := ∅
+  sealedInputs := ∅
   program := program
-  accounts := by decide
-  exitTransfers := fun _ => 0
+  sealedInputs_eq := by decide
+  disqualificationTransfers := fun _ => 0
 
 instance : setup.FiniteInitialSupport where
   support_finite := by
@@ -150,9 +150,9 @@ abbrev dependencies := setup.dataflowGraph.bindingDependencies setup.revealDepen
 abbrev graph := compiledGraph setup dependencies
 
 theorem relaxed : graph.RevealRelaxedOrdered :=
-  setup.informationGraph.relaxReveals.relaxBindings_revealRelaxedOrdered
-    (setup.informationGraph.relaxReveals_revealRelaxedOrdered
-      (toInformationGraph_barrierOrdered setup.program).revealRelaxedOrdered)
+  setup.programOrderGraph.relaxReveals.relaxBindings_revealRelaxedOrdered
+    (setup.programOrderGraph.relaxReveals_revealRelaxedOrdered
+      (toProgramOrderGraph_barrierOrdered setup.program).revealRelaxedOrdered)
 
 /-- The commitment of a player. -/
 def commit : Player → graph.EventId

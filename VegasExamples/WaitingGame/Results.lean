@@ -85,9 +85,9 @@ theorem Kept.drain {state : Ledger.State graph} (kept : Kept state) :
 /-- What a completed event does to the results. Nobody else is affected. -/
 theorem complete_result {state : Ledger.State graph} (kept : Kept state) (who : Player)
     (open_ : result state.config who = none) (value : PublicationResult Bool)
-    (disclose : Bool) :
+    (attempt : Bool) :
     let next := state.complete (reveal who) (Kept.ready open_)
-      (cast (congrArg EventField.Action (output_reveal who).symm) disclose)
+      (cast (congrArg EventField.Action (output_reveal who).symm) attempt)
       (cast (congrArg EventField.Value (output_reveal who).symm) value)
     Kept next ∧ result next.config = Function.update (result state.config) who (some value) := by
   intro next
@@ -109,7 +109,7 @@ theorem complete_result {state : Ledger.State graph} (kept : Kept state) (who : 
     rw [open_] at failed
     cases failed
   have record := state.config.complete_disqualifications_of_code (reveal who) (Kept.ready open_)
-    (output_reveal who) (instruction who) (code_reveal who) disclose value
+    (output_reveal who) (instruction who) (code_reveal who) attempt value
   refine ⟨⟨kept.handle, kept.bit, fun p => ?_, fun p waiting => ?_, fun p => ?_⟩, update⟩
   · exact kept.stored p
   · have different : p ≠ who := fun deviator => by
@@ -128,8 +128,8 @@ theorem complete_result {state : Ledger.State graph} (kept : Kept state) (who : 
         else state.config.disqualified := by
       change next.config.disqualifications.disqualified = _
       rw [show next.config.disqualifications = _ from record]
-      have decided : (instruction who).actualDecision state.config.disqualified disclose =
-          some disclose := ite_eq_right active
+      have decided : (instruction who).actualDecision state.config.disqualified attempt =
+          some attempt := ite_eq_right active
       rw [decided, Option.bind_some]
       cases value with
       | failure => exact Disqualifications.disqualified_record_some _ _
@@ -145,7 +145,7 @@ theorem complete_result {state : Ledger.State graph} (kept : Kept state) (who : 
 
 /-- **An accepted packet publishes the bit of its sender**, who had no result before. -/
 theorem ledger_handle {state next : Ledger.State graph} (kept : Kept state)
-    {message : Message Player (Payload graph)}
+    {message : Message Player (Packet graph)}
     (accepted : Ledger.handle deadlines state message = some next) :
     result state.config message.sender = none ∧ Kept next ∧
       result next.config = Function.update (result state.config) message.sender
@@ -234,10 +234,10 @@ theorem submit_result {state : (app leaks).State} (kept : Kept state) (who : Pla
     Kept ((app leaks).submit state who material) ∧
       ((app leaks).submit state who material).config = state.config := by
   have config : ((app leaks).submit state who material).config = state.config :=
-    (submitStep_config _ who material.call.packet).trans
-      (material.call.register_facts who state).1
-  have view := (submitStep_publicView _ who material.call.packet).trans
-    (material.call.register_facts who state).2
+    (submitStep_config _ who material.prepared.packet).trans
+      (material.prepared.register_facts who state).1
+  have view := (submitStep_publicView _ who material.prepared.packet).trans
+    (material.prepared.register_facts who state).2
   have timers : ((app leaks).submit state who material).readySince = state.readySince :=
     congrArg PublicView.readySince view
   have accepted : ((app leaks).submit state who material).accepted = state.accepted :=
@@ -247,8 +247,8 @@ theorem submit_result {state : (app leaks).State} (kept : Kept state) (who : Pla
   · have fixed : state.candidates.lookup (p, .initial (sealed p)) ≠ .fresh := by
       rw [kept.bit p]
       exact fun impossible => by cases impossible
-    have registered := material.call.register_lookup_of_not_fresh state who _ fixed
-    exact ((submitStep_lookup_of_not_fresh _ who material.call.packet _
+    have registered := material.prepared.register_lookup_of_not_fresh state who _ fixed
+    exact ((submitStep_lookup_of_not_fresh _ who material.prepared.packet _
       (registered ▸ fixed)).trans registered).trans (kept.bit p)
   · rw [config]; exact kept.stored p
   · rw [config, timers]; exact kept.entered p

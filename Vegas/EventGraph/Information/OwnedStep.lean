@@ -16,7 +16,7 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L}
 
 /-- Once an owned event's action is fixed, its ready configuration step is pure.
-Readiness supplies every declared read, including those of failed disclosures. -/
+Readiness supplies every declared read, including those of failed attempts. -/
 theorem Config.step_eq_pure_of_actor (config : graph.Config) (event : graph.EventId)
     (ready : config.cut.Ready event) (action : graph.Action event) (owner : Player)
     (owned : graph.actor? event = some owner) :

@@ -177,117 +177,117 @@ end Program
 
 section Ledger
 
-variable {timeouts : EventTimeouts setup.informationGraph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
+variable {deadlines : EventDeadlines setup.programOrderGraph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph)}
 
 /-- The choice in the packet submitted for the open event. The outer `none` says that
 no such packet was submitted. -/
-def sentChoice? (control : (application setup timeouts leaks).Control) :
+def sentChoice? (control : (application setup deadlines leaks).Control) :
     Option (Option (OwnAction Player L)) :=
   (openPacket control.execution.network.inputs control.execution.application.publicView).map
     fun message =>
-      callContent setup control.execution.application.bindingResult message.payload.call
+      packetContent setup control.execution.application.bindingResult message.payload.packet
 
 /-- The program history after the choice already sent for the open event, if the
 program offers that choice. -/
 def withSent (x : (setup.offeredProtocol omits).History) :
-    (application setup timeouts leaks).ProtocolState → Option (setup.offeredProtocol omits).History
+    (application setup deadlines leaks).ProtocolState → Option (setup.offeredProtocol omits).History
   | none => some x
   | some control => (sentChoice? control).elim (some x) (ahead? O x)
 
-variable (setup timeouts leaks) in
+variable (setup deadlines leaks) in
 /-- Every packet was sent at a turn of its sender, for the event that was open. -/
-def Orderly (state : (application setup timeouts leaks).ProtocolState) : Prop :=
-  ∀ r ∈ (deliveryRecord setup timeouts leaks state).run, ∀ who, ∀ turn ∈ r.turns who,
+def Orderly (state : (application setup deadlines leaks).ProtocolState) : Prop :=
+  ∀ r ∈ (deliveryRecord setup deadlines leaks state).run, ∀ who, ∀ turn ∈ r.turns who,
     ∀ message, turn.2 = some message → ∃ event,
-      message.payload.call.event? setup.informationGraph = some event ∧
+      message.payload.packet.event? setup.programOrderGraph = some event ∧
         turn.1.1.ownTurn? who = some event
 
 open Classical in
 /-- **Where a state of the one-packet game stands**: the program history it has played, with the
 choice already sent for the open event, and its delivery record. -/
-def stand (state : (application setup timeouts leaks).ProtocolState) :
-    Option ((setup.offeredProtocol omits).History × DeliveryRecord setup timeouts leaks) :=
-  if Orderly setup timeouts leaks state then
-    ((programHistory? setup timeouts leaks state).bind fun x => withSent O x state).map fun y =>
-      (y, deliveryRecord setup timeouts leaks state)
+def stand (state : (application setup deadlines leaks).ProtocolState) :
+    Option ((setup.offeredProtocol omits).History × DeliveryRecord setup deadlines leaks) :=
+  if Orderly setup deadlines leaks state then
+    ((programHistory? setup deadlines leaks state).bind fun x => withSent O x state).map fun y =>
+      (y, deliveryRecord setup deadlines leaks state)
   else none
 
 variable {O}
 
 /-- The place of a state, given the program history that it has played. -/
-theorem stand_of_played {state : (application setup timeouts leaks).ProtocolState}
-    (orderly : Orderly setup timeouts leaks state) {x : (setup.offeredProtocol omits).History}
-    (played : x.state = ledgerDecodedState setup timeouts leaks state) :
+theorem stand_of_played {state : (application setup deadlines leaks).ProtocolState}
+    (orderly : Orderly setup deadlines leaks state) {x : (setup.offeredProtocol omits).History}
+    (played : x.state = ledgerDecodedState setup deadlines leaks state) :
     stand O state = (withSent O x state).map fun y =>
-      (y, deliveryRecord setup timeouts leaks state) := by
+      (y, deliveryRecord setup deadlines leaks state) := by
   rw [stand, ite_eq_left orderly, programHistory?_eq_some.mpr played,
     Option.bind_some]
 
 /-- Before the start, the program is at its start. -/
-theorem stand_none : stand (timeouts := timeouts) (leaks := leaks) O none =
+theorem stand_none : stand (deadlines := deadlines) (leaks := leaks) O none =
     some ((setup.offeredProtocol omits).initHistory, ⟨none, none⟩) :=
   stand_of_played (by rintro _ ⟨⟩) rfl
 
-variable [Fintype Player] {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {builder : (application setup timeouts leaks).Builder}
+variable [Fintype Player] {bounds : MessageBounds setup.programOrderGraph} {horizon : Nat}
+  {builder : (application setup deadlines leaks).Builder}
 
 variable (O) in
 /-- **Where a history stands.** It depends on the last state only, as long as nobody broke the rules
 before. -/
-def place (h : (onePacketProtocol setup timeouts leaks bounds horizon builder).History) :
-    Option ((setup.offeredProtocol omits).History × DeliveryRecord setup timeouts leaks) :=
+def place (h : (onePacketProtocol setup deadlines leaks bounds horizon builder).History) :
+    Option ((setup.offeredProtocol omits).History × DeliveryRecord setup deadlines leaks) :=
   h.readAll (stand O)
 
 /-- The history ends in the control state. -/
-structure Ends (h : (onePacketProtocol setup timeouts leaks bounds horizon builder).History)
-    (control : (application setup timeouts leaks).Control) : Prop where
+structure Ends (h : (onePacketProtocol setup deadlines leaks bounds horizon builder).History)
+    (control : (application setup deadlines leaks).Control) : Prop where
   current : h.state = some control
 
 /-- The completed events of a history are those of a program history, every packet was sent at a
 turn, and every player that has not failed can open what it committed. -/
-structure Replayed (h : (onePacketProtocol setup timeouts leaks bounds horizon builder).History)
-    (control : (application setup timeouts leaks).Control)
+structure Replayed (h : (onePacketProtocol setup deadlines leaks bounds horizon builder).History)
+    (control : (application setup deadlines leaks).Control)
     (x : (setup.offeredProtocol omits).History) (point : ProtocolState setup.program) : Prop
     extends Ends h control where
   state : x.state = some point
   decoded : decodedPoint setup control.execution.application.config = some point
   sound : ProtocolState.Sound setup.program point
-  orderly : Orderly setup timeouts leaks (some control)
+  orderly : Orderly setup deadlines leaks (some control)
 
-variable {h : (onePacketProtocol setup timeouts leaks bounds horizon builder).History}
-  {control : (application setup timeouts leaks).Control} {x : (setup.offeredProtocol omits).History}
-  {point : ProtocolState setup.program}
+variable {h : (onePacketProtocol setup deadlines leaks bounds horizon builder).History}
+  {control : (application setup deadlines leaks).Control}
+  {x : (setup.offeredProtocol omits).History} {point : ProtocolState setup.program}
 
 theorem Replayed.played (stands : Replayed h control x point) :
-    x.state = ledgerDecodedState setup timeouts leaks (some control) :=
+    x.state = ledgerDecodedState setup deadlines leaks (some control) :=
   stands.state.trans stands.decoded.symm
 
 /-- The delivery record of a history, given the program point that the contract has reached. -/
 theorem Replayed.record (stands : Replayed h control x point) :
-    deliveryRecord setup timeouts leaks (some control) =
-      ⟨some (runRecord setup timeouts leaks control), toOpen setup point⟩ :=
+    deliveryRecord setup deadlines leaks (some control) =
+      ⟨some (runRecord setup deadlines leaks control), toOpen setup point⟩ :=
   DeliveryRecord.ext rfl (congrArg (Option.bind · (toOpen setup)) stands.decoded)
 
 include O in
 theorem replayed_of_played (current : h.state = some control)
-    (orderly : Orderly setup timeouts leaks (some control))
-    (played : x.state = ledgerDecodedState setup timeouts leaks (some control)) :
+    (orderly : Orderly setup deadlines leaks (some control))
+    (played : x.state = ledgerDecodedState setup deadlines leaks (some control)) :
     ∃ point, Replayed h control x point := by
   obtain ⟨_, ⟨residual⟩⟩ := protocol_sourceResidual (failureProfile setup.program)
-    (bounds.onePacketMenu timeouts leaks) horizon builder h.trace control current
+    (bounds.onePacketMenu deadlines leaks) horizon builder h.trace control current
   have decoded := decodedPoint_eq residual
   exact ⟨_, ⟨current⟩, played.trans decoded, decoded, O.sound (played.trans decoded), orderly⟩
 
 omit [Fintype Player] in
 /-- What a step leaves in place when no event completes and no packet is submitted. -/
-structure Undisturbed (before after : (application setup timeouts leaks).Control) : Prop where
+structure Undisturbed (before after : (application setup deadlines leaks).Control) : Prop where
   config : after.execution.application.config = before.execution.application.config
   candidates : after.execution.application.candidates = before.execution.application.candidates
   inputs : after.execution.network.inputs = before.execution.network.inputs
 
 omit [Fintype Player] in
-theorem Undisturbed.sentChoice?_eq {before after : (application setup timeouts leaks).Control}
+theorem Undisturbed.sentChoice?_eq {before after : (application setup deadlines leaks).Control}
     (same : Undisturbed before after) : sentChoice? after = sentChoice? before := by
   unfold sentChoice?
   rw [same.inputs, openPacket_congr (second := before.execution.application.publicView) (by
@@ -296,17 +296,17 @@ theorem Undisturbed.sentChoice?_eq {before after : (application setup timeouts l
     rfl)]
   congr 1
   funext message
-  refine congrArg (callContent setup · _) (funext fun handle => funext fun payload => ?_)
+  refine congrArg (packetContent setup · _) (funext fun handle => funext fun payload => ?_)
   simp only [State.bindingResult, same.candidates]
 
 /-- **An undisturbed step** keeps the program history, and only the run record changes. -/
 theorem Replayed.stand_undisturbed (stands : Replayed h control x point)
     {y : (setup.offeredProtocol omits).History} (sent : withSent O x (some control) = some y)
-    {after : (application setup timeouts leaks).Control} (same : Undisturbed control after)
-    (orderly : Orderly setup timeouts leaks (some after)) :
+    {after : (application setup deadlines leaks).Control} (same : Undisturbed control after)
+    (orderly : Orderly setup deadlines leaks (some after)) :
     stand O (some after) =
-      some (y, ⟨some (runRecord setup timeouts leaks after), toOpen setup point⟩) := by
-  have decoded : ledgerDecodedState setup timeouts leaks (some after) = some point :=
+      some (y, ⟨some (runRecord setup deadlines leaks after), toOpen setup point⟩) := by
+  have decoded : ledgerDecodedState setup deadlines leaks (some after) = some point :=
     (congrArg (decodedPoint setup) same.config).trans stands.decoded
   rw [stand_of_played orderly (stands.state.trans decoded.symm), withSent, same.sentChoice?_eq]
   rw [withSent] at sent

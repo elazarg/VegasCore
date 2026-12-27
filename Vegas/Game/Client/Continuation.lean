@@ -20,75 +20,75 @@ open SourceProgram Interaction Ledger GameTheory GameTheory.Protocol
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player]
   {L : IExpr} [IExpr.ResultTypes L]
-  {setup : Setup (Player := Player) (L := L)} {timeouts : EventTimeouts setup.informationGraph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
-  {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {builder : (application setup timeouts leaks).Builder}
+  {setup : Setup (Player := Player) (L := L)} {deadlines : EventDeadlines setup.programOrderGraph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph)}
+  {bounds : MessageBounds setup.programOrderGraph} {horizon : Nat}
+  {builder : (application setup deadlines leaks).Builder}
   {Parameter : Type} {parameter : State L setup.context → Parameter}
   {utility : Parameter × PublicOutcome setup.program → Player → ℝ}
   {disqualifiedPayoff : Player → ℝ}
 
 local notation "Initial" => initialDistribution setup
-local notation "app" => application setup timeouts leaks
-local notation "one" => bounds.onePacketMenu timeouts leaks
-local notation "raw" => bounds.rawMenu timeouts leaks
-local notation "N" => onePacketModel setup timeouts leaks bounds Initial horizon builder
+local notation "app" => application setup deadlines leaks
+local notation "one" => bounds.onePacketMenu deadlines leaks
+local notation "raw" => bounds.rawMenu deadlines leaks
+local notation "N" => onePacketModel setup deadlines leaks bounds Initial horizon builder
 local notation "R" => ReactiveApplication.ResponseMenu.information
-  (bounds.rawMenu timeouts leaks) (initialDistribution setup) horizon builder
+  (bounds.rawMenu deadlines leaks) (initialDistribution setup) horizon builder
 local notation "EP" => ReactiveApplication.ResponseMenu.protocol
-  (bounds.onePacketMenu timeouts leaks) (initialDistribution setup) horizon builder
+  (bounds.onePacketMenu deadlines leaks) (initialDistribution setup) horizon builder
 local notation "RP" => ReactiveApplication.ResponseMenu.protocol
-  (bounds.rawMenu timeouts leaks) (initialDistribution setup) horizon builder
+  (bounds.rawMenu deadlines leaks) (initialDistribution setup) horizon builder
 
 /-- Every represented raw continuation is free of audit charges and retains
 the complete normalized terminal history jointly with its realized settlement. -/
 theorem ClientAssessmentRefinement.continuation_settlement
-    (spec : ClientSpec setup timeouts leaks bounds horizon builder
+    (spec : ClientSpec setup deadlines leaks bounds horizon builder
       parameter utility disqualifiedPayoff)
-    {intended : setup.intendedModel.BehavioralAssessment} {target : (R).BehavioralAssessment}
-    (refinement : ClientAssessmentRefinement setup timeouts leaks bounds horizon builder
-      intended target)
+    {abstract : setup.abstractModel.BehavioralAssessment} {target : (R).BehavioralAssessment}
+    (refinement : ClientAssessmentRefinement setup deadlines leaks bounds horizon builder
+      abstract target)
     (ledgerStart : (EP).History) (rawStart : (RP).History)
-    (same : (reactiveNormalization timeouts leaks).history (raw)
-      (bounds.rawMenu_recall timeouts leaks) Initial horizon builder rawStart =
-      (bounds.onePacketRestriction timeouts leaks Initial horizon builder).history ledgerStart) :
+    (same : (reactiveNormalization deadlines leaks).history (raw)
+      (bounds.rawMenu_recall deadlines leaks) Initial horizon builder rawStart =
+      (bounds.onePacketRestriction deadlines leaks Initial horizon builder).history ledgerStart) :
     (∀ final ∈ ((raw).runFrom Initial horizon builder target.strategy rawStart).support,
       ∀ who, TerminalAudit.charge (app).stateTraffic
-        (countAudit timeouts leaks spec.game.evidenceCollector.sample) final.state who = 0) ∧
+        (countAudit deadlines leaks spec.game.evidenceCollector.sample) final.state who = 0) ∧
     ((raw).runFrom Initial horizon builder target.strategy rawStart).bind (fun final =>
       (spec.game.settlement final.state).map fun payoffs =>
-        ((reactiveNormalization timeouts leaks).history (raw)
-          (bounds.rawMenu_recall timeouts leaks) Initial horizon builder final, payoffs)) =
+        ((reactiveNormalization deadlines leaks).history (raw)
+          (bounds.rawMenu_recall deadlines leaks) Initial horizon builder final, payoffs)) =
       ((one).runFrom Initial horizon builder refinement.onLedger.strategy ledgerStart).map
         (fun final =>
-          ((bounds.onePacketRestriction timeouts leaks Initial horizon builder).history final,
-            disqualificationBase setup timeouts parameter utility disqualifiedPayoff leaks
+          ((bounds.onePacketRestriction deadlines leaks Initial horizon builder).history final,
+            disqualificationBase setup deadlines parameter utility disqualifiedPayoff leaks
               final.state)) := by
-  let normalize := (reactiveNormalization timeouts leaks).history (raw)
-    (bounds.rawMenu_recall timeouts leaks) Initial horizon builder
-  let embed := (bounds.onePacketRestriction timeouts leaks Initial horizon builder).history
+  let normalize := (reactiveNormalization deadlines leaks).history (raw)
+    (bounds.rawMenu_recall deadlines leaks) Initial horizon builder
+  let embed := (bounds.onePacketRestriction deadlines leaks Initial horizon builder).history
   let ledgerRun := (one).runFrom Initial horizon builder refinement.onLedger.strategy ledgerStart
   let rawRun := (raw).runFrom Initial horizon builder target.strategy rawStart
-  let base := disqualificationBase setup timeouts parameter utility disqualifiedPayoff leaks
+  let base := disqualificationBase setup deadlines parameter utility disqualifiedPayoff leaks
   have histories : rawRun.map normalize = ledgerRun.map embed :=
     refinement.continuation ledgerStart rawStart same
   have chargeZero (final : (RP).History) (supported : final ∈ rawRun.support) (who : Player) :
       TerminalAudit.charge (app).stateTraffic
-        (countAudit timeouts leaks spec.game.evidenceCollector.sample) final.state who = 0 := by
+        (countAudit deadlines leaks spec.game.evidenceCollector.sample) final.state who = 0 := by
     have member : normalize final ∈ (ledgerRun.map embed).support := by
       rw [← histories]
       exact (PMF.mem_support_map_iff _ _ _).mpr ⟨final, supported, rfl⟩
     obtain ⟨sourceFinal, _sourceSupported, sourceEq⟩ := (PMF.mem_support_map_iff _ _ _).mp member
-    have stateEq : sourceFinal.state = (reactiveNormalization timeouts leaks).state
+    have stateEq : sourceFinal.state = (reactiveNormalization deadlines leaks).state
         final.state := congrArg History.state sourceEq
-    have clean := bounds.onePacketMenu_countCharge_zero timeouts leaks Initial horizon builder
+    have clean := bounds.onePacketMenu_countCharge_zero deadlines leaks Initial horizon builder
       spec.game.evidenceCollector sourceFinal who
     rw [stateEq] at clean
     simpa only [TerminalAudit.charge, (app).stateTraffic_normalization
-      (reactiveNormalization timeouts leaks)] using clean
+      (reactiveNormalization deadlines leaks)] using clean
   refine ⟨chargeZero, ?_⟩
   have normalBase (final : (RP).History) : base (normalize final).state = base final.state :=
-    disqualificationBase_normalization setup timeouts parameter utility disqualifiedPayoff leaks
+    disqualificationBase_normalization setup deadlines parameter utility disqualifiedPayoff leaks
       final.state
   have retainedBase (final : (EP).History) : base (embed final).state = base final.state := rfl
   calc
@@ -98,7 +98,7 @@ theorem ClientAssessmentRefinement.continuation_settlement
       intro final supported
       have settled : spec.game.settlement final.state = PMF.pure (base final.state) :=
         TerminalAudit.settlement_clean base (app).stateTraffic
-          (countAudit timeouts leaks spec.game.evidenceCollector.sample)
+          (countAudit deadlines leaks spec.game.evidenceCollector.sample)
           spec.game.deposit final.state (chargeZero final supported)
       rw [settled, PMF.pure_map]
       rfl
@@ -108,69 +108,69 @@ theorem ClientAssessmentRefinement.continuation_settlement
       simpa only [PMF.map_comp, Function.comp_def, normalBase, retainedBase] using transported
 
 omit [Fintype Player] in
-/-- Every configuration in an intended continuation from an actually reached
-intended source point has no disqualification or failed reveal. -/
-theorem intendedOpening_continuation_clean
+/-- Every configuration in a continuation of the abstract game from an actually reached
+regular point has no disqualification or failed reveal. -/
+theorem abstractOpening_continuation_clean
     [Finite Player] (wellFormed : setup.WellFormed)
-    (intended : ∀ who, setup.intendedModel.BehavioralPolicy who)
-    (point : ProtocolState setup.program) (reached : IntendedReached setup point)
+    (abstract : ∀ who, setup.abstractModel.BehavioralPolicy who)
+    (point : ProtocolState setup.program) (reached : AbstractReached setup point)
     (terminal : Config Player L setup.program.terminalCtx)
     (supported : terminal ∈ (setup.continuationDistribution
-      (setup.intendedOpeningProfile intended) (some point)).support) :
+      (setup.abstractOpeningProfile abstract) (some point)).support) :
     terminal.disqualified = ∅ ∧
       ∀ who, failedReveals setup.program who (publicOutcome setup.program terminal) = 0 := by
   let := Fintype.ofFinite Player
   obtain ⟨history, state⟩ := reached
-  have law := setup.intendedOpeningProfile_runFrom wellFormed intended
+  have law := setup.abstractOpeningProfile_runFrom wellFormed abstract
     (setup.protocolRemaining history.state) history le_rfl
   have observed : some terminal ∈ ((setup.continuationDistribution
-      (setup.intendedOpeningProfile intended) history.state).map some).support := by
+      (setup.abstractOpeningProfile abstract) history.state).map some).support := by
     rw [state]
     exact (PMF.mem_support_map_iff _ _ _).mpr ⟨terminal, supported, rfl⟩
   rw [← law] at observed
   obtain ⟨final, _finalSupport, read⟩ := (PMF.mem_support_map_iff _ _ _).mp observed
   exact ⟨Finset.eq_empty_iff_forall_notMem.mpr fun who =>
-    setup.not_disqualified_of_intendedState (setup.intendedState_trace wellFormed final.trace)
-      who read, setup.intended_no_failed_reveals wellFormed final read⟩
+    setup.not_disqualified_of_regularState (setup.regularState_trace wellFormed final.trace)
+      who read, setup.abstract_no_failed_reveals wellFormed final read⟩
 
 /-- The exact source configuration and ordinary utility law at a clean
 boundary is also the actual raw realized-settlement law. -/
 theorem ClientAssessmentRefinement.continuation_source_settlement
-    (spec : ClientSpec setup timeouts leaks bounds horizon builder
+    (spec : ClientSpec setup deadlines leaks bounds horizon builder
       parameter utility disqualifiedPayoff)
-    {intended : setup.intendedModel.BehavioralAssessment} {target : (R).BehavioralAssessment}
-    (refinement : ClientAssessmentRefinement setup timeouts leaks bounds horizon builder
-      intended target)
+    {abstract : setup.abstractModel.BehavioralAssessment} {target : (R).BehavioralAssessment}
+    (refinement : ClientAssessmentRefinement setup deadlines leaks bounds horizon builder
+      abstract target)
     (ledgerStart : (EP).History) (rawStart : (RP).History)
-    (same : (reactiveNormalization timeouts leaks).history (raw)
-      (bounds.rawMenu_recall timeouts leaks) Initial horizon builder rawStart =
-      (bounds.onePacketRestriction timeouts leaks Initial horizon builder).history ledgerStart)
+    (same : (reactiveNormalization deadlines leaks).history (raw)
+      (bounds.rawMenu_recall deadlines leaks) Initial horizon builder rawStart =
+      (bounds.onePacketRestriction deadlines leaks Initial horizon builder).history ledgerStart)
     (rank : Nat) (anchor : (app).Execution)
     (state : ledgerStart.state = some ⟨horizon - anchor.environmentRecall.length, none, anchor⟩)
-    (boundary : ReachedBoundary setup timeouts leaks horizon builder rank anchor)
+    (boundary : ReachedBoundary setup deadlines leaks horizon builder rank anchor)
     (point : ProtocolState setup.program)
     (decoded : orderedPrefix? setup rank anchor.application.config = some point)
-    (valid : ProtocolState.Intended setup.program point) :
+    (valid : ProtocolState.Regular setup.program point) :
     ((raw).runFrom Initial horizon builder target.strategy rawStart).bind
         (fun final => spec.game.observation final.state) =
-      (setup.continuationDistribution (setup.intendedOpeningProfile intended.strategy)
+      (setup.continuationDistribution (setup.abstractOpeningProfile abstract.strategy)
         (some point)).map
         (fun terminal => (some terminal, utility (setup.parameterOutcome parameter terminal))) := by
   have settled := (refinement.continuation_settlement spec ledgerStart rawStart same).2
   have projected := congrArg (PMF.map (fun output =>
-    (sourceReadout setup timeouts leaks output.1.state, output.2))) settled
+    (sourceReadout setup deadlines leaks output.1.state, output.2))) settled
   have normalRead (history : (RP).History) :
-      sourceReadout setup timeouts leaks
-        ((reactiveNormalization timeouts leaks).history (raw)
-          (bounds.rawMenu_recall timeouts leaks) Initial horizon builder history).state =
-      sourceReadout setup timeouts leaks history.state := by
-    change sourceReadout setup timeouts leaks
-      ((reactiveNormalization timeouts leaks).state history.state) = _
+      sourceReadout setup deadlines leaks
+        ((reactiveNormalization deadlines leaks).history (raw)
+          (bounds.rawMenu_recall deadlines leaks) Initial horizon builder history).state =
+      sourceReadout setup deadlines leaks history.state := by
+    change sourceReadout setup deadlines leaks
+      ((reactiveNormalization deadlines leaks).state history.state) = _
     cases history.state <;> rfl
   have retainedRead (history : (EP).History) :
-      sourceReadout setup timeouts leaks
-        ((bounds.onePacketRestriction timeouts leaks Initial horizon builder).history
-          history).state = sourceReadout setup timeouts leaks history.state := rfl
+      sourceReadout setup deadlines leaks
+        ((bounds.onePacketRestriction deadlines leaks Initial horizon builder).history
+          history).state = sourceReadout setup deadlines leaks history.state := rfl
   have ledgerDistribution := refinement.fidelity.continuation_jointDistribution parameter utility
     disqualifiedPayoff
     rank ledgerStart anchor state boundary point decoded valid
@@ -178,23 +178,23 @@ theorem ClientAssessmentRefinement.continuation_source_settlement
       ((raw).runFrom Initial horizon builder target.strategy rawStart).bind
         (fun final => spec.game.observation final.state) =
       ((one).runFrom Initial horizon builder refinement.onLedger.strategy ledgerStart).map
-        (readoutDisqualification setup timeouts leaks bounds Initial horizon builder parameter
+        (readoutDisqualification setup deadlines leaks bounds Initial horizon builder parameter
           utility disqualifiedPayoff) := by
     change ((raw).runFrom Initial horizon builder target.strategy rawStart).bind
         (fun final => (spec.game.settlement final.state).map
-          (fun payoffs => (sourceReadout setup timeouts leaks final.state, payoffs))) =
+          (fun payoffs => (sourceReadout setup deadlines leaks final.state, payoffs))) =
       ((one).runFrom Initial horizon builder refinement.onLedger.strategy ledgerStart).map
-        (fun final => (sourceReadout setup timeouts leaks final.state,
-          disqualificationBase setup timeouts parameter utility disqualifiedPayoff leaks
+        (fun final => (sourceReadout setup deadlines leaks final.state,
+          disqualificationBase setup deadlines parameter utility disqualifiedPayoff leaks
             final.state))
     simpa only [PMF.map_bind, PMF.map_comp, Function.comp_def, normalRead,
       retainedRead] using projected
   refine readoutJoint.trans (ledgerDistribution.trans ?_)
   apply map_congr_on_support
   intro terminal supported
-  have reached := intendedReached_of_reachedBoundary spec.wellFormed rank ledgerStart anchor
+  have reached := abstractReached_of_reachedBoundary spec.wellFormed rank ledgerStart anchor
     state boundary point decoded valid
-  have clean := intendedOpening_continuation_clean spec.wellFormed intended.strategy point
+  have clean := abstractOpening_continuation_clean spec.wellFormed abstract.strategy point
     reached terminal supported
   apply Prod.ext
   · rfl
@@ -206,99 +206,99 @@ theorem ClientAssessmentRefinement.continuation_source_settlement
 /-- Every supported raw continuation from a represented clean source boundary
 finishes with a complete source readout, no disqualifications and no failed reveal. -/
 theorem ClientAssessmentRefinement.continuation_source_clean
-    (spec : ClientSpec setup timeouts leaks bounds horizon builder
+    (spec : ClientSpec setup deadlines leaks bounds horizon builder
       parameter utility disqualifiedPayoff)
-    {intended : setup.intendedModel.BehavioralAssessment} {target : (R).BehavioralAssessment}
-    (refinement : ClientAssessmentRefinement setup timeouts leaks bounds horizon builder
-      intended target)
+    {abstract : setup.abstractModel.BehavioralAssessment} {target : (R).BehavioralAssessment}
+    (refinement : ClientAssessmentRefinement setup deadlines leaks bounds horizon builder
+      abstract target)
     (ledgerStart : (EP).History) (rawStart : (RP).History)
-    (same : (reactiveNormalization timeouts leaks).history (raw)
-      (bounds.rawMenu_recall timeouts leaks) Initial horizon builder rawStart =
-      (bounds.onePacketRestriction timeouts leaks Initial horizon builder).history ledgerStart)
+    (same : (reactiveNormalization deadlines leaks).history (raw)
+      (bounds.rawMenu_recall deadlines leaks) Initial horizon builder rawStart =
+      (bounds.onePacketRestriction deadlines leaks Initial horizon builder).history ledgerStart)
     (rank : Nat) (anchor : (app).Execution)
     (state : ledgerStart.state = some ⟨horizon - anchor.environmentRecall.length, none, anchor⟩)
-    (boundary : ReachedBoundary setup timeouts leaks horizon builder rank anchor)
+    (boundary : ReachedBoundary setup deadlines leaks horizon builder rank anchor)
     (point : ProtocolState setup.program)
     (decoded : orderedPrefix? setup rank anchor.application.config = some point)
-    (valid : ProtocolState.Intended setup.program point) :
+    (valid : ProtocolState.Regular setup.program point) :
     ∀ final ∈ ((raw).runFrom Initial horizon builder target.strategy rawStart).support,
       ∃ (control : (app).Control) (terminal : Config Player L setup.program.terminalCtx),
         final.state = some control ∧
-        sourceReadout setup timeouts leaks final.state = some terminal ∧
+        sourceReadout setup deadlines leaks final.state = some terminal ∧
         control.execution.application.config.disqualified = ∅ ∧
         (∀ who, failedReveals setup.program who (publicOutcome setup.program terminal) = 0) := by
   have settled := refinement.continuation_source_settlement spec ledgerStart rawStart same rank
     anchor state boundary point decoded valid
   have readoutLaw :
       ((raw).runFrom Initial horizon builder target.strategy rawStart).map
-        (fun final => sourceReadout setup timeouts leaks final.state) =
-      (setup.continuationDistribution (setup.intendedOpeningProfile intended.strategy)
+        (fun final => sourceReadout setup deadlines leaks final.state) =
+      (setup.continuationDistribution (setup.abstractOpeningProfile abstract.strategy)
         (some point)).map
         some := by
     have projected := congrArg (PMF.map Prod.fst) settled
     have forgetSettlement (final : (RP).History) :
         (spec.game.observation final.state).map Prod.fst =
-          PMF.pure (sourceReadout setup timeouts leaks final.state) := by
+          PMF.pure (sourceReadout setup deadlines leaks final.state) := by
       rw [ClientGame.observation, PMF.map_comp]
       exact PMF.map_const _ _
     have forgetLaw :
         ((raw).runFrom Initial horizon builder target.strategy rawStart).bind
-          (fun final => PMF.pure (sourceReadout setup timeouts leaks final.state)) =
+          (fun final => PMF.pure (sourceReadout setup deadlines leaks final.state)) =
         ((raw).runFrom Initial horizon builder target.strategy rawStart).map
-          (fun final => sourceReadout setup timeouts leaks final.state) :=
+          (fun final => sourceReadout setup deadlines leaks final.state) :=
       PMF.bind_pure_comp _ _
     apply forgetLaw.symm.trans
     simpa only [PMF.map_bind, forgetSettlement, PMF.map_comp, Function.comp_def] using projected
-  have reached := intendedReached_of_reachedBoundary spec.wellFormed rank ledgerStart anchor
+  have reached := abstractReached_of_reachedBoundary spec.wellFormed rank ledgerStart anchor
     state boundary point decoded valid
   intro final supported
-  have observed : sourceReadout setup timeouts leaks final.state ∈
-      ((setup.continuationDistribution (setup.intendedOpeningProfile intended.strategy)
+  have observed : sourceReadout setup deadlines leaks final.state ∈
+      ((setup.continuationDistribution (setup.abstractOpeningProfile abstract.strategy)
         (some point)).map some).support := by
     rw [← readoutLaw]
     exact (PMF.mem_support_map_iff _ _ _).mpr ⟨final, supported, rfl⟩
   obtain ⟨terminal, sourceSupport, decodedFinal⟩ := (PMF.mem_support_map_iff _ _ _).mp observed
-  have sourceClean := intendedOpening_continuation_clean spec.wellFormed intended.strategy point
+  have sourceClean := abstractOpening_continuation_clean spec.wellFormed abstract.strategy point
     reached terminal sourceSupport
-  have read : sourceReadout setup timeouts leaks final.state = some terminal := decodedFinal.symm
+  have read : sourceReadout setup deadlines leaks final.state = some terminal := decodedFinal.symm
   cases current : final.state with
   | none =>
       rw [current] at read
       cases read
   | some control =>
-      have readAt : sourceReadout setup timeouts leaks (some control) = some terminal := by
+      have readAt : sourceReadout setup deadlines leaks (some control) = some terminal := by
         rw [← current]
         exact read
       have disqualifications := ledgerReadout_disqualifications setup
-          setup.informationDependencies
-        timeouts.duration leaks
+          setup.programOrderDependencies
+        deadlines.duration leaks
         control terminal readAt
       exact ⟨control, terminal, rfl, readAt,
         (congrArg Disqualifications.disqualified disqualifications).symm.trans sourceClean.1,
           sourceClean.2⟩
 
-/-- Decoding the selected raw strategy preserves the complete intended joint
+/-- Decoding the selected raw strategy preserves the complete abstract joint
 source-configuration and realized-settlement law from every represented clean boundary. -/
 theorem ClientAssessmentRefinement.ledger_continuation_source_settlement
-    (spec : ClientSpec setup timeouts leaks bounds horizon builder
+    (spec : ClientSpec setup deadlines leaks bounds horizon builder
       parameter utility disqualifiedPayoff)
-    {intended : setup.intendedModel.BehavioralAssessment} {target : (R).BehavioralAssessment}
-    (refinement : ClientAssessmentRefinement setup timeouts leaks bounds horizon builder
-      intended target)
+    {abstract : setup.abstractModel.BehavioralAssessment} {target : (R).BehavioralAssessment}
+    (refinement : ClientAssessmentRefinement setup deadlines leaks bounds horizon builder
+      abstract target)
     (ledgerStart : (EP).History) (rawStart : (RP).History)
-    (same : (reactiveNormalization timeouts leaks).history (raw)
-      (bounds.rawMenu_recall timeouts leaks) Initial horizon builder rawStart =
-      (bounds.onePacketRestriction timeouts leaks Initial horizon builder).history ledgerStart)
+    (same : (reactiveNormalization deadlines leaks).history (raw)
+      (bounds.rawMenu_recall deadlines leaks) Initial horizon builder rawStart =
+      (bounds.onePacketRestriction deadlines leaks Initial horizon builder).history ledgerStart)
     (rank : Nat) (anchor : (app).Execution)
     (state : ledgerStart.state = some ⟨horizon - anchor.environmentRecall.length, none, anchor⟩)
-    (boundary : ReachedBoundary setup timeouts leaks horizon builder rank anchor)
+    (boundary : ReachedBoundary setup deadlines leaks horizon builder rank anchor)
     (point : ProtocolState setup.program)
     (decoded : orderedPrefix? setup rank anchor.application.config = some point)
-    (valid : ProtocolState.Intended setup.program point) :
+    (valid : ProtocolState.Regular setup.program point) :
     ((app).finish Initial horizon builder
       ((raw).decodeProfile Initial horizon builder target.strategy) rawStart.state).bind
         spec.game.observation =
-      (setup.continuationDistribution (setup.intendedOpeningProfile intended.strategy)
+      (setup.continuationDistribution (setup.abstractOpeningProfile abstract.strategy)
         (some point)).map
         (fun terminal => (some terminal, utility (setup.parameterOutcome parameter terminal))) := by
   have onLedger := congrArg (fun law => law.bind spec.game.observation)
@@ -309,21 +309,21 @@ theorem ClientAssessmentRefinement.ledger_continuation_source_settlement
 
 /-- Every decoded ledger continuation from represented starts incurs no audit charge. -/
 theorem ClientAssessmentRefinement.ledger_continuation_noCharges
-    (spec : ClientSpec setup timeouts leaks bounds horizon builder
+    (spec : ClientSpec setup deadlines leaks bounds horizon builder
       parameter utility disqualifiedPayoff)
-    {intended : setup.intendedModel.BehavioralAssessment} {target : (R).BehavioralAssessment}
-    (refinement : ClientAssessmentRefinement setup timeouts leaks bounds horizon builder
-      intended target)
+    {abstract : setup.abstractModel.BehavioralAssessment} {target : (R).BehavioralAssessment}
+    (refinement : ClientAssessmentRefinement setup deadlines leaks bounds horizon builder
+      abstract target)
     (ledgerStart : (EP).History) (rawStart : (RP).History)
-    (same : (reactiveNormalization timeouts leaks).history (raw)
-      (bounds.rawMenu_recall timeouts leaks) Initial horizon builder rawStart =
-      (bounds.onePacketRestriction timeouts leaks Initial horizon builder).history ledgerStart)
+    (same : (reactiveNormalization deadlines leaks).history (raw)
+      (bounds.rawMenu_recall deadlines leaks) Initial horizon builder rawStart =
+      (bounds.onePacketRestriction deadlines leaks Initial horizon builder).history ledgerStart)
     (outcome : (app).ProtocolState)
     (supported : outcome ∈ ((app).finish Initial horizon builder
       ((raw).decodeProfile Initial horizon builder target.strategy) rawStart.state).support)
     (who : Player) :
     TerminalAudit.charge (app).stateTraffic
-      (countAudit timeouts leaks spec.game.evidenceCollector.sample) outcome who = 0 := by
+      (countAudit deadlines leaks spec.game.evidenceCollector.sample) outcome who = 0 := by
   rw [← (raw).runFrom_stateDistribution Initial horizon builder target.strategy rawStart]
     at supported
   obtain ⟨final, member, current⟩ := (PMF.mem_support_map_iff _ _ _).mp supported
@@ -333,27 +333,27 @@ theorem ClientAssessmentRefinement.ledger_continuation_noCharges
 /-- Every supported decoded ledger continuation from a represented clean
 source boundary has a complete readout, no disqualification and no failed reveal. -/
 theorem ClientAssessmentRefinement.ledger_continuation_source_clean
-    (spec : ClientSpec setup timeouts leaks bounds horizon builder
+    (spec : ClientSpec setup deadlines leaks bounds horizon builder
       parameter utility disqualifiedPayoff)
-    {intended : setup.intendedModel.BehavioralAssessment} {target : (R).BehavioralAssessment}
-    (refinement : ClientAssessmentRefinement setup timeouts leaks bounds horizon builder
-      intended target)
+    {abstract : setup.abstractModel.BehavioralAssessment} {target : (R).BehavioralAssessment}
+    (refinement : ClientAssessmentRefinement setup deadlines leaks bounds horizon builder
+      abstract target)
     (ledgerStart : (EP).History) (rawStart : (RP).History)
-    (same : (reactiveNormalization timeouts leaks).history (raw)
-      (bounds.rawMenu_recall timeouts leaks) Initial horizon builder rawStart =
-      (bounds.onePacketRestriction timeouts leaks Initial horizon builder).history ledgerStart)
+    (same : (reactiveNormalization deadlines leaks).history (raw)
+      (bounds.rawMenu_recall deadlines leaks) Initial horizon builder rawStart =
+      (bounds.onePacketRestriction deadlines leaks Initial horizon builder).history ledgerStart)
     (rank : Nat) (anchor : (app).Execution)
     (state : ledgerStart.state = some ⟨horizon - anchor.environmentRecall.length, none, anchor⟩)
-    (boundary : ReachedBoundary setup timeouts leaks horizon builder rank anchor)
+    (boundary : ReachedBoundary setup deadlines leaks horizon builder rank anchor)
     (point : ProtocolState setup.program)
     (decoded : orderedPrefix? setup rank anchor.application.config = some point)
-    (valid : ProtocolState.Intended setup.program point)
+    (valid : ProtocolState.Regular setup.program point)
     (outcome : (app).ProtocolState)
     (supported : outcome ∈ ((app).finish Initial horizon builder
       ((raw).decodeProfile Initial horizon builder target.strategy) rawStart.state).support) :
     ∃ (control : (app).Control) (terminal : Config Player L setup.program.terminalCtx),
       outcome = some control ∧
-      sourceReadout setup timeouts leaks outcome = some terminal ∧
+      sourceReadout setup deadlines leaks outcome = some terminal ∧
       control.execution.application.config.disqualified = ∅ ∧
       (∀ who, failedReveals setup.program who (publicOutcome setup.program terminal) = 0) := by
   rw [← (raw).runFrom_stateDistribution Initial horizon builder target.strategy rawStart]
@@ -365,12 +365,12 @@ theorem ClientAssessmentRefinement.ledger_continuation_source_clean
 /-- The actual settled continuation contract holds for the same semantic
 assessment refinement at every matching pair of legal histories. -/
 theorem ClientAssessmentRefinement.continuation_correct
-    (spec : ClientSpec setup timeouts leaks bounds horizon builder
+    (spec : ClientSpec setup deadlines leaks bounds horizon builder
       parameter utility disqualifiedPayoff)
-    {intended : setup.intendedModel.BehavioralAssessment} {target : (R).BehavioralAssessment}
-    (refinement : ClientAssessmentRefinement setup timeouts leaks bounds horizon builder
-      intended target) :
-    ClientContinuationCorrectness spec.game intended target refinement := by
+    {abstract : setup.abstractModel.BehavioralAssessment} {target : (R).BehavioralAssessment}
+    (refinement : ClientAssessmentRefinement setup deadlines leaks bounds horizon builder
+      abstract target) :
+    ClientContinuationCorrectness spec.game abstract target refinement := by
   intro ledgerStart rawStart same
   obtain ⟨charges, histories⟩ := refinement.continuation_settlement spec ledgerStart rawStart same
   refine ⟨charges, histories, ?_⟩

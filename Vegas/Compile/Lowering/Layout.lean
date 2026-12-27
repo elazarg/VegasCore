@@ -61,7 +61,7 @@ def eventCount : {Γ : SourceCtx Player L} → {openNames : Finset VarId} →
   | _, _, .commit _ _ _ _ next => (eventCount next).succ
   | _, _, .reveal _ _ _ _ _ _ next => (eventCount next).succ
 
-/-- One output per source operation, numbered in source order. -/
+/-- One output per source operation, numbered in program order. -/
 def outputLayout : {Γ : SourceCtx Player L} → {openNames : Finset VarId} →
     (program : SourceProgram Player L Γ openNames) →
       Fin (eventCount program) → Vegas.EventGraph.EventField Player L

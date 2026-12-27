@@ -16,17 +16,18 @@ open Interaction GameTheory.Protocol ReactiveApplication
 
 variable {Player Recipient : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L] {graph : Vegas.EventGraph Player L}
-  (timeouts : EventTimeouts graph)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+  (deadlines : EventDeadlines graph)
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
 
-local notation "app" => reactiveApplication timeouts leaks
+local notation "app" => reactiveApplication deadlines leaks
 
-private theorem trafficStep_token (initial : PMF (State graph)) (horizon : Nat)
+private theorem trafficStep_credential (initial : PMF (State graph)) (horizon : Nat)
     (builder : (app).Builder) (before after : (app).ProtocolState)
     (joint : Player → Option (app).Action)
     (reached : after ∈ ((app).transition initial horizon builder before joint).support)
     (record : (app).TrafficRecord) (sent : record ∈ (app).trafficStep before after) :
-    record.envelope.payload.token = record.observation.tokenFor record.envelope.payload.call := by
+    record.envelope.payload.credential = record.observation.credentialFor
+      record.envelope.payload.packet := by
   cases before with
   | none => simp [ReactiveApplication.trafficStep] at sent
   | some control =>
@@ -52,7 +53,7 @@ private theorem trafficStep_token (initial : PMF (State graph)) (horizon : Nat)
           MessageNetwork.submit, List.drop_left, List.map_cons, List.map_nil,
           List.mem_singleton] at sent
         subst record
-        exact reactiveApplication_packet_token timeouts leaks execution.application who
+        exact reactiveApplication_packet_credential deadlines leaks execution.application who
           (execution.network.known who) material
 
 /-- If a valid envelope has been emitted, its event's predecessors are still
@@ -62,8 +63,8 @@ theorem completed_of_valid_traffic (initial : PMF (State graph)) (horizon : Nat)
     ∀ {state} (trace : ((app).protocol initial horizon builder).Trace state)
       (control : (app).Control), state = some control →
       ∀ record ∈ (app).trafficAudit initial horizon builder trace,
-      ∀ event, record.envelope.payload.call.event? graph = some event →
-      record.envelope.payload.tokenValid = true →
+      ∀ event, record.envelope.payload.packet.event? graph = some event →
+      record.envelope.payload.credentialValid = true →
       ∀ prior ∈ graph.order.predecessors event,
         prior ∈ control.execution.application.config.cut.completed := by
   intro state trace
@@ -79,19 +80,19 @@ theorem completed_of_valid_traffic (initial : PMF (State graph)) (horizon : Nat)
         (app).trafficAudit_eq_stateTraffic initial horizon builder trace
       simp [empty, ReactiveApplication.trafficStep] at sent
     | some previous =>
-      have path := reactive_protocol_graph_steps timeouts leaks initial horizon builder
+      have path := reactive_protocol_graph_steps deadlines leaks initial horizon builder
         previous control joint reached
       apply EventGraph.Config.Step.path_completed_mono path
       rcases sent with earlier | new
       · exact ih previous rfl record earlier event named valid prior predecessor
-      · have token := trafficStep_token timeouts leaks initial horizon builder
+      · have credential := trafficStep_credential deadlines leaks initial horizon builder
           (some previous) (some control) joint reached record new
-        obtain ⟨candidate, call, issued⟩ := (WitnessedPacket.tokenValid_iff _).mp valid
-        cases Option.some.inj (call.symm.trans named)
-        rw [token] at issued
-        unfold PublicView.tokenFor at issued
-        rw [call, Option.bind_some] at issued
-        have completed := ((PublicView.readinessToken?_eq_some_iff _ _ _).mp issued).2
+        obtain ⟨candidate, packet, issued⟩ := (EnvelopeContent.credentialValid_iff _).mp valid
+        cases Option.some.inj (packet.symm.trans named)
+        rw [credential] at issued
+        unfold PublicView.credentialFor at issued
+        rw [packet, Option.bind_some] at issued
+        have completed := ((PublicView.readinessCredential?_eq_some_iff _ _ _).mp issued).2
         have observation : record.observation = previous.execution.application.publicView := by
           obtain ⟨_, _, shape⟩ := List.mem_map.mp new
           exact (congrArg ReactiveApplication.TrafficRecord.observation shape).symm
@@ -99,21 +100,21 @@ theorem completed_of_valid_traffic (initial : PMF (State graph)) (horizon : Nat)
         exact (previous.execution.application.config.history_exact prior).mp
           (completed prior predecessor)
 
-/-- Clock-dependent delivery cannot expose a token-valid packet before any
+/-- Clock-dependent delivery cannot expose a credential-valid packet before any
 of its event's prerequisites is complete. -/
 theorem completed_of_valid_delivered (initial : PMF (State graph)) (horizon : Nat)
     (builder : (app).Builder) (control : (app).Control)
     (trace : ((app).protocol initial horizon builder).Trace (some control))
-    (delay : Recipient → Message Player (WitnessedPacket graph) → Nat) (recipient : Recipient)
-    (message : Message Player (WitnessedPacket graph))
+    (delay : Recipient → Message Player (EnvelopeContent graph) → Nat) (recipient : Recipient)
+    (message : Message Player (EnvelopeContent graph))
     (seen : message ∈ control.execution.deliveredArchive (app) PublicView.clock delay recipient)
-    (event : graph.EventId) (named : message.payload.call.event? graph = some event)
-    (valid : message.payload.tokenValid = true) (prior : graph.EventId)
+    (event : graph.EventId) (named : message.payload.packet.event? graph = some event)
+    (valid : message.payload.credentialValid = true) (prior : graph.EventId)
     (predecessor : prior ∈ graph.order.predecessors event) :
     prior ∈ control.execution.application.config.cut.completed := by
   obtain ⟨record, sent, rfl, _⟩ :=
     ((app).mem_deliveredPackets PublicView.clock delay recipient _ _ _).mp seen
-  apply completed_of_valid_traffic timeouts leaks initial horizon builder trace control rfl
+  apply completed_of_valid_traffic deadlines leaks initial horizon builder trace control rfl
     record _ event named valid prior predecessor
   rwa [(app).trafficAudit_eq_stateTraffic initial horizon builder trace]
 

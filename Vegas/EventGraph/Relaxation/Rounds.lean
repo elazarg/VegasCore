@@ -17,7 +17,7 @@ def FitsRounds (order : EventOrder) (rounds : Nat) : Prop :=
   ∃ time : Fin order.eventCount → Fin rounds,
     ∀ ⦃prior event⦄, prior ∈ order.predecessors event → time prior < time event
 
-/-- The source order requires exactly one dependency round per event. -/
+/-- The program order requires exactly one dependency round per event. -/
 theorem sequential_fitsRounds_iff (count rounds : Nat) :
     (EventOrder.sequential count).FitsRounds rounds ↔ count ≤ rounds := by
   constructor

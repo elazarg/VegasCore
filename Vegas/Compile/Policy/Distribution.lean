@@ -9,7 +9,7 @@ public import Vegas.Compile.Lowering.Suffix
 
 /-! # Policy alignment along compiled source suffixes
 
-The whole graph keeps one behavioral profile, while the canonical source-order
+The whole graph keeps one behavioral profile, while the canonical program-order
 proof recursively advances through source-policy tails. This module records
 only the dependent lookup equality connecting those two views.
 -/
@@ -43,11 +43,11 @@ structure CompiledPolicySuffix
   graphSuffix : CompiledSuffix whole program refs revelations registry
     embedding refsBefore offset
   actorEq : ∀ index,
-    (toInformationGraph whole).actor? (embedding.event index) =
+    (toProgramOrderGraph whole).actor? (embedding.event index) =
       eventOwner? program index
   policyEq : ∀ (who : Player) (index : Fin (eventCount program))
-      (actor : (toInformationGraph whole).actor? (embedding.event index) = some who)
-      (observation : (toInformationGraph whole).PlayerObservation who)
+      (actor : (toProgramOrderGraph whole).actor? (embedding.event index) = some who)
+      (observation : (toProgramOrderGraph whole).PlayerObservation who)
       (active : who ∉ observation.disqualified),
     cast (congrArg PMF
       (congrArg Vegas.EventGraph.EventField.Action (embedding.layout_eq index)))
@@ -274,9 +274,9 @@ player's component of the decoded whole source history. -/
 @[simp] theorem decodeCompletions_playerObserve
     {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames)
-    (config : (toInformationGraph program).Config) (who : Player) :
+    (config : (toProgramOrderGraph program).Config) (who : Player) :
     decodeCompletions program
-        ((toInformationGraph program).playerObserve who config).ownActions =
+        ((toProgramOrderGraph program).playerObserve who config).ownActions =
       decodeHistory program config.history who := by
   rfl
 

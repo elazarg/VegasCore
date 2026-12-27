@@ -11,8 +11,8 @@ public import Interaction.Menu.Restriction
 
 Bounds specify a finite raw-value alphabet and a range of prepared handles.
 Every packet constructor is included, for every address and principal, including
-malformed packets and invalid calls. Every bounded certificate request and every
-known forwarding reference are available, independently of the call. Silent
+malformed packets and invalid packets. Every bounded certificate request and every
+known forwarding reference are available, independently of the packet. Silent
 responses are available. Only operationally ineffective
 private distinctions are normalized.
 These are explicit bounds on the modeled backend, not an EVM encoding theorem.
@@ -40,7 +40,7 @@ def AllowsHandle (handle : Handle graph) : Prop :=
   | .initial _ => True
   | .prepared serial => serial < bounds.candidateCount
 
-def AllowsPacket : Payload graph → Prop
+def AllowsPacket : Packet graph → Prop
   | .commitment _ handle => bounds.AllowsHandle handle
   | .opening _ handle raw => bounds.AllowsHandle handle ∧ raw ∈ bounds.values
   | .malformed raw => raw ∈ bounds.values
@@ -63,35 +63,35 @@ theorem handles_mem (handle : Handle graph) :
   rcases handle with ⟨owner, slot⟩
   cases slot <;> simp [handles, AllowsHandle]
 
-def packets : Finset (Payload graph) := by
+def packets : Finset (Packet graph) := by
   classical
   exact ((Finset.univ ×ˢ bounds.handles).image fun pair => .commitment pair.1 pair.2) ∪
     (((Finset.univ ×ˢ bounds.handles) ×ˢ bounds.values).image fun pair =>
       .opening pair.1.1 pair.1.2 pair.2) ∪
-    (bounds.values.image Payload.malformed)
+    (bounds.values.image Packet.malformed)
 
-theorem packets_mem (packet : Payload graph) :
+theorem packets_mem (packet : Packet graph) :
     packet ∈ bounds.packets ↔ bounds.AllowsPacket packet := by
   classical
   cases packet <;> simp [packets, handles_mem, AllowsPacket]
 
-def calls : Finset (Submission graph) := by
+def preparedPackets : Finset (PreparedPacket graph) := by
   classical
   exact bounds.packets.biUnion fun packet =>
     insert ⟨packet, none⟩ (bounds.values.image fun raw => ⟨packet, some raw⟩)
 
-theorem calls_mem (submission : Submission graph) :
-    submission ∈ bounds.calls ↔
+theorem preparedPackets_mem (submission : PreparedPacket graph) :
+    submission ∈ bounds.preparedPackets ↔
       bounds.AllowsPacket submission.packet ∧ bounds.AllowsOpening submission.opening := by
   classical
   rcases submission with ⟨packet, opening⟩
-  cases opening <;> simp [calls, packets_mem, AllowsOpening]
+  cases opening <;> simp [preparedPackets, packets_mem, AllowsOpening]
 
-theorem normalize_call_mem (who : Player) (view : PlayerView graph)
-    (submission : Submission graph) (member : submission ∈ bounds.calls) :
-    submission.normalizeReactive who view ∈ bounds.calls := by
+theorem normalize_packet_mem (who : Player) (view : PlayerView graph)
+    (submission : PreparedPacket graph) (member : submission ∈ bounds.preparedPackets) :
+    submission.normalizeReactive who view ∈ bounds.preparedPackets := by
   classical
-  rw [calls_mem] at member ⊢
+  rw [preparedPackets_mem] at member ⊢
   refine ⟨member.1, ?_⟩
   change bounds.AllowsOpening (if openingEffective who view submission.packet then
     submission.opening else none)
@@ -99,109 +99,110 @@ theorem normalize_call_mem (who : Player) (view : PlayerView graph)
   · exact member.2
   · trivial
 
-def AllowsEvidence (known : List (Message Player (WitnessedPacket graph))) :
-    EvidenceRequest graph → Prop
+def AllowsCertificate (known : List (Message Player (EnvelopeContent graph))) :
+    CertificateRequest graph → Prop
   | .none => True
   | .owned fact => bounds.AllowsHandle fact.handle ∧ fact.raw ∈ bounds.values
   | .forward id => ∃ message ∈ known, message.id = id
 
 omit [Fintype Player] in
-theorem allowsEvidence_mono
-    {first second : List (Message Player (WitnessedPacket graph))}
-    (included : first ⊆ second) (request : EvidenceRequest graph)
-    (allowed : bounds.AllowsEvidence first request) : bounds.AllowsEvidence second request := by
+theorem allowsCertificate_mono
+    {first second : List (Message Player (EnvelopeContent graph))}
+    (included : first ⊆ second) (request : CertificateRequest graph)
+    (allowed : bounds.AllowsCertificate first request) : bounds.AllowsCertificate second
+      request := by
   cases request with
   | none | owned => exact allowed
   | forward id =>
       obtain ⟨message, member, same⟩ := allowed
       exact ⟨message, included member, same⟩
 
-def facts : Finset (OpeningFact graph) := by
+def facts : Finset (OpeningCertificate graph) := by
   classical
   exact (bounds.handles ×ˢ bounds.values).image (fun pair => ⟨pair.1, pair.2⟩)
 
-theorem facts_mem (fact : OpeningFact graph) :
+theorem facts_mem (fact : OpeningCertificate graph) :
     fact ∈ bounds.facts ↔ bounds.AllowsHandle fact.handle ∧ fact.raw ∈ bounds.values := by
   classical
   rcases fact with ⟨handle, raw⟩
   simp [facts, handles_mem]
 
-def requests (known : List (Message Player (WitnessedPacket graph))) :
-    Finset (EvidenceRequest graph) := by
+def requests (known : List (Message Player (EnvelopeContent graph))) :
+    Finset (CertificateRequest graph) := by
   classical
-  exact insert .none ((bounds.facts.image EvidenceRequest.owned) ∪
-    (known.map (fun message => EvidenceRequest.forward message.id)).toFinset)
+  exact insert .none ((bounds.facts.image CertificateRequest.owned) ∪
+    (known.map (fun message => CertificateRequest.forward message.id)).toFinset)
 
-theorem requests_mem (known : List (Message Player (WitnessedPacket graph)))
-    (request : EvidenceRequest graph) :
-    request ∈ bounds.requests known ↔ bounds.AllowsEvidence known request := by
+theorem requests_mem (known : List (Message Player (EnvelopeContent graph)))
+    (request : CertificateRequest graph) :
+    request ∈ bounds.requests known ↔ bounds.AllowsCertificate known request := by
   classical
-  cases request <;> simp [requests, facts_mem, AllowsEvidence, eq_comm]
+  cases request <;> simp [requests, facts_mem, AllowsCertificate, eq_comm]
 
-def submissions (known : List (Message Player (WitnessedPacket graph))) :
-    Finset (WitnessedSubmission graph) := by
+def submissions (known : List (Message Player (EnvelopeContent graph))) :
+    Finset (Submission graph) := by
   classical
-  exact (bounds.calls ×ˢ bounds.requests known).image (fun pair => ⟨pair.1, pair.2⟩)
+  exact (bounds.preparedPackets ×ˢ bounds.requests known).image (fun pair => ⟨pair.1, pair.2⟩)
 
-theorem submissions_mem (known : List (Message Player (WitnessedPacket graph)))
-    (submission : WitnessedSubmission graph) :
+theorem submissions_mem (known : List (Message Player (EnvelopeContent graph)))
+    (submission : Submission graph) :
     submission ∈ bounds.submissions known ↔
-      (bounds.AllowsPacket submission.call.packet ∧ bounds.AllowsOpening submission.call.opening) ∧
-        bounds.AllowsEvidence known submission.evidence := by
+      (bounds.AllowsPacket submission.prepared.packet ∧ bounds.AllowsOpening
+        submission.prepared.opening) ∧ bounds.AllowsCertificate known submission.certificate := by
   classical
   rcases submission with ⟨call, evidence⟩
-  simp [submissions, calls_mem, requests_mem]
+  simp [submissions, preparedPackets_mem, requests_mem]
 
 variable [DecidableEq Player]
 
 omit [Fintype Player] in
-theorem normalize_evidence_mem (who : Player)
+theorem normalize_certificate_mem (who : Player)
     (candidates : CandidateSlot graph → CommitmentCandidate (Raw L))
-    (known : List (Message Player (WitnessedPacket graph)))
-    (request : EvidenceRequest graph) (member : bounds.AllowsEvidence known request) :
-    bounds.AllowsEvidence known (request.normalize who candidates known) := by
+    (known : List (Message Player (EnvelopeContent graph)))
+    (request : CertificateRequest graph) (member : bounds.AllowsCertificate known request) :
+    bounds.AllowsCertificate known (request.normalize who candidates known) := by
   classical
-  unfold EvidenceRequest.normalize
+  unfold CertificateRequest.normalize
   cases resolved : request.resolve who candidates known with
   | none => trivial
   | some fact =>
-      cases selected : EvidenceRequest.forwardingPacket known fact with
+      cases selected : CertificateRequest.forwardingPacket known fact with
       | some message =>
-          simp only [EvidenceRequest.canonical, selected, AllowsEvidence]
-          exact ⟨message, EvidenceRequest.forwardingPacket_mem known fact message selected, rfl⟩
+          simp only [CertificateRequest.canonical, selected, AllowsCertificate]
+          exact ⟨message, CertificateRequest.forwardingPacket_mem known fact message selected, rfl⟩
       | none =>
-          have original := (EvidenceRequest.resolve_owned_of_no_forward who candidates known
+          have original := (CertificateRequest.resolve_owned_of_no_forward who candidates known
             request fact resolved selected).1
-          simpa only [EvidenceRequest.canonical, selected, ← original] using member
+          simpa only [CertificateRequest.canonical, selected, ← original] using member
 
 theorem normalize_submission_mem (who : Player) (view : PlayerView graph)
-    (known : List (Message Player (WitnessedPacket graph)))
-    (submission : WitnessedSubmission graph) (member : submission ∈ bounds.submissions known) :
+    (known : List (Message Player (EnvelopeContent graph)))
+    (submission : Submission graph) (member : submission ∈ bounds.submissions known) :
     submission.normalizeReactive who view known ∈ bounds.submissions known := by
   rw [submissions_mem] at member ⊢
-  exact ⟨(bounds.calls_mem _).mp (bounds.normalize_call_mem who view submission.call
-    ((bounds.calls_mem _).mpr member.1)), bounds.normalize_evidence_mem who
-      (submission.call.candidateAfter who view.candidates) known _ member.2⟩
+  exact ⟨(bounds.preparedPackets_mem _).mp (bounds.normalize_packet_mem who view submission.prepared
+    ((bounds.preparedPackets_mem _).mpr member.1)), bounds.normalize_certificate_mem who
+      (submission.prepared.candidateAfter who view.candidates) known _ member.2⟩
 
-def rawMenu (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)) :
-    (reactiveApplication timeouts leaks).ResponseMenu :=
+def rawMenu (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)) :
+    (reactiveApplication deadlines leaks).ResponseMenu :=
   ReactiveApplication.ResponseMenu.fromSubmissions (fun _ past view =>
     bounds.submissions (ReactiveApplication.ResponseMenu.knownPackets past view))
 
-def menu (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)) :
-    (reactiveApplication timeouts leaks).ResponseMenu :=
-  (reactiveNormalization timeouts leaks).menu (bounds.rawMenu timeouts leaks)
+def menu (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)) :
+    (reactiveApplication deadlines leaks).ResponseMenu :=
+  (reactiveNormalization deadlines leaks).menu (bounds.rawMenu deadlines leaks)
 
-theorem rawMenu_closed (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)) (who : Player)
-    (past : List (reactiveApplication timeouts leaks).PlayerEntry)
-    (view : (reactiveApplication timeouts leaks).PlayerView)
-    (response : (reactiveApplication timeouts leaks).Action)
-    (member : response ∈ (bounds.rawMenu timeouts leaks).actions who past view) :
-    (reactiveNormalization timeouts leaks).action who past view response ∈
-      (bounds.rawMenu timeouts leaks).actions who past view := by
+theorem rawMenu_closed (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)) (who : Player)
+    (past : List (reactiveApplication deadlines leaks).PlayerEntry)
+    (view : (reactiveApplication deadlines leaks).PlayerView)
+    (response : (reactiveApplication deadlines leaks).Action)
+    (member : response ∈ (bounds.rawMenu deadlines leaks).actions who past view) :
+    (reactiveNormalization deadlines leaks).action who past view response ∈
+      (bounds.rawMenu deadlines leaks).actions who past view := by
   classical
   rw [rawMenu, ReactiveApplication.ResponseMenu.fromSubmissions_mem] at member ⊢
   rcases response with ⟨transmission⟩
@@ -211,33 +212,33 @@ theorem rawMenu_closed (timeouts : EventTimeouts graph)
 
 /-- Every complete effective response is a bounded raw response. The normal
 form changes only private representations and remains within the same bounds. -/
-theorem menu_in_raw (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)) :
-    (bounds.menu timeouts leaks).IncludedIn (bounds.rawMenu timeouts leaks) := by
+theorem menu_in_raw (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)) :
+    (bounds.menu deadlines leaks).IncludedIn (bounds.rawMenu deadlines leaks) := by
   intro who past view response member
-  obtain ⟨original, allowed, normal⟩ := (reactiveNormalization timeouts leaks).menu_mem
-    (bounds.rawMenu timeouts leaks) who past view response |>.mp member
+  obtain ⟨original, allowed, normal⟩ := (reactiveNormalization deadlines leaks).menu_mem
+    (bounds.rawMenu deadlines leaks) who past view response |>.mp member
   rw [← normal]
-  exact bounds.rawMenu_closed timeouts leaks who past view original allowed
+  exact bounds.rawMenu_closed deadlines leaks who past view original allowed
 
 /-- Exact completeness: every bounded normal response is admitted, including
 all packet errors; every admitted response is bounded and normal. -/
-theorem menu_mem (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)) (who : Player)
-    (past : List (reactiveApplication timeouts leaks).PlayerEntry)
-    (view : (reactiveApplication timeouts leaks).PlayerView)
-    (response : (reactiveApplication timeouts leaks).Action) :
-    response ∈ (bounds.menu timeouts leaks).actions who past view ↔
+theorem menu_mem (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)) (who : Player)
+    (past : List (reactiveApplication deadlines leaks).PlayerEntry)
+    (view : (reactiveApplication deadlines leaks).PlayerView)
+    (response : (reactiveApplication deadlines leaks).Action) :
+    response ∈ (bounds.menu deadlines leaks).actions who past view ↔
       (match response.transmission with
       | none => True
       | some submission =>
-          (bounds.AllowsPacket submission.call.packet ∧
-            bounds.AllowsOpening submission.call.opening) ∧
-            bounds.AllowsEvidence (ReactiveApplication.ResponseMenu.knownPackets past view)
-              submission.evidence) ∧
-      (reactiveNormalization timeouts leaks).action who past view response = response := by
+          (bounds.AllowsPacket submission.prepared.packet ∧
+            bounds.AllowsOpening submission.prepared.opening) ∧
+            bounds.AllowsCertificate (ReactiveApplication.ResponseMenu.knownPackets past view)
+              submission.certificate) ∧
+      (reactiveNormalization deadlines leaks).action who past view response = response := by
   rw [menu, ReactiveApplication.SubmissionNormalization.menu_mem_iff_of_closed
-    _ _ _ _ _ (bounds.rawMenu_closed timeouts leaks who past view), rawMenu,
+    _ _ _ _ _ (bounds.rawMenu_closed deadlines leaks who past view), rawMenu,
     ReactiveApplication.ResponseMenu.fromSubmissions_mem]
   cases response.transmission with
   | none => rfl

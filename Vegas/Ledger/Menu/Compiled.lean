@@ -12,9 +12,9 @@ public import Vegas.Ledger.Contract.PublicState
 
 This is a response restriction of the existing reactive application. Its
 binding domain is fixed before selecting an equilibrium and must cover every
-source payload value. Ordinary opportunities permit waiting and the
+source payload value. Ordinary turns permit waiting and the
 first source decision for an event. Binding omission is a silent source choice
-at every opportunity, including the final visit before deadline expiry.
+at every turn, including the final visit before deadline expiry.
 
 Fresh openings are permitted once per unique event, using existing own response
 recall. Once submitted, a pending canonical opening remains available for inclusion.
@@ -71,18 +71,18 @@ theorem finite_binding_values (covered : bounds.CoversBindingValues)
   exact ⟨⟨value, (bounds.typedValues_mem payload value).mpr
     ⟨⟨payload, value⟩, all value, Raw.as?_mk payload value⟩⟩, rfl⟩
 
-variable [Fintype Player] (timeouts : EventTimeouts graph)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+variable [Fintype Player] (deadlines : EventDeadlines graph)
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
 
 theorem binding_normalized_available (who : Player)
-    (past : List (reactiveApplication timeouts leaks).PlayerEntry)
-    (view : (reactiveApplication timeouts leaks).PlayerView)
+    (past : List (reactiveApplication deadlines leaks).PlayerEntry)
+    (view : (reactiveApplication deadlines leaks).PlayerView)
     (event : graph.EventId) (payload : L.Ty) (result : PublicationResult (L.Val payload))
     (serial : Nat) (capacity : serial < bounds.candidateCount)
     (value : ∀ chosen, result = .success chosen → (⟨payload, chosen⟩ : Raw L) ∈ bounds.values) :
-    (reactiveNormalization timeouts leaks).action who past view
-      (reactiveBinding timeouts leaks who event payload result serial) ∈
-        (bounds.menu timeouts leaks).actions who past view := by
+    (reactiveNormalization deadlines leaks).action who past view
+      (reactiveBinding deadlines leaks who event payload result serial) ∈
+        (bounds.menu deadlines leaks).actions who past view := by
   rw [menu, ReactiveApplication.SubmissionNormalization.menu_mem]
   refine ⟨_, ?_, rfl⟩
   rw [rawMenu, ReactiveApplication.ResponseMenu.fromSubmissions_mem]

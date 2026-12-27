@@ -17,7 +17,7 @@ namespace Vegas.Examples.CoordinationLedger
 
 open Interaction Ledger EventGraph OddsEvens OddsEvensLedger
 
-local notation "rt" => OddsEvensLedger.timeouts
+local notation "rt" => OddsEvensLedger.deadlines
 local notation "raw" => OddsEvens.bounds.rawMenu rt leaks
 
 open Classical in
@@ -108,7 +108,7 @@ theorem repair_secures_publication (who : Player) (bit : Bool) (n : Nat) (e : ap
       ⟨.commitment (bindingEvent who) handle, none, some ⟨bindingEvent who⟩⟩ := by
     rw [show boundMessage.payload = _ from reactiveApplication_packet_none rt leaks e.application
       who (e.network.known who) (bindingSubmission who (bindingEvent who) .bool (.success bit)
-        serial).call, e.application.publicView.tokenFor_of_eventReady _ _ rfl ready]
+        serial).prepared, e.application.publicView.credentialFor_of_eventReady _ _ rfl ready]
   have owned : bindingOwnedBy compiled boundMessage.sender (bindingEvent who) = true := by
     change bindingOwnedBy compiled who (bindingEvent who) = true
     cases who <;> rfl
@@ -219,11 +219,11 @@ theorem repair_secures_publication (who : Player) (bit : Bool) (n : Nat) (e : ap
             (publicationEvent who) (by cases who <;> decide) serial owned boundPacket rfl order
             .bool bit (venueBinding who) rfl (venueChecks who)
             (publicationLayout who) (publicationCode who)
-          have tag := reactiveApplication_packet_token rt leaks current.application who
+          have tag := reactiveApplication_packet_credential rt leaks current.application who
             (current.network.known who) mat
-          have issued := tag.trans (current.application.publicView.tokenFor_of_eventReady
+          have issued := tag.trans (current.application.publicView.credentialFor_of_eventReady
             _ (publicationEvent who) rfl timed.1)
-          change WitnessedPacket.mk _ _ _ = _
+          change EnvelopeContent.mk _ _ _ = _
           congr 1
           · change (if _ ∧ _ then some _ else none) = _
             apply ite_eq_left

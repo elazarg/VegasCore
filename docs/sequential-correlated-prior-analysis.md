@@ -3,7 +3,7 @@
 The sequential compiler accepts every law of the initial draw. Private inputs of
 different players may be correlated in any way, for any number of players and any
 number of opportunities to send
-(`Vegas.intended_raw_sequentialEquilibrium_preserved`). This page explains why
+(`Vegas.abstract_raw_sequentialEquilibrium_preserved`). This page explains why
 correlation is harmless there and where it is not.
 
 ## Why the compiler needs no condition

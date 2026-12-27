@@ -9,10 +9,10 @@ bits pay (74,126), one failed reveal pays (0,200) or (200,0), and two failures p
 fees and actual asset transfer are separate refinements.
 
 [The fair source assessment](../VegasExamples/OddsEvens/FairProfile.lean) chooses
-independent uniform bits and performs the intended reveals. Its actual source
+independent uniform bits and attempts both reveals. Its actual source
 information sets, consistent Bayes beliefs and sequential rationality are
 checked in [the value proof](../VegasExamples/OddsEvens/FairValue.lean). Every
-unilateral intended policy has expected payout 100 against the fair opponent.
+unilateral abstract policy has expected payout 100 against the fair opponent.
 [The law proof](../VegasExamples/OddsEvens/FairDistribution.lean) identifies the complete
 typed terminal/payoff distribution and derives expected payout 100 for each
 player. [The full-source extension](../VegasExamples/OddsEvens/FullSource.lean) supplies
@@ -24,7 +24,7 @@ establishes existence of this extension, not preservation of every full-source S
 ## The builder
 
 [The ledger](../VegasExamples/OddsEvens/Ledger.lean) runs the ordinary
-forced-exit application. Public omission or failed publication permanently
+ledger with disqualification. Public omission or failed publication permanently
 disqualifies its owner. Each event has duration six, with reaction and inclusion
 bounds three and two.
 
@@ -35,12 +35,12 @@ instance. This is a bounded periodic ledger instance, not a necessity claim
 about blockchain scheduling or capacity.
 
 The shared [clock](../Vegas/Ledger/Periodic/Clock.lean),
-[opportunity](../Vegas/Ledger/Periodic/Opportunity.lean),
+[reaction bound](../Vegas/Ledger/Periodic/ReactionBound.lean),
 [receipt](../Vegas/Ledger/Periodic/Receipts.lean),
 [capacity](../Vegas/Ledger/Periodic/Capacity.lean) and
 [completion](../Vegas/Ledger/Periodic/Completion.lean) proofs concern
 actual raw histories, including deviations and histories after a disqualification.
-Rejected application calls still receive ledger receipts. The pending bound
+Rejected packets still receive ledger receipts. The pending bound
 comes from counting every possible activation transmission within the finite
 horizon; it is not inferred from honest play. The same certificate applies to
 any two-player graph with at most four owned events; it does not require source
@@ -65,7 +65,7 @@ At quarter coverage, 800 is the least deposit passing the uniform comparison
 for either Odds–Evens player. The corresponding minimum for the venue game is
 80. Silence by both players gives a compliant history with payoff zero. Each
 player also has a raw history in which only its opening succeeds and it earns
-the entire survivor payment, 200 or 20 respectively. The fair Odds–Evens raw
+the entire survivor payout, 200 or 20 respectively. The fair Odds–Evens raw
 equilibrium itself exists at deposit zero. [Exact funding minima](../VegasExamples/TwoBindingFunding.lean)
 and [fair zero-deposit equilibrium](../VegasExamples/OddsEvens/ZeroDeposit.lean).
 
@@ -78,14 +78,14 @@ question in the [open-problems guide](sequential-se-open-problems.md) remains.
 
 [The raw equilibrium](../VegasExamples/OddsEvens/RawEquilibrium.lean)
 combines the source assessment, actual builder and imperfect audit funding.
-Every intended source SE has a raw-ledger SE preserving its readout/payoff
+Every abstract source SE has a raw-ledger SE preserving its readout/payoff
 joint law, with nobody disqualified or charged on the supported paths. The ledger
 and evidence collector are fixed before the source equilibrium is chosen.
 Specializing to the explicit fair assessment gives its exact joint law and
 expected payout 100 per player.
 
-[Monetary preservation](../Vegas/Game/Client/Payments.lean) uses the
-same forced-exit ledger and distinguishes executable cash from valuation.
+[Monetary preservation](../Vegas/Game/Client/Payouts.lean) uses the
+same ledger with disqualification and distinguishes executable cash from valuation.
 Concurrent SE preservation is separate research; its ledger and information
 hypotheses require their own argument.
 
@@ -94,7 +94,7 @@ hypotheses require their own argument.
 The [auction](../VegasExamples/Auction/BoundedPrivateValueAuction.lean) stores values
 from zero through six in owner-private initial cells and computes second-price
 cash receipts, with ties favoring Alice and a six-unit failure charge.
-Its [truthful intended assessment](../VegasExamples/Auction/BoundedPrivateValueAuctionSequential.lean)
+Its [truthful abstract assessment](../VegasExamples/Auction/BoundedPrivateValueAuctionSequential.lean)
 is a sequential equilibrium for every joint prior over those values.
 On any timely builder satisfying the auction's finite branching
 and funded audit conditions, the raw equilibrium preserves the joint law of the
@@ -109,7 +109,7 @@ the joint law of terminal configurations and bidder surpluses.
 
 The [periodic ledger instance](../VegasExamples/Auction/BoundedAuctionLedger.lean)
 specializes to independent uniform values and exposes every fresh foreign
-pending message. It uses the shared periodic ledger, exit utility minus six,
+pending message. It uses the shared periodic ledger, disqualification utility minus six,
 and deposits of 48. After half-rate batch capture the
 [reporter](../Vegas/Ledger/Audit/ReportSelection.lean) selects the first
 forbidden witness per bidder and delivers that batch with probability one half.
@@ -120,9 +120,9 @@ One compiled assessment retains the source correspondence and full
 configuration/settlement law, with no supported disqualifications, failed reveals or
 audit charges. Its actual executable cash law is preserved too; each bidder's
 expected utility is 8/7. Adding 100 to all terminal utilities, including each
-bidder's exit utility, preserves the deposit of 48. The guaranteed expected
+bidder's disqualification utility, preserves the deposit of 48. The guaranteed expected
 charge is 12. Measuring the spread against an interval required to contain
-zero and the shifted exit utility of 94 would incorrectly rule out this
+zero and the shifted disqualification utility of 94 would incorrectly rule out this
 certificate. [Shifted auction](../VegasExamples/Auction/BoundedAuctionLedger.lean)
 
 Useful refinements are an operational evidence-capture producer, a more
@@ -133,7 +133,7 @@ branching observation.
 
 ## The price of withholding and disclosure
 
-In [the withholding program](../VegasExamples/WithholdingForfeit.lean), the sole payment
+In [the withholding program](../VegasExamples/WithholdingForfeit.lean), the sole payout
 instruction pays one for a failed publication and zero for success. The standard
 per-failed-reveal forfeit makes opening optimal against every randomized source
 policy exactly when the forfeit is at least one.
@@ -141,7 +141,7 @@ policy exactly when the forfeit is at least one.
 [The venue game](../VegasExamples/Coordination/Ledger.lean) uses the same two
 Boolean bindings as Odds–Evens with the public payouts of [Coordination.vg](https://github.com/elazarg/vegas/blob/fc688a6/examples/Coordination.vg).
 Alice chooses opera with probability 5/6 and Bob with probability 1/6.
-This fully mixed intended assessment is sequential. Either lone survivor
+This fully mixed abstract assessment is sequential. Either lone survivor
 receives 20. Quarter coverage and deposits of 80 fund the periodic ledger.
 
 In [the two-stage disclosure game](../VegasExamples/Coordination/Disclosure.lean)
@@ -161,7 +161,7 @@ successful binding and enables Bob's binding. This holds even if Bob has
 already submitted an unsolicited packet. At every legal Bob information
 history with this certificate and accepted handle, Alice is bound to the
 disclosed venue. Every successful later opening by Alice publishes that venue.
-In every raw Nash profile preserving the intended typed law, the probability that this deviation pays at least 16 before audit is at
+In every raw Nash profile preserving the abstract typed law, the probability that this deviation pays at least 16 before audit is at
 most $(7/2+d/4)/16$ for Alice's deposit $d$. At zero deposit this is $7/32$.
 A continuation that guarantees at least 16 therefore requires $d\ge50$.
 A fixed-venue client can secure its chosen publication and avoid disqualification against
@@ -183,8 +183,8 @@ Bob's assessed continuation matches opera on every supported play.
 sequential equilibrium realizing the exact fair joint law. The [first-turn ledger
 clients](../VegasExamples/OddsEvens/UnauditedNash.lean) realize that same law at
 zero deposit and are Nash against every ledger packet policy. The proof uses
-[unaudited Nash preservation under zero exit](../Vegas/Game/Nash/Unaudited.lean).
-A private fair binding followed by disclosure secures 100 against every source
+[unaudited Nash preservation with disqualification utility zero](../Vegas/Game/Nash/Unaudited.lean).
+A private fair binding followed by an attempt secures 100 against every source
 opponent, including one who withholds after seeing the other opening. The same
 ledger client secures 100 against arbitrary packet policies and fits the
 original two-slot raw menu. Total settlement is at most 200. Thus **every**
@@ -198,7 +198,7 @@ by incentives. [Source security](../VegasExamples/OddsEvens/Security.lean),
 Some zero-deposit raw sequential equilibrium has exactly the initialized
 ledger history law of the fair first-turn clients. Both openings succeed and
 each of the four ordered bit pairs has probability one quarter. The result
-retains the complete typed source configuration jointly with both payments.
+retains the complete typed source configuration jointly with both payouts.
 The probabilities of $(126,74)$ and $(74,126)$ are each one half.
 [Fair raw sequential equilibrium](../VegasExamples/OddsEvens/ZeroDeposit.lean).
 
@@ -238,7 +238,7 @@ a random role, which that backend rejects. The frontend suite runs Lean on
 the emitted programs. [Frontend corpus checks](https://github.com/elazarg/vegas/blob/fc688a6/src/test/kotlin/vegas/backend/vegascore/SourceProgramTest.kt)
 
 For a simultaneous game with one binding and one reveal per player, total
-source order takes exactly twice as many dependency rounds as there are
+program order takes exactly twice as many dependency rounds as there are
 players. Pairwise independent bindings followed by pairwise independent reveals
 fit two rounds. In Odds–Evens a binding-to-reveal edge also rules out one
 round, so the exact depths are four and two. The count measures precedence;

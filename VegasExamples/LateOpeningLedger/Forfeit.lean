@@ -81,7 +81,7 @@ theorem sender_failure_payoff {reward forfeit : ℝ} (positive : 0 ≤ reward)
   unfold payoff TerminalAudit.utility
   apply le_trans (sub_le_self _ (mul_nonneg (TerminalAudit.charge_mem_Icc _ _ _ _).1 funded))
   obtain ⟨source, read⟩ := ledgerReadout_exists_of_terminal setup
-    setup.informationDependencies deadlines.duration leaks ⟨0, none, final⟩ complete
+    setup.programOrderDependencies deadlines.duration leaks ⟨0, none, final⟩ complete
   change sourceReadout setup deadlines leaks (app.finished final) = some source at read
   change (sourceReadout setup deadlines leaks (app.finished final)).elim 0 _ ≤ _
   rw [read]
@@ -132,7 +132,7 @@ theorem pending_lottery_payoff_le (q : Chance) (canDrop : q.1 < 1)
     _ = _ := by ring
 
 /-- Missing the protected turn exposes the sender to the same quantitative bound,
-before either late transmission and under arbitrary responses at both opportunities. -/
+before either late transmission and under arbitrary responses at both turns. -/
 theorem missed_protected_payoff_le (q : Chance) (canDrop : q.1 < 1)
     {reward forfeit : ℝ} (positive : 0 ≤ reward) (penalty : 0 ≤ forfeit)
     (deposit : Player → ℝ) (funded : 0 ≤ deposit alice)

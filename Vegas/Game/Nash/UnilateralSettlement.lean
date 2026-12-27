@@ -13,40 +13,41 @@ noncomputable section
 namespace Vegas
 open SourceProgram Interaction Ledger GameTheory.Math.Probability
 
-/-- One source replacement reproduces all players' fixed-exit payments jointly.
+/-- One source replacement reproduces all players' payoffs jointly.
 This also transports guarantees for a player who stayed with its first-turn client. -/
 theorem asyncClientDeviation_settlement {Player : Type} [DecidableEq Player]
     {L : IExpr} [IExpr.ResultTypes L] {Parameter : Type}
     (setup : Setup (Player := Player) (L := L))
-    (timeouts : EventTimeouts setup.informationGraph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
-    {horizon : Nat} {builder : (application setup timeouts leaks).Builder}
-    {delay bound : setup.informationGraph.EventId → Nat}
-    (timely : TimelyBuilder timeouts leaks (initialDistribution setup) horizon builder
-      delay bound) (meets : MeetsDeadlines timeouts delay bound)
+    (deadlines : EventDeadlines setup.programOrderGraph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph))
+    {horizon : Nat} {builder : (application setup deadlines leaks).Builder}
+    {delay bound : setup.programOrderGraph.EventId → Nat}
+    (timely : TimelyBuilder deadlines leaks (initialDistribution setup) horizon builder
+      delay bound) (meets : MeetsDeadlines deadlines delay bound)
     (parameter : State L setup.context → Parameter)
-    (utility : Parameter × PublicOutcome setup.program → Player → ℝ) (exit : Player → ℝ)
+    (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
+    (disqualifiedPayoff : Player → ℝ)
     (turns : Nat) (original : BehavioralProfile setup.program) (who : Player)
-    (alternative : (application setup timeouts leaks).Policy) :
-    let app := application setup timeouts leaks
-    let clients := compiledClient setup setup.informationDependencies timeouts.duration leaks
-      bound turns firstTurnTiming (normalizeDisclosureProfile setup.program original)
+    (alternative : (application setup deadlines leaks).Policy) :
+    let app := application setup deadlines leaks
+    let clients := compiledClient setup setup.programOrderDependencies deadlines.duration leaks
+      bound turns firstTurnTiming (normalizeAttemptProfile setup.program original)
     ∃ policy : BehavioralPolicy who setup.program,
       (app.roundsFrom (initialDistribution setup) builder (Function.update clients who
-        alternative) horizon).map (fun e => disqualificationBase setup timeouts parameter utility
-          exit
+        alternative) horizon).map (fun e => disqualificationBase setup deadlines parameter utility
+          disqualifiedPayoff
           leaks (app.finished e)) =
         (setup.run (Function.update original who policy)).map
-          (disqualificationTerminalUtility setup parameter utility exit) := by
+          (disqualificationTerminalUtility setup parameter utility disqualifiedPayoff) := by
   intro app clients
   let runs := app.roundsFrom (initialDistribution setup) builder
     (Function.update clients who alternative) horizon
-  let read := fun e : app.Execution => sourceReadout setup timeouts leaks (app.finished e)
+  let read := fun e : app.Execution => sourceReadout setup deadlines leaks (app.finished e)
   let pair := fun s : Config Player L setup.program.terminalCtx => (s.state, s.disqualifications)
   let amount := fun result : Option (State L setup.program.terminalCtx × Disqualifications Player)
       =>
-    result.elim (fun _ => 0) fun p => disqualificationUtility setup.program exit utility
-      (parameter (initialState setup.program p.1), ⟨sourcePublicEnv p.1, p.2⟩)
+    result.elim (fun _ => 0) fun p => disqualificationUtility setup.program disqualifiedPayoff
+      utility (parameter (initialState setup.program p.1), ⟨sourcePublicEnv p.1, p.2⟩)
   obtain ⟨policy, law⟩ := asyncClientDeviation_readout_distribution setup leaks timely meets
     turns original who alternative
   let source := setup.run (Function.update original who policy)
@@ -64,17 +65,19 @@ theorem asyncClientDeviation_settlement {Player : Type} [DecidableEq Player]
       | none => simp [decoded] at known
       | some terminal =>
         funext actor
-        have same := disqualificationBase_eq_readout_of_readout setup timeouts parameter utility
-            exit
+        have same := disqualificationBase_eq_readout_of_readout setup deadlines parameter utility
+            disqualifiedPayoff
           leaks (app.finished e) terminal decoded actor
         change _ =
-          disqualificationReadoutUtility setup parameter utility exit (read e) actor at same
+          disqualificationReadoutUtility setup parameter utility disqualifiedPayoff
+            (read e) actor at same
         rw [decoded] at same
         exact same
     _ = _ := by
       have projected := congrArg (PMF.map amount) law
       have evaluates (s : Config Player L setup.program.terminalCtx) :
-          amount (some (pair s)) = disqualificationTerminalUtility setup parameter utility exit s :=
+          amount (some (pair s)) = disqualificationTerminalUtility setup parameter utility
+          disqualifiedPayoff s :=
             rfl
       simpa only [PMF.map_comp, Function.comp_def, evaluates, source] using projected
 

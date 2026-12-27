@@ -18,8 +18,8 @@ open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Protocol
 open OddsEvens
 
 /-- Select all pending identifiers at every activation. -/
-abbrev leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph) :=
-  MessageNetwork.ObservationRule.allPending
+abbrev leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph) :=
+  MessageNetwork.LeakRule.allPending
 
 /-- Uniform six-tick relative deadlines for the concurrent application. -/
 def duration : graph.EventId → Nat := fun _ => 6
@@ -30,12 +30,12 @@ abbrev ledgerHorizon := Periodic.horizon
 def ledgerBuilder : (ledgerApplication setup dependencies duration leaks).Builder :=
   Periodic.builder graph (Equiv.refl Bool) leaks
 
-/-- The periodic builder meets the timeliness contract. -/
+/-- The periodic builder meets the timeliness conditions. -/
 theorem builder_timely :
-    TimelyBuilder (ledgerTimeouts setup dependencies duration) leaks
+    TimelyBuilder (ledgerDeadlines setup dependencies duration) leaks
       (ledgerInitialDistribution setup dependencies) ledgerHorizon ledgerBuilder
       (fun _ => 3) (fun _ => 2) := by
-  change TimelyBuilder (Periodic.timeouts graph) leaks
+  change TimelyBuilder (Periodic.deadlines graph) leaks
     (ledgerInitialDistribution setup dependencies) Periodic.horizon
     (Periodic.builder graph (Equiv.refl Bool) leaks) (fun _ => 3) (fun _ => 2)
   have supplied := Periodic.timely (graph := graph) (roster := Equiv.refl Bool)
@@ -45,18 +45,18 @@ theorem builder_timely :
       obtain ⟨who, owned⟩ := all_owned event
       rw [owned]
       rfl)
-  simpa only [duration, ledgerBuilder, ledgerTimeouts, ledgerHorizon,
-    Periodic.timeouts, Periodic.initial, ledgerInitialDistribution,
+  simpa only [duration, ledgerBuilder, ledgerDeadlines, ledgerHorizon,
+    Periodic.deadlines, Periodic.initial, ledgerInitialDistribution,
     PMF.map_comp, Function.comp_def] using supplied
 
 /-- Every owned move fits before its deadline. -/
 theorem meets_deadlines :
-    MeetsDeadlines (ledgerTimeouts setup dependencies duration)
+    MeetsDeadlines (ledgerDeadlines setup dependencies duration)
       (fun _ => 3) (fun _ => 2) := Periodic.meets (graph := graph)
 
-/-- The compiled fair clients act at their first event opportunity. -/
+/-- The compiled fair clients act at their first turn. -/
 def clients : Player → (ledgerApplication setup dependencies duration leaks).Policy :=
-  turnPolicy (ledgerTimeouts setup dependencies duration) leaks (fun _ => 2) 0
+  turnPolicy (ledgerDeadlines setup dependencies duration) leaks (fun _ => 2) 0
     firstTurnTiming (effectiveOpening graphClients)
 
 /-- The compiled periodic application preserves the fair Nash equilibrium for the declared
@@ -80,11 +80,11 @@ theorem ledger_equilibrium :
     ∀ who, expect onLedger (fun final => setup.graphConfigPayoff dependencies (fun _ => ())
       sourceUtility final.application.config who) = 100 := by
   intro app onLedger
-  obtain ⟨clean, law⟩ := ledger_compileIntendedExtension_payoff_distribution
+  obtain ⟨clean, law⟩ := ledger_compileAbstractExtension_payoff_distribution
     setup dependencies duration leaks ledgerBuilder (fun _ => 2) builder_timely relaxed
     wellFormed meets_deadlines (fun _ => ()) sourceUtility uniformAssessment.strategy target
     target_extends 0
-  have nash := (ledger_compileIntendedExtension_isεNash_iff setup dependencies duration
+  have nash := (ledger_compileAbstractExtension_isεNash_iff setup dependencies duration
     leaks ledgerBuilder (fun _ => 2) builder_timely relaxed wellFormed meets_deadlines
     (fun _ => ()) sourceUtility uniformAssessment.strategy target target_extends finiteBindingTypes
     utility_bounded failures_unprofitable 0 0).mp uniform_isNash

@@ -4,13 +4,13 @@ module
 
 public import Vegas.Compile.Policy.Basic
 public import Vegas.EventGraph.Failure.PublicationDecision
-public import Vegas.Source.Choice.Disclosure
+public import Vegas.Source.Choice.Attempt
 
 @[expose] public section
 
-/-! # Disclosing source policies compile to opening kernels
+/-! # Source policies that attempt every reveal compile to opening kernels
 
-At every active own publication, a disclosing source policy compiles to the
+At every active own publication, a source policy that attempts every reveal compiles to the
 point mass that opens. This holds for arbitrary observations, including those
 whose partial source-view decoder fails, and is independent of graph dependencies.
 -/
@@ -34,14 +34,15 @@ private theorem pmf_bool_eq_pure_true (law : PMF Bool) (never : false ∉ law.su
   · simp [falseZero]
   · simp [total]
 
-/-- A disclosing policy's compiled table opens at every active own publication. -/
+/-- The compiled table of a policy that attempts every reveal opens at every active own publication.
+-/
 theorem compilePolicyTable_publication {Field : Type}
     {layout : Field → Vegas.EventGraph.EventField Player L} :
     ∀ {Γ : SourceCtx Player L} {openNames : Finset VarId}
       (program : SourceProgram Player L Γ openNames) (refs : ContextRefs layout Γ)
       (outputs : ∀ event, Vegas.EventGraph.FieldRef layout (outputLayout program event))
       (who : Player) (policy : BehavioralPolicy who program)
-      (_disclosing : Disclosing program policy)
+      (_attempting : Attempting program policy)
       (event : Fin (eventCount program))
       (publication : (outputLayout program event).IsPublication)
       (_owned : eventOwner? program event = some who) (store : Vegas.EventGraph.Store layout)
@@ -50,21 +51,21 @@ theorem compilePolicyTable_publication {Field : Type}
       compilePolicyTable program refs outputs who policy event store disqualifications history =
         PMF.pure (EventField.openAction _ publication)
   | _, _, .ret _, _, _, _, _, _, event, _, _, _, _, _, _ => nomatch event
-  | _, _, .sample _ _ _ next, refs, outputs, who, policy, disclosing, event, publication, owned,
+  | _, _, .sample _ _ _ next, refs, outputs, who, policy, attempting, event, publication, owned,
       store, disqualifications, history, active => by
       cases event using Fin.cases with
       | zero => exact publication.elim
       | succ tail =>
-          exact compilePolicyTable_publication next _ _ who policy disclosing tail publication
+          exact compilePolicyTable_publication next _ _ who policy attempting tail publication
             owned store disqualifications history active
-  | _, _, .commit _ _ _ _ next, refs, outputs, who, policy, disclosing, event, publication, owned,
+  | _, _, .commit _ _ _ _ next, refs, outputs, who, policy, attempting, event, publication, owned,
       store, disqualifications, history, active => by
       cases event using Fin.cases with
       | zero => exact publication.elim
       | succ tail =>
-          exact compilePolicyTable_publication next _ _ who policy.2 disclosing tail publication
+          exact compilePolicyTable_publication next _ _ who policy.2 attempting tail publication
             owned store disqualifications history active
-  | _, _, .reveal _ owner _ _ _ _ next, refs, outputs, who, policy, disclosing, event,
+  | _, _, .reveal _ owner _ _ _ _ next, refs, outputs, who, policy, attempting, event,
       publication, owned, store, disqualifications, history, active => by
       cases event using Fin.cases with
       | zero =>
@@ -75,32 +76,32 @@ theorem compilePolicyTable_publication {Field : Type}
                 disqualifications
                 active history observation decoded).trans
                   (pmf_bool_eq_pure_true _
-                    (disclosing.1 same ⟨observation, disqualifications, history⟩ active))
+                    (attempting.1 same ⟨observation, disqualifications, history⟩ active))
           | none =>
               exact compilePolicyTable_reveal_of_decode_none refs outputs policy same store
                 disqualifications
                 active history decoded
       | succ tail =>
-          exact compilePolicyTable_publication next _ _ who policy.2 disclosing.2 tail
+          exact compilePolicyTable_publication next _ _ who policy.2 attempting.2 tail
             publication owned store disqualifications history active
 
-/-- A disclosing source policy compiles to a kernel that opens, as a point mass,
+/-- A source policy that attempts every reveal compiles to a kernel that opens, as a point mass,
 at every active publication of its owner. -/
 theorem compileEventPolicy_publication {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames) (who : Player)
-    (policy : BehavioralPolicy who program) (disclosing : Disclosing program policy)
-    (event : (toInformationGraph program).EventId)
-    (actor : (toInformationGraph program).actor? event = some who)
-    (publication : ((toInformationGraph program).outputLayout event).IsPublication)
-    (observation : (toInformationGraph program).PlayerObservation who)
+    (policy : BehavioralPolicy who program) (attempting : Attempting program policy)
+    (event : (toProgramOrderGraph program).EventId)
+    (actor : (toProgramOrderGraph program).actor? event = some who)
+    (publication : ((toProgramOrderGraph program).outputLayout event).IsPublication)
+    (observation : (toProgramOrderGraph program).PlayerObservation who)
     (active : who ∉ observation.disqualified) :
     compileEventPolicy program who policy event actor observation active =
       PMF.pure (EventField.openAction _ publication) :=
-  compilePolicyTable_publication program _ _ who policy disclosing event publication
+  compilePolicyTable_publication program _ _ who policy attempting event publication
     ((eventOwner?_eq_actor program event).trans actor) _ _ _ active
 
-/-- Forcing source disclosure leaves every compiled nonpublication kernel unchanged. -/
-theorem compilePolicyTable_forceDisclose_of_not_publication {Field : Type}
+/-- Forcing the source attempts leaves every compiled nonpublication kernel unchanged. -/
+theorem compilePolicyTable_forceAttempt_of_not_publication {Field : Type}
     {layout : Field → EventField Player L} :
     ∀ {Γ : SourceCtx Player L} {names : Finset VarId}
       (program : SourceProgram Player L Γ names) (refs : ContextRefs layout Γ)
@@ -108,7 +109,7 @@ theorem compilePolicyTable_forceDisclose_of_not_publication {Field : Type}
       (policy : BehavioralPolicy who program) (event : Fin (eventCount program))
       (_plain : ¬ (outputLayout program event).IsPublication) (store : Store layout)
       (disqualifications : Disqualifications Player) (history : List (OwnAction Player L)),
-      compilePolicyTable program refs outputs who (policy.forceDisclose program) event store
+      compilePolicyTable program refs outputs who (policy.forceAttempt program) event store
         disqualifications history = compilePolicyTable program refs outputs who policy event store
           disqualifications
           history
@@ -118,14 +119,14 @@ theorem compilePolicyTable_forceDisclose_of_not_publication {Field : Type}
       cases event using Fin.cases with
       | zero => rfl
       | succ tail =>
-          exact compilePolicyTable_forceDisclose_of_not_publication next _ _ who policy tail plain
+          exact compilePolicyTable_forceAttempt_of_not_publication next _ _ who policy tail plain
             store disqualifications history
   | _, _, .commit _ _ _ _ next, refs, outputs, who, policy, event, plain, store, disqualifications,
       history => by
       cases event using Fin.cases with
       | zero => rfl
       | succ tail =>
-          exact compilePolicyTable_forceDisclose_of_not_publication next _ _ who policy.2 tail plain
+          exact compilePolicyTable_forceAttempt_of_not_publication next _ _ who policy.2 tail plain
             store disqualifications history
   | _, _, .reveal _ _ _ _ _ _ next, refs, outputs, who, policy, event, plain, store,
     disqualifications,
@@ -133,20 +134,20 @@ theorem compilePolicyTable_forceDisclose_of_not_publication {Field : Type}
       cases event using Fin.cases with
       | zero => exact (plain trivial).elim
       | succ tail =>
-          exact compilePolicyTable_forceDisclose_of_not_publication next _ _ who policy.2 tail plain
+          exact compilePolicyTable_forceAttempt_of_not_publication next _ _ who policy.2 tail plain
             store disqualifications history
 
-/-- Forcing source disclosure does not change an owned nonpublication activation. -/
-theorem compileEventPolicy_forceDisclose_of_not_publication
+/-- Forcing the source attempts does not change an owned nonpublication activation. -/
+theorem compileEventPolicy_forceAttempt_of_not_publication
     {Γ : SourceCtx Player L} {names : Finset VarId}
     (program : SourceProgram Player L Γ names) (who : Player)
-    (policy : BehavioralPolicy who program) (event : (toInformationGraph program).EventId)
-    (actor : (toInformationGraph program).actor? event = some who)
-    (plain : ¬ ((toInformationGraph program).outputLayout event).IsPublication)
-    (observation : (toInformationGraph program).PlayerObservation who)
+    (policy : BehavioralPolicy who program) (event : (toProgramOrderGraph program).EventId)
+    (actor : (toProgramOrderGraph program).actor? event = some who)
+    (plain : ¬ ((toProgramOrderGraph program).outputLayout event).IsPublication)
+    (observation : (toProgramOrderGraph program).PlayerObservation who)
     (active : who ∉ observation.disqualified) :
-    compileEventPolicy program who (policy.forceDisclose program) event actor observation active =
+    compileEventPolicy program who (policy.forceAttempt program) event actor observation active =
       compileEventPolicy program who policy event actor observation active :=
-  compilePolicyTable_forceDisclose_of_not_publication program _ _ who policy event plain _ _ _
+  compilePolicyTable_forceAttempt_of_not_publication program _ _ who policy event plain _ _ _
 
 end Vegas

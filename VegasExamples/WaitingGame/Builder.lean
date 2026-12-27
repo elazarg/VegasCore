@@ -10,7 +10,7 @@ public import VegasExamples.WaitingGame.Phases
 
 /-! # The builder is timely
 
-The ledger of this game meets the timeliness contract, whatever the players send
+The ledger of this game meets the timeliness conditions, whatever the players send
 (`Vegas.Examples.WaitingGame.timely`), and the deadlines leave room for a turn and a block
 (`Vegas.Examples.WaitingGame.meets`). Each player has a turn before the clock moves, and what it
 sends at that turn gets a receipt at once. The contract promises nothing about the packets of the
@@ -184,10 +184,10 @@ theorem supplied_history {state : (app leaks).ProtocolState}
   obtain rfl := (PMF.mem_support_pure_iff _ _).mp drawn
   exact supplied_start
 
-/-- **The builder meets the timeliness contract**: a turn at once, and a block within one tick. -/
+/-- **The builder meets the timeliness conditions**: a turn at once, and a block within one tick. -/
 theorem timely : TimelyBuilder deadlines leaks (initial leaks) horizon (builder leaks)
     (fun _ => 0) (fun _ => 1) where
-  opportunity c trace event owner entered acting ready activated later := by
+  reaction c trace event owner entered acting ready activated later := by
     have supplied := supplied_history trace c rfl
     obtain ⟨who, rfl⟩ := reveal_surjective event
     obtain rfl := Option.some.inj ((actor_reveal who).symm.trans acting)

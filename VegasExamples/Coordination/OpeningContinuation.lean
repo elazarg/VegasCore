@@ -16,7 +16,7 @@ namespace Vegas.Examples.CoordinationLedger
 open Interaction Ledger EventGraph GameTheory GameTheory.Protocol GameTheory.Enforcement
   OddsEvens OddsEvensLedger
 
-local notation "rt" => OddsEvensLedger.timeouts
+local notation "rt" => OddsEvensLedger.deadlines
 theorem venue_checks_succeed : SuccessfulOpeningChecks compiled := by
   intro event who payload ref checks kind code value store stored
   have node := nodeView_eq_resolve kind code
@@ -48,8 +48,8 @@ def OpenedAtLast (who : Player) (handle : Handle compiled) (bit : Bool)
   ∀ entry ∈ e.logs who, LastReady who entry.beforeView →
     FinalOpening who handle bit entry.beforeView ∧
       ∃ msg, entry.emitted = some msg ∧
-        msg.payload.call = .opening (publicationEvent who) handle ⟨.bool, bit⟩ ∧
-        msg.payload.token = some ⟨publicationEvent who⟩
+        msg.payload.packet = .opening (publicationEvent who) handle ⟨.bool, bit⟩ ∧
+        msg.payload.credential = some ⟨publicationEvent who⟩
 
 /-- At another activation with the reveal still ready, no successful final
 response can already appear in the owner's recall. The prior packet would
@@ -73,10 +73,10 @@ theorem OpenedAtLast.no_prior (who : Player) (handle : Handle compiled) (bit : B
     change Periodic.lastTimelyCycle (entered + 6) - entered + 1 < 6
     unfold Periodic.lastTimelyCycle
     omega
-  have call := TimelyCall.of_opening (timeouts := rt) (leaks := leaks) sent authored last.1 fits
+  have call := TimelyPacket.of_opening (deadlines := rt) (leaks := leaks) sent authored last.1 fits
     handle .bool bit (venueBinding who) (venueChecks who) (publicationLayout who)
     (publicationCode who) packet tag origin.owned origin.associated origin.known
-  have settled := Periodic.accepted_call_at_owner_activation (roster := Equiv.refl Bool)
+  have settled := Periodic.accepted_packet_at_owner_activation (roster := Equiv.refl Bool)
     c trace who acting (publicationEvent who) (sequentialize_solitary _ _)
     (by cases who <;> rfl) entry member msg call
   exact ((c.execution.application.publicView_eventReady _).mp ready).1 settled.2

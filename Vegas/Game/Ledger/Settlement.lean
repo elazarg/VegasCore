@@ -37,19 +37,19 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 /-- Authenticated audit evidence: the contract's settled record and one signed
 packet. Neither the broadcaster nor the time of transmission is part of it. -/
 abbrev SettledEvidence (setup : Setup (Player := Player) (L := L))
-    (deps : setup.dataflowGraph.Dependencies := setup.informationDependencies) :=
+    (deps : setup.dataflowGraph.Dependencies := setup.programOrderDependencies) :=
   SettledRecord (compiledGraph setup deps) ×
-    Message Player (WitnessedPacket (compiledGraph setup deps))
+    Message Player (EnvelopeContent (compiledGraph setup deps))
 
 /-- A terminal audit of signed packets against the settled record. The sample is
 authenticated separately; its verdict denotes an actually collected charge
-under the declared inclusion and escrow timeliness contract. -/
+under the declared inclusion and escrow timeliness conditions. -/
 def compiledAudit
     (setup : Setup (Player := Player) (L := L)) (deps : setup.dataflowGraph.Dependencies)
     (duration : (compiledGraph setup deps).EventId → Nat)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (compiledGraph setup deps)))
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent (compiledGraph setup deps)))
     (sample : List (SettledEvidence setup deps) → PMF (List (SettledEvidence setup deps))) :=
-  (settledAudit (ledgerTimeouts setup deps duration)) leaks fun record =>
+  (settledAudit (ledgerDeadlines setup deps duration)) leaks fun record =>
     (ledgerApplication setup deps duration leaks).sampledTrafficAudit
       (fun traffic => (record, traffic.envelope))
       (fun evidence => evidence.2.sender) (fun evidence => evidence.1.permits evidence.2) sample
@@ -63,14 +63,14 @@ variable (ledger : LedgerSetup Player L)
 /-- The typed result of a finished run: the final cells and the disqualifications. -/
 abbrev result (state : ledger.app.ProtocolState) :
     Option (State L ledger.setup.program.terminalCtx × Disqualifications Player) :=
-  (ledgerReadout ledger.setup ledger.setup.informationDependencies ledger.duration ledger.leaks
+  (ledgerReadout ledger.setup ledger.setup.programOrderDependencies ledger.duration ledger.leaks
     state).map fun final => (final.state, final.disqualifications)
 
 /-- The payoff of the typed result, and zero for an unfinished run. -/
 abbrev resultPayoff
     (utility : State L ledger.setup.program.terminalCtx × Disqualifications Player →
       Player → ℝ) : ledger.app.ProtocolState → Player → ℝ :=
-  ledgerBaseUtility ledger.setup ledger.setup.informationDependencies ledger.duration ledger.leaks
+  ledgerBaseUtility ledger.setup ledger.setup.programOrderDependencies ledger.duration ledger.leaks
     fun final => utility (final.state, final.disqualifications)
 
 /-- The realized payoffs after the audit has collected its charges. -/
@@ -78,9 +78,9 @@ abbrev settlement (base : ledger.app.ProtocolState → Player → ℝ)
     (sample : List (SettledEvidence ledger.setup) → PMF (List (SettledEvidence ledger.setup)))
     (deposit : Player → ℝ) : ledger.app.ProtocolState → PMF (Player → ℝ) :=
   TerminalAudit.settlement base
-    (auditObservation (ledgerTimeouts ledger.setup ledger.setup.informationDependencies
+    (auditObservation (ledgerDeadlines ledger.setup ledger.setup.programOrderDependencies
       ledger.duration) ledger.leaks)
-    (compiledAudit ledger.setup ledger.setup.informationDependencies ledger.duration ledger.leaks
+    (compiledAudit ledger.setup ledger.setup.programOrderDependencies ledger.duration ledger.leaks
       sample) deposit
 
 /-- The expected payoffs after the audit. -/
@@ -88,9 +88,9 @@ abbrev settledPayoff (base : ledger.app.ProtocolState → Player → ℝ)
     (sample : List (SettledEvidence ledger.setup) → PMF (List (SettledEvidence ledger.setup)))
     (deposit : Player → ℝ) : ledger.app.ProtocolState → Player → ℝ :=
   TerminalAudit.utility base
-    (auditObservation (ledgerTimeouts ledger.setup ledger.setup.informationDependencies
+    (auditObservation (ledgerDeadlines ledger.setup ledger.setup.programOrderDependencies
       ledger.duration) ledger.leaks)
-    (compiledAudit ledger.setup ledger.setup.informationDependencies ledger.duration ledger.leaks
+    (compiledAudit ledger.setup ledger.setup.programOrderDependencies ledger.duration ledger.leaks
       sample) deposit
 
 section Utility
@@ -100,7 +100,7 @@ variable {Parameter : Type} (parameter : State L ledger.setup.context → Parame
 
 /-- The payoff on the ledger for a utility of initial parameter and public outcome. -/
 abbrev basePayoff : ledger.app.ProtocolState → Player → ℝ :=
-  ledgerBaseUtility ledger.setup ledger.setup.informationDependencies ledger.duration ledger.leaks
+  ledgerBaseUtility ledger.setup ledger.setup.programOrderDependencies ledger.duration ledger.leaks
     fun final => utility (ledger.setup.parameterOutcome parameter final)
 
 /-- The payoff in the game of the program, for the same utility. -/
@@ -186,27 +186,27 @@ theorem SettlementRange.bounded [Finite Player] {Parameter : Type}
 
 /-! ## Runs of the clients -/
 
-variable (admission : CommitmentInterface ledger.setup.program)
+variable (admission : AdmissionRules ledger.setup.program)
 
 /-- Clients that defer reach every state with nearly the same probability as clients that act
 at their first turn. -/
-theorem clients_withinTV {turns : Nat} (timing : TurnTiming ledger.setup.informationGraph turns)
-    (source : Profile (ledger.sourceModel admission).behavioralSignature) :
+theorem clients_withinTV {turns : Nat} (timing : TurnTiming ledger.setup.programOrderGraph turns)
+    (source : Profile (ledger.disqualificationModel admission).behavioralSignature) :
     PMF.WithinTV timing.deferralError
       (ledger.unrestrictedGame.play (ledger.clients admission timing source))
       (ledger.unrestrictedGame.play (ledger.unrestrictedClients admission turns source)) := by
   dsimp only [unrestrictedGame, unrestrictedClients, clients]
   have close := turnPolicy_roundsFrom_bind_within (leaks := ledger.leaks)
     (initialDistribution ledger.setup) ledger.builder ledger.horizon ledger.bound timing
-    (compileEventProfile ledger.setup.program (normalizeDisclosureProfile ledger.setup.program
+    (compileEventProfile ledger.setup.program (normalizeAttemptProfile ledger.setup.program
       (ledger.setup.decodeBehavioralProfile admission source))) (PMF.pure ∘ ledger.app.finished)
   simp only [PMF.bind_pure_comp] at close
   exact close
 
 /-- The same when one player deviates. -/
 theorem clients_update_withinTV {turns : Nat}
-    (timing : TurnTiming ledger.setup.informationGraph turns)
-    (source : Profile (ledger.sourceModel admission).behavioralSignature) (who : Player)
+    (timing : TurnTiming ledger.setup.programOrderGraph turns)
+    (source : Profile (ledger.disqualificationModel admission).behavioralSignature) (who : Player)
     (alternative : ledger.app.Policy) :
     PMF.WithinTV timing.deferralError
       (ledger.unrestrictedGame.play
@@ -216,7 +216,7 @@ theorem clients_update_withinTV {turns : Nat}
   dsimp only [unrestrictedGame, unrestrictedClients, clients, Profile.update]
   have close := turnPolicy_update_roundsFrom_bind_within (leaks := ledger.leaks)
     (initialDistribution ledger.setup) ledger.builder ledger.horizon ledger.bound timing
-    (compileEventProfile ledger.setup.program (normalizeDisclosureProfile ledger.setup.program
+    (compileEventProfile ledger.setup.program (normalizeAttemptProfile ledger.setup.program
       (ledger.setup.decodeBehavioralProfile admission source))) who alternative
     (PMF.pure ∘ ledger.app.finished)
   simp only [PMF.bind_pure_comp] at close
@@ -230,21 +230,21 @@ include authentic in
 /-- An authentic audit never charges a client. Disqualifications are part of the game and
 keep their declared payoff. -/
 theorem clients_charge_eq_zero {turns : Nat}
-    (timing : TurnTiming ledger.setup.informationGraph turns)
-    (source : Profile (ledger.sourceModel admission).behavioralSignature)
+    (timing : TurnTiming ledger.setup.programOrderGraph turns)
+    (source : Profile (ledger.disqualificationModel admission).behavioralSignature)
     (state : ledger.app.ProtocolState)
     (reached : state ∈
       (ledger.unrestrictedGame.play (ledger.clients admission timing source)).support)
     (who : Player) :
     TerminalAudit.charge
-      (auditObservation (ledgerTimeouts ledger.setup ledger.setup.informationDependencies
+      (auditObservation (ledgerDeadlines ledger.setup ledger.setup.programOrderDependencies
         ledger.duration) ledger.leaks)
-      (compiledAudit ledger.setup ledger.setup.informationDependencies ledger.duration
+      (compiledAudit ledger.setup ledger.setup.programOrderDependencies ledger.duration
         ledger.leaks sample) state who = 0 := by
   obtain ⟨execution, ran, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp reached
   dsimp only [clients] at ran
   change TerminalAudit.charge _ _ (some (⟨0, none, execution⟩ : ledger.app.Control)) who = 0
-  have serial : ledger.setup.informationGraph.ActorSerial := fun event =>
+  have serial : ledger.setup.programOrderGraph.ActorSerial := fun event =>
     (ledger.setup.dataflowGraph.sequentialize_solitary event).ownerSolitary
   unfold compiledAudit
   rw [settledAudit_charge]
@@ -256,8 +256,8 @@ include authentic in
 /-- **Settlement of the clients.** For every source profile, authentic audit and deposit, the
 joint law of typed result and realized payoffs is the program's, up to the deferral error. -/
 theorem clients_settlement_withinTV {turns : Nat}
-    (timing : TurnTiming ledger.setup.informationGraph turns)
-    (source : Profile (ledger.sourceModel admission).behavioralSignature)
+    (timing : TurnTiming ledger.setup.programOrderGraph turns)
+    (source : Profile (ledger.disqualificationModel admission).behavioralSignature)
     (utility : State L ledger.setup.program.terminalCtx × Disqualifications Player →
       Player → ℝ) :
     PMF.WithinTV timing.deferralError
@@ -305,9 +305,9 @@ include authentic in
 /-- **Settlement in a response menu.** The same law for the clients as strategies of a menu
 that admits them. -/
 theorem clientProfile_settlement_withinTV [Finite Player] {turns : Nat}
-    (timing : TurnTiming ledger.setup.informationGraph turns)
+    (timing : TurnTiming ledger.setup.programOrderGraph turns)
     (menu : ledger.app.ResponseMenu) (covered : ledger.AdmitsClients admission menu timing)
-    (source : Profile (ledger.sourceModel admission).behavioralSignature)
+    (source : Profile (ledger.disqualificationModel admission).behavioralSignature)
     (utility : State L ledger.setup.program.terminalCtx × Disqualifications Player →
       Player → ℝ) :
     PMF.WithinTV timing.deferralError

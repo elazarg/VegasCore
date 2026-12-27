@@ -22,17 +22,17 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr} [IExp
 /-- Starting from a decoded graph checkpoint, every successive configuration on one
 canonical run decodes to the corresponding state of one behavioral source execution. -/
 theorem SourceResidual.runPlan_path_distribution {Obs : Type*} {rank : Nat}
-    {before : setup.informationGraph.Config} (residual : SourceResidual setup profile rank before)
+    {before : setup.programOrderGraph.Config} (residual : SourceResidual setup profile rank before)
     (count extra : Nat) (bounded : rank + count ≤ eventCount setup.program)
     (read : Nat → Option (ProtocolState setup.program) → Obs) :
-    (setup.informationGraph.runPlan (setup.informationGraph.policyPlan
-      (compileEventProfile setup.program profile) setup.informationGraph.canonicalScheduler)
+    (setup.programOrderGraph.runPlan (setup.programOrderGraph.policyPlan
+      (compileEventProfile setup.program profile) setup.programOrderGraph.canonicalScheduler)
       (count + extra) before).map (fun final => (List.range' rank (count + 1)).map fun i =>
         read i (orderedPrefix? setup i (EventGraph.Config.rankPrefix i final))) =
       observedPath (fun _ => ProtocolState.behavioralStateStep setup.program profile)
         (fun i p => read i (some p)) rank count
         (residual.point.lift (ProtocolState.entry residual.program residual.source)) := by
-  let graph := setup.informationGraph
+  let graph := setup.programOrderGraph
   let policy := compileEventProfile setup.program profile
   let plan := graph.policyPlan policy graph.canonicalScheduler
   induction count generalizing rank before with

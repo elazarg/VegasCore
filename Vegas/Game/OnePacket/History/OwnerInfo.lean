@@ -25,29 +25,29 @@ open SourceProgram GameTheory GameTheory.Protocol Interaction Ledger
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr}
   [IExpr.ResultTypes L] {setup : Setup (Player := Player) (L := L)}
-  {timeouts : EventTimeouts setup.informationGraph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
-  {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {builder : (application setup timeouts leaks).Builder}
+  {deadlines : EventDeadlines setup.programOrderGraph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph)}
+  {bounds : MessageBounds setup.programOrderGraph} {horizon : Nat}
+  {builder : (application setup deadlines leaks).Builder}
 
 omit [Fintype Player] in
 private theorem outputs_eq_of_emitted
-    {first second : List (application setup timeouts leaks).PlayerEntry}
+    {first second : List (application setup deadlines leaks).PlayerEntry}
     (same : first.map ReactiveApplication.PlayerEntry.emitted =
       second.map ReactiveApplication.PlayerEntry.emitted) :
-    (application setup timeouts leaks).outputs first =
-      (application setup timeouts leaks).outputs second := by
-  have outputs : ∀ past : List (application setup timeouts leaks).PlayerEntry,
-      (application setup timeouts leaks).outputs past =
+    (application setup deadlines leaks).outputs first =
+      (application setup deadlines leaks).outputs second := by
+  have outputs : ∀ past : List (application setup deadlines leaks).PlayerEntry,
+      (application setup deadlines leaks).outputs past =
         (past.map ReactiveApplication.PlayerEntry.emitted).filterMap id := fun past => by
     rw [List.filterMap_map]
     rfl
   rw [outputs, outputs, same]
 
 omit [Fintype Player] in
-private theorem view_eq {left right : (application setup timeouts leaks).PlayerView}
-    (operational : operationalView setup timeouts leaks left =
-      operationalView setup timeouts leaks right)
+private theorem view_eq {left right : (application setup deadlines leaks).PlayerView}
+    (operational : operationalView setup deadlines leaks left =
+      operationalView setup deadlines leaks right)
     (same : left.application = right.application) : left = right := by
   obtain ⟨_, _, _⟩ := left
   obtain ⟨_, _, _⟩ := right
@@ -57,54 +57,54 @@ private theorem view_eq {left right : (application setup timeouts leaks).PlayerV
 
 /-- **A player remembers the same** in two histories with the same record, if it ends with the
 same values and the same meanings, and has followed the rules. -/
-theorem ownerInfo_eq_of_traces {first second : (application setup timeouts leaks).Control}
-    (trace : (onePacketProtocol setup timeouts leaks bounds horizon builder).Trace (some first))
-    (trace' : (onePacketProtocol setup timeouts leaks bounds horizon builder).Trace
+theorem ownerInfo_eq_of_traces {first second : (application setup deadlines leaks).Control}
+    (trace : (onePacketProtocol setup deadlines leaks bounds horizon builder).Trace (some first))
+    (trace' : (onePacketProtocol setup deadlines leaks bounds horizon builder).Trace
       (some second))
     {point point' : ProtocolState setup.program}
     (decoded : decodedPoint setup first.execution.application.config = some point)
     (decoded' : decodedPoint setup second.execution.application.config = some point')
-    {who : Player} (kept : ProtocolState.IntendedFor who setup.program point)
-    (kept' : ProtocolState.IntendedFor who setup.program point')
-    (current : operationalView setup timeouts leaks
-        (first.execution.observe (application setup timeouts leaks) who) =
-      operationalView setup timeouts leaks
-        (second.execution.observe (application setup timeouts leaks) who))
+    {who : Player} (kept : ProtocolState.RegularFor who setup.program point)
+    (kept' : ProtocolState.RegularFor who setup.program point')
+    (current : operationalView setup deadlines leaks
+        (first.execution.observe (application setup deadlines leaks) who) =
+      operationalView setup deadlines leaks
+        (second.execution.observe (application setup deadlines leaks) who))
     (recalled : (first.execution.logs who).map (fun entry =>
-        (operationalView setup timeouts leaks entry.beforeView, entry.emitted)) =
+        (operationalView setup deadlines leaks entry.beforeView, entry.emitted)) =
       (second.execution.logs who).map fun entry =>
-        (operationalView setup timeouts leaks entry.beforeView, entry.emitted))
-    (store : ∀ field, setup.informationGraph.fieldVisibleTo who field →
+        (operationalView setup deadlines leaks entry.beforeView, entry.emitted))
+    (store : ∀ field, setup.programOrderGraph.fieldVisibleTo who field →
       first.execution.application.config.store field =
         second.execution.application.config.store field)
     (candidates : ∀ slot, first.execution.application.candidates.lookup (who, slot) =
       second.execution.application.candidates.lookup (who, slot)) :
     (first.execution.logs who,
-        first.execution.observe (application setup timeouts leaks) who) =
+        first.execution.observe (application setup deadlines leaks) who) =
       (second.execution.logs who,
-        second.execution.observe (application setup timeouts leaks) who) := by
+        second.execution.observe (application setup deadlines leaks) who) := by
   have settled := ownerSettled_of_trace trace decoded kept
   have settled' := ownerSettled_of_trace trace' decoded' kept'
   have emitted : (first.execution.logs who).map ReactiveApplication.PlayerEntry.emitted =
       (second.execution.logs who).map ReactiveApplication.PlayerEntry.emitted := by
     have sent := congrArg (List.map Prod.snd) recalled
     rwa [List.map_map, List.map_map] at sent
-  have publicOf : ∀ {left right : (application setup timeouts leaks).PlayerView},
-      operationalView setup timeouts leaks left = operationalView setup timeouts leaks right →
+  have publicOf : ∀ {left right : (application setup deadlines leaks).PlayerView},
+      operationalView setup deadlines leaks left = operationalView setup deadlines leaks right →
         left.application.publicView = right.application.publicView := congrArg Prod.fst
   refine Prod.ext (List.ext_getElem (by simpa using congrArg List.length recalled) ?_)
     (view_eq current ?_)
   · intro k inside inside'
-    obtain ⟨operational, sent⟩ : operationalView setup timeouts leaks
+    obtain ⟨operational, sent⟩ : operationalView setup deadlines leaks
           (first.execution.logs who)[k].beforeView =
-        operationalView setup timeouts leaks (second.execution.logs who)[k].beforeView ∧
+        operationalView setup deadlines leaks (second.execution.logs who)[k].beforeView ∧
         (first.execution.logs who)[k].emitted = (second.execution.logs who)[k].emitted := by
       have entry := congrArg (fun list => list[k]?) recalled
       simpa only [List.getElem?_map, List.getElem?_eq_getElem inside,
         List.getElem?_eq_getElem inside', Option.map_some, Option.some.injEq,
         Prod.mk.injEq] using entry
-    have past : (application setup timeouts leaks).outputs ((first.execution.logs who).take k) =
-        (application setup timeouts leaks).outputs ((second.execution.logs who).take k) :=
+    have past : (application setup deadlines leaks).outputs ((first.execution.logs who).take k) =
+        (application setup deadlines leaks).outputs ((second.execution.logs who).take k) :=
       outputs_eq_of_emitted (by rw [List.map_take, List.map_take, emitted])
     obtain ⟨before, view, earlier, recorded⟩ := recallRecord_of_trace trace first rfl who k inside
     obtain ⟨after, view', earlier', recorded'⟩ :=

@@ -34,7 +34,7 @@ section Configured
 
 variable (setup : Setup (Player := Player) (L := L)) (deps : setup.dataflowGraph.Dependencies)
   (duration : (compiledGraph setup deps).EventId → Nat)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (compiledGraph setup deps)))
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent (compiledGraph setup deps)))
 
 /-- Read the complete source configuration from the ledger terminal store and
 actual completion history. An unfinished execution has no readout. -/
@@ -109,18 +109,18 @@ def ledgerBaseUtility (utility : Config Player L setup.program.terminalCtx → P
 end Configured
 
 variable (setup : Setup (Player := Player) (L := L))
-  (timeouts : EventTimeouts setup.informationGraph)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
+  (deadlines : EventDeadlines setup.programOrderGraph)
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph))
 
 /-- The terminal readout of the supplied ledger. -/
-abbrev sourceReadout : (application setup timeouts leaks).ProtocolState →
+abbrev sourceReadout : (application setup deadlines leaks).ProtocolState →
     Option (Config Player L setup.program.terminalCtx) :=
-  ledgerReadout setup setup.informationDependencies timeouts.duration leaks
+  ledgerReadout setup setup.programOrderDependencies deadlines.duration leaks
 
 /-- The base utility of the supplied ledger. -/
 abbrev baseUtility : (Config Player L setup.program.terminalCtx → Player → ℝ) →
-    (application setup timeouts leaks).ProtocolState → Player → ℝ :=
-  ledgerBaseUtility setup setup.informationDependencies timeouts.duration leaks
+    (application setup deadlines leaks).ProtocolState → Player → ℝ :=
+  ledgerBaseUtility setup setup.programOrderDependencies deadlines.duration leaks
 
 end
 
@@ -144,7 +144,7 @@ section Configured
 
 variable (setup : Setup (Player := Player) (L := L)) (deps : setup.dataflowGraph.Dependencies)
   (duration : (compiledGraph setup deps).EventId → Nat)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (compiledGraph setup deps)))
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent (compiledGraph setup deps)))
 
 /-- Read the complete source configuration from the ledger terminal store, with
 completions listed in instruction order. -/

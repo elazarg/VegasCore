@@ -11,7 +11,7 @@ public import Vegas.Game.Ledger.Completion
 /-! # Ledger payoffs after irrevocable failure
 
 An actual disqualification or source debt witnessed by matching own binding
-records bounds every later raw ledger continuation by the source exit utility.
+records bounds every later raw ledger continuation by the source disqualification utility.
 The ledger contract supplies terminal support; the charge supplies
 integrability for arbitrary ledger traffic and behavioral policies.
 -/
@@ -26,12 +26,12 @@ open SourceProgram SourceProgram.Setup Ledger EventGraph Interaction
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)} {deps : setup.dataflowGraph.Dependencies}
   {duration : (compiledGraph setup deps).EventId → Nat}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (compiledGraph setup deps))}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent (compiledGraph setup deps))}
 
 private theorem runToHorizon_terminal_path
     {horizon : Nat} (builder : (ledgerApplication setup deps duration leaks).Builder)
     {delay bound : (compiledGraph setup deps).EventId → Nat}
-    (timely : TimelyBuilder (ledgerTimeouts setup deps duration) leaks
+    (timely : TimelyBuilder (ledgerDeadlines setup deps duration) leaks
       (ledgerInitialDistribution setup deps) horizon builder delay bound)
     (players : Player → (ledgerApplication setup deps duration leaks).Policy)
     (current final : (ledgerApplication setup deps duration leaks).Execution)
@@ -58,16 +58,16 @@ private theorem runToHorizon_terminal_path
     ⟨0, none, final⟩ finalTrace ⟨rfl, rfl⟩
   have actualTrace := finalTrace
   obtain ⟨input, _inputMember, valid⟩ := reactive_history_invariant
-    (ledgerTimeouts setup deps duration) leaks (setup.initialDistribution.map setup.eventInputs)
+    (ledgerDeadlines setup deps duration) leaks (setup.initialDistribution.map setup.eventInputs)
     horizon builder actualTrace
   refine ⟨terminal, ?_, input, valid.reachable⟩
-  exact reactive_runRounds_graph_steps (ledgerTimeouts setup deps duration) leaks builder
+  exact reactive_runRounds_graph_steps (ledgerDeadlines setup deps duration) leaks builder
     players count current final rounds
 
 private theorem runToHorizon_charged_floor_of_disqualified
     {horizon : Nat} (builder : (ledgerApplication setup deps duration leaks).Builder)
     {delay bound : (compiledGraph setup deps).EventId → Nat}
-    (timely : TimelyBuilder (ledgerTimeouts setup deps duration) leaks
+    (timely : TimelyBuilder (ledgerDeadlines setup deps duration) leaks
       (ledgerInitialDistribution setup deps) horizon builder delay bound)
     (players : Player → (ledgerApplication setup deps duration leaks).Policy)
     {Parameter : Type} (parameter : State L setup.context → Parameter)
@@ -99,7 +99,7 @@ The charge derives integrability without a finiteness premise. -/
 theorem expect_runToHorizon_charged_le_of_disqualified
     {horizon : Nat} (builder : (ledgerApplication setup deps duration leaks).Builder)
     {delay bound : (compiledGraph setup deps).EventId → Nat}
-    (timely : TimelyBuilder (ledgerTimeouts setup deps duration) leaks
+    (timely : TimelyBuilder (ledgerDeadlines setup deps duration) leaks
       (ledgerInitialDistribution setup deps) horizon builder delay bound)
     (players : Player → (ledgerApplication setup deps duration leaks).Policy)
     {Parameter : Type} (parameter : State L setup.context → Parameter)
@@ -137,7 +137,7 @@ raw ledger continuation, even if foreign private bindings differ or remain pendi
 theorem SourceResidual.expect_runToHorizon_charged_le_of_matching_binding_records
     (serial : (compiledGraph setup deps).ActorSerial)
     {profile : BehavioralProfile setup.program} {rank : Nat}
-    {sourceGhost : setup.informationGraph.Config}
+    {sourceGhost : setup.programOrderGraph.Config}
     (residual : SourceResidual setup profile rank sourceGhost)
     (initial : State L setup.context) (deviator : Player)
     (origin ghost : (compiledGraph setup deps).Config) (start : Nat)
@@ -154,7 +154,7 @@ theorem SourceResidual.expect_runToHorizon_charged_le_of_matching_binding_record
       (residual.point.lift (ProtocolState.entry residual.program residual.source)))
     {horizon : Nat} (builder : (ledgerApplication setup deps duration leaks).Builder)
     {delay bound : (compiledGraph setup deps).EventId → Nat}
-    (timely : TimelyBuilder (ledgerTimeouts setup deps duration) leaks
+    (timely : TimelyBuilder (ledgerDeadlines setup deps duration) leaks
       (ledgerInitialDistribution setup deps) horizon builder delay bound)
     (players : Player → (ledgerApplication setup deps duration leaks).Policy)
     {Parameter : Type} (parameter : State L setup.context → Parameter)

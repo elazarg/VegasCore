@@ -30,11 +30,12 @@ private theorem acceptedBit_readout (execution : app.Execution) (who : Player) (
     (read : acceptedBit? (execution.observe app who) = some bit) :
     ∃ handle, execution.application.accepted evenBinding.field = some handle ∧
       ∃ message ∈ execution.network.ledger,
-        message.payload.evidence = some (⟨handle, ⟨.bool, bit⟩⟩ : OpeningFact compiled) := by
+        message.payload.certificate = some (⟨handle, ⟨.bool, bit⟩⟩ : OpeningCertificate
+        compiled) := by
   unfold acceptedBit? at read
   change (execution.application.accepted evenBinding.field).bind (fun accepted =>
     execution.network.ledger.findSome? fun message =>
-      message.payload.evidence.bind fun fact =>
+      message.payload.certificate.bind fun fact =>
         if fact.handle = accepted then fact.raw.as? .bool else none) = some bit at read
   cases associated : execution.application.accepted evenBinding.field with
   | none => simp [associated] at read
@@ -44,7 +45,7 @@ private theorem acceptedBit_readout (execution : app.Execution) (who : Player) (
       refine ⟨handle, rfl, message, ?_, ?_⟩
       · rw [ledger]
         exact List.mem_append_right _ (List.mem_cons_self)
-      · cases evidence : message.payload.evidence with
+      · cases evidence : message.payload.certificate with
         | none => simp [evidence] at decoded
         | some fact =>
             simp only [evidence, Option.bind_some] at decoded
@@ -67,10 +68,10 @@ theorem stored_of_ledger_certificate (control : app.Control)
       OddsEvensLedger.builder).Trace (some control))
     (handle : Handle compiled) (bit : Bool)
     (associated : control.execution.application.accepted evenBinding.field = some handle)
-    (message : Message Player (WitnessedPacket compiled))
+    (message : Message Player (EnvelopeContent compiled))
     (published : message ∈ control.execution.network.ledger)
     (certified :
-      message.payload.evidence = some (⟨handle, ⟨.bool, bit⟩⟩ : OpeningFact compiled)) :
+      message.payload.certificate = some (⟨handle, ⟨.bool, bit⟩⟩ : OpeningCertificate compiled)) :
     evenBinding.get? control.execution.application.config.store = some (.success bit) := by
   have facts := legalFacts _ OddsEvensLedger.leaks _ OddsEvensLedger.horizon
     OddsEvensLedger.builder control trace
@@ -98,7 +99,8 @@ theorem acceptedBit_eq_some_iff (control : app.Control)
     acceptedBit? (control.execution.observe app who) = some bit ↔
       ∃ handle, control.execution.application.accepted evenBinding.field = some handle ∧
         ∃ message ∈ control.execution.network.ledger,
-          message.payload.evidence = some (⟨handle, ⟨.bool, bit⟩⟩ : OpeningFact compiled) := by
+          message.payload.certificate = some (⟨handle, ⟨.bool, bit⟩⟩ : OpeningCertificate
+          compiled) := by
   constructor
   · exact acceptedBit_readout control.execution who bit
   · rintro ⟨handle, associated, message, published, certified⟩
@@ -108,7 +110,7 @@ theorem acceptedBit_eq_some_iff (control : app.Control)
         unfold acceptedBit? at read
         change (control.execution.application.accepted evenBinding.field).bind (fun accepted =>
           control.execution.network.ledger.findSome? fun packet =>
-            packet.payload.evidence.bind fun fact =>
+            packet.payload.certificate.bind fun fact =>
               if fact.handle = accepted then fact.raw.as? .bool else none) = none at read
         rw [associated, Option.bind_some, List.findSome?_eq_none_iff] at read
         simpa only [certified, Option.bind_some, ↓reduceIte, Raw.as?_mk,
@@ -272,7 +274,7 @@ def initialReference : compiled.BehavioralProfile := by
 
 /-- The client of Even that commits to `bit`. Odd stays silent. -/
 def fixedPlayers (bit : Bool) : Player → app.Policy :=
-  Function.update (turnPolicy timeouts OddsEvensLedger.leaks (fun _ => 2) 1 firstTurnTiming
+  Function.update (turnPolicy deadlines OddsEvensLedger.leaks (fun _ => 2) 1 firstTurnTiming
     (EventGraph.fixAction initialReference (eventId 0) (some (.success bit)))) odd
       app.silentPolicy
 
@@ -286,8 +288,8 @@ def fixedFirstCommitmentRun (bit : Bool) : PMF app.Execution :=
 /-- Both ordinary successful commitments induce the same Odd traffic
 law at the first commitment's ledger stop in the periodic ledger. -/
 theorem fixedFirstCommitmentRun_traffic :
-    (fixedFirstCommitmentRun false).map (bindingTraffic timeouts OddsEvensLedger.leaks odd) =
-      (fixedFirstCommitmentRun true).map (bindingTraffic timeouts OddsEvensLedger.leaks odd) := by
+    (fixedFirstCommitmentRun false).map (bindingTraffic deadlines OddsEvensLedger.leaks odd) =
+      (fixedFirstCommitmentRun true).map (bindingTraffic deadlines OddsEvensLedger.leaks odd) := by
   let inputLaw := PMF.pure initialInputs
   have solitary (event : compiled.EventId) : compiled.Solitary event :=
     setup.dataflowGraph.sequentialize_solitary event
@@ -296,10 +298,10 @@ theorem fixedFirstCommitmentRun_traffic :
       PrefixBoundary (inputLaw.map Ledger.State.initial)
         OddsEvensLedger.builder players 0 initialExecution :=
     PrefixBoundary.initial _ _ _ _ (by simp [inputLaw]) (EventOrder.Cut.empty_isPrefix _)
-  have history : HonestHistory (timeouts := timeouts) (leaks := OddsEvensLedger.leaks) inputLaw
+  have history : HonestHistory (deadlines := deadlines) (leaks := OddsEvensLedger.leaks) inputLaw
       OddsEvensLedger.horizon OddsEvensLedger.builder (fun _ => 2) (· ≠ odd) initialExecution :=
     .of_roundsFrom (turns := 1) (reference := initialReference) serial
-      (players := Function.update (turnPolicy timeouts OddsEvensLedger.leaks (fun _ => 2) 1
+      (players := Function.update (turnPolicy deadlines OddsEvensLedger.leaks (fun _ => 2) 1
         firstTurnTiming initialReference) odd app.silentPolicy)
       (fun _ other => Function.update_of_ne other _ _) (boundary _).supported (by decide)
   refine event_traffic_congr (inputs := inputLaw) serial OddsEvensLedger.builder (fun _ => 2) 1
@@ -316,7 +318,7 @@ law at the first commitment's ledger stop in the periodic ledger. -/
 theorem fixedFirstCommitmentRun_oddObservation :
     (fixedFirstCommitmentRun false).map oddObservation =
       (fixedFirstCommitmentRun true).map oddObservation := by
-  let observeTraffic := fun read : BindingTraffic timeouts OddsEvensLedger.leaks => (read.2.2.2.1,
+  let observeTraffic := fun read : BindingTraffic deadlines OddsEvensLedger.leaks => (read.2.2.2.1,
     (⟨read.1.observe odd, read.2.2.2.2.1, read.2.1⟩ : app.PlayerView))
   have projected := congrArg (PMF.map observeTraffic) fixedFirstCommitmentRun_traffic
   rw [PMF.map_comp, PMF.map_comp] at projected
@@ -331,12 +333,12 @@ theorem fixedFirstCommitmentRun_config (bit : Bool) (execution : app.Execution)
   let start := initialExecution
   let action : compiled.Action event := some (.success bit)
   let background := Function.update
-    (turnPolicy timeouts OddsEvensLedger.leaks (fun _ => 2) 1
+    (turnPolicy deadlines OddsEvensLedger.leaks (fun _ => 2) 1
       firstTurnTiming initialReference) odd app.silentPolicy
   have prior : inputLaw.map Ledger.State.initial = OddsEvensLedger.initial := by
     rw [OddsEvensLedger.initial, Vegas.initialDistribution, ledgerInitialDistribution]
     simp only [inputLaw, initialInputs, setup, PMF.pure_map]
-  have timely : TimelyBuilder timeouts OddsEvensLedger.leaks
+  have timely : TimelyBuilder deadlines OddsEvensLedger.leaks
       (inputLaw.map Ledger.State.initial) OddsEvensLedger.horizon
       OddsEvensLedger.builder (fun _ => 3) (fun _ => 2) :=
     prior.symm ▸ OddsEvensLedger.timely
@@ -348,7 +350,7 @@ theorem fixedFirstCommitmentRun_config (bit : Bool) (execution : app.Execution)
     (boundary background).ordered.ready (by decide)
   have solitary : compiled.Solitary event := setup.dataflowGraph.sequentialize_solitary _
   let read := Ledger.State.drainConfig (graph := compiled)
-  have fixed := firstTurn_fixedAction_continuation (timeouts := timeouts)
+  have fixed := firstTurn_fixedAction_continuation (deadlines := deadlines)
     (leaks := OddsEvensLedger.leaks) (turns := 1) OddsEvensLedger.builder (fun _ => 3)
     (fun _ => 2) initialReference
     (fun config => PMF.pure (read config))
@@ -358,7 +360,7 @@ theorem fixedFirstCommitmentRun_config (bit : Bool) (execution : app.Execution)
     (boundary background).supported ((boundary background).untouched _ le_rfl)
     (by decide) (by change True; trivial)
   dsimp only [background] at fixed
-  rw [update_turnPolicy_fixAction (timeouts := timeouts) (leaks := OddsEvensLedger.leaks)
+  rw [update_turnPolicy_fixAction (deadlines := deadlines) (leaks := OddsEvensLedger.leaks)
     (fun _ => 2) 1 initialReference action (rfl : compiled.actor? event = some even)
     (by decide : even ≠ odd) app.silentPolicy] at fixed
   change (fixedFirstCommitmentRun bit).bind

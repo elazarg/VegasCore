@@ -4,7 +4,7 @@ module
 
 public import Vegas.Compile.State.Agreement
 public import Vegas.EventGraph.Information.Validation
-public import Vegas.Source.Choice.DisclosureAliases
+public import Vegas.Source.Choice.AttemptAliases
 
 @[expose] public section
 
@@ -96,13 +96,13 @@ theorem complete_guarded_reveal_agrees
     (event : graph.EventId) (ready : onLedger.cut.Ready event)
     (outputEq : graph.outputLayout event = .publication payload)
     (before : ∀ {readName cell} (ref : HasVar Γ readName cell),
-      FieldBefore event (refs.get ref).field) (disclose : Bool) :
+      FieldBefore event (refs.get ref).field) (attempt : Bool) :
     (refs.cons (name := published) ⟨.inr event, outputEq⟩).Agrees
-      (revealSuccessor published selected source disclose).state
+      (revealSuccessor published selected source attempt).state
       (onLedger.complete event ready
-        (cast (congrArg EventGraph.EventField.Action outputEq.symm) disclose)
+        (cast (congrArg EventGraph.EventField.Action outputEq.symm) attempt)
         (cast (congrArg EventGraph.EventField.Value outputEq.symm)
-          (disclosureResult published selected source disclose))).store := by
+          (attemptResult published selected source attempt))).store := by
   change (refs.cons _).Agrees (Env.cons _ source.state) _
   apply ContextRefs.Agrees.cons
   · exact ContextRefs.Agrees.complete ready _ _ refs source.state agree before
@@ -121,27 +121,27 @@ theorem complete_guarded_reveal_agrees
 
 /-- The owner's compiled guard check returns the existing source publication
 result, even with deferred obligations from earlier commitments. -/
-theorem compiled_disclosure_result {Γ : SourceCtx Player L}
+theorem compiled_attempt_result {Γ : SourceCtx Player L}
     {name : VarId} {owner : Player} {payload : L.Ty}
     (published : VarId) (selected : HasVar Γ name (.commitment owner payload))
     (source : Config Player L Γ) (refs : ContextRefs graph.layout Γ)
     (store : EventGraph.Store graph.layout) (agree : refs.Agrees source.state store)
-    (disclose : Bool) :
+    (attempt : Bool) :
     EventGraph.EventCode.resolveOutput? (refs.get selected)
         (compileChecks (published := published) refs source.registry source.revelations selected)
-        (if owner ∈ source.disqualified then false else disclose) (graph.playerStore owner store) =
-      some (disclosureResult published selected source disclose) := by
+        (if owner ∈ source.disqualified then false else attempt) (graph.playerStore owner store) =
+      some (attemptResult published selected source attempt) := by
   rw [EventGraph.EventCode.resolveOutput?_playerStore]
   have evaluated := compileResolve_eval? refs source.registry source.revelations
     source.state store agree (published := published) selected
-      (if owner ∈ source.disqualified then false else disclose)
+      (if owner ∈ source.disqualified then false else attempt)
   rw [EventGraph.EventCode.resolve_eval?] at evaluated
-  change _ = some (PMF.pure (disclosureResult published selected source disclose)) at evaluated
+  change _ = some (PMF.pure (attemptResult published selected source attempt)) at evaluated
   change Option.map PMF.pure _ =
-    some (PMF.pure (disclosureResult published selected source disclose)) at evaluated
+    some (PMF.pure (attemptResult published selected source attempt)) at evaluated
   cases result : EventGraph.EventCode.resolveOutput? (refs.get selected)
       (compileChecks (published := published) refs source.registry source.revelations selected)
-      (if owner ∈ source.disqualified then false else disclose) store with
+      (if owner ∈ source.disqualified then false else attempt) store with
   | none => simp only [result, Option.map_none, reduceCtorEq] at evaluated
   | some value =>
       rw [result, Option.map_some, Option.some.injEq] at evaluated

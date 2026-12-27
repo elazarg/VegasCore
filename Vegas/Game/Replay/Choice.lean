@@ -8,9 +8,9 @@ public import Vegas.Game.Replay.View
 
 /-! # The choices that completions stand for
 
-If the contract completes an event, and the owner of the event is on its intended play before and
+If the contract completes an event, and the owner of the event is on its abstract play before and
 after, then the choice that the completion stands for is one that the program offers
-(`Vegas.SourceProgram.ProtocolState.offered_of_decode_intendedFor`).
+(`Vegas.SourceProgram.ProtocolState.offered_of_decode_regularFor`).
 -/
 
 noncomputable section
@@ -21,14 +21,14 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 namespace ProtocolState
 
-private theorem intendedFor_of_entry {Γ : SourceCtx Player L} {O : Finset VarId}
+private theorem regularFor_of_entry {Γ : SourceCtx Player L} {O : Finset VarId}
     (program : SourceProgram Player L Γ O) (config : Config Player L Γ) (who : Player)
-    (holds : IntendedFor who program (entry program config)) : config.IntendedFor who O := by
+    (holds : RegularFor who program (entry program config)) : config.RegularFor who O := by
   cases program <;> exact holds
 
-/-- If a completion keeps its player on the intended play, then its decoded choice is offered to
+/-- If a completion keeps its player on the abstract play, then its decoded choice is offered to
 the player, even if players may not omit actions. -/
-theorem offered_of_decode_intendedFor {Field : Type} [DecidableEq Field]
+theorem offered_of_decode_regularFor {Field : Type} [DecidableEq Field]
     {layout : Field → EventGraph.EventField Player L} {Γ : SourceCtx Player L}
     {openNames : Finset VarId} (program : SourceProgram Player L Γ openNames) :
     ∀ (count : Nat) (refs : ContextRefs layout Γ)
@@ -42,11 +42,11 @@ theorem offered_of_decode_intendedFor {Field : Type} [DecidableEq Field]
       decodeSourcePrefix? program refs registry revelations outputs count store history
         disqualifications =
           some state →
-      IntendedFor actor program state →
+      RegularFor actor program state →
       eventOwner? program ⟨count, bound⟩ = some actor →
       target ∈ (step program state
         (fun _ => decodeEventAction program ⟨count, bound⟩ action)).support →
-      IntendedFor actor program target →
+      RegularFor actor program target →
       ∃ act, decodeEventAction program ⟨count, bound⟩ action = some act ∧
         act ∈ ProtocolView.offered false actor program (observe actor program state) := by
   induction program with
@@ -56,7 +56,7 @@ theorem offered_of_decode_intendedFor {Field : Type} [DecidableEq Field]
   | sample _ fresh _ next ih =>
       intro count refs registry revelations outputs store history disqualifications state bound
         actor action
-        target decoded intended owned reached after
+        target decoded abstract owned reached after
       cases count with
       | zero => cases owned
       | succ count =>
@@ -65,11 +65,11 @@ theorem offered_of_decode_intendedFor {Field : Type} [DecidableEq Field]
           simp only [ProtocolState.step, Sum.elim_inr, PMF.support_map, Set.mem_image] at reached
           obtain ⟨later, supported, rfl⟩ := reached
           exact ih count _ _ _ _ store history disqualifications rest (Nat.lt_of_succ_lt_succ bound)
-            actor action later read intended owned supported after
+            actor action later read abstract owned supported after
   | @commit commitCtx commitNames name owner payload fresh guard next ih =>
       intro count refs registry revelations outputs store history disqualifications state bound
         actor action
-        target decoded intended owned reached after
+        target decoded abstract owned reached after
       cases count with
       | zero =>
           cases Option.some.inj owned
@@ -80,16 +80,16 @@ theorem offered_of_decode_intendedFor {Field : Type} [DecidableEq Field]
           change Option (PublicationResult (L.Val payload)) at action
           change ∃ act, some (OwnAction.commit owner name payload action) = some act ∧ _
           have before : (⟨cells, registry, revelations, history, disqualifications⟩ :
-              Config Player L commitCtx).IntendedFor owner commitNames := intended
+              Config Player L commitCtx).RegularFor owner commitNames := abstract
           have afterConfig : (commitSuccessor name guard
-              ⟨cells, registry, revelations, history, disqualifications⟩ action).IntendedFor owner
+              ⟨cells, registry, revelations, history, disqualifications⟩ action).RegularFor owner
                 (insert name commitNames) := by
-            change IntendedFor owner next (entry next (commitSuccessor name guard
+            change RegularFor owner next (entry next (commitSuccessor name guard
               ⟨cells, registry, revelations, history, disqualifications⟩
               (OwnAction.binding owner name payload
                 (some (.commit owner name payload action))))) at after
             rw [OwnAction.binding_commit] at after
-            exact intendedFor_of_entry next _ owner after
+            exact regularFor_of_entry next _ owner after
           cases action with
           | none =>
               obtain ⟨value, succeeded⟩ := afterConfig.bound .here
@@ -117,11 +117,11 @@ theorem offered_of_decode_intendedFor {Field : Type} [DecidableEq Field]
           simp only [ProtocolState.step, Sum.elim_inr, PMF.support_map, Set.mem_image] at reached
           obtain ⟨later, supported, rfl⟩ := reached
           exact ih count _ _ _ _ store history disqualifications rest (Nat.lt_of_succ_lt_succ bound)
-            actor action later read intended owned supported after
+            actor action later read abstract owned supported after
   | @reveal revealCtx revealNames published owner name payload fresh source unresolved next ih =>
       intro count refs registry revelations outputs store history disqualifications state bound
         actor action
-        target decoded intended owned reached after
+        target decoded abstract owned reached after
       cases count with
       | zero =>
           cases Option.some.inj owned
@@ -132,13 +132,13 @@ theorem offered_of_decode_intendedFor {Field : Type} [DecidableEq Field]
           change Bool at action
           change ∃ act, some (OwnAction.reveal owner name action) = some act ∧ _
           have before : (⟨cells, registry, revelations, history, disqualifications⟩ :
-              Config Player L revealCtx).IntendedFor owner revealNames := intended
+              Config Player L revealCtx).RegularFor owner revealNames := abstract
           have afterConfig : (revealSuccessor published source
-              ⟨cells, registry, revelations, history, disqualifications⟩ action).IntendedFor owner
+              ⟨cells, registry, revelations, history, disqualifications⟩ action).RegularFor owner
                 (revealNames.erase name) := by
-            change IntendedFor owner next (entry next (revealSuccessor published source
+            change RegularFor owner next (entry next (revealSuccessor published source
               ⟨cells, registry, revelations, history, disqualifications⟩ action)) at after
-            exact intendedFor_of_entry next _ owner after
+            exact regularFor_of_entry next _ owner after
           cases action with
           | true => exact ⟨_, rfl, true, nofun, rfl⟩
           | false =>
@@ -151,7 +151,7 @@ theorem offered_of_decode_intendedFor {Field : Type} [DecidableEq Field]
           simp only [ProtocolState.step, Sum.elim_inr, PMF.support_map, Set.mem_image] at reached
           obtain ⟨later, supported, rfl⟩ := reached
           exact ih count _ _ _ _ store history disqualifications rest (Nat.lt_of_succ_lt_succ bound)
-            actor action later read intended owned supported after
+            actor action later read abstract owned supported after
 
 end ProtocolState
 

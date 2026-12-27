@@ -131,7 +131,7 @@ theorem ownCompletions_eq_of_decoded_eq (who : Player)
             EventCompletion.event)
           (decodeHistory setup.program (config.history) who) =
         some (((compiledGraph setup deps).ownCompletions who config.history)) := by
-    let own := setup.informationGraph.ownCompletions who (config.history)
+    let own := setup.programOrderGraph.ownCompletions who (config.history)
     have strategic : ∀ completion ∈ own, ∃ action sourceAction,
         completion.decision = some action ∧
           decodeEventAction setup.program completion.event action = some sourceAction := by
@@ -140,16 +140,16 @@ theorem ownCompletions_eq_of_decoded_eq (who : Player)
       have selected := of_decide_eq_true filtered.2
       obtain ⟨action, chosen⟩ := Option.isSome_iff_exists.mp selected.2
       have ownerLaw := decodeEventAction_owner setup.program completion.event action
-      have actorLaw : setup.informationGraph.actor? completion.event = some who :=
+      have actorLaw : setup.programOrderGraph.actor? completion.event = some who :=
         selected.1
-      change (toInformationGraph setup.program).actor? completion.event = some who at actorLaw
+      change (toProgramOrderGraph setup.program).actor? completion.event = some who at actorLaw
       rw [eventOwner?_eq_actor setup.program completion.event, actorLaw] at ownerLaw
       cases decoded : decodeEventAction setup.program completion.event action with
       | none => simp [decoded] at ownerLaw
       | some sourceAction => exact ⟨action, sourceAction, chosen, decoded⟩
     have noneDisqualified : ∀ completion ∈ own, completion.newlyDisqualified = none := by
       intro completion member
-      change completion ∈ setup.informationGraph.ownCompletions who (config.history)
+      change completion ∈ setup.programOrderGraph.ownCompletions who (config.history)
         at member
       have filtered := List.mem_filter.mp member
       exact reachable.owned_newlyDisqualified_eq_none_of_active who active completion filtered.1
@@ -228,19 +228,19 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 theorem sourceView_eq_of_playerObserve
     {Γ : SourceCtx Player L} (refs : ContextRefs (graphLayout setup.program) Γ)
     (rank : Nat) (who : Player) (left right : Config Player L Γ)
-    (ledgerLeft ledgerRight : setup.informationGraph.Config)
+    (ledgerLeft ledgerRight : setup.programOrderGraph.Config)
     (leftCheck : SourceCheckpoint setup left refs rank ledgerLeft)
     (rightCheck : SourceCheckpoint setup right refs rank ledgerRight)
-    (same : setup.informationGraph.playerObserve who ledgerLeft =
-      setup.informationGraph.playerObserve who ledgerRight) :
+    (same : setup.programOrderGraph.playerObserve who ledgerLeft =
+      setup.programOrderGraph.playerObserve who ledgerRight) :
     left.view who = right.view who := by
-  have leftDecoded := decodeObservation?_playerStore_eq_some (graph := setup.informationGraph)
+  have leftDecoded := decodeObservation?_playerStore_eq_some (graph := setup.programOrderGraph)
     refs who left.state ledgerLeft.store leftCheck.agrees
-  have rightDecoded := decodeObservation?_playerStore_eq_some (graph := setup.informationGraph)
+  have rightDecoded := decodeObservation?_playerStore_eq_some (graph := setup.programOrderGraph)
     refs who right.state ledgerRight.store rightCheck.agrees
   have stores := congrArg EventPlayerObservation.store same
-  change setup.informationGraph.playerStore who ledgerLeft.store =
-    setup.informationGraph.playerStore who ledgerRight.store at stores
+  change setup.programOrderGraph.playerStore who ledgerLeft.store =
+    setup.programOrderGraph.playerStore who ledgerRight.store at stores
   rw [stores] at leftDecoded
   have observations := Option.some.inj (leftDecoded.symm.trans rightDecoded)
   have histories := congrArg (decodeCompletions setup.program)
@@ -260,21 +260,21 @@ complete graph observation, including event order, at terminal ranks as well. -/
 theorem playerObserve_eq_of_sourceView
     {Γ : SourceCtx Player L} (refs : ContextRefs (graphLayout setup.program) Γ)
     (rank : Nat) (covered : refs.CoversPrefix setup.program rank) (who : Player)
-    (left right : Config Player L Γ) (ledgerLeft ledgerRight : setup.informationGraph.Config)
-    {leftInputs rightInputs : setup.informationGraph.Inputs}
+    (left right : Config Player L Γ) (ledgerLeft ledgerRight : setup.programOrderGraph.Config)
+    {leftInputs rightInputs : setup.programOrderGraph.Inputs}
     (leftReach : ledgerLeft.Reachable leftInputs) (rightReach : ledgerRight.Reachable rightInputs)
     (leftActive : who ∉ ledgerLeft.disqualified) (rightActive : who ∉ ledgerRight.disqualified)
     (leftCheck : SourceCheckpoint setup left refs rank ledgerLeft)
     (rightCheck : SourceCheckpoint setup right refs rank ledgerRight)
     (same : left.view who = right.view who) :
-    setup.informationGraph.playerObserve who ledgerLeft =
-      setup.informationGraph.playerObserve who ledgerRight := by
+    setup.programOrderGraph.playerObserve who ledgerLeft =
+      setup.programOrderGraph.playerObserve who ledgerRight := by
   have order : ledgerLeft.history.map EventCompletion.event =
       ledgerRight.history.map EventCompletion.event := by
     apply List.map_injective_iff.mpr Fin.val_injective
     simp only [List.map_map, Function.comp_def]
-    rw [history_map_val_of_reachable setup.informationGraph_total leftReach,
-      history_map_val_of_reachable setup.informationGraph_total rightReach,
+    rw [history_map_val_of_reachable setup.programOrderGraph_total leftReach,
+      history_map_val_of_reachable setup.programOrderGraph_total rightReach,
       Config.history_length_of_isPrefix ledgerLeft leftCheck.ordered,
       Config.history_length_of_isPrefix ledgerRight rightCheck.ordered]
   exact checkpoint_playerObservation_eq_of_order setup refs rank covered who left right
@@ -290,8 +290,8 @@ theorem sourceView_reflects_at_path_end
     (afterRefs : ContextRefs (graphLayout setup.program) Δ)
     (start finish : Nat) (covered : afterRefs.CoversPrefix setup.program finish) (who : Player)
     (left right : Config Player L Γ) (leftAfter rightAfter : Config Player L Δ)
-    (leftStart rightStart leftEnd rightEnd : setup.informationGraph.Config)
-    {leftInputs rightInputs : setup.informationGraph.Inputs}
+    (leftStart rightStart leftEnd rightEnd : setup.programOrderGraph.Config)
+    {leftInputs rightInputs : setup.programOrderGraph.Inputs}
     (leftReach : leftStart.Reachable leftInputs) (rightReach : rightStart.Reachable rightInputs)
     (leftPath : Relation.ReflTransGen Config.Step leftStart leftEnd)
     (rightPath : Relation.ReflTransGen Config.Step rightStart rightEnd)
@@ -306,13 +306,13 @@ theorem sourceView_reflects_at_path_end
     (Config.Step.path_reachable leftPath leftReach)
     (Config.Step.path_reachable rightPath rightReach) leftActive rightActive
     leftEndCheck rightEndCheck same
-  have normalViews := congrArg (setup.informationGraph.normalizeObservation who) finalViews
+  have normalViews := congrArg (setup.programOrderGraph.normalizeObservation who) finalViews
   have previous := normalizeObservation_playerObserve_of_paths who leftCheck.ordered
     rightCheck.ordered leftPath rightPath normalViews
   rw [normalizeObservation_playerObserve_of_rankOrdered who leftStart
-      (rankSort_history_of_reachable setup.informationGraph_total leftReach),
+      (rankSort_history_of_reachable setup.programOrderGraph_total leftReach),
     normalizeObservation_playerObserve_of_rankOrdered who rightStart
-      (rankSort_history_of_reachable setup.informationGraph_total rightReach)] at previous
+      (rankSort_history_of_reachable setup.programOrderGraph_total rightReach)] at previous
   exact sourceView_eq_of_playerObserve beforeRefs start who left right leftStart rightStart
     leftCheck rightCheck previous
 
@@ -322,8 +322,8 @@ theorem keyView_eq_of_sourceView
     {deps : setup.dataflowGraph.Dependencies} {Γ : SourceCtx Player L}
     (refs : ContextRefs (graphLayout setup.program) Γ)
     (rank : Nat) (covered : refs.CoversPrefix setup.program rank) (who : Player)
-    (left right : Config Player L Γ) (ledgerLeft ledgerRight : setup.informationGraph.Config)
-    {leftInputs rightInputs : setup.informationGraph.Inputs}
+    (left right : Config Player L Γ) (ledgerLeft ledgerRight : setup.programOrderGraph.Config)
+    {leftInputs rightInputs : setup.programOrderGraph.Inputs}
     (leftReach : ledgerLeft.Reachable leftInputs) (rightReach : ledgerRight.Reachable rightInputs)
     (leftActive : who ∉ ledgerLeft.disqualified) (rightActive : who ∉ ledgerRight.disqualified)
     (leftCheck : SourceCheckpoint setup left refs rank ledgerLeft)
@@ -333,7 +333,7 @@ theorem keyView_eq_of_sourceView
       keyView who (runKey ((compiledGraph setup deps).fromSequentialConfig ledgerRight)) := by
   rw [keyView_fromSequentialConfig, keyView_fromSequentialConfig,
     keyView_runKey, keyView_runKey]
-  exact congrArg (fun observation => some (setup.informationGraph.normalizeObservation who
+  exact congrArg (fun observation => some (setup.programOrderGraph.normalizeObservation who
     observation)) (playerObserve_eq_of_sourceView refs rank covered who left right ledgerLeft
       ledgerRight leftReach rightReach leftActive rightActive leftCheck rightCheck same)
 

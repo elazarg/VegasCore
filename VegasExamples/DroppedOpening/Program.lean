@@ -4,7 +4,7 @@ module
 
 public import VegasExamples.LateOpeningLedger.Source
 public import Vegas.Source.Language.IndependentInputs
-public import Vegas.Game.Program.ExitPayoff
+public import Vegas.Game.Program.DisqualificationUtility
 public import GameTheoryExtensions.Analysis.Protocol.Decisions.SequentialSupportInvariant
 public import GameTheoryExtensions.Analysis.Protocol.Beliefs.CrossSiteBeliefs
 public import GameTheory.Analysis.Protocol.BeliefTransport
@@ -45,11 +45,11 @@ def utility (result : Parameter × PublicOutcome program) (who : Player) : ℝ :
     | .success answer => bet result.1.2 answer
 
 /-- Alice may leave for nothing. Bob loses two if he fails. -/
-def exitPayoff (who : Player) : ℝ := if who = alice then 0 else -2
+def disqualifiedPayoff (who : Player) : ℝ := if who = alice then 0 else -2
 
 /-- The payoffs of the program. -/
-abbrev pays : Player → (setup.offeredProtocol true).History → ℝ :=
-  programPayoff parameter utility exitPayoff
+abbrev pays : Player → setup.omissionProtocol.History → ℝ :=
+  programPayoff parameter utility disqualifiedPayoff
 
 section States
 
@@ -85,16 +85,16 @@ def Sealed (choice : Option (PublicationResult Answer)) (state : setup.ProtocolS
 
 variable {bit label opens}
 
-theorem drawn_step {joint} (legal : (setup.offeredProtocol true).Legal (drawnState bit label) joint)
-    {target} (reached : target ∈ ((setup.offeredProtocol true).step (drawnState bit label)
+theorem drawn_step {joint} (legal : setup.omissionProtocol.Legal (drawnState bit label) joint)
+    {target} (reached : target ∈ (setup.omissionProtocol.step (drawnState bit label)
       ⟨joint, legal⟩).support) :
-    target = betState bit label (OwnAction.disclosure (joint alice)) := by
+    target = betState bit label (OwnAction.attempt (joint alice)) := by
   change target ∈ ((PMF.pure _).map some).support at reached
   rw [PMF.pure_map] at reached
   exact (PMF.mem_support_pure_iff _ _).mp reached
 
-theorem bet_step {joint} (legal : (setup.offeredProtocol true).Legal (betState bit label opens)
-      joint) {target} (reached : target ∈ ((setup.offeredProtocol true).step
+theorem bet_step {joint} (legal : setup.omissionProtocol.Legal (betState bit label opens)
+      joint) {target} (reached : target ∈ (setup.omissionProtocol.step
       (betState bit label opens) ⟨joint, legal⟩).support) :
     target = sealedState bit label opens
       (OwnAction.binding (L := simpleExpr) bob 3 (.range 0 5) (joint bob)) := by
@@ -103,29 +103,29 @@ theorem bet_step {joint} (legal : (setup.offeredProtocol true).Legal (betState b
   exact (PMF.mem_support_pure_iff _ _).mp reached
 
 theorem sealed_step {choice joint}
-    (legal : (setup.offeredProtocol true).Legal (sealedState bit label opens choice) joint)
-    {target} (reached : target ∈ ((setup.offeredProtocol true).step
+    (legal : setup.omissionProtocol.Legal (sealedState bit label opens choice) joint)
+    {target} (reached : target ∈ (setup.omissionProtocol.step
       (sealedState bit label opens choice) ⟨joint, legal⟩).support) :
-    target = overState bit label opens choice (OwnAction.disclosure (joint bob)) := by
+    target = overState bit label opens choice (OwnAction.attempt (joint bob)) := by
   change target ∈ ((((PMF.pure _).map Sum.inr).map Sum.inr).map some).support at reached
   rw [PMF.pure_map, PMF.pure_map, PMF.pure_map] at reached
   exact (PMF.mem_support_pure_iff _ _).mp reached
 
 theorem over_terminal (choice : Option (PublicationResult Answer)) (shown : Bool) :
-    (setup.offeredProtocol true).terminal (overState bit label opens choice shown) := trivial
+    setup.omissionProtocol.terminal (overState bit label opens choice shown) := trivial
 
 theorem sealed_closed {choice : Option (PublicationResult Answer)} (state) (joint)
-    (legal : (setup.offeredProtocol true).Legal state joint) (target)
+    (legal : setup.omissionProtocol.Legal state joint) (target)
     (inside : Sealed bit label opens choice state)
-    (reached : target ∈ ((setup.offeredProtocol true).step state ⟨joint, legal⟩).support) :
+    (reached : target ∈ (setup.omissionProtocol.step state ⟨joint, legal⟩).support) :
     Sealed bit label opens choice target := by
   rcases inside with rfl | ⟨shown, rfl⟩
   · exact .inr ⟨_, sealed_step legal reached⟩
   · exact (legal.1 (over_terminal ..)).elim
 
-theorem later_closed (state) (joint) (legal : (setup.offeredProtocol true).Legal state joint)
+theorem later_closed (state) (joint) (legal : setup.omissionProtocol.Legal state joint)
     (target) (inside : Later bit label opens state)
-    (reached : target ∈ ((setup.offeredProtocol true).step state ⟨joint, legal⟩).support) :
+    (reached : target ∈ (setup.omissionProtocol.step state ⟨joint, legal⟩).support) :
     Later bit label opens target := by
   rcases inside with rfl | ⟨choice, rfl⟩ | ⟨choice, shown, rfl⟩
   · exact .inr (.inl ⟨_, bet_step legal reached⟩)
@@ -163,8 +163,8 @@ private theorem bob_over (choice : Option (PublicationResult Answer)) (shown : B
     | exact .inl (by decide : bob ∈ insert bob ({alice} : Finset Player))
 
 /-- Alice's payoff depends only on her own decision and her label. -/
-theorem alice_pays {final : (setup.offeredProtocol true).History}
-    (ended : (setup.offeredProtocol true).terminal final.state)
+theorem alice_pays {final : setup.omissionProtocol.History}
+    (ended : setup.omissionProtocol.terminal final.state)
     (inside : Later bit label opens final.state) :
     pays alice final = if opens then if label = 0 then -1 else 1 else 0 := by
   rcases inside with same | ⟨choice, same⟩ | ⟨choice, shown, same⟩
@@ -172,16 +172,16 @@ theorem alice_pays {final : (setup.offeredProtocol true).History}
   · rw [same] at ended; exact ended.elim
   · unfold pays programPayoff
     rw [same]
-    change (if alice ∈ (overConfig bit label opens choice shown).disqualified then exitPayoff alice
-      else if (setup.parameterOutcome parameter
+    change (if alice ∈ (overConfig bit label opens choice shown).disqualified then
+      disqualifiedPayoff alice else if (setup.parameterOutcome parameter
         (overConfig bit label opens choice shown)).1.2 = 0 then -1 else 1) = _
     rw [over_label]
-    cases opens <;> simp [alice_left, exitPayoff]
+    cases opens <;> simp [alice_left, disqualifiedPayoff]
 
 /-- Bob's payoff is what his bet pays, and `-2` if he has failed. -/
 theorem bob_pays {choice : Option (PublicationResult Answer)}
-    {final : (setup.offeredProtocol true).History}
-    (ended : (setup.offeredProtocol true).terminal final.state)
+    {final : setup.omissionProtocol.History}
+    (ended : setup.omissionProtocol.terminal final.state)
     (inside : Sealed bit label opens choice final.state) :
     pays bob final = -2 ∨ ∃ answer, choice = some (.success answer) ∧
       pays bob final = bet label answer := by
@@ -201,7 +201,7 @@ theorem bob_pays {choice : Option (PublicationResult Answer)}
       simp only [utility, show bob ≠ alice by decide, ↓reduceIte, seen, over_label]
 
 /-- If Bob makes a bet and opens it, then he gets what it pays. -/
-theorem bob_pays_opened {answer : Answer} {final : (setup.offeredProtocol true).History}
+theorem bob_pays_opened {answer : Answer} {final : setup.omissionProtocol.History}
     (same : final.state = overState bit label opens (some (.success answer)) true) :
     pays bob final = bet label answer := by
   unfold pays programPayoff

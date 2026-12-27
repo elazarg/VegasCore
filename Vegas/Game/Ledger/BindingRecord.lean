@@ -29,12 +29,12 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 private theorem handle_binding_owner_active
     {graph : Vegas.EventGraph Player L}
-    (timeouts : EventTimeouts graph) (state next : Ledger.State graph)
-    (message : Message Player (Payload graph)) (event : graph.EventId)
+    (deadlines : EventDeadlines graph) (state next : Ledger.State graph)
+    (message : Message Player (Packet graph)) (event : graph.EventId)
     (owner : Player) (payload : L.Ty)
     (binding : graph.outputLayout event = .binding owner payload)
     (named : message.payload.event? graph = some event)
-    (accepted : handle timeouts state message = some next) : owner ∉ next.config.disqualified := by
+    (accepted : handle deadlines state message = some next) : owner ∉ next.config.disqualified := by
   rcases message with ⟨id, packet⟩
   cases packet with
   | malformed raw => simp [handle] at accepted
@@ -43,7 +43,7 @@ private theorem handle_binding_owner_active
       subst query
       obtain ⟨active, ready, _meets, actualOwner, actualPayload, outputEq, codeEq, _view,
         sender, _handleOwner, _vacant, _unused, nextEq⟩ :=
-        (handle_commitment_iff timeouts state next id event candidate).mp accepted
+        (handle_commitment_iff deadlines state next id event candidate).mp accepted
       have ownerSame := (EventField.binding.inj (outputEq.symm.trans binding)).1
       rw [nextEq, ← ownerSame]
       change actualOwner ∉ (state.config.complete event ready
@@ -62,16 +62,16 @@ private theorem handle_binding_owner_active
       obtain ⟨_active, _ready, _meets, actualOwner, actualPayload, _subject, _checks, outputEq,
         _codeEq, _value, _result, _view, _sender, _handleOwner, _associated, _rawEq, _verified,
         _stored, _resolved, _nextEq⟩ :=
-        (handle_opening_iff timeouts state next id event candidate raw).mp accepted
+        (handle_opening_iff deadlines state next id event candidate raw).mp accepted
       cases binding.symm.trans outputEq
 
 /-- A newly recorded submitted binding leaves its owner active after the whole ledger command. -/
 private theorem environment_submitted_binding_active
-    (timeouts : EventTimeouts (compiledGraph setup deps))
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (compiledGraph setup deps)))
-    (before after : (reactiveApplication timeouts leaks).Execution)
-    (command : (reactiveApplication timeouts leaks).Command)
-    (reached : after ∈ (before.environmentStep (reactiveApplication timeouts leaks)
+    (deadlines : EventDeadlines (compiledGraph setup deps))
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent (compiledGraph setup deps)))
+    (before after : (reactiveApplication deadlines leaks).Execution)
+    (command : (reactiveApplication deadlines leaks).Command)
+    (reached : after ∈ (before.environmentStep (reactiveApplication deadlines leaks)
       command).support)
     (event : (compiledGraph setup deps).EventId) (owner : Player) (name : VarId) (payload : L.Ty)
     (binding : (compiledGraph setup deps).outputLayout event = .binding owner payload)
@@ -112,13 +112,13 @@ private theorem environment_submitted_binding_active
     intro old
     exact pending ((before.application.config.history_exact record.event).mp
       (List.mem_map.mpr ⟨record, old, rfl⟩))
-  rcases reactive_new_completion_cases timeouts leaks before after command reached record fresh
+  rcases reactive_new_completion_cases deadlines leaks before after command reached record fresh
       present with accepted | expired | nature | automatic
   · obtain ⟨message, _pending, onLedger, _ledger, _receipt, named, _sender, handled, drained,
       _primary⟩ := accepted
     rw [← drained, onLedger.drain_disqualified]
-    exact handle_binding_owner_active timeouts before.application onLedger
-      ⟨message.id, message.payload.call⟩ record.event owner payload binding named handled
+    exact handle_binding_owner_active deadlines before.application onLedger
+      ⟨message.id, message.payload.packet⟩ record.event owner payload binding named handled
   · obtain ⟨_command, _entered, _activated, _due, action, value, expired, recordEq⟩ := expired
     have actionEq := expired_binding_action expired owner payload binding
     have owned : G.actor? record.event = some owner :=
@@ -150,12 +150,12 @@ private theorem environment_submitted_binding_active
     cases observed
 
 private theorem round_submitted_binding_active
-    (timeouts : EventTimeouts (compiledGraph setup deps))
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (compiledGraph setup deps)))
-    (builder : (reactiveApplication timeouts leaks).Builder)
-    (players : Player → (reactiveApplication timeouts leaks).Policy)
-    (before after : (reactiveApplication timeouts leaks).Execution)
-    (reached : after ∈ ((reactiveApplication timeouts leaks).round builder players
+    (deadlines : EventDeadlines (compiledGraph setup deps))
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent (compiledGraph setup deps)))
+    (builder : (reactiveApplication deadlines leaks).Builder)
+    (players : Player → (reactiveApplication deadlines leaks).Policy)
+    (before after : (reactiveApplication deadlines leaks).Execution)
+    (reached : after ∈ ((reactiveApplication deadlines leaks).round builder players
       before).support)
     (event : (compiledGraph setup deps).EventId) (owner : Player) (name : VarId) (payload : L.Ty)
     (binding : (compiledGraph setup deps).outputLayout event = .binding owner payload)
@@ -168,7 +168,7 @@ private theorem round_submitted_binding_active
     (played : OwnAction.binding owner name payload
       (decodeActionAt setup.program event after.application.config.history) = some result) :
     owner ∉ after.application.config.disqualified := by
-  let app := reactiveApplication timeouts leaks
+  let app := reactiveApplication deadlines leaks
   obtain ⟨command, _, dispatched⟩ := (PMF.mem_support_bind_iff _ _ _).mp reached
   obtain ⟨middle, moved, resumed⟩ := (PMF.mem_support_bind_iff _ _ _).mp dispatched
   have same : after.application.config = middle.application.config := by
@@ -182,32 +182,32 @@ private theorem round_submitted_binding_active
         change after ∈ (app.resume players (command.actor? app) middle).support at resumed
         rw [actor] at resumed
         obtain ⟨response, _, rfl⟩ := PMF.support_map .. ▸ resumed
-        exact (reactive_respond_application timeouts leaks middle who response).1
+        exact (reactive_respond_application deadlines leaks middle who response).1
   rw [same] at played ⊢
-  exact environment_submitted_binding_active timeouts leaks before middle command moved event
+  exact environment_submitted_binding_active deadlines leaks before middle command moved event
     owner name payload binding decode pending result played
 
 private theorem runUntil_submitted_binding_active_of_pending
-    (timeouts : EventTimeouts (compiledGraph setup deps))
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (compiledGraph setup deps)))
-    (builder : (reactiveApplication timeouts leaks).Builder)
-    (players : Player → (reactiveApplication timeouts leaks).Policy)
+    (deadlines : EventDeadlines (compiledGraph setup deps))
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent (compiledGraph setup deps)))
+    (builder : (reactiveApplication deadlines leaks).Builder)
+    (players : Player → (reactiveApplication deadlines leaks).Policy)
     (event : (compiledGraph setup deps).EventId) (owner : Player) (name : VarId) (payload : L.Ty)
     (binding : (compiledGraph setup deps).outputLayout event = .binding owner payload)
     (decode : ∀ choice : Option (PublicationResult (L.Val payload)),
       decodeEventAction setup.program event
         (cast (congrArg EventField.Action binding.symm) choice) =
           some (.commit owner name payload choice)) :
-    ∀ (count : Nat) (before after : (reactiveApplication timeouts leaks).Execution),
+    ∀ (count : Nat) (before after : (reactiveApplication deadlines leaks).Execution),
       event ∉ before.application.config.cut.completed →
-      after ∈ ((reactiveApplication timeouts leaks).runUntil builder players
+      after ∈ ((reactiveApplication deadlines leaks).runUntil builder players
         (fun current => event ∈ current.application.config.cut.completed) count before).support →
       ∀ result : PublicationResult (L.Val payload),
         OwnAction.binding owner name payload
           (decodeActionAt setup.program event after.application.config.history) = some result →
         owner ∉ after.application.config.disqualified := by
   classical
-  let app := reactiveApplication timeouts leaks
+  let app := reactiveApplication deadlines leaks
   intro count
   induction count with
   | zero =>
@@ -227,26 +227,26 @@ private theorem runUntil_submitted_binding_active_of_pending
       · rw [app.runUntil_of_stop builder players _ count middle done,
           PMF.mem_support_pure_iff] at rest
         subst after
-        exact round_submitted_binding_active timeouts leaks builder players before middle
+        exact round_submitted_binding_active deadlines leaks builder players before middle
           moved event owner name payload binding decode pending result played
       · exact ih middle after done rest result played
 
 /-- A stopped submitted binding of an active owner cannot introduce a disqualification,
 including when independent bindings are concurrently ready. -/
 theorem runUntil_submitted_binding_active
-    (timeouts : EventTimeouts (compiledGraph setup deps))
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (compiledGraph setup deps)))
-    (builder : (reactiveApplication timeouts leaks).Builder)
-    (players : Player → (reactiveApplication timeouts leaks).Policy)
+    (deadlines : EventDeadlines (compiledGraph setup deps))
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent (compiledGraph setup deps)))
+    (builder : (reactiveApplication deadlines leaks).Builder)
+    (players : Player → (reactiveApplication deadlines leaks).Policy)
     (event : (compiledGraph setup deps).EventId) (owner : Player) (name : VarId) (payload : L.Ty)
     (binding : (compiledGraph setup deps).outputLayout event = .binding owner payload)
     (decode : ∀ choice : Option (PublicationResult (L.Val payload)),
       decodeEventAction setup.program event
         (cast (congrArg EventField.Action binding.symm) choice) =
           some (.commit owner name payload choice))
-    (count : Nat) (before after : (reactiveApplication timeouts leaks).Execution)
+    (count : Nat) (before after : (reactiveApplication deadlines leaks).Execution)
     (active : owner ∉ before.application.config.disqualified)
-    (reached : after ∈ ((reactiveApplication timeouts leaks).runUntil builder players
+    (reached : after ∈ ((reactiveApplication deadlines leaks).runUntil builder players
       (fun current => event ∈ current.application.config.cut.completed) count before).support)
     (result : PublicationResult (L.Val payload))
     (played : OwnAction.binding owner name payload
@@ -254,11 +254,11 @@ theorem runUntil_submitted_binding_active
     owner ∉ after.application.config.disqualified := by
   classical
   by_cases done : event ∈ before.application.config.cut.completed
-  · rw [(reactiveApplication timeouts leaks).runUntil_of_stop builder players _ count before
+  · rw [(reactiveApplication deadlines leaks).runUntil_of_stop builder players _ count before
       done, PMF.mem_support_pure_iff] at reached
     subst after
     exact active
-  · exact runUntil_submitted_binding_active_of_pending timeouts leaks builder players event
+  · exact runUntil_submitted_binding_active_of_pending deadlines leaks builder players event
       owner name payload binding decode count before after done reached result played
 
 end Vegas

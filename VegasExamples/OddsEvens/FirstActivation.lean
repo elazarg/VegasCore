@@ -16,7 +16,7 @@ open OddsEvens Ledger EventGraph Interaction GameTheory.Math.Probability
 
 local notation "schedule" => OddsEvensLedger.builder
 local notation "leakRule" => OddsEvensLedger.leaks
-local notation "limits" => OddsEvensLedger.timeouts
+local notation "limits" => OddsEvensLedger.deadlines
 local notation "startLaw" => OddsEvensLedger.initial
 
 private def initialState : Ledger.State compiled :=
@@ -217,8 +217,8 @@ theorem periodic_first_activation :
       exact ⟨Finset.notMem_empty event, by
         intro pred member
         exact (List.not_mem_nil (ready.2 pred member)).elim⟩
-  have unrecorded : eventRecorded timeouts leakRule past (eventId 0) = false := by
-    change eventRecorded timeouts leakRule
+  have unrecorded : eventRecorded deadlines leakRule past (eventId 0) = false := by
+    change eventRecorded deadlines leakRule
       ((before.logs even).map (ReactiveApplication.PlayerEntry.ledgerOnly app)) (eventId 0) = false
     rw [logs]
     rfl

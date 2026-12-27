@@ -84,20 +84,20 @@ theorem utility_bounded (who : Player) :
       positivity
 
 /-- What a history of the program is worth. -/
-def programPayoff (loss reward : ℝ) (final : setup.intendedProtocol.History) (who : Player) : ℝ :=
+def programPayoff (loss reward : ℝ) (final : setup.abstractProtocol.History) (who : Player) : ℝ :=
   (setup.protocolReadout final.state).elim 0 fun terminal =>
     utility loss reward (setup.parameterOutcome (fun _ => ()) terminal) who
 
-theorem programPayoff_eq (final : setup.intendedProtocol.History) (who : Player) :
+theorem programPayoff_eq (final : setup.abstractProtocol.History) (who : Player) :
     programPayoff loss reward final who = 0 := by
   unfold programPayoff
   cases read : setup.protocolReadout final.state with
   | none => rfl
-  | some terminal => exact worth_clean (setup.intended_no_failed_reveals wellFormed final read) who
+  | some terminal => exact worth_clean (setup.abstract_no_failed_reveals wellFormed final read) who
 
 /-- In the program nothing depends on the players, so every profile is a Nash equilibrium. -/
-theorem program_nash (profile : Profile setup.intendedModel.behavioralSignature) :
-    IsεNash (setup.intendedModel.toBehavioralGameForm (instructionCount setup.program + 1))
+theorem program_nash (profile : Profile setup.abstractModel.behavioralSignature) :
+    IsεNash (setup.abstractModel.toBehavioralGameForm (instructionCount setup.program + 1))
       (programPayoff loss reward) 0 profile := by
   rw [show programPayoff loss reward = fun _ _ => 0 from
     funext fun final => funext fun who => programPayoff_eq final who]
@@ -106,10 +106,10 @@ theorem program_nash (profile : Profile setup.intendedModel.behavioralSignature)
   rw [expect_constant, expect_constant, add_zero]
 
 /-- The clients that the compiler produces for a profile of the program. -/
-abbrev clients (leaks : Leaks) (profile : Profile setup.intendedModel.behavioralSignature) :
+abbrev clients (leaks : Leaks) (profile : Profile setup.abstractModel.behavioralSignature) :
     Player → (app leaks).Policy :=
   prefixClients setup dependencies (fun _ => 2) leaks (fun _ => 1) 0
-    (setup.intendedSourceProfile (CommitmentInterface.forfeiture program) profile)
+    (setup.abstractSourceProfile (AdmissionRules.full program) profile)
 
 /-- The ledger as a game in which the players choose clients. -/
 abbrev game (leaks : Leaks) : GameForm Player :=
@@ -117,21 +117,21 @@ abbrev game (leaks : Leaks) : GameForm Player :=
 
 /-- **The compiled clients are a Nash equilibrium of the ledger.** -/
 theorem clients_nash (positive : 0 ≤ loss)
-    (profile : Profile setup.intendedModel.behavioralSignature) :
+    (profile : Profile setup.abstractModel.behavioralSignature) :
     IsεNash (game leaks) (setup.graphConfigPayoff dependencies (fun _ => ()) (utility loss reward))
       0 (clients leaks profile) :=
-  (ledger_compileIntendedExtension_isεNash_iff setup dependencies (fun _ => 2) leaks
+  (ledger_compileAbstractExtension_isεNash_iff setup dependencies (fun _ => 2) leaks
     (builder leaks) (fun _ => 1) timely relaxed wellFormed meets (fun _ => ())
-    (utility loss reward) profile _ (setup.intendedSourceProfile_extends _ _) finiteBindingTypes
+    (utility loss reward) profile _ (setup.abstractSourceProfile_extends _ _) finiteBindingTypes
     utility_bounded (failures_unprofitable positive) 0 0).mp (program_nash profile)
 
 /-- **The compiled clients disqualify nobody.** -/
-theorem clients_disqualify_nobody (profile : Profile setup.intendedModel.behavioralSignature) :
+theorem clients_disqualify_nobody (profile : Profile setup.abstractModel.behavioralSignature) :
     ∀ e ∈ ((app leaks).roundsFrom (initial leaks) (builder leaks) (clients leaks profile)
       horizon).support, e.application.config.disqualified = ∅ := fun e reached =>
-  ((ledger_compileIntendedExtension_payoff_distribution setup dependencies (fun _ => 2) leaks
+  ((ledger_compileAbstractExtension_payoff_distribution setup dependencies (fun _ => 2) leaks
     (builder leaks) (fun _ => 1) timely relaxed wellFormed meets (fun _ => ())
-    (utility 0 0) profile _ (setup.intendedSourceProfile_extends _ _) 0).1 e reached).2.1
+    (utility 0 0) profile _ (setup.abstractSourceProfile_extends _ _) 0).1 e reached).2.1
 
 /-- Without deposits the payoffs of the ledger are those of the game of clients. -/
 theorem payoff_zero (state : (app leaks).ProtocolState) (who : Player) :
@@ -146,7 +146,7 @@ with one builder and the same payoffs, the compiled clients are a Nash equilibri
 nobody, there is a sequential equilibrium, and every sequential equilibrium disqualifies a player
 with probability one. -/
 theorem nash_but_not_sequential [leaks.FiniteSupport] (positive : 0 < loss)
-    (ordered : loss < reward) (profile : Profile setup.intendedModel.behavioralSignature) :
+    (ordered : loss < reward) (profile : Profile setup.abstractModel.behavioralSignature) :
     (IsεNash (game leaks)
         (setup.graphConfigPayoff dependencies (fun _ => ()) (utility loss reward)) 0
         (clients leaks profile) ∧

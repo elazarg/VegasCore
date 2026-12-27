@@ -175,7 +175,7 @@ theorem opposite_timing_preferences (q : Chance) (offers : 0 < q.1) (drops : q.1
   exact ⟨bit, label early, label late, by linarith [delta early], by linarith [delta late]⟩
 
 /-- A forfeit below half the reward fails in the ledger game at every nondegenerate
-inclusion rate. On the true-bit, label-zero draw Alice can disclose at the first late
+inclusion rate. On the true-bit, label-zero draw Alice can open at the first late
 turn. She receives at least half the reward on acceptance and the full reward less the
 forfeit on expiry, since Bob saw her pending bit. -/
 theorem no_preserving_equilibrium_of_small_forfeit (q : Chance) (offers : 0 < q.1)

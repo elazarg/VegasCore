@@ -10,7 +10,7 @@ public import GameTheory.Math.Probability.FiniteUniform
 
 open GameTheory.Math.Probability
 
-/-! # Source decoding of the actual intended Odds–Evens policies -/
+/-! # Source decoding of the actual abstract Odds–Evens policies -/
 
 noncomputable section
 
@@ -30,12 +30,12 @@ def firstInfo : setup.ProtocolView even := some (.inl firstCommitView)
 
 def secondInfo : setup.ProtocolView odd := some (.inr (.inl secondCommitView))
 
-def sourceDecoded (profile : ∀ who, setup.intendedModel.BehavioralPolicy who) :
+def sourceDecoded (profile : ∀ who, setup.abstractModel.BehavioralPolicy who) :
     BehavioralProfile program :=
-  setup.decodeBehavioralProfile (CommitmentInterface.values setup.program)
-    (setup.intendedSourceProfile (CommitmentInterface.values setup.program) profile)
+  setup.decodeBehavioralProfile (AdmissionRules.values setup.program)
+    (setup.abstractSourceProfile (AdmissionRules.values setup.program) profile)
 
-theorem first_commit_decoded (profile : ∀ who, setup.intendedModel.BehavioralPolicy who) :
+theorem first_commit_decoded (profile : ∀ who, setup.abstractModel.BehavioralPolicy who) :
     commitKernel (sourceDecoded profile) firstCommitView (by decide) =
       (profile even firstInfo).map
         (fun choice => OwnAction.binding (L := simpleExpr) even 0 .bool choice.1) := by
@@ -43,7 +43,7 @@ theorem first_commit_decoded (profile : ∀ who, setup.intendedModel.BehavioralP
   rw [PMF.map_comp]
   rfl
 
-theorem second_commit_decoded (profile : ∀ who, setup.intendedModel.BehavioralPolicy who) :
+theorem second_commit_decoded (profile : ∀ who, setup.abstractModel.BehavioralPolicy who) :
     commitKernel (afterCommit (sourceDecoded profile)) secondCommitView (by decide) =
       (profile odd secondInfo).map
         (fun choice => OwnAction.binding (L := simpleExpr) odd 1 .bool choice.1) := by
@@ -51,84 +51,84 @@ theorem second_commit_decoded (profile : ∀ who, setup.intendedModel.Behavioral
   rw [PMF.map_comp]
   rfl
 
-theorem sourceDecoded_disclosing
-    (profile : ∀ who, setup.intendedModel.BehavioralPolicy who) (who : Player) :
-    Disclosing program (sourceDecoded profile who) :=
-  setup.intendedSourceProfile_disclosing (CommitmentInterface.values setup.program)
+theorem sourceDecoded_attempting
+    (profile : ∀ who, setup.abstractModel.BehavioralPolicy who) (who : Player) :
+    Attempting program (sourceDecoded profile who) :=
+  setup.abstractSourceProfile_attempting (AdmissionRules.values setup.program)
     profile who
 
 theorem sourceDecoded_admitted
-    (profile : ∀ who, setup.intendedModel.BehavioralPolicy who) (who : Player) :
+    (profile : ∀ who, setup.abstractModel.BehavioralPolicy who) (who : Player) :
     (sourceDecoded profile who).Admitted program
-      (CommitmentInterface.values setup.program) :=
-  ((setup.behavioralPolicyEquiv (CommitmentInterface.values setup.program) who).symm
-    (setup.intendedSourceProfile (CommitmentInterface.values setup.program) profile who)).2
+      (AdmissionRules.values setup.program) :=
+  ((setup.behavioralPolicyEquiv (AdmissionRules.values setup.program) who).symm
+    (setup.abstractSourceProfile (AdmissionRules.values setup.program) profile who)).2
 
-/-- The initialized intended protocol and its decoded source policies have the
+/-- The initialized abstract protocol and its decoded source policies have the
 same complete source-configuration law. -/
-theorem sourceDecoded_run (profile : ∀ who, setup.intendedModel.BehavioralPolicy who) :
-    (setup.intendedModel.runBehavioral profile (instructionCount setup.program + 1)).map
+theorem sourceDecoded_run (profile : ∀ who, setup.abstractModel.BehavioralPolicy who) :
+    (setup.abstractModel.runBehavioral profile (instructionCount setup.program + 1)).map
         (fun final => setup.protocolReadout final.state) =
       (setup.run (sourceDecoded profile)).map some := by
-  let admission := CommitmentInterface.values setup.program
-  let restriction := setup.intendedRestriction admission
-  have agrees : restriction.ExtendsProfile profile (setup.intendedSourceProfile
-    (CommitmentInterface.values setup.program) profile) :=
+  let admission := AdmissionRules.values setup.program
+  let restriction := setup.abstractRestriction admission
+  have agrees : restriction.ExtendsProfile profile (setup.abstractSourceProfile
+    (AdmissionRules.values setup.program) profile) :=
     fun _ _ => rfl
-  have law := restriction.initialized_law profile (setup.intendedSourceProfile
-    (CommitmentInterface.values setup.program) profile) agrees
+  have law := restriction.initialized_law profile (setup.abstractSourceProfile
+    (AdmissionRules.values setup.program) profile) agrees
     (instructionCount setup.program + 1)
   have encoded :
       (fun who => setup.toProtocolBehavioralPolicy admission who (sourceDecoded profile who)
-        (sourceDecoded_admitted profile who)) = setup.intendedSourceProfile
-          (CommitmentInterface.values setup.program) profile := by
+        (sourceDecoded_admitted profile who)) = setup.abstractSourceProfile
+          (AdmissionRules.values setup.program) profile := by
     funext who
     exact (setup.behavioralPolicyEquiv admission who).apply_symm_apply
-      (setup.intendedSourceProfile (CommitmentInterface.values setup.program) profile who)
+      (setup.abstractSourceProfile (AdmissionRules.values setup.program) profile who)
   have source := setup.protocol_runBehavioral_eq admission (sourceDecoded profile)
     (sourceDecoded_admitted profile)
   rw [InformationModel.runSingleMoverBehavioralFrom_eq_runBehavioralFrom, encoded] at source
   rw [← source]
-  change _ = ((setup.informationModel admission).runBehavioral _
+  change _ = ((setup.disqualificationModel admission).runBehavioral _
     (instructionCount setup.program + 1)).map _
   rw [← law, PMF.map_comp]
   rfl
 
-theorem first_binding_success (choice : setup.intendedModel.Choice even firstInfo) :
+theorem first_binding_success (choice : setup.abstractModel.Choice even firstInfo) :
     some (PublicationResult.success
         (((OwnAction.binding (L := simpleExpr) even 0 .bool choice.1).getD .failure).getD false)) =
       OwnAction.binding (L := simpleExpr) even 0 .bool choice.1 := by
-  obtain ⟨bit, rfl⟩ := intendedBitChoice_surjective even firstInfo choice
-  rw [show (intendedBitChoice bit even firstInfo).1 =
+  obtain ⟨bit, rfl⟩ := abstractBitChoice_surjective even firstInfo choice
+  rw [show (abstractBitChoice bit even firstInfo).1 =
     some (.commit even 0 .bool (some (.success bit))) from rfl, OwnAction.binding_commit]
   rfl
 
-theorem second_binding_success (choice : setup.intendedModel.Choice odd secondInfo) :
+theorem second_binding_success (choice : setup.abstractModel.Choice odd secondInfo) :
     some (PublicationResult.success
         (((OwnAction.binding (L := simpleExpr) odd 1 .bool choice.1).getD .failure).getD false)) =
       OwnAction.binding (L := simpleExpr) odd 1 .bool choice.1 := by
-  obtain ⟨bit, rfl⟩ := intendedBitChoice_surjective odd secondInfo choice
-  rw [show (intendedBitChoice bit odd secondInfo).1 =
+  obtain ⟨bit, rfl⟩ := abstractBitChoice_surjective odd secondInfo choice
+  rw [show (abstractBitChoice bit odd secondInfo).1 =
     some (.commit odd 1 .bool (some (.success bit))) from rfl, OwnAction.binding_commit]
   rfl
 
-def firstBitDistribution (profile : ∀ who, setup.intendedModel.BehavioralPolicy who) : PMF Bool :=
+def firstBitDistribution (profile : ∀ who, setup.abstractModel.BehavioralPolicy who) : PMF Bool :=
   (profile even firstInfo).map
     (fun choice =>
       ((OwnAction.binding (L := simpleExpr) even 0 .bool choice.1).getD .failure).getD false)
 
-def secondBitDistribution (profile : ∀ who, setup.intendedModel.BehavioralPolicy who) : PMF Bool :=
+def secondBitDistribution (profile : ∀ who, setup.abstractModel.BehavioralPolicy who) : PMF Bool :=
   (profile odd secondInfo).map
     (fun choice =>
       ((OwnAction.binding (L := simpleExpr) odd 1 .bool choice.1).getD .failure).getD false)
 
-theorem first_commit_bitDistribution (profile : ∀ who, setup.intendedModel.BehavioralPolicy who) :
+theorem first_commit_bitDistribution (profile : ∀ who, setup.abstractModel.BehavioralPolicy who) :
     commitKernel (sourceDecoded profile) firstCommitView (by decide) =
       (firstBitDistribution profile).map (some ∘ PublicationResult.success) := by
   rw [first_commit_decoded, firstBitDistribution, PMF.map_comp]
   exact map_congr_on_support _ (fun choice _ => (first_binding_success choice).symm)
 
-theorem second_commit_bitDistribution (profile : ∀ who, setup.intendedModel.BehavioralPolicy who) :
+theorem second_commit_bitDistribution (profile : ∀ who, setup.abstractModel.BehavioralPolicy who) :
     commitKernel (afterCommit (sourceDecoded profile)) secondCommitView (by decide) =
       (secondBitDistribution profile).map (some ∘ PublicationResult.success) := by
   rw [second_commit_decoded, secondBitDistribution, PMF.map_comp]
@@ -139,9 +139,9 @@ theorem firstBitDistribution_bitProfile (law : Player → PMF Bool) :
   rw [firstBitDistribution, bitProfile, PMF.map_comp]
   have simplified : (fun bit =>
       ((OwnAction.binding (L := simpleExpr) even 0 .bool
-        (intendedBitChoice bit even firstInfo).1).getD .failure).getD false) = id := by
+        (abstractBitChoice bit even firstInfo).1).getD .failure).getD false) = id := by
     funext bit
-    rw [show (intendedBitChoice bit even firstInfo).1 =
+    rw [show (abstractBitChoice bit even firstInfo).1 =
       some (.commit even 0 .bool (some (.success bit))) from rfl, OwnAction.binding_commit]
     rfl
   exact (congrArg (fun action : Bool → Bool => (law even).map action)
@@ -152,9 +152,9 @@ theorem secondBitDistribution_bitProfile (law : Player → PMF Bool) :
   rw [secondBitDistribution, bitProfile, PMF.map_comp]
   have simplified : (fun bit =>
       ((OwnAction.binding (L := simpleExpr) odd 1 .bool
-        (intendedBitChoice bit odd secondInfo).1).getD .failure).getD false) = id := by
+        (abstractBitChoice bit odd secondInfo).1).getD .failure).getD false) = id := by
     funext bit
-    rw [show (intendedBitChoice bit odd secondInfo).1 =
+    rw [show (abstractBitChoice bit odd secondInfo).1 =
       some (.commit odd 1 .bool (some (.success bit))) from rfl, OwnAction.binding_commit]
     rfl
   exact (congrArg (fun action : Bool → Bool => (law odd).map action)

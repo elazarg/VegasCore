@@ -4,7 +4,7 @@ module
 
 public import Vegas.Ledger.Periodic.Clock
 public import Interaction.Trace.AnchoredTrace
-public import Vegas.Ledger.Periodic.Opportunity
+public import Vegas.Ledger.Periodic.ReactionBound
 public import Vegas.Ledger.Periodic.Receipts
 
 @[expose] public section
@@ -21,11 +21,11 @@ open Ledger Interaction GameTheory GameTheory.Protocol
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 variable {graph : EventGraph Player L} {roster : Bool ≃ Player}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)}
   {inputLaw : PMF graph.Inputs}
 
-local notation "app" => reactiveApplication (timeouts graph) leaks
-local notation "deadlines" => timeouts graph
+local notation "app" => reactiveApplication (deadlines graph) leaks
+local notation "dl" => deadlines graph
 local notation "startLaw" => initial graph leaks inputLaw
 local notation "schedule" => builder graph roster leaks
 local notation "selectedCommand" => command graph roster leaks
@@ -93,25 +93,25 @@ theorem window_completes_ready (inputs : graph.Inputs) (players : Player → (ap
     simpa only [PMF.bind_pure] using moved
   obtain ⟨_, suffixProgress⟩ := runRounds_progress inputs players
     tail expired after
-      (reactive_environment_progress deadlines leaks inputs middle expired
+      (reactive_environment_progress dl leaks inputs middle expired
         (.application (.expire event)) middleAligned.valid expiredReached).invariant
       finalReached
   by_cases done : event ∈ middle.application.config.cut.completed
-  · have step := reactive_environment_progress deadlines leaks inputs middle expired
+  · have step := reactive_environment_progress dl leaks inputs middle expired
       (.application (.expire event)) middleAligned.valid expiredReached
     exact suffixProgress.completed (step.completed done)
   · have stillReady := (prefixProgress.ready_or_completed event ready).resolve_left done
     have stillSince := prefixProgress.activated event entered activated done
-    have due : (deadlines).duration event ≤ middle.application.clock - entered := by
+    have due : (dl).duration event ≤ middle.application.clock - entered := by
       change 6 ≤ middle.application.clock - entered
       rw [middleClock]
       omega
     obtain ⟨updated, observed, rfl⟩ := PMF.support_map .. ▸ expiredReached
     obtain ⟨onLedger, ledgerMoved, rfl⟩ := PMF.support_map .. ▸ observed
-    change onLedger ∈ ((environmentStep deadlines middle.application (.expire event)).map
+    change onLedger ∈ ((environmentStep dl middle.application (.expire event)).map
       State.drain).support at ledgerMoved
     obtain ⟨raw, rawMoved, rfl⟩ := PMF.support_map .. ▸ ledgerMoved
-    have completed := environmentStep_expire_complete deadlines middle.application raw
+    have completed := environmentStep_expire_complete dl middle.application raw
       event stillReady (every_event_owned event) entered stillSince due rawMoved
     exact suffixProgress.completed
       (raw.drainFuel_completed_subset raw.config.remaining completed)
@@ -198,7 +198,7 @@ theorem runRounds_complete (inputs : graph.Inputs) (players : Player → (app).P
       EventGraph.Config.initial, EventOrder.Cut.empty, Finset.card_empty,
       Nat.zero_add] using bound)
 
-theorem completesPlay : CompletesPlay deadlines leaks startLaw horizon schedule := by
+theorem completesPlay : CompletesPlay dl leaks startLaw horizon schedule := by
   intro current trace terminal
   rcases current with ⟨remaining, actor, execution⟩
   obtain ⟨rfl, rfl⟩ := terminal
@@ -216,13 +216,13 @@ theorem completesPlay : CompletesPlay deadlines leaks startLaw horizon schedule 
 
 omit [Fact (graph.order.eventCount ≤ 4)]
   [Fact (∀ event : graph.EventId, (graph.actor? event).isSome = true)] in
-/-- Every raw history receives an owner opportunity, protected inclusion and
+/-- Every raw history satisfies the reaction and inclusion bounds and
 completion within the fixed ledger horizon. -/
 theorem timely (small : graph.order.eventCount ≤ 4)
     (owned : ∀ event : graph.EventId, (graph.actor? event).isSome = true) :
-    TimelyBuilder deadlines leaks startLaw horizon schedule (fun _ => 3) (fun _ => 2) := by
+    TimelyBuilder dl leaks startLaw horizon schedule (fun _ => 3) (fun _ => 2) := by
   let : Fact (graph.order.eventCount ≤ 4) := ⟨small⟩
   let : Fact (∀ event : graph.EventId, (graph.actor? event).isSome = true) := ⟨owned⟩
-  exact ⟨opportunity, protectedInclusion, completesPlay⟩
+  exact ⟨reaction, protectedInclusion, completesPlay⟩
 
 end Vegas.Ledger.Periodic

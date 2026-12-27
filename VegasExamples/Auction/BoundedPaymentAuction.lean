@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Expr.Simple
-public import Vegas.Game.Graph.PaymentNash
+public import Vegas.Game.Graph.PayoutNash
 public import VegasExamples.Auction.CommitRevealAuction
 
 @[expose] public section
@@ -133,10 +133,10 @@ def setup (penalty : Int) : Setup (Player := Player) (L := simpleExpr) where
   context := []
   namesNodup := by decide
   initialDistribution := PMF.pure (Env.empty (CellVal simpleExpr))
-  obligations := ∅
+  sealedInputs := ∅
   program := program penalty
-  accounts := rfl
-  exitTransfers := fun _ => -penalty
+  sealedInputs_eq := rfl
+  disqualificationTransfers := fun _ => -penalty
 
 instance (penalty : Int) : (setup penalty).FiniteInitialSupport where
   support_finite := by
@@ -148,8 +148,8 @@ theorem finiteBindingTypes (penalty : Int) : (program penalty).FiniteBindingType
 
 /-- Every outcome, including failed and withheld publications, evaluates to
 exactly the semantic second-price settlement. -/
-theorem publicPayoffs_eq (penalty : Int) (outcome : PublicOutcome (program penalty)) :
-    (program penalty).publicPayoffs outcome =
+theorem publicPayouts_eq (penalty : Int) (outcome : PublicOutcome (program penalty)) :
+    (program penalty).publicPayouts outcome =
       [(.alice, cash penalty (outcome.values.get (.there .here)) (outcome.values.get .here) .alice),
         (.bob, cash penalty (outcome.values.get (.there .here))
           (outcome.values.get .here) .bob)] := by
@@ -183,16 +183,16 @@ def valuation (penalty : Int) (values : Player → ℝ)
 
 /-- The evaluated instructions agree with the ordinary real-valued economic
 settlement on every bounded report and failure outcome. -/
-theorem paymentSumUtility_eq_economic (penalty : Int) (values : Player → ℝ)
+theorem payoutSumUtility_eq_economic (penalty : Int) (values : Player → ℝ)
     (outcome : PublicOutcome (program penalty)) (who : Player) :
-    (program penalty).paymentSumUtility (valuation penalty values) outcome who =
+    (program penalty).payoutSumUtility (valuation penalty values) outcome who =
       CommitRevealAuction.utility values (penalty : ℝ)
         (CommitRevealAuction.result
           (integerPublication (outcome.values.get (.there .here)))
           (integerPublication (outcome.values.get .here))) who := by
-  rw [paymentSumUtility_eq]
+  rw [payoutSumUtility_eq]
   unfold publicTransfers
-  rw [publicPayoffs_eq]
+  rw [publicPayouts_eq]
   cases who <;>
     cases aliceEq : (outcome.values.get (.there .here) : PublicationResult Bid) <;>
     cases bobEq : (outcome.values.get .here : PublicationResult Bid) <;>
@@ -203,9 +203,9 @@ theorem paymentSumUtility_eq_economic (penalty : Int) (values : Player → ℝ)
   all_goals split_ifs <;> ring
 
 /-- The finite report alphabet supports the existing full-deviation compiler
-Nash equivalence for the program's evaluated instruction-payment sum. -/
+Nash equivalence for the program's evaluated payouts. -/
 theorem compiled_nash_iff (penalty : Int) (values : Player → ℝ)
-    (builder : (setup penalty).informationGraph.PublicScheduler) (error : ℝ)
+    (builder : (setup penalty).programOrderGraph.PublicScheduler) (error : ℝ)
     (profile : BehavioralProfile (program penalty)) :
     IsεNash ((setup penalty).eventGame builder)
         (fun outcome who =>
@@ -213,12 +213,12 @@ theorem compiled_nash_iff (penalty : Int) (values : Player → ℝ)
             (transferAmount (terminalPayouts (program penalty) outcome) who : ℝ)) error
         (compileEventProfile (program penalty) profile) ↔
       IsεNash (setup penalty).gameForm
-        ((program penalty).paymentSumUtility (valuation penalty values))
+        ((program penalty).payoutSumUtility (valuation penalty values))
         error profile :=
-  (setup penalty).eventGame_paymentSum_approximate_nash_iff (finiteBindingTypes penalty)
+  (setup penalty).eventGame_payoutSum_approximate_nash_iff (finiteBindingTypes penalty)
     builder (valuation penalty values) error profile
 
-/-- Alice reports a bounded value and discloses it. -/
+/-- Alice reports a bounded value and attempts the reveal. -/
 def alicePolicy (penalty : Int) (report : Bid) :
     BehavioralPolicy Player.alice (program penalty) :=
   (fun _ _ _ => PMF.pure (some (.success report)),
@@ -272,22 +272,22 @@ theorem update_profile (penalty : Int) (before after : Bid) :
 counterexample: Alice's net utility increases from one to five. -/
 theorem profitable_misreport (penalty : Int) (values : Player → ℝ)
     (valueAlice : values .alice = 5) :
-    expectedUtility ((program penalty).paymentSumUtility (valuation penalty values)) Player.alice
+    expectedUtility ((program penalty).payoutSumUtility (valuation penalty values)) Player.alice
         ((setup penalty).gameForm.play (profile penalty (bid 5))) <
-      expectedUtility ((program penalty).paymentSumUtility (valuation penalty values)) Player.alice
+      expectedUtility ((program penalty).payoutSumUtility (valuation penalty values)) Player.alice
         ((setup penalty).gameForm.play (profile penalty (bid 6))) := by
   rw [play_truthful, play_misreport, expectedUtility_pure, expectedUtility_pure,
-    paymentSumUtility_eq_economic, paymentSumUtility_eq_economic]
+    payoutSumUtility_eq_economic, payoutSumUtility_eq_economic]
   norm_num [CommitRevealAuction.utility, CommitRevealAuction.result,
     result, integerPublication, bid, Env.get, Env.cons, valueAlice]
 
-/-- The actual-payment bounded auction still does not make truthful disclosure
+/-- The actual-payment bounded auction still does not make truthful revelation
 dominant, for any integer withholding charge. All whole policies are legal
 comparators in this game form. -/
 theorem truthful_not_dominant (penalty : Int) (values : Player → ℝ)
     (valueAlice : values .alice = 5) :
     ¬ IsDominant (setup penalty).gameForm
-      (euPreference ((program penalty).paymentSumUtility (valuation penalty values)))
+      (euPreference ((program penalty).payoutSumUtility (valuation penalty values)))
       Player.alice (alicePolicy penalty (bid 5)) := by
   intro dominant
   have bound := dominant (alicePolicy penalty (bid 6)) (profile penalty (bid 5))

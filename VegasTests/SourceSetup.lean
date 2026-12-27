@@ -50,10 +50,10 @@ def fairSetup : SourceProgram.Setup (Player := Player) (L := simpleExpr) where
   namesNodup := by decide
   initialDistribution := mix (1 / 2) (by norm_num) (by norm_num)
     (PMF.pure (initialState false)) (PMF.pure (initialState true))
-  obligations := {secret}
+  sealedInputs := {secret}
   program := program
-  accounts := rfl
-  exitTransfers := fun _ => 0
+  sealedInputs_eq := rfl
+  disqualificationTransfers := fun _ => 0
 
 /-- Bob receives no value for Alice's private cell in either world. This is
 the information-theoretic reason one shared guessing policy cannot optimize

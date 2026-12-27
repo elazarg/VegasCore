@@ -28,10 +28,10 @@ def inputOnly (types : Player → Int) : SourceProgram.Setup
   context := context
   namesNodup := by decide
   initialDistribution := PMF.pure (initial types)
-  obligations := ∅
+  sealedInputs := ∅
   program := .ret []
-  accounts := rfl
-  exitTransfers := fun _ => 0
+  sealedInputs_eq := rfl
+  disqualificationTransfers := fun _ => 0
 
 example : commitmentNames context = ∅ := rfl
 example : SourcePublicCtx simpleExpr context = [] := rfl
@@ -67,7 +67,7 @@ example (types : Player → Int) (profile : BehavioralProfile program)
     terminal supported
   constructor <;> rw [terminalRef_get, retained] <;> rfl
 
-abbrev graph := Vegas.toInformationGraph program
+abbrev graph := Vegas.toProgramOrderGraph program
 abbrev aliceInput : graph.InputId := ⟨0, by decide⟩
 abbrev bobInput : graph.InputId := ⟨1, by decide⟩
 
@@ -110,7 +110,7 @@ def bindingProgram : SourceProgram Player simpleExpr bindingContext {0, 1} :=
   .reveal 2 .alice 0 (by decide) .here (by decide) <|
   .reveal 3 .alice 1 (by decide) (.there (.there .here)) (by decide) <|
   .ret []
-abbrev bindingGraph := Vegas.toInformationGraph bindingProgram
+abbrev bindingGraph := Vegas.toProgramOrderGraph bindingProgram
 abbrev openableInput : bindingGraph.InputId := ⟨0, by decide⟩
 abbrev unopenableInput : bindingGraph.InputId := ⟨1, by decide⟩
 

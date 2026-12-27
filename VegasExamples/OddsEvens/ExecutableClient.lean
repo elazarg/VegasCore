@@ -46,7 +46,7 @@ noncomputable def decodeObservation (who : Player) (past : List app.PlayerEntry)
     else match view.application.publicView.ownTurn? who with
       | none => none
       | some event =>
-        if eventRecorded OddsEvensLedgerClient.timeouts OddsEvensLedger.leaks past event then
+        if eventRecorded OddsEvensLedgerClient.deadlines OddsEvensLedger.leaks past event then
           none
         else some event
   acceptedBit := acceptedBit? view
@@ -76,7 +76,7 @@ private theorem encode_decideResponse_distribution (who : Player) (past : List a
         turn]
       exact PMF.map_const _ _
     | some event =>
-      cases recorded : eventRecorded OddsEvensLedgerClient.timeouts OddsEvensLedger.leaks past
+      cases recorded : eventRecorded OddsEvensLedgerClient.deadlines OddsEvensLedger.leaks past
           event with
       | true =>
         simp only [decodeObservation, decideResponse, encodeResponse, respond,

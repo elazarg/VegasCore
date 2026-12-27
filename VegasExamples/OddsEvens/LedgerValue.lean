@@ -16,7 +16,7 @@ namespace Vegas.Examples.OddsEvensRaw
 open SourceProgram Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability OddsEvens OddsEvensLedger
 
-local notation "rt" => OddsEvensLedger.timeouts
+local notation "rt" => OddsEvensLedger.deadlines
 local notation "wire" => OddsEvensLedger.builder
 local notation "raw" => OddsEvens.bounds.rawMenu rt leaks
 local notation "ledgerModel" =>
@@ -25,9 +25,9 @@ local notation "pay" => disqualificationBase setup rt (fun _ => ()) sourceUtilit
 local notation "coins" => sourceBitProfile (uniformLaw Bool) (uniformLaw Bool)
 
 def fairOpeningClients : Bool → app.Policy :=
-  compiledClient setup setup.informationDependencies (rt).duration leaks
+  compiledClient setup setup.programOrderDependencies (rt).duration leaks
     (fun _ => 2) horizon firstTurnTiming
-    (normalizeDisclosureProfile program coins)
+    (normalizeAttemptProfile program coins)
 
 theorem fairOpening_admitted (who : Bool) :
     (raw).AdmitsPlay initial horizon wire who (fairOpeningClients who) := by
@@ -36,11 +36,11 @@ theorem fairOpening_admitted (who : Bool) :
     have values := outputValues event
     cases layout : compiled.outputLayout event <;>
       first | trivial | simpa only [layout] using values
-  exact rawMenu_admits_compiledClient_of_bindingCount (timeouts := (rt)) (leaks := leaks)
+  exact rawMenu_admits_compiledClient_of_bindingCount (deadlines := (rt)) (leaks := leaks)
     (bound := fun _ => 2) covered (candidateValues_initial (setup := setup) inputValues)
     candidateCapacity firstTurnTiming _ who
 
-private theorem fairOpening_payments (who : Bool) (alternative : app.Policy) :
+private theorem fairOpening_payouts (who : Bool) (alternative : app.Policy) :
     ∃ profile : BehavioralProfile program, profile who = (coins) who ∧
       (app.roundsFrom initial wire (Function.update fairOpeningClients (!who) alternative)
         horizon).map (fun e => pay (app.finished e)) = (setup.run profile).map
@@ -56,14 +56,15 @@ theorem fairOpening_security (who : Bool) (alternative : app.Policy) :
     100 ≤ expect (app.roundsFrom initial wire
       (Function.update fairOpeningClients (!who) alternative) horizon)
       (fun e => pay (app.finished e) who) := by
-  obtain ⟨profile, honest, law⟩ := fairOpening_payments who alternative
+  obtain ⟨profile, honest, law⟩ := fairOpening_payouts who alternative
   have lower := fair_bit_security _ who honest
   have expected := congrArg (fun dist : PMF (Bool → ℝ) => expect dist (fun value => value who)) law
   simp only [expect_map, Function.comp_def] at expected
   exact lower.trans_eq expected.symm
 
 theorem pot_ceiling (s : app.ProtocolState) : pay s even + pay s odd ≤ 200 := by
-  have readout (who : Bool) := unauditedLedger.zeroExit_eq_readout (fun _ => ()) sourceUtility s who
+  have readout (who : Bool) := unauditedLedger.zeroDisqualifiedPayoff_eq_readout (fun _ => ())
+    sourceUtility s who
   change ∀ who, pay s who = (sourceReadout setup rt leaks s).elim 0 (fun terminal =>
     disqualificationTerminalUtility setup
       (fun _ => ()) sourceUtility (fun _ => 0) terminal who) at readout
@@ -87,7 +88,7 @@ theorem pot_ceiling (s : app.ProtocolState) : pay s even + pay s odd ≤ 200 := 
     unfold sourceUtility
     exact_mod_cast total (outcome.2.values.get (.there .here)) (outcome.2.values.get .here)
 
-/-- Either player can secure its expected share while keeping its realized payment
+/-- Either player can secure its expected share while keeping its realized payout
 at least 74 on every terminal path, against arbitrary raw opponents. -/
 theorem unilateral_security (profile : (who : Bool) → (ledgerModel).BehavioralPolicy who)
     (who : Bool) :
@@ -121,12 +122,12 @@ theorem unilateral_security (profile : (who : Bool) → (ledgerModel).Behavioral
   have expected := congrArg (fun law : PMF app.ProtocolState => expect law (pay · who)) path
   simp only [expect_map, Function.comp_def] at expected
   refine ⟨(fairOpening_security who opponent).trans_eq expected.symm, ?_⟩
-  obtain ⟨source, honest, payments⟩ := fairOpening_payments who opponent
+  obtain ⟨source, honest, payouts⟩ := fairOpening_payouts who opponent
   have mapped := congrArg (PMF.map (pay)) path
   simp only [PMF.map_comp, Function.comp_def] at mapped
   have joint : law.map (fun h => pay h.state) = (setup.run source).map
       (disqualificationTerminalUtility setup (fun _ => ()) sourceUtility (fun _ => 0)) :=
-    mapped.trans payments
+    mapped.trans payouts
   intro h reached
   have present := (PMF.mem_support_map_iff (fun k => pay k.state) law _).2 ⟨h, reached, rfl⟩
   rw [joint] at present

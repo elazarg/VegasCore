@@ -41,7 +41,7 @@ theorem binding_value_covered (state : State graph) (valid : state.BindingInvari
   exact covered candidate ⟨payload, value⟩ opened
 
 theorem candidateValues_submit (state : State graph) (who : Player)
-    (material : Submission graph) (valid : bounds.CandidateValues state)
+    (material : PreparedPacket graph) (valid : bounds.CandidateValues state)
     (allowed : bounds.AllowsOpening material.opening) :
     bounds.CandidateValues (submitStep (material.register state who) who material.packet) := by
   have registered : bounds.CandidateValues (material.register state who) := by
@@ -56,13 +56,13 @@ theorem candidateValues_submit (state : State graph) (who : Player)
             | none => exact valid
             | some submitted =>
                 by_cases owned : owner = who
-                · simp only [Submission.register, owned, ↓reduceIte]
+                · simp only [PreparedPacket.register, owned, ↓reduceIte]
                   intro candidate raw opened
                   rcases state.candidates.lookup_prepare_openable_origin who (.prepared serial)
                     submitted candidate raw opened with previous | ⟨_, same⟩
                   · exact valid candidate raw previous
                   · simpa only [AllowsOpening, same] using allowed
-                · simpa only [Submission.register, owned, ↓reduceIte] using valid
+                · simpa only [PreparedPacket.register, owned, ↓reduceIte] using valid
     | opening | malformed => exact valid
   intro candidate raw opened
   cases packet : material.packet with
@@ -76,45 +76,45 @@ theorem candidateValues_submit (state : State graph) (who : Player)
       exact registered candidate raw (by simpa only [submitStep, packet] using opened)
 
 /-- Ledger packet handling cannot introduce a new candidate value. -/
-theorem candidateValues_handle (timeouts : EventTimeouts graph)
-    (state next : State graph) (message : Message Player (Payload graph))
+theorem candidateValues_handle (deadlines : EventDeadlines graph)
+    (state next : State graph) (message : Message Player (Packet graph))
     (valid : bounds.CandidateValues state)
-    (accepted : handle timeouts state message = some next) : bounds.CandidateValues next := by
+    (accepted : handle deadlines state message = some next) : bounds.CandidateValues next := by
   rcases message with ⟨id, packet⟩
   cases packet with
   | commitment event selected =>
       intro candidate raw opened
-      rw [(handle_commitment_tables timeouts state next id event selected accepted).1] at opened
+      rw [(handle_commitment_tables deadlines state next id event selected accepted).1] at opened
       exact valid candidate raw ((CommitmentCandidates.lookup_freeze_openable_iff ..).mp opened)
   | opening event candidate raw =>
-      have tables := handle_resolution_tables timeouts state next _ (by intros; simp) accepted
+      have tables := handle_resolution_tables deadlines state next _ (by intros; simp) accepted
       simpa only [CandidateValues, tables.2] using valid
   | malformed raw => simp [handle] at accepted
 
-theorem candidateValues_respond (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (execution : (reactiveApplication timeouts leaks).Execution) (who : Player)
-    (response : (reactiveApplication timeouts leaks).Action)
+theorem candidateValues_respond (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (execution : (reactiveApplication deadlines leaks).Execution) (who : Player)
+    (response : (reactiveApplication deadlines leaks).Action)
     (valid : bounds.CandidateValues execution.application)
     (allowed : ∀ material, response.transmission = some material →
-      bounds.AllowsOpening material.call.opening) :
+      bounds.AllowsOpening material.prepared.opening) :
     bounds.CandidateValues
-      (execution.respond (reactiveApplication timeouts leaks) who response).application := by
+      (execution.respond (reactiveApplication deadlines leaks) who response).application := by
   rcases response with ⟨transmission⟩
   cases transmission with
   | none => exact valid
   | some material =>
       exact bounds.candidateValues_submit execution.application who
-        material.call valid (allowed material rfl)
+        material.prepared valid (allowed material rfl)
 
 /-- Inclusions and commands of the builder retain candidate-value coverage through
 the ledger automatic drain. -/
-theorem candidateValues_environment (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (execution next : (reactiveApplication timeouts leaks).Execution)
-    (command : (reactiveApplication timeouts leaks).Command)
+theorem candidateValues_environment (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (execution next : (reactiveApplication deadlines leaks).Execution)
+    (command : (reactiveApplication deadlines leaks).Command)
     (valid : bounds.CandidateValues execution.application)
-    (reached : next ∈ (execution.environmentStep (reactiveApplication timeouts leaks)
+    (reached : next ∈ (execution.environmentStep (reactiveApplication deadlines leaks)
       command).support) : bounds.CandidateValues next.application := by
   cases command with
   | wait =>
@@ -133,45 +133,45 @@ theorem candidateValues_environment (timeouts : EventTimeouts graph)
       | none => exact valid
       | some message =>
           change bounds.CandidateValues
-            (((reactiveApplication timeouts leaks).handle execution.application
+            (((reactiveApplication deadlines leaks).handle execution.application
               message).getD execution.application)
-          cases accepted : (reactiveApplication timeouts leaks).handle execution.application
+          cases accepted : (reactiveApplication deadlines leaks).handle execution.application
               message with
           | none => exact valid
           | some state =>
-              obtain ⟨onLedger, handled, rfl⟩ := reactiveHandle_call accepted
-              have covered := bounds.candidateValues_handle timeouts execution.application onLedger
-                ⟨message.id, message.payload.call⟩ valid handled
+              obtain ⟨onLedger, handled, rfl⟩ := reactiveHandle_packet accepted
+              have covered := bounds.candidateValues_handle deadlines execution.application onLedger
+                ⟨message.id, message.payload.packet⟩ valid handled
               simpa only [Option.getD_some, CandidateValues, onLedger.drain_tables.2.1]
                 using covered
   | application command =>
       obtain ⟨updated, supported, rfl⟩ := PMF.support_map .. ▸ reached
       obtain ⟨state, changed, rfl⟩ := PMF.support_map .. ▸ supported
       simpa only [CandidateValues,
-        (reactiveApplication_environment_tables timeouts leaks execution.application state command
+        (reactiveApplication_environment_tables deadlines leaks execution.application state command
           changed).2] using valid
 
 variable [Fintype Player]
 
-theorem candidateValues_raw_history (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+theorem candidateValues_raw_history (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
     (initial : PMF (State graph)) (horizon : Nat)
-    (builder : (reactiveApplication timeouts leaks).Builder)
+    (builder : (reactiveApplication deadlines leaks).Builder)
     (covered : ∀ state ∈ initial.support, bounds.CandidateValues state) :
-    ∀ {state} (_trace : ((bounds.rawMenu timeouts leaks).protocol initial
+    ∀ {state} (_trace : ((bounds.rawMenu deadlines leaks).protocol initial
       horizon builder).Trace state),
       ReactiveApplication.runInvariant
         (fun execution => bounds.CandidateValues execution.application) state := by
-  have invariant : (bounds.rawMenu timeouts leaks).RunInvariant builder
+  have invariant : (bounds.rawMenu deadlines leaks).RunInvariant builder
       (fun execution => bounds.CandidateValues execution.application) := {
     respond := fun execution who response valid legal =>
-      bounds.candidateValues_respond timeouts leaks execution who response valid (by
+      bounds.candidateValues_respond deadlines leaks execution who response valid (by
         intro material submitted
         rw [rawMenu, ReactiveApplication.ResponseMenu.fromSubmissions_mem] at legal
         rw [submitted] at legal
         exact ((bounds.submissions_mem _ _).mp legal).1.2)
     environment := fun execution next command valid _ reached =>
-      bounds.candidateValues_environment timeouts leaks execution next command valid reached }
+      bounds.candidateValues_environment deadlines leaks execution next command valid reached }
   intro state trace
   exact invariant.history initial horizon covered trace
 

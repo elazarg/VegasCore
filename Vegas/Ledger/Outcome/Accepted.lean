@@ -75,22 +75,22 @@ theorem reactive_round_outcome_iff {Outcome : Type*} {profile : graph.Behavioral
     (read : graph.Config → Outcome)
     (keyed : ∀ left right : graph.Config, runKey left = runKey right → read left = read right)
     (invariant : ∀ config, read config.erase = read config)
-    (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (players : Player → (reactiveApplication timeouts leaks).Policy)
-    (execution : (reactiveApplication timeouts leaks).Execution)
+    (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (players : Player → (reactiveApplication deadlines leaks).Policy)
+    (execution : (reactiveApplication deadlines leaks).Execution)
     (publications : ∀ event, execution.application.config.cut.Ready event →
       (graph.outputLayout event).IsPublication) :
-    (∀ builder next, next ∈ ((reactiveApplication timeouts leaks).round builder players
+    (∀ builder next, next ∈ ((reactiveApplication deadlines leaks).round builder players
       execution).support → outcomeDistribution profile read next.application.config =
         outcomeDistribution profile read execution.application.config) ↔
-    ∀ event owner (due : execution.application.Due timeouts event),
+    ∀ event owner (due : execution.application.Due deadlines event),
       graph.actor? event = some owner → owner ∉ execution.application.config.disqualified →
       openingAccepted event execution.application.config.store = true →
         outcomeDistribution profile read (execution.application.completeFailure event
           due.ready).config = outcomeDistribution profile read execution.application.config := by
-  rw [reactive_round_publication_iff independent opens timeouts leaks players execution publications
-    (fun config => outcomeDistribution profile read config =
+  rw [reactive_round_publication_iff independent opens deadlines leaks players execution
+    publications (fun config => outcomeDistribution profile read config =
       outcomeDistribution profile read execution.application.config)
     (fun _ => outcomeDistribution_eq_of_canonicalDistribution_eq read keyed)
     (fun state => by rw [outcomeDistribution_drain independent read keyed])]

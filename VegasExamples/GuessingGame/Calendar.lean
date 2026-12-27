@@ -47,17 +47,17 @@ instance (duty : Duty) (who : Player) : Decidable (duty.Takes who) :=
   inferInstanceAs (Decidable (_ ∨ _))
 
 /-- The number of commands after which a commitment is over. -/
-def bindingCall : Player → ℕ
+def bindingPacket : Player → ℕ
   | false => 11
   | true => 12
 
 /-- The number of commands after which a reveal is over. -/
-def lastCall : Player → ℕ
+def lastPacket : Player → ℕ
   | false => 21
   | true => 22
 
 /-- The number of commands before which a player cannot have committed. -/
-def firstCall : Player → ℕ
+def firstPacket : Player → ℕ
   | false => 2
   | true => 4
 
@@ -80,12 +80,12 @@ theorem hour_le_two : ∀ n ≤ 17, hour n ≤ 2 := by decide
 
 /-- A packet of a player is taken in time. -/
 theorem takes_in_time : ∀ n < 22, ∀ who, (calendar n).Takes who →
-    n ≤ 16 ∧ firstCall who ≤ n + 1 := by decide
+    n ≤ 16 ∧ firstPacket who ≤ n + 1 := by decide
 
 theorem tick_late : ∀ n < 22, calendar n = .tick → 2 < hour n + 1 → 12 ≤ n := by decide
 
-theorem firstCall_le : ∀ who, firstCall who ≤ 4 ∧ 11 ≤ bindingCall who ∧ bindingCall who ≤ 12 ∧
-    21 ≤ lastCall who ∧ lastCall who ≤ 22 := by decide
+theorem firstPacket_le : ∀ who, firstPacket who ≤ 4 ∧ 11 ≤ bindingPacket who ∧ bindingPacket who ≤
+    12 ∧ 21 ≤ lastPacket who ∧ lastPacket who ≤ 22 := by decide
 
 theorem room_turn : ∀ n < 22, ∀ who, calendar n = .turn who → room who n = 0 ∧
     room who (n + 1) = 1 := by decide
@@ -97,8 +97,8 @@ theorem room_other : ∀ n < 22, ∀ who, calendar n ≠ .block who → room who
   decide
 
 theorem closing_event : ∀ n < 22, ∀ event, calendar n = .close event →
-    (∃ who, event = commit who ∧ bindingCall who = n + 1 ∧ hour n = 2) ∨
-      ∃ who, event = reveal who ∧ lastCall who = n + 1 ∧ hour n = 5 ∧ 12 ≤ n := by
+    (∃ who, event = commit who ∧ bindingPacket who = n + 1 ∧ hour n = 2) ∨
+      ∃ who, event = reveal who ∧ lastPacket who = n + 1 ∧ hour n = 5 ∧ 12 ≤ n := by
   intro n inside event duty
   interval_cases n
   case «10» | «11» | «20» | «21» => cases duty; first
@@ -108,12 +108,12 @@ theorem closing_event : ∀ n < 22, ∀ event, calendar n = .close event →
     | exact .inr ⟨true, rfl, rfl, by decide, by decide⟩
   all_goals cases duty
 
-theorem binding_closed : ∀ n < 22, ∀ who, bindingCall who = n + 1 →
+theorem binding_closed : ∀ n < 22, ∀ who, bindingPacket who = n + 1 →
     calendar n = .close (commit who) := by
   intro n inside who same
   cases who <;> obtain rfl : n = _ := (Nat.succ.inj same).symm <;> rfl
 
-theorem reveal_closed : ∀ n < 22, ∀ who, lastCall who = n + 1 →
+theorem reveal_closed : ∀ n < 22, ∀ who, lastPacket who = n + 1 →
     calendar n = .close (reveal who) := by
   intro n inside who same
   cases who <;> obtain rfl : n = _ := (Nat.succ.inj same).symm <;> rfl
@@ -179,13 +179,13 @@ structure OnSchedule (c : (app leaks).Control) : Prop where
   acts : ∀ who, c.actor = some who → Acts who c.execution.environmentRecall.length
   waiting : ∀ who, c.execution.network.waiting who ≤
     if c.actor = some who then 0 else room who c.execution.environmentRecall.length
-  unborn : ∀ who, c.execution.environmentRecall.length < firstCall who →
+  unborn : ∀ who, c.execution.environmentRecall.length < firstPacket who →
     bound c.execution who = none
-  committed : ∀ who, bindingCall who ≤ c.execution.environmentRecall.length →
+  committed : ∀ who, bindingPacket who ≤ c.execution.environmentRecall.length →
     bound c.execution who ≠ none
-  revealed : ∀ who, lastCall who ≤ c.execution.environmentRecall.length →
+  revealed : ∀ who, lastPacket who ≤ c.execution.environmentRecall.length →
     shown c.execution who ≠ none
-  early : ∀ who, c.execution.environmentRecall.length < lastCall who →
+  early : ∀ who, c.execution.environmentRecall.length < lastPacket who →
     shown c.execution who = some .failure → bound c.execution who = some .failure
 
 /-! ## The steps -/
@@ -215,7 +215,7 @@ inductive Changes (duty : Duty) (e next : (app leaks).Execution) : Prop
   | packet (message : Message Player (app leaks).Payload) (event : graph.EventId)
       (value : PublicationResult Bool) (waiting : message ∈ e.network.pending)
       (takes : duty.Takes message.sender)
-      (effect : Effect e.application message.sender message.payload.call event value)
+      (effect : Effect e.application message.sender message.payload.packet event value)
       (open_ : result e.application.config event = none)
       (update : Drained (Function.update (result e.application.config) event (some value))
         (result next.application.config))
@@ -373,7 +373,7 @@ theorem stepped {remaining : ℕ} {e next : (app leaks).Execution} {cmd : (app l
       cases (PMF.mem_support_pure_iff _ _).mp changed
       refine ⟨⟨kept.started, kept.live, kept.timed, fun late who => ?_, kept.disqualified,
         kept.faithful⟩, quiet, .idle rfl nofun, fun _ => ⟨nofun, nofun⟩, rfl, nofun⟩
-      refine valid.committed who ((firstCall_le who).2.2.1.trans (tick_late _ inside duty ?_))
+      refine valid.committed who ((firstPacket_le who).2.2.1.trans (tick_late _ inside duty ?_))
       rw [← clock]
       exact late
   | close event =>
@@ -398,7 +398,7 @@ theorem stepped {remaining : ℕ} {e next : (app leaks).Execution} {cmd : (app l
           rw [clock, two]
           cases who <;> decide
         · refine ⟨reveal_ready (result_eq_none.mp over) fun p => result_ne_none.mp
-            (valid.committed p ((firstCall_le p).2.2.1.trans late)), fun time known => ?_⟩
+            (valid.committed p ((firstPacket_le p).2.2.1.trans late)), fun time known => ?_⟩
           have early := kept.timed _ time known
           have three : deadlines.duration (reveal who) = 3 := by cases who <;> rfl
           rw [clock, five, three]
@@ -567,18 +567,18 @@ theorem onSchedule : (app leaks).TurnInvariant (builder risk leaks) (fun _ _ _ =
           rw [(room_block _ inside who block).1] at before
           omega
         · exact (less.trans before).trans (room_other _ inside who block)
-    · change next.environmentRecall.length < firstCall who at early
+    · change next.environmentRecall.length < firstPacket who at early
       rw [count] at early
       rcases step.changes.commitment who with same | ⟨open_, takes | ⟨close, _⟩⟩
       · exact same.trans (valid.unborn who (show e.environmentRecall.length < _ by omega))
       · have := (takes_in_time _ inside who takes).2
         omega
       · rcases closing_event _ inside _ close with ⟨p, same, position, _⟩ | ⟨p, same, _⟩
-        · have := firstCall_le who
-          have := firstCall_le p
+        · have := firstPacket_le who
+          have := firstPacket_le p
           omega
         · exact absurd same (commit_ne_reveal _ _)
-    · change bindingCall who ≤ next.environmentRecall.length at late
+    · change bindingPacket who ≤ next.environmentRecall.length at late
       rw [count] at late
       rcases late.lt_or_eq with before | now
       · obtain ⟨value, known⟩ := Option.ne_none_iff_exists'.mp
@@ -586,7 +586,7 @@ theorem onSchedule : (app leaks).TurnInvariant (builder risk leaks) (fun _ _ _ =
         exact fun missing => Option.some_ne_none _
           ((step.changes.lasting known).symm.trans missing)
       · exact step.changes.closed (binding_closed _ inside who now)
-    · change lastCall who ≤ next.environmentRecall.length at late
+    · change lastPacket who ≤ next.environmentRecall.length at late
       rw [count] at late
       rcases late.lt_or_eq with before | now
       · obtain ⟨value, known⟩ := Option.ne_none_iff_exists'.mp
@@ -594,7 +594,7 @@ theorem onSchedule : (app leaks).TurnInvariant (builder risk leaks) (fun _ _ _ =
         exact fun missing => Option.some_ne_none _
           ((step.changes.lasting known).symm.trans missing)
       · exact step.changes.closed (reveal_closed _ inside who now)
-    · change next.environmentRecall.length < lastCall who at early
+    · change next.environmentRecall.length < lastPacket who at early
       rw [count] at early
       rcases step.changes.revealing who with same | ⟨_, ⟨_, value, success⟩ | ⟨_, close | cause⟩⟩
       · exact step.changes.lasting (valid.early who

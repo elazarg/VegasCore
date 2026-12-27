@@ -4,7 +4,7 @@ module
 
 public import Vegas.Compile.Readout.Prefix
 public import Vegas.Compile.Lowering.ResolutionFields
-public import Vegas.Ledger.Execution.OpeningEvidence
+public import Vegas.Ledger.Execution.OpeningCertificate
 public import Vegas.Source.Protocol.CellLookup
 
 @[expose] public section
@@ -62,13 +62,13 @@ theorem exists_hasVar_of_inputId : ∀ (Γ : SourceCtx Player L) (input : Fin Γ
 
 /-- The source cell of a field of the graph in program order. -/
 def fieldCell (setup : Setup (Player := Player) (L := L)) :
-    setup.informationGraph.Field → VarId × CellTy Player L
+    setup.programOrderGraph.Field → VarId × CellTy Player L
   | .inl input => setup.context.get input
   | .inr event => eventCell setup.program event
 
 theorem layout_fieldCell (setup : Setup (Player := Player) (L := L))
-    (field : setup.informationGraph.Field) :
-    setup.informationGraph.layout field = cellField (fieldCell setup field).2 := by
+    (field : setup.programOrderGraph.Field) :
+    setup.programOrderGraph.layout field = cellField (fieldCell setup field).2 := by
   cases field with
   | inl input => exact inputLayout_get setup.context input
   | inr event => exact outputLayout_eventCell setup.program event
@@ -76,8 +76,8 @@ theorem layout_fieldCell (setup : Setup (Player := Player) (L := L))
 /-- The resolve nodes of the graph in program order read the fields of the commitment
 cells their reveals reveal. -/
 theorem nodes_revealedCell (setup : Setup (Player := Player) (L := L))
-    (event : setup.informationGraph.EventId) :
-    ((setup.informationGraph.nodes event).resolutionField?).map (fieldCell setup) =
+    (event : setup.programOrderGraph.EventId) :
+    ((setup.programOrderGraph.nodes event).resolutionField?).map (fieldCell setup) =
       revealedCell setup.program event := by
   conv_rhs => rw [← show (revealedCell setup.program event).map id =
     revealedCell setup.program event from congrFun Option.map_id _]

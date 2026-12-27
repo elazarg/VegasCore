@@ -7,7 +7,7 @@ public import Vegas.Ledger.Roster.Facts
 public import Vegas.EventGraph.Canonical.Step
 public import Vegas.Ledger.Execution.EventStability
 public import Vegas.Ledger.Builder.Progress
-public import Vegas.Ledger.Builder.Opportunity
+public import Vegas.Ledger.Builder.ReadyTime
 public import Vegas.Ledger.Execution.StateInvariant
 public import Interaction.Recall.Invariant
 public import Interaction.Recall.History
@@ -33,7 +33,7 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 /-- A proof certificate for a position of the public roster calendar. The
 entry clock and obsolete flag describe recorded public data, not ledger state. -/
 structure RosterCalendarPhase (graph : EventGraph Player L)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize))
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph.sequentialize))
     (rosters : graph.EventId → List Player)
     (event : graph.EventId) (offset entryClock : Nat) (obsolete : Bool)
     (control : (rosterApplication graph leaks).Control) : Prop where
@@ -62,11 +62,11 @@ structure RosterCalendarPhase (graph : EventGraph Player L)
   future_started : obsolete = false → ∀ query : graph.EventId,
     event.val < query.val → ∀ entered,
       control.execution.application.readySince query = some entered → entryClock ≤ entered
-  opportunity : ∀ owner, graph.sequentialize.actor? event = some owner →
+  reaction : ∀ owner, graph.sequentialize.actor? event = some owner →
     owner ∈ (rosters event).take offset → ∀ entered,
       control.execution.application.config.cut.Ready event →
       control.execution.application.readySince event = some entered →
-      OwnerActivatedSince (rosterTimeouts graph) leaks control.execution.environmentRecall event
+      OwnerActivatedSince (rosterDeadlines graph) leaks control.execution.environmentRecall event
         owner entered
   responses : ∀ who, ∀ entry ∈ control.execution.logs who, ∀ query : graph.EventId,
     entry.beforeView.application.publicView.EventReady query →
@@ -81,14 +81,14 @@ structure RosterCalendarPhase (graph : EventGraph Player L)
         entry message,
         control.execution.logs owner = earlier ++ entry :: later →
         entry.emitted = some message → message.sender = owner →
-        message.payload.call.event? graph.sequentialize = some event →
+        message.payload.packet.event? graph.sequentialize = some event →
         (∀ other ∈ earlier ++ later,
-          ¬ EmitsOtherFor (rosterTimeouts graph) leaks other event message.id) →
+          ¬ EmitsOtherFor (rosterDeadlines graph) leaks other event message.id) →
         ∃ accepted, (message.id, accepted) ∈ control.execution.receipts
 
 /-- A public calendar position, or a completed graph at the exhausted horizon. -/
 def RosterCalendarInvariant (graph : EventGraph Player L)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize))
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph.sequentialize))
     (rosters : graph.EventId → List Player) :
     (rosterApplication graph leaks).ProtocolState → Prop
   | none => True
@@ -100,7 +100,7 @@ def RosterCalendarInvariant (graph : EventGraph Player L)
 /-- The initialized ledger starts at the first live block or at a terminal graph. -/
 theorem RosterCalendarInvariant.initial (graph : EventGraph Player L)
     (inputs : PMF graph.Inputs)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize))
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph.sequentialize))
     (rosters : graph.EventId → List Player)
     (state : Ledger.State graph.sequentialize)
     (supported : state ∈ (rosterInitialDistribution graph inputs).support) :
@@ -146,7 +146,7 @@ theorem RosterCalendarInvariant.initial (graph : EventGraph Player L)
         exact ⟨bound, Nat.zero_le _⟩
       future := by intro query later entered activated; exact Nat.zero_le _
       future_started := by intro live query later entered activated; exact Nat.zero_le _
-      opportunity := by
+      reaction := by
         intro owner owned member
         simp at member
       responses := by
@@ -170,7 +170,7 @@ theorem RosterCalendarInvariant.initial (graph : EventGraph Player L)
 
 /-- A response retains the public calendar and records the current entry clock. -/
 theorem RosterCalendarPhase.respond {graph : EventGraph Player L}
-    {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize)}
+    {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph.sequentialize)}
     {rosters : graph.EventId → List Player} {event :
       graph.EventId}
     {offset entryClock : Nat} {obsolete : Bool}
@@ -184,7 +184,7 @@ theorem RosterCalendarPhase.respond {graph : EventGraph Player L}
         execution := control.execution.respond (rosterApplication graph leaks)
           who action } := by
   obtain ⟨configEq, publicEq⟩ :=
-    (reactive_respond_application (rosterTimeouts graph)) leaks control.execution who action
+    (reactive_respond_application (rosterDeadlines graph)) leaks control.execution who action
   have clockEq := congrArg PublicView.clock publicEq
   have readySinceEq := congrArg PublicView.readySince publicEq
   dsimp only [State.publicView] at clockEq readySinceEq
@@ -256,14 +256,14 @@ theorem RosterCalendarPhase.respond {graph : EventGraph Player L}
         (control.execution.respond _ who action).application.readySince query = _ → _
       rw [readySinceEq]
       exact phase.future_started
-    opportunity := by
+    reaction := by
       change ∀ owner, _ → _ → ∀ entered,
         (control.execution.respond _ who action).application.config.cut.Ready event →
         (control.execution.respond _ who action).application.readySince event = _ →
-          OwnerActivatedSince (rosterTimeouts graph) leaks
+          OwnerActivatedSince (rosterDeadlines graph) leaks
             (control.execution.respond _ who action).environmentRecall event owner entered
       rw [configEq, readySinceEq, recallEq]
-      exact phase.opportunity
+      exact phase.reaction
     responses := by
       intro observer entry member query ready unfinished
       have unfinishedBefore : query ∉ control.execution.application.config.cut.completed := by
@@ -284,10 +284,10 @@ theorem RosterCalendarPhase.respond {graph : EventGraph Player L}
     activation := by intro who noneActive; cases noneActive
     inclusion := fun late => absurd late (by omega) }
 
-/-- A roster activation records a ready owner's opportunity without advancing the clock. -/
+/-- A roster activation records a ready owner's turn without advancing the clock. -/
 theorem RosterCalendarPhase.activate_step
     {graph : EventGraph Player L}
-    {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize)}
+    {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph.sequentialize)}
     {rosters : graph.EventId → List Player} {event :
       graph.EventId}
     {offset entryClock : Nat} {obsolete : Bool}
@@ -365,18 +365,18 @@ theorem RosterCalendarPhase.activate_step
       change _ → ∀ query, _ → ∀ entered, next.application.readySince query = _ → _
       rw [applicationEq]
       exact phase.future_started
-    opportunity := by
+    reaction := by
       intro owner owned member entered ready activated
       change next.application.config.cut.Ready event at ready
       change next.application.readySince event = some entered at activated
       rw [applicationEq] at ready activated
-      change OwnerActivatedSince (rosterTimeouts graph) leaks
+      change OwnerActivatedSince (rosterDeadlines graph) leaks
         next.environmentRecall event owner entered
       rw [appended]
       rw [List.take_add_one, chosen] at member
       rcases List.mem_append.mp member with prior | current
       · obtain ⟨entry, inside, command, started, seen⟩ :=
-          phase.opportunity owner owned prior entered ready activated
+          phase.reaction owner owned prior entered ready activated
         exact ⟨entry, List.mem_append_left _ inside, command, started, seen⟩
       · have same : owner = who := by simpa using current
         subst owner
@@ -396,7 +396,7 @@ theorem RosterCalendarPhase.activate_step
 /-- A zero-time operation after the roster retains the public calendar certificate. -/
 theorem RosterCalendarPhase.ending_step
     {graph : EventGraph Player L}
-    {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize)}
+    {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph.sequentialize)}
     {rosters : graph.EventId → List Player} {event :
       graph.EventId}
     {offset entryClock : Nat} {obsolete : Bool}
@@ -420,9 +420,9 @@ theorem RosterCalendarPhase.ending_step
         entry message,
         next.logs owner = earlier ++ entry :: later →
         entry.emitted = some message → message.sender = owner →
-        message.payload.call.event? graph.sequentialize = some event →
+        message.payload.packet.event? graph.sequentialize = some event →
         (∀ other ∈ earlier ++ later,
-          ¬ EmitsOtherFor (rosterTimeouts graph) leaks other event message.id) →
+          ¬ EmitsOtherFor (rosterDeadlines graph) leaks other event message.id) →
         ∃ accepted, (message.id, accepted) ∈ next.receipts) :
     RosterCalendarPhase graph leaks rosters event (offset + 1) entryClock obsolete
       ⟨remaining, command.actor? (rosterApplication graph leaks), next⟩ := by
@@ -513,7 +513,7 @@ theorem RosterCalendarPhase.ending_step
         omega
       · rw [startClock] at created
         exact created
-    opportunity := by
+    reaction := by
       intro owner owned member entered ready activated
       change next.application.config.cut.Ready event at ready
       change next.application.readySince event = some entered at activated
@@ -529,8 +529,8 @@ theorem RosterCalendarPhase.ending_step
         rw [List.take_of_length_le (by omega), List.take_of_length_le (by omega)]
       rw [sameTake] at member
       obtain ⟨entry, inside, selected, started, seen⟩ :=
-        phase.opportunity owner owned member entered oldReady oldStamp
-      change OwnerActivatedSince (rosterTimeouts graph) leaks
+        phase.reaction owner owned member entered oldReady oldStamp
+      change OwnerActivatedSince (rosterDeadlines graph) leaks
         next.environmentRecall event owner entered
       rw [appended]
       exact ⟨entry, List.mem_append_left _ inside, selected, started, seen⟩
@@ -553,7 +553,7 @@ theorem RosterCalendarPhase.ending_step
 /-- Ledger sampling completes the actorless target and retains the roster calendar. -/
 theorem RosterCalendarPhase.sample_step
     {graph : EventGraph Player L}
-    {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize)}
+    {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph.sequentialize)}
     {rosters : graph.EventId → List Player} {event :
       graph.EventId}
     {offset entryClock : Nat} {obsolete : Bool}
@@ -570,9 +570,9 @@ theorem RosterCalendarPhase.sample_step
     RosterCalendarPhase graph leaks rosters event (offset + 1) entryClock obsolete
       ⟨remaining, none, next⟩ := by
   have progress : State.RunProgress inputs 0 control.execution.application next.application :=
-    (reactive_environment_progress (rosterTimeouts graph)) leaks inputs control.execution next
+    (reactive_environment_progress (rosterDeadlines graph)) leaks inputs control.execution next
       (.application (.executeSample event)) invariant reached
-  have origin := (reactive_environmentStep_readyOrigin (rosterTimeouts graph)) leaks
+  have origin := (reactive_environmentStep_readyOrigin (rosterDeadlines graph)) leaks
     control.execution next (.application (.executeSample event)) reached
   have completed : event ∈ next.application.config.cut.completed := by
     by_cases already : event ∈ control.execution.application.config.cut.completed
@@ -582,11 +582,11 @@ theorem RosterCalendarPhase.sample_step
           phase.prior prior (graph.sequentialize.order.predecessor_lt dependency)⟩
       obtain ⟨updated, supported, rfl⟩ := PMF.support_map .. ▸ reached
       obtain ⟨state, changed, rfl⟩ := PMF.support_map .. ▸ supported
-      change state ∈ ((environmentStep (rosterTimeouts graph) control.execution.application
+      change state ∈ ((environmentStep (rosterDeadlines graph) control.execution.application
         (.executeSample event)).map State.drain).support at changed
       obtain ⟨onLedger, moved, rfl⟩ := PMF.support_map .. ▸ changed
       exact (State.drainFuel_completed_subset onLedger.config.remaining onLedger)
-        (environmentStep_sample_complete (rosterTimeouts graph) control.execution.application
+        (environmentStep_sample_complete (rosterDeadlines graph) control.execution.application
           onLedger
           event ready actorless moved)
   apply phase.ending_step atEnding invariant (.application (.executeSample event)) rfl
@@ -598,7 +598,7 @@ theorem RosterCalendarPhase.sample_step
 /-- Ledger inclusion preserves the calendar and receipts for a sole owner response. -/
 theorem RosterCalendarPhase.include_step
     {graph : EventGraph Player L}
-    {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize)}
+    {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph.sequentialize)}
     {rosters : graph.EventId → List Player} {event :
       graph.EventId}
     {offset entryClock : Nat} {obsolete : Bool}
@@ -617,13 +617,13 @@ theorem RosterCalendarPhase.include_step
     (next : (rosterApplication graph leaks).Execution)
     (reached : next ∈ (control.execution.environmentStep
       (rosterApplication graph leaks)
-      ((reactiveLatest (rosterTimeouts graph)) leaks event owner
+      ((reactiveLatest (rosterDeadlines graph)) leaks event owner
         (control.execution.observeEnvironment
           (rosterApplication graph leaks)))).support) :
     RosterCalendarPhase graph leaks rosters event (offset + 1) entryClock obsolete
       ⟨remaining, none, next⟩ := by
   let app := rosterApplication graph leaks
-  let command := (reactiveLatest (rosterTimeouts graph)) leaks event owner
+  let command := (reactiveLatest (rosterDeadlines graph)) leaks event owner
     (control.execution.observeEnvironment app)
   have reachedCommand : next ∈ (control.execution.environmentStep app command).support := reached
   have commandCases : command = .wait ∨ ∃ id, command = .include id := by
@@ -636,15 +636,15 @@ theorem RosterCalendarPhase.include_step
     rcases commandCases with wait | ⟨id, included⟩
     · rw [wait]; rfl
     · rw [included]; rfl
-  have ticks : (reactiveTicks (rosterTimeouts graph)) leaks command = 0 := by
+  have ticks : (reactiveTicks (rosterDeadlines graph)) leaks command = 0 := by
     rcases commandCases with wait | ⟨id, included⟩
     · rw [wait]; rfl
     · rw [included]; rfl
   have progress : State.RunProgress inputs 0 control.execution.application
       next.application := by
-    simpa only [ticks] using (reactive_environment_progress (rosterTimeouts graph)) leaks inputs
+    simpa only [ticks] using (reactive_environment_progress (rosterDeadlines graph)) leaks inputs
       control.execution next command invariant reachedCommand
-  have origin := (reactive_environmentStep_readyOrigin (rosterTimeouts graph)) leaks
+  have origin := (reactive_environmentStep_readyOrigin (rosterDeadlines graph)) leaks
     control.execution next command reachedCommand
   have sampled : graph.sequentialize.actor? event = none →
       event ∈ next.application.config.cut.completed := by
@@ -658,9 +658,9 @@ theorem RosterCalendarPhase.include_step
       ∀ (earlier later : List app.PlayerEntry) entry message,
       next.logs responder = earlier ++ entry :: later →
       entry.emitted = some message → message.sender = responder →
-      message.payload.call.event? graph.sequentialize = some event →
+      message.payload.packet.event? graph.sequentialize = some event →
       (∀ other ∈ earlier ++ later,
-        ¬ EmitsOtherFor (rosterTimeouts graph) leaks other event message.id) →
+        ¬ EmitsOtherFor (rosterDeadlines graph) leaks other event message.id) →
       ∃ accepted, (message.id, accepted) ∈ next.receipts := by
     intro responder owns earlier later entry message split emitted authored addressed sole
     have same : responder = owner := Option.some.inj (owns.symm.trans owned)
@@ -669,17 +669,17 @@ theorem RosterCalendarPhase.include_step
     by_cases published : message.id ∈ control.execution.network.ledger.map Message.id
     · obtain ⟨accepted, member⟩ := receipt_of_published control.execution sound _ published
       exact ⟨accepted, receiptsPrefix.subset member⟩
-    · obtain ⟨pending, latest⟩ := reactiveLatest_sole (rosterTimeouts graph) leaks control.execution
-        origins recalled retained event owner earlier later entry message split emitted
-        authored addressed sole published
+    · obtain ⟨pending, latest⟩ := reactiveLatest_sole (rosterDeadlines graph) leaks
+        control.execution origins recalled retained event owner earlier later entry message split
+        emitted authored addressed sole published
       have included : command = .include message.id := latest
       have includedReached := reachedCommand
       rw [included] at includedReached
       simp only [ReactiveApplication.Execution.environmentStep, PMF.pure_map]
         at includedReached
       cases (PMF.mem_support_pure_iff _ _).mp includedReached
-      exact includePending_receipt_of_pending (rosterTimeouts graph) leaks control.execution message
-        pending
+      exact includePending_receipt_of_pending (rosterDeadlines graph) leaks control.execution
+        message pending
   change command.actor? (rosterApplication graph leaks) = none at actorNone
   simpa only [actorNone] using phase.ending_step atEnding invariant command actorNone
     remaining counted next reachedCommand progress origin sampled receipts
@@ -687,7 +687,7 @@ theorem RosterCalendarPhase.include_step
 /-- A completed expiry target enters the next calendar block or exhausts the plan. -/
 theorem RosterCalendarPhase.expire_boundary
     {graph : EventGraph Player L}
-    {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize)}
+    {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph.sequentialize)}
     {rosters : graph.EventId → List Player} {event :
       graph.EventId}
     {offset entryClock : Nat} {obsolete : Bool}
@@ -701,7 +701,7 @@ theorem RosterCalendarPhase.expire_boundary
     {inputs : graph.sequentialize.Inputs}
     (progress : State.RunProgress inputs 0 control.execution.application next.application)
     (origin : State.ReadyOrigin control.execution.application next.application)
-    (stable : EntryEventStable (rosterTimeouts graph) leaks control.execution)
+    (stable : EntryEventStable (rosterDeadlines graph) leaks control.execution)
     (done : event ∈ next.application.config.cut.completed) :
     RosterCalendarInvariant graph leaks rosters (some ⟨remaining, none, next⟩) := by
   have appended := (rosterApplication graph leaks).environmentStep_environmentRecall
@@ -787,7 +787,7 @@ theorem RosterCalendarPhase.expire_boundary
         have same := graph.sequentialize_ready_unique _ queryReady readyNext
         have rank : query.val = following.val := congrArg Fin.val same
         omega
-      opportunity := by
+      reaction := by
         intro owner owned member
         simp at member
       responses := by
@@ -842,7 +842,7 @@ theorem RosterCalendarPhase.expire_boundary
 calendar boundary under the unchanged rank deadline. -/
 theorem RosterCalendarPhase.expire_step
     {graph : EventGraph Player L}
-    {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize)}
+    {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph.sequentialize)}
     {rosters : graph.EventId → List Player} {event :
       graph.EventId}
     {offset entryClock : Nat} {obsolete : Bool}
@@ -851,16 +851,16 @@ theorem RosterCalendarPhase.expire_step
     (atExpiry : offset = (rosters event).length + event.val + 2)
     {inputs : graph.sequentialize.Inputs} (invariant : control.execution.application.Invariant
       inputs)
-    (stable : EntryEventStable (rosterTimeouts graph) leaks control.execution)
+    (stable : EntryEventStable (rosterDeadlines graph) leaks control.execution)
     (remaining : Nat) (counted : control.remaining = remaining + 1)
     (next : (rosterApplication graph leaks).Execution)
     (reached : next ∈ (control.execution.environmentStep
       (rosterApplication graph leaks) (.application (.expire event))).support) :
     RosterCalendarInvariant graph leaks rosters (some ⟨remaining, none, next⟩) := by
   have progress : State.RunProgress inputs 0 control.execution.application next.application :=
-    (reactive_environment_progress (rosterTimeouts graph)) leaks inputs control.execution next
+    (reactive_environment_progress (rosterDeadlines graph)) leaks inputs control.execution next
       (.application (.expire event)) invariant reached
-  have origin := (reactive_environmentStep_readyOrigin (rosterTimeouts graph)) leaks
+  have origin := (reactive_environmentStep_readyOrigin (rosterDeadlines graph)) leaks
     control.execution next (.application (.expire event)) reached
   have done : event ∈ next.application.config.cut.completed := by
     by_cases finished : event ∈ control.execution.application.config.cut.completed
@@ -883,16 +883,16 @@ theorem RosterCalendarPhase.expire_step
           rw [phase.clock]
           simp only [live, Bool.false_eq_true, ↓reduceIte]
           omega
-        have due : (rosterTimeouts graph).duration event ≤
+        have due : (rosterDeadlines graph).duration event ≤
             control.execution.application.clock - entered := by
           change event.val + 1 ≤ _
           omega
         obtain ⟨updated, supported, rfl⟩ := PMF.support_map .. ▸ reached
         obtain ⟨state, changed, rfl⟩ := PMF.support_map .. ▸ supported
-        change state ∈ ((environmentStep (rosterTimeouts graph) control.execution.application
+        change state ∈ ((environmentStep (rosterDeadlines graph) control.execution.application
           (.expire event)).map State.drain).support at changed
         obtain ⟨onLedger, moved, rfl⟩ := PMF.support_map .. ▸ changed
-        have completed := environmentStep_expire_complete (rosterTimeouts graph)
+        have completed := environmentStep_expire_complete (rosterDeadlines graph)
           control.execution.application onLedger event ready strategic entered activated due moved
         exact State.drainFuel_completed_subset onLedger.config.remaining onLedger completed
   exact phase.expire_boundary atExpiry remaining counted next reached progress origin stable done
@@ -900,7 +900,7 @@ theorem RosterCalendarPhase.expire_step
 /-- Live blocks advance the clock; blocks completed at entry preserve it. -/
 theorem RosterCalendarPhase.tick_step
     {graph : EventGraph Player L}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize)}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph.sequentialize)}
   {rosters : graph.EventId → List Player} {event : graph.EventId}
   {offset entryClock : Nat} {obsolete : Bool}
   {control : (rosterApplication graph leaks).Control}
@@ -932,7 +932,7 @@ theorem RosterCalendarPhase.tick_step
           at reached
         obtain ⟨updated, supported, rfl⟩ := PMF.support_map .. ▸ reached
         obtain ⟨state, moved, rfl⟩ := PMF.support_map .. ▸ supported
-        rw [reactiveApplication_tick_eq_pure (rosterTimeouts graph) leaks _ quiescent] at moved
+        rw [reactiveApplication_tick_eq_pure (rosterDeadlines graph) leaks _ quiescent] at moved
         cases (PMF.mem_support_pure_iff _ _).mp moved
         rfl
   have cfg : next.application.config = control.execution.application.config := by rw [onLedger]
@@ -998,14 +998,14 @@ theorem RosterCalendarPhase.tick_step
       intro live query later entered stamp
       rw [activated] at stamp
       exact phase.future_started live query later entered stamp
-    opportunity := by
+    reaction := by
       intro owner actor member entered ready stamp
       rw [List.take_of_length_le (by omega)] at member
       have memberOld : owner ∈ (rosters event).take offset := by
         rwa [List.take_of_length_le (by omega)]
       rw [cfg] at ready
       rw [activated] at stamp
-      obtain ⟨entry, inside, rest⟩ := phase.opportunity owner actor memberOld entered ready stamp
+      obtain ⟨entry, inside, rest⟩ := phase.reaction owner actor memberOld entered ready stamp
       exact ⟨entry, by rw [history]; exact List.mem_append_left _ inside, rest⟩
     responses := by
       intro who entry member query ready unfinished

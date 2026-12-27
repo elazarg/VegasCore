@@ -15,7 +15,7 @@ open GameTheory.Math.Probability
 /-! # Nested response menus retain communication and arbitrary policy laws
 
 The smaller menu permits silence and one packet; the larger additionally
-permits a different packet. Both use the same passive observation rule. The
+permits a different packet. Both use the same passive leak rule. The
 regression quantifies over all smaller-menu policies and continuation histories.
 -/
 

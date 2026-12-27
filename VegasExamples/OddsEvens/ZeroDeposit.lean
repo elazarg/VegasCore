@@ -14,14 +14,14 @@ namespace Vegas.Examples.OddsEvensRaw
 open SourceProgram Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability OddsEvens OddsEvensLedger
 
-local notation "rt" => OddsEvensLedger.timeouts
+local notation "rt" => OddsEvensLedger.deadlines
 local notation "wire" => OddsEvensLedger.builder
 local notation "raw" => OddsEvens.bounds.rawMenu rt leaks
 local notation "ledgerModel" =>
   ReactiveApplication.ResponseMenu.information (raw) initial horizon wire
 local notation "pay" => disqualificationBase setup rt (fun _ => ()) sourceUtility (fun _ => 0) leaks
 local notation "coins" => sourceBitProfile (uniformLaw Bool) (uniformLaw Bool)
-local notation "normalized" => normalizeDisclosureProfile program (coins)
+local notation "normalized" => normalizeAttemptProfile program (coins)
 
 private theorem normalized_run :
     setup.run (normalized) = (uniformLaw Bool).bind fun e =>
@@ -80,7 +80,7 @@ private theorem fairRaw_readout :
   have equiv := rawObs.trans (graph.trans decoded)
   have amounts (s : app.ProtocolState) : joint s = record (read s) := by
     refine Prod.ext rfl (funext fun i => ?_)
-    exact unauditedLedger.zeroExit_eq_readout (fun _ => ()) sourceUtility s i
+    exact unauditedLedger.zeroDisqualifiedPayoff_eq_readout (fun _ => ()) sourceUtility s i
   change ((raw).run initial horizon wire fairRaw).map (fun h => joint h.state) = _
   calc
     _ = ((raw).run initial horizon wire fairRaw).map (record ∘ fun h => read h.state) :=

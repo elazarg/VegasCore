@@ -29,21 +29,21 @@ open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionP
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)} {omits : Bool} {O : ProgramOutline setup omits}
-  {timeouts : EventTimeouts setup.informationGraph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
-  {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {builder : (application setup timeouts leaks).Builder}
-  {h : (onePacketProtocol setup timeouts leaks bounds horizon builder).History}
-  {control : (application setup timeouts leaks).Control}
+  {deadlines : EventDeadlines setup.programOrderGraph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph)}
+  {bounds : MessageBounds setup.programOrderGraph} {horizon : Nat}
+  {builder : (application setup deadlines leaks).Builder}
+  {h : (onePacketProtocol setup deadlines leaks bounds horizon builder).History}
+  {control : (application setup deadlines leaks).Control}
   {x y : (setup.offeredProtocol omits).History} {point : ProtocolState setup.program}
-  {who : Player} {d : DeliveryRecord setup timeouts leaks}
-  {p : Passage (setup.offeredProtocol omits) (DeliveryRecord setup timeouts leaks)}
+  {who : Player} {d : DeliveryRecord setup deadlines leaks}
+  {p : Passage (setup.offeredProtocol omits) (DeliveryRecord setup deadlines leaks)}
 
-local notation "D" => delivery O timeouts leaks bounds horizon builder
+local notation "D" => delivery O deadlines leaks bounds horizon builder
 
 /-- What the contract shows is what the program shows at the point that it has reached. -/
 theorem Replayed.shown_eq (stands : Replayed h control x point) :
-    (deliveryRecord setup timeouts leaks (some control)).shown = shown setup x.state := by
+    (deliveryRecord setup deadlines leaks (some control)).shown = shown setup x.state := by
   obtain ⟨_, invariant⟩ := invariant_of_trace stands.rawTrace
   rw [stands.record, stands.state]
   exact congrArg (fun observation => some (Shown.mk observation _))
@@ -74,7 +74,7 @@ variable (d) in
 /-- The run record that a completed event leaves shows what the public observes then, and
 everything is new: nothing is sent, and nothing is late. -/
 structure Renews
-    (r : setup.informationGraph.PublicObservation → RunRecord setup timeouts leaks) : Prop where
+    (r : setup.programOrderGraph.PublicObservation → RunRecord setup deadlines leaks) : Prop where
   observes : ∀ observation, (r observation).contract.observation = observation
   new : ∀ {before after : setup.ProtocolState} {shows}, shown setup before = d.shown →
     setup.protocolRemaining after < setup.protocolRemaining before →
@@ -83,8 +83,8 @@ structure Renews
 
 namespace Renews
 
-variable {r : setup.informationGraph.PublicObservation → RunRecord setup timeouts leaks}
-  {d' : DeliveryRecord setup timeouts leaks}
+variable {r : setup.programOrderGraph.PublicObservation → RunRecord setup deadlines leaks}
+  {d' : DeliveryRecord setup deadlines leaks}
 
 omit [Fintype Player] in
 theorem shown_reaching (renews : Renews d r) (x : (setup.offeredProtocol omits).History) :
@@ -125,22 +125,22 @@ theorem leads (fits : (D).Fits x d) (leads : (D).Leads
 
 end Renews
 
-variable (setup timeouts leaks) in
+variable (setup deadlines leaks) in
 /-- A round in which nothing is submitted and nothing is completed. -/
-structure QuietRound (r : RunRecord setup timeouts leaks)
-    (outside : (application setup timeouts leaks).EnvironmentView) : Prop where
+structure QuietRound (r : RunRecord setup deadlines leaks)
+    (outside : (application setup deadlines leaks).EnvironmentView) : Prop where
   inputs : outside.network.inputs = r.outside.network.inputs
   observation : outside.application.observation = r.contract.observation
 
 /-- **A round that completes the open event renews the record.** -/
 theorem Replayed.renews (stands : Replayed h control x point)
-    {command : (application setup timeouts leaks).Command}
-    {network : MessageNetwork.PublicView Player (WitnessedPacket setup.informationGraph)}
+    {command : (application setup deadlines leaks).Command}
+    {network : MessageNetwork.PublicView Player (EnvelopeContent setup.programOrderGraph)}
     (inputs : network.inputs = control.execution.network.inputs)
-    {accepted : AcceptedHandles setup.informationGraph}
+    {accepted : AcceptedHandles setup.programOrderGraph}
     {receipts : List (MessageId Player × Bool)} :
-    Renews (deliveryRecord setup timeouts leaks (some control))
-      ((runRecord setup timeouts leaks control).completing command network accepted
+    Renews (deliveryRecord setup deadlines leaks (some control))
+      ((runRecord setup deadlines leaks control).completing command network accepted
         receipts) where
   observes _ := rfl
   new := by
@@ -163,22 +163,22 @@ theorem Replayed.renews (stands : Replayed h control x point)
 open Classical in
 /-- **The passages of a builder round.** -/
 theorem Replayed.passage_cases (stands : Replayed h control x point)
-    {toOpen : Option (Raw L)} {command : (application setup timeouts leaks).Command}
+    {toOpen : Option (Raw L)} {command : (application setup deadlines leaks).Command}
     (member : p ∈
-      ((runRecord setup timeouts leaks control).passage O toOpen command).support) :
+      ((runRecord setup deadlines leaks control).passage O toOpen command).support) :
     (∃ event who, command = .application (.expire event) ∧
         control.execution.application.publicView.EventReady event ∧
-        control.execution.application.publicView.Due timeouts event ∧
-          setup.informationGraph.actor? event = some who ∧
-            p = (runRecord setup timeouts leaks control).expiring O event) ∨
-      (∃ outside leaked, QuietRound setup timeouts leaks (runRecord setup timeouts leaks
-          control) outside ∧ p = stayAt ((runRecord setup timeouts leaks control).round command
+        control.execution.application.publicView.Due deadlines event ∧
+          setup.programOrderGraph.actor? event = some who ∧
+            p = (runRecord setup deadlines leaks control).expiring O event) ∨
+      (∃ outside leaked, QuietRound setup deadlines leaks (runRecord setup deadlines leaks
+          control) outside ∧ p = stayAt ((runRecord setup deadlines leaks control).round command
             outside leaked) toOpen) ∨
-      ∃ r, Renews (deliveryRecord setup timeouts leaks (some control)) r ∧
-        (((runRecord setup timeouts leaks control).Sent ∧ p = .stays (reaching r)) ∨
-          ¬ (runRecord setup timeouts leaks control).Sent ∧ p = .moves (reaching r) ∧
+      ∃ r, Renews (deliveryRecord setup deadlines leaks (some control)) r ∧
+        (((runRecord setup deadlines leaks control).Sent ∧ p = .stays (reaching r)) ∨
+          ¬ (runRecord setup deadlines leaks control).Sent ∧ p = .moves (reaching r) ∧
             ∃ event, control.execution.application.publicView.EventReady event ∧
-              setup.informationGraph.actor? event = none) := by
+              setup.programOrderGraph.actor? event = none) := by
   cases command with
   | wait =>
       obtain rfl := (PMF.mem_support_pure_iff _ _).mp member
@@ -233,15 +233,15 @@ open Classical in
 /-- **What happens when the open event expires**: the player who was to act leaves the program, if
 the program offers that, and otherwise the delivery fails. -/
 theorem Replayed.expiring_cases (stands : Replayed h control x point)
-    {event : setup.informationGraph.EventId}
+    {event : setup.programOrderGraph.EventId}
     (opened : control.execution.application.publicView.EventReady event)
-    (acts : setup.informationGraph.actor? event = some who) :
-    (omits = false ∧ (runRecord setup timeouts leaks control).expiring O event = .fails) ∨
-      omits = true ∧ ∃ r, Renews (deliveryRecord setup timeouts leaks (some control)) r ∧
-        (∀ state, shown setup state = (deliveryRecord setup timeouts leaks (some control)).shown →
+    (acts : setup.programOrderGraph.actor? event = some who) :
+    (omits = false ∧ (runRecord setup deadlines leaks control).expiring O event = .fails) ∨
+      omits = true ∧ ∃ r, Renews (deliveryRecord setup deadlines leaks (some control)) r ∧
+        (∀ state, shown setup state = (deliveryRecord setup deadlines leaks (some control)).shown →
           (setup.offeredProtocol omits).active state who) ∧
-          (runRecord setup timeouts leaks control).expiring O event = .drops (fun x => O.left
-            (if (deliveryRecord setup timeouts leaks (some control)).Sent then O.before x else x))
+          (runRecord setup deadlines leaks control).expiring O event = .drops (fun x => O.left
+            (if (deliveryRecord setup deadlines leaks (some control)).Sent then O.before x else x))
               (reaching r) := by
   cases omits
   · exact Or.inl ⟨rfl, rfl⟩
@@ -252,8 +252,8 @@ theorem Replayed.expiring_cases (stands : Replayed h control x point)
     · rw [stands.shown_eq, stands.state] at shows
       exact Setup.active_shown (admission := .values setup.program) (shown_eq_iff.mp shows).1.symm
         (stands.acting ((control.execution.application.publicView_eventReady event).mp opened) acts)
-    · have sent : (deliveryRecord setup timeouts leaks (some control)).Sent ↔
-          (runRecord setup timeouts leaks control).Sent :=
+    · have sent : (deliveryRecord setup deadlines leaks (some control)).Sent ↔
+          (runRecord setup deadlines leaks control).Sent :=
         ⟨fun ⟨_, same, sent⟩ => Option.some.inj same ▸ sent, fun sent => ⟨_, rfl, sent⟩⟩
       simp only [sent]
       rfl
@@ -263,15 +263,15 @@ who has nothing to send, or a builder round. -/
 theorem possible_cases (possible : (D).Possible x d p) :
     (x = (setup.offeredProtocol omits).initHistory ∧ d = ⟨none, none⟩ ∧
         p = .moves (reaching (RunRecord.start horizon))) ∨
-      ∃ (h : (onePacketProtocol setup timeouts leaks bounds horizon builder).History)
-          (control : (application setup timeouts leaks).Control) (before : _) (point : _),
-        Stands O h control before point x ∧ d = deliveryRecord setup timeouts leaks (some control) ∧
-          ((∃ who event o, AtTurn O h control x point who event ∧ p = (D).act d o) ∨
+      ∃ (h : (onePacketProtocol setup deadlines leaks bounds horizon builder).History)
+          (control : (application setup deadlines leaks).Control) (before : _) (point : _),
+        Stands O h control before point x ∧ d = deliveryRecord setup deadlines leaks (some control)
+          ∧ ((∃ who event o, AtTurn O h control x point who event ∧ p = (D).act d o) ∨
             (∃ who, control.actor = some who ∧ d.turn = none ∧
-              p = stayAt ((runRecord setup timeouts leaks control).respond who none)
+              p = stayAt ((runRecord setup deadlines leaks control).respond who none)
                 d.toOpen) ∨
             ∃ command, control.actor = none ∧ d.turn = none ∧
-              p ∈ ((runRecord setup timeouts leaks control).passage O d.toOpen command).support)
+              p ∈ ((runRecord setup deadlines leaks control).passage O d.toOpen command).support)
       := by
   obtain ⟨⟨h, placed, running⟩, next⟩ := possible
   rcases place_cases placed with ⟨_, first, rfl⟩ | ⟨control, before, point, stands, rfl⟩
@@ -283,12 +283,12 @@ theorem possible_cases (possible : (D).Possible x d p) :
     rcases next with ⟨idle, member⟩ | ⟨⟨who, turn⟩, same⟩
     · refine Or.inr ?_
       have member : p ∈ (match control.actor with
-        | some who => PMF.pure (stayAt ((runRecord setup timeouts leaks control).respond who
-            none) (deliveryRecord setup timeouts leaks (some control)).toOpen)
+        | some who => PMF.pure (stayAt ((runRecord setup deadlines leaks control).respond who
+            none) (deliveryRecord setup deadlines leaks (some control)).toOpen)
         | none => (builder control.execution.environmentRecall
-            (control.execution.observeEnvironment (application setup timeouts leaks))).bind
-              ((runRecord setup timeouts leaks control).passage O
-                (deliveryRecord setup timeouts leaks (some control)).toOpen)).support :=
+            (control.execution.observeEnvironment (application setup deadlines leaks))).bind
+              ((runRecord setup deadlines leaks control).passage O
+                (deliveryRecord setup deadlines leaks (some control)).toOpen)).support :=
         member
       cases acting : control.actor with
       | some who =>
@@ -307,11 +307,11 @@ theorem possible_cases (possible : (D).Possible x d p) :
 
 omit [Fintype Player] in
 /-- A quiet round does not change what was sent for the open event. -/
-theorem QuietRound.sent_iff {r : RunRecord setup timeouts leaks}
-    {outside : (application setup timeouts leaks).EnvironmentView}
-    (quiet : QuietRound setup timeouts leaks r outside)
-    {command : (application setup timeouts leaks).Command}
-    {leaked : Player → List (Message Player (WitnessedPacket setup.informationGraph))} :
+theorem QuietRound.sent_iff {r : RunRecord setup deadlines leaks}
+    {outside : (application setup deadlines leaks).EnvironmentView}
+    (quiet : QuietRound setup deadlines leaks r outside)
+    {command : (application setup deadlines leaks).Command}
+    {leaked : Player → List (Message Player (EnvelopeContent setup.programOrderGraph))} :
     (r.round command outside leaked).Sent ↔ r.Sent := by
   unfold RunRecord.Sent
   change (openPacket outside.network.inputs outside.application).isSome ↔ _
@@ -329,10 +329,10 @@ theorem possible_shape (possible : (D).Possible x d p) :
       omits = true ∧ ∃ r who, Renews d r ∧ (∀ state, shown setup state = d.shown →
         (setup.offeredProtocol omits).active state who) ∧
           p = .drops (fun x => O.left (if d.Sent then O.before x else x)) (reaching r) := by
-  have sent_iff {r : RunRecord setup timeouts leaks} {toOpen} :
+  have sent_iff {r : RunRecord setup deadlines leaks} {toOpen} :
       (DeliveryRecord.mk (some r) toOpen).Sent ↔ r.Sent :=
     ⟨fun ⟨_, same, sent⟩ => Option.some.inj same ▸ sent, fun sent => ⟨r, rfl, sent⟩⟩
-  have silent {r : RunRecord setup timeouts leaks} {who : Player} {toOpen} :
+  have silent {r : RunRecord setup deadlines leaks} {who : Player} {toOpen} :
       (DeliveryRecord.mk (some (r.respond who none)) toOpen).Sent ↔
         (DeliveryRecord.mk (some r) toOpen).Sent :=
     sent_iff.trans (show (r.respond who none).Sent ↔ _ from (sent_iff (r := r)).symm)
@@ -394,7 +394,7 @@ open Classical in
 nothing is sent or late. -/
 theorem delivery_leaves
     {back : (setup.offeredProtocol omits).History → (setup.offeredProtocol omits).History}
-    {next : (setup.offeredProtocol omits).History → DeliveryRecord setup timeouts leaks}
+    {next : (setup.offeredProtocol omits).History → DeliveryRecord setup deadlines leaks}
     (possible : (D).Possible x d (.drops back next)) :
     omits = true ∧ ∃ who before, ¬ O.outline.skips before ∧ shown setup before.state = d.shown ∧
       (if d.Sent then O.Moves before x else before = x) ∧
@@ -437,7 +437,7 @@ theorem delivery_fits_spot (same : O.outline.spot x = O.outline.spot y) (fits : 
 
 /-- **The program moves by itself only where it draws.** -/
 theorem delivery_chance {next : (setup.offeredProtocol omits).History →
-      DeliveryRecord setup timeouts leaks} (idle : d.turn = none)
+      DeliveryRecord setup deadlines leaks} (idle : d.turn = none)
     (possible : (D).Possible x d (.moves next)) :
     (setup.offeredProtocol omits).IsChance x.state := by
   rcases possible_cases possible with ⟨rfl, _, _⟩ | ⟨h, control, before, point, stands,
@@ -457,8 +457,8 @@ theorem delivery_chance {next : (setup.offeredProtocol omits).History →
 
 /-- **At a turn the player moves in both games.** -/
 theorem delivery_acting (acting : (D).Acting who h x d) :
-    ¬ (onePacketProtocol setup timeouts leaks bounds horizon builder).terminal h.state ∧
-      (onePacketProtocol setup timeouts leaks bounds horizon builder).active h.state who ∧
+    ¬ (onePacketProtocol setup deadlines leaks bounds horizon builder).terminal h.state ∧
+      (onePacketProtocol setup deadlines leaks bounds horizon builder).active h.state who ∧
         ¬ (setup.offeredProtocol omits).terminal x.state ∧
           (setup.offeredProtocol omits).active x.state who := by
   obtain ⟨control, point, event, turn, _⟩ := atTurn_of_turn acting.1 acting.2
@@ -468,7 +468,7 @@ theorem delivery_acting (acting : (D).Acting who h x d) :
 
 /-- **The next record tells where the program came from.** -/
 theorem delivery_reached {x' y' : (setup.offeredProtocol omits).History}
-    {next : (setup.offeredProtocol omits).History → DeliveryRecord setup timeouts leaks}
+    {next : (setup.offeredProtocol omits).History → DeliveryRecord setup deadlines leaks}
     (possible : (D).Possible x d (.moves next)) (spots : O.outline.spot x = O.outline.spot x')
     (here : (D).Fits x' d) (onward : O.outline.Onward x' y) (fits : (D).Fits y' (next y)) :
     next y' = next y ∧ ∃ z, (D).Fits z d ∧ O.Moves z y' := by
@@ -497,7 +497,7 @@ theorem delivery_reached {x' y' : (setup.offeredProtocol omits).History}
 
 /-- **What a record recalls.** -/
 theorem delivery_recalls {y' : (setup.offeredProtocol omits).History}
-    {d' : DeliveryRecord setup timeouts leaks} (possible : (D).Possible x d p)
+    {d' : DeliveryRecord setup deadlines leaks} (possible : (D).Possible x d p)
     (leads : (D).Leads p x y d') (fits : (D).Fits y' d') :
     ∃ x' z, (D).Fits x' d ∧ (D).Leads p x' z d' ∧ (D).spot z = (D).spot y' := by
   classical
@@ -555,7 +555,7 @@ theorem delivery_recalls {y' : (setup.offeredProtocol omits).History}
 
 /-- **While something is late, the next record does not depend on the hidden values.** -/
 theorem delivery_steady {x' y' : (setup.offeredProtocol omits).History}
-    {r r' : DeliveryRecord setup timeouts leaks}
+    {r r' : DeliveryRecord setup deadlines leaks}
     (possible : (D).Possible x d p) (possible' : (D).Possible x' d p)
     (leads : (D).Leads p x y r) (leads' : (D).Leads p x' y' r') :
     r = r' ∨ (r.late = none ∧ r'.late = none) := by
@@ -578,10 +578,10 @@ theorem delivery_steady {x' y' : (setup.offeredProtocol omits).History}
 
 /-- A player who has sent the packet for the open event did so at an earlier turn. -/
 theorem Replayed.earlier_turn (stands : Replayed h control x point)
-    {event : setup.informationGraph.EventId}
+    {event : setup.programOrderGraph.EventId}
     (own : control.execution.application.publicView.ownTurn? who = some event)
-    (sent : (runRecord setup timeouts leaks control).Sent) :
-    ∃ turn ∈ (runRecord setup timeouts leaks control).turns who,
+    (sent : (runRecord setup deadlines leaks control).Sent) :
+    ∃ turn ∈ (runRecord setup deadlines leaks control).turns who,
       turn.1.1.ownTurn? who = some event := by
   obtain ⟨message, first⟩ := Option.isSome_iff_exists.mp sent
   obtain ⟨input, other, named, opened⟩ := openPacket_names first
@@ -593,11 +593,11 @@ theorem Replayed.earlier_turn (stands : Replayed h control x point)
   exact ⟨_, List.mem_map.mpr ⟨entry, member, rfl⟩, turn⟩
 
 /-- **Only the player at its turn can make a delivery late.** -/
-theorem delivery_punctual {d' : DeliveryRecord setup timeouts leaks} (possible : (D).Possible x d p)
-    (leads : (D).Leads p x y d') (late : d'.late = some who) :
+theorem delivery_punctual {d' : DeliveryRecord setup deadlines leaks} (possible : (D).Possible x d
+    p) (leads : (D).Leads p x y d') (late : d'.late = some who) :
     d.late = some who ∨ d.turn = some who := by
   classical
-  have respond : ∀ {r : RunRecord setup timeouts leaks} {actor packet},
+  have respond : ∀ {r : RunRecord setup deadlines leaks} {actor packet},
       d.run = some r → (r.respond actor packet).late = some who →
         ((r.contract.ownTurn? actor).isSome → (∀ event, r.contract.ownTurn? actor = some event →
           ∀ turn ∈ r.turns actor, turn.1.1.ownTurn? actor ≠ some event) →
@@ -626,15 +626,15 @@ theorem delivery_punctual {d' : DeliveryRecord setup timeouts leaks} (possible :
   · obtain ⟨_, rfl⟩ := leads
     refine respond rfl late fun own first => ?_
     obtain ⟨event, own'⟩ := Option.isSome_iff_exists.mp own
-    by_cases sent : (runRecord setup timeouts leaks control).Sent
+    by_cases sent : (runRecord setup deadlines leaks control).Sent
     · obtain ⟨turn, member, again⟩ := stands.earlier_turn own' sent
       exact (first event own' turn member again).elim
     · change (if _ then _ else _) = _
       rw [ite_eq_right sent]
       exact Option.filter_eq_some_iff.mpr ⟨acting, decide_eq_true own⟩
   · have here := delivery_fits possible.1.choose_spec.1
-    have none_ {r} (renews : Renews (deliveryRecord setup timeouts leaks (some control)) r)
-        (leads : (D).Leads (if (deliveryRecord setup timeouts leaks (some control)).Sent then
+    have none_ {r} (renews : Renews (deliveryRecord setup deadlines leaks (some control)) r)
+        (leads : (D).Leads (if (deliveryRecord setup deadlines leaks (some control)).Sent then
           .stays (reaching r) else .moves (reaching r)) x y d') : False := by
       obtain ⟨_, _, shows, onward, _, rfl⟩ := Renews.leads here leads
       cases (renews.reaching_new shows onward).2.symm.trans late

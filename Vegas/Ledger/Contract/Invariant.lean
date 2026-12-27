@@ -187,15 +187,15 @@ theorem privateStep_facts (state : State graph) (who : Player)
   | prepare serial raw => exact ⟨rfl, rfl, rfl⟩
 
 /-- Accepted pending packets preserve the ledger invariant. -/
-theorem handle_invariant {inputs : graph.Inputs} (timeouts : EventTimeouts graph)
-    (state next : State graph) (message : Message Player (Payload graph))
+theorem handle_invariant {inputs : graph.Inputs} (deadlines : EventDeadlines graph)
+    (state next : State graph) (message : Message Player (Packet graph))
     (invariant : state.Invariant inputs)
-    (accepted : handle timeouts state message = some next) :
+    (accepted : handle deadlines state message = some next) :
     next.Invariant inputs := by
   obtain ⟨event, _, ready, action, member⟩ :=
-    handle_config_mem_step timeouts state next message accepted
+    handle_config_mem_step deadlines state next message accepted
   obtain ⟨clockEq, readySinceEq⟩ :=
-    handle_clock_readySince timeouts state next message accepted
+    handle_clock_readySince deadlines state next message accepted
   let refreshed : State graph :=
     { state with
       config := next.config
@@ -208,37 +208,37 @@ theorem handle_invariant {inputs : graph.Inputs} (timeouts : EventTimeouts graph
   · exact readySinceEq
 
 /-- Accepted pending packets can only enlarge the completed frontier. -/
-theorem handle_completed_subset (timeouts : EventTimeouts graph)
-    (state next : State graph) (message : Message Player (Payload graph))
-    (accepted : handle timeouts state message = some next) :
+theorem handle_completed_subset (deadlines : EventDeadlines graph)
+    (state next : State graph) (message : Message Player (Packet graph))
+    (accepted : handle deadlines state message = some next) :
     state.config.cut.completed ⊆ next.config.cut.completed := by
   obtain ⟨_, _, ready, action, member⟩ :=
-    handle_config_mem_step timeouts state next message accepted
+    handle_config_mem_step deadlines state next message accepted
   exact State.completed_subset_of_mem_step state.config _ ready action next.config member
 
 /-- An accepted packet preserves the timestamp of any event that remains
 unfinished. -/
 theorem handle_readySince_of_not_completed {inputs : graph.Inputs}
-    (timeouts : EventTimeouts graph) (state next : State graph)
-    (message : Message Player (Payload graph)) (invariant : state.Invariant inputs)
-    (accepted : handle timeouts state message = some next)
+    (deadlines : EventDeadlines graph) (state next : State graph)
+    (message : Message Player (Packet graph)) (invariant : state.Invariant inputs)
+    (accepted : handle deadlines state message = some next)
     (query : graph.EventId) (entered : Nat)
     (activated : state.readySince query = some entered)
     (unfinished : query ∉ next.config.cut.completed) :
     next.readySince query = some entered := by
   obtain ⟨completed, _, ready, action, member⟩ :=
-    handle_config_mem_step timeouts state next message accepted
+    handle_config_mem_step deadlines state next message accepted
   obtain ⟨_, readySinceEq⟩ :=
-    handle_clock_readySince timeouts state next message accepted
+    handle_clock_readySince deadlines state next message accepted
   rw [readySinceEq]
   exact invariant.refreshStep_readySince_of_not_completed completed query ready action
     next.config member entered activated unfinished
 
 /-- Environment commands advance the clock by exactly their declared tick
 count.  Sample and expiry commands contribute zero ticks. -/
-theorem environmentStep_clock (timeouts : EventTimeouts graph)
+theorem environmentStep_clock (deadlines : EventDeadlines graph)
     (state next : State graph) (command : EnvironmentCommand graph)
-    (member : next ∈ (environmentStep timeouts state command).support) :
+    (member : next ∈ (environmentStep deadlines state command).support) :
     next.clock = state.clock + command.clockTicks := by
   cases command with
   | advanceClock =>
@@ -247,19 +247,19 @@ theorem environmentStep_clock (timeouts : EventTimeouts graph)
       rfl
   | executeSample event =>
       obtain ⟨clockEq, _⟩ :=
-        environmentStep_executeSample_config_readySince timeouts state next event member
+        environmentStep_executeSample_config_readySince deadlines state next event member
       simpa [EnvironmentCommand.clockTicks] using clockEq
   | expire event =>
       obtain ⟨clockEq, _⟩ :=
-        environmentStep_expire_config_readySince timeouts state next event member
+        environmentStep_expire_config_readySince deadlines state next event member
       simpa [EnvironmentCommand.clockTicks] using clockEq
 
 /-- Every supported environment command preserves graph reachability and exact
 activation metadata. -/
 theorem environmentStep_invariant {inputs : graph.Inputs}
-    (timeouts : EventTimeouts graph) (state next : State graph)
+    (deadlines : EventDeadlines graph) (state next : State graph)
     (command : EnvironmentCommand graph) (invariant : state.Invariant inputs)
-    (member : next ∈ (environmentStep timeouts state command).support) :
+    (member : next ∈ (environmentStep deadlines state command).support) :
     next.Invariant inputs := by
   cases command with
   | advanceClock =>
@@ -272,7 +272,7 @@ theorem environmentStep_invariant {inputs : graph.Inputs}
       omega
   | executeSample event =>
       obtain ⟨clockEq, effect⟩ :=
-        environmentStep_executeSample_config_readySince timeouts state next event member
+        environmentStep_executeSample_config_readySince deadlines state next event member
       rcases effect with ⟨configEq, readySinceEq⟩ | ⟨ready, action, configMem, readySinceEq⟩
       · exact invariant.copy configEq clockEq readySinceEq
       · let refreshed : State graph :=
@@ -284,7 +284,7 @@ theorem environmentStep_invariant {inputs : graph.Inputs}
         exact refreshedInvariant.copy rfl clockEq readySinceEq
   | expire event =>
       obtain ⟨clockEq, effect⟩ :=
-        environmentStep_expire_config_readySince timeouts state next event member
+        environmentStep_expire_config_readySince deadlines state next event member
       rcases effect with ⟨configEq, readySinceEq⟩ | ⟨ready, action, configMem, readySinceEq⟩
       · exact invariant.copy configEq clockEq readySinceEq
       · let refreshed : State graph :=
@@ -296,9 +296,9 @@ theorem environmentStep_invariant {inputs : graph.Inputs}
         exact refreshedInvariant.copy rfl clockEq readySinceEq
 
 /-- Environment commands cannot undo completed events. -/
-theorem environmentStep_completed_subset (timeouts : EventTimeouts graph)
+theorem environmentStep_completed_subset (deadlines : EventDeadlines graph)
     (state next : State graph) (command : EnvironmentCommand graph)
-    (member : next ∈ (environmentStep timeouts state command).support) :
+    (member : next ∈ (environmentStep deadlines state command).support) :
     state.config.cut.completed ⊆ next.config.cut.completed := by
   cases command with
   | advanceClock =>
@@ -307,14 +307,14 @@ theorem environmentStep_completed_subset (timeouts : EventTimeouts graph)
       exact Finset.Subset.rfl
   | executeSample event =>
       obtain ⟨_, effect⟩ :=
-        environmentStep_executeSample_config_readySince timeouts state next event member
+        environmentStep_executeSample_config_readySince deadlines state next event member
       rcases effect with ⟨configEq, _⟩ | ⟨ready, action, configMem, _⟩
       · rw [configEq]
       · exact State.completed_subset_of_mem_step state.config event ready action
           next.config configMem
   | expire event =>
       obtain ⟨_, effect⟩ :=
-        environmentStep_expire_config_readySince timeouts state next event member
+        environmentStep_expire_config_readySince deadlines state next event member
       rcases effect with ⟨configEq, _⟩ | ⟨ready, action, configMem, _⟩
       · rw [configEq]
       · exact State.completed_subset_of_mem_step state.config event ready action
@@ -323,9 +323,9 @@ theorem environmentStep_completed_subset (timeouts : EventTimeouts graph)
 /-- An environment command preserves the timestamp of every event that stays
 unfinished. -/
 theorem environmentStep_readySince_of_not_completed {inputs : graph.Inputs}
-    (timeouts : EventTimeouts graph) (state next : State graph)
+    (deadlines : EventDeadlines graph) (state next : State graph)
     (command : EnvironmentCommand graph) (invariant : state.Invariant inputs)
-    (member : next ∈ (environmentStep timeouts state command).support)
+    (member : next ∈ (environmentStep deadlines state command).support)
     (query : graph.EventId) (entered : Nat)
     (activated : state.readySince query = some entered)
     (unfinished : query ∉ next.config.cut.completed) :
@@ -337,7 +337,7 @@ theorem environmentStep_readySince_of_not_completed {inputs : graph.Inputs}
       exact activated
   | executeSample event =>
       obtain ⟨_, effect⟩ :=
-        environmentStep_executeSample_config_readySince timeouts state next event member
+        environmentStep_executeSample_config_readySince deadlines state next event member
       rcases effect with ⟨_, readySinceEq⟩ | ⟨ready, action, configMem, readySinceEq⟩
       · rw [readySinceEq]
         exact activated
@@ -346,7 +346,7 @@ theorem environmentStep_readySince_of_not_completed {inputs : graph.Inputs}
           next.config configMem entered activated unfinished
   | expire event =>
       obtain ⟨_, effect⟩ :=
-        environmentStep_expire_config_readySince timeouts state next event member
+        environmentStep_expire_config_readySince deadlines state next event member
       rcases effect with ⟨_, readySinceEq⟩ | ⟨ready, action, configMem, readySinceEq⟩
       · rw [readySinceEq]
         exact activated
@@ -367,11 +367,11 @@ theorem State.Invariant.readySince_eq_some_of_ready_actor
   | none => simp [activated] at present
   | some entered => exact ⟨entered, rfl⟩
 
-/-! ## A call takes effect at most once
+/-! ## A packet takes effect at most once
 
-The contract keeps no record of rejected identifiers: a rejected call changes
+The contract keeps no record of rejected identifiers: a rejected packet changes
 no state, as a reverted transaction does. A chain may include an
-already accepted call again, and the contract rejects it, because acceptance
+already accepted packet again, and the contract rejects it, because acceptance
 completes the addressed event and every handler branch requires that event to
 be ready. -/
 

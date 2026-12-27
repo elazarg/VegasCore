@@ -3,9 +3,9 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.RecordForm.Basic
-public import Vegas.Game.RecordForm.Exits
+public import Vegas.Game.RecordForm.Omissions
 public import Vegas.Game.RecordForm.Program
-public import Vegas.Game.RecordForm.ProgramExits
+public import Vegas.Game.RecordForm.ProgramOmissions
 public import Vegas.Game.RecordForm.ProgramOutline
 public import Vegas.Game.RecordForm.ProgramOutlineWeights
 public import Vegas.Game.RecordForm.Restriction

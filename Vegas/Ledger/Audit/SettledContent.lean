@@ -18,7 +18,7 @@ public import Interaction.Packet.Receipts
 A packet is on track while its ready event is unfinished, or accepted with
 its authenticated content recorded. Packet certificates and canonical binding
 counts persist along finite graph paths. Responses preserve this property;
-protected inclusion supplies acceptance for each prescribed owner's sole call.
+protected inclusion supplies acceptance for each prescribed owner's sole packet.
 -/
 
 noncomputable section
@@ -32,19 +32,19 @@ variable {Player : Type} [DecidableEq Player]
 
 section Content
 
-variable {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+variable {graph : Vegas.EventGraph Player L} {deadlines : EventDeadlines graph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)}
   {inputs : PMF graph.Inputs}
 
-local notation "app" => reactiveApplication timeouts leaks
+local notation "app" => reactiveApplication deadlines leaks
 
 /-- The content a packet will settle with if accepted at this state is what the
 record accepts. -/
 def PendingContent (state : State graph)
-    (message : Message Player (WitnessedPacket graph)) : Prop :=
-  match message.payload.call with
+    (message : Message Player (EnvelopeContent graph)) : Prop :=
+  match message.payload.packet with
   | .commitment _ candidate =>
-      message.payload.evidence = none ∧
+      message.payload.certificate = none ∧
         candidate = (message.sender, .prepared (state.publicView.bindingCount message.sender))
   | .opening _ _ _ => certifiedOpening message.payload = true
   | .malformed _ => False
@@ -52,27 +52,27 @@ def PendingContent (state : State graph)
 /-- A retained packet is on track, or accepted with the content the record
 accepts. -/
 def SettledGood (execution : (app).Execution)
-    (message : Message Player (WitnessedPacket graph)) : Prop :=
-  ∃ event, message.payload.call.event? graph = some event ∧
+    (message : Message Player (EnvelopeContent graph)) : Prop :=
+  ∃ event, message.payload.packet.event? graph = some event ∧
     ((execution.application.config.cut.Ready event ∧ (message.id, true) ∉ execution.receipts ∧
         PendingContent execution.application message) ∨
       ((message.id, true) ∈ execution.receipts ∧
         event ∈ execution.application.config.cut.completed ∧
-        (settledRecord timeouts leaks execution).SettledContent
+        (settledRecord deadlines leaks execution).SettledContent
         message))
 
 /-- A conforming packet's content is what the record accepts. -/
 theorem pendingContent_of_fresh (state : State graph)
-    (message : Message Player (WitnessedPacket graph))
-    (fresh : (freshEnvelope timeouts) state.publicView message) :
+    (message : Message Player (EnvelopeContent graph))
+    (fresh : (freshEnvelope deadlines) state.publicView message) :
     PendingContent state message := by
-  rcases message with ⟨id, ⟨call, evidence, token⟩⟩
+  rcases message with ⟨id, ⟨call, evidence, credential⟩⟩
   cases call with
   | commitment event candidate =>
       obtain ⟨_, canonical, empty, _⟩ :=
-          ((freshEnvelope_binding_iff timeouts)
+          ((freshEnvelope_binding_iff deadlines)
             state.publicView id
-              event candidate evidence token).mp fresh
+              event candidate evidence credential).mp fresh
       exact ⟨empty, canonical⟩
   | opening event candidate raw =>
       unfold freshEnvelope at fresh
@@ -83,9 +83,9 @@ theorem pendingContent_of_fresh (state : State graph)
 content. -/
 theorem settledContent_of_pending (before after : State graph)
     (receipts : List (MessageId Player × Bool))
-    (message : Message Player (WitnessedPacket graph))
+    (message : Message Player (EnvelopeContent graph))
     (event : graph.EventId)
-    (named : message.payload.call.event? graph = some event)
+    (named : message.payload.packet.event? graph = some event)
     (ready : before.config.cut.Ready event) (action : graph.Action event)
     (member : after.config ∈ (before.config.step event ready action).support)
     (pending : PendingContent before message) :
@@ -100,7 +100,7 @@ theorem settledContent_of_pending (before after : State graph)
     rfl
   have absent : event ∉ before.publicView.observation.completionOrder :=
     fun inside => ready.1 ((before.config.history_exact event).mp inside)
-  rcases message with ⟨id, ⟨call, evidence, token⟩⟩
+  rcases message with ⟨id, ⟨call, evidence, credential⟩⟩
   cases call with
   | malformed raw => exact pending.elim
   | commitment actual candidate =>
@@ -116,9 +116,9 @@ theorem settledContent_of_pending (before after : State graph)
 
 /-- A good packet is permitted by the settled record. -/
 theorem SettledGood.permits {execution : (app).Execution}
-    {message : Message Player (WitnessedPacket graph)}
+    {message : Message Player (EnvelopeContent graph)}
     (good : SettledGood execution message) :
-    (settledRecord timeouts leaks execution).permits message =
+    (settledRecord deadlines leaks execution).permits message =
     true := by
   obtain ⟨event, named, ⟨ready, _, _⟩ | ⟨accepted, _, content⟩⟩ := good
   · exact SettledRecord.permits_of_unsettled _ message event named fun inside =>
@@ -128,10 +128,10 @@ theorem SettledGood.permits {execution : (app).Execution}
 /-- Pending content reads only the public observation. -/
 theorem pendingContent_congr {first second : State graph}
     (same : second.publicView.observation = first.publicView.observation)
-    {message : Message Player (WitnessedPacket graph)}
+    {message : Message Player (EnvelopeContent graph)}
     (pending : PendingContent first message) : PendingContent second message := by
   unfold PendingContent at pending ⊢
-  cases call : message.payload.call with
+  cases call : message.payload.packet with
   | commitment event candidate =>
       simp only [call] at pending ⊢
       rw [PublicView.bindingCount_eq_countP, same, ← PublicView.bindingCount_eq_countP]
@@ -144,7 +144,7 @@ packet's event of the packet's author, completes: the author's binding count is
 unchanged and authentic opening certificates are immutable. -/
 theorem pendingContent_of_other_step
     {before after : State graph}
-    {message : Message Player (WitnessedPacket graph)}
+    {message : Message Player (EnvelopeContent graph)}
     {event other : graph.EventId}
     (ownerSolitary : graph.OwnerSolitary event)
     (owned : graph.actor? event = some message.sender)
@@ -160,7 +160,7 @@ theorem pendingContent_of_other_step
     rw [historyEq, List.map_append, List.map_singleton]
     rfl
   unfold PendingContent at pending ⊢
-  cases call : message.payload.call with
+  cases call : message.payload.packet with
   | commitment actual candidate =>
       simp only [call] at pending ⊢
       refine ⟨pending.1, pending.2.trans ?_⟩
@@ -187,7 +187,7 @@ theorem pendingContent_of_other_step
 ready event unfinished. -/
 theorem pendingContent_of_path
     {before after : State graph}
-    {message : Message Player (WitnessedPacket graph)}
+    {message : Message Player (EnvelopeContent graph)}
     {event : graph.EventId}
     (ownerSolitary : graph.OwnerSolitary event)
     (owned : graph.actor? event = some message.sender)
@@ -231,12 +231,12 @@ theorem submittedEvent_of_issued
     {material : (app).Submission}
     (transmission : entry.action.transmission = some material)
     {state : State graph} {who : Player}
-    {known : List (Message Player (WitnessedPacket graph))}
-    {message : Message Player (WitnessedPacket graph)}
+    {known : List (Message Player (EnvelopeContent graph))}
+    {message : Message Player (EnvelopeContent graph)}
     (packet : (app).packet state who known material =
-        message.payload) : submittedEvent? timeouts leaks
+        message.payload) : submittedEvent? deadlines leaks
           entry.action =
-      message.payload.call.event? graph := by
+      message.payload.packet.event? graph := by
   unfold submittedEvent?
   rw [transmission, ← packet]
   rfl
@@ -245,20 +245,20 @@ end Content
 
 section Retained
 
-variable {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+variable {graph : Vegas.EventGraph Player L} {deadlines : EventDeadlines graph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)}
   {inputs : PMF graph.Inputs}
 
-local notation "app" => reactiveApplication timeouts leaks
+local notation "app" => reactiveApplication deadlines leaks
 
 /-- A response keeps a packet good: it changes no contract state or receipt. -/
 theorem SettledGood.respond {execution : (app).Execution}
-    {message : Message Player (WitnessedPacket graph)}
+    {message : Message Player (EnvelopeContent graph)}
     (good : SettledGood execution message) (who : Player)
     (action : (app).Action) :
     SettledGood
         (execution.respond (app) who action) message := by
-  obtain ⟨configEq, publicEq⟩ := reactive_respond_application timeouts leaks execution who action
+  obtain ⟨configEq, publicEq⟩ := reactive_respond_application deadlines leaks execution who action
   have receiptsEq := (app).respond_receipts execution
       who action
   obtain ⟨event, named, ⟨ready, unaccepted, pending⟩ | ⟨accepted, completed, content⟩⟩ := good

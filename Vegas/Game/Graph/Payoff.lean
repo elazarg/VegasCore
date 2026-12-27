@@ -2,14 +2,14 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.Graph.PaymentNash
+public import Vegas.Game.Graph.PayoutNash
 public import Vegas.Source.Language.Utility
 public import Vegas.EventGraph.Canonical.RankedConfig
 public import Vegas.EventGraph.Canonical.Distribution
 
 @[expose] public section
 
-/-! # Source readout and fixed-exit utility for arbitrary valid dependencies
+/-! # Source readout and fixed disqualification utility for arbitrary valid dependencies
 
 The compiled event code is fixed. These readers interpret complete configurations
 in source rank, while the dependency choice controls only when events may run.
@@ -60,7 +60,7 @@ theorem graphPayoff_factors (setup : Setup (Player := Player) (L := L))
       terminal,
         rankedConfig_terminal (graph := (setup.dataflowGraph.withDependencies deps)) left terminal⟩
           :
-          {config : setup.informationGraph.Config // config.cut.Terminal}) =
+          {config : setup.programOrderGraph.Config // config.cut.Terminal}) =
         ⟨rankedConfig (graph := (setup.dataflowGraph.withDependencies deps)) right rightTerminal,
           rankedConfig_terminal (graph := (setup.dataflowGraph.withDependencies deps)) right
             rightTerminal⟩ :=
@@ -128,7 +128,7 @@ def graphReadout (setup : Setup (Player := Player) (L := L))
       rankedConfig_terminal
         (graph := (setup.dataflowGraph.withDependencies deps)) outcome.1 outcome.2⟩
 
-/-- The source-order readout and payoffs of a graph configuration. -/
+/-- The program-order readout and payoffs of a graph configuration. -/
 def graphObservation (setup : Setup (Player := Player) (L := L))
     (deps : setup.dataflowGraph.Dependencies) {Parameter : Type}
     (parameter : State L setup.context → Parameter)
@@ -164,7 +164,7 @@ theorem graphObservation_factors (setup : Setup (Player := Player) (L := L))
       terminal,
         rankedConfig_terminal (graph := (setup.dataflowGraph.withDependencies deps)) left terminal⟩
           :
-          {config : setup.informationGraph.Config // config.cut.Terminal}) =
+          {config : setup.programOrderGraph.Config // config.cut.Terminal}) =
         ⟨rankedConfig (graph := (setup.dataflowGraph.withDependencies deps)) right rightTerminal,
           rankedConfig_terminal (graph := (setup.dataflowGraph.withDependencies deps)) right
             rightTerminal⟩ :=
@@ -175,14 +175,14 @@ theorem graphObservation_factors (setup : Setup (Player := Player) (L := L))
   · have rightTerminal : ¬ right.cut.Terminal := cut ▸ terminal
     simp only [dite_eq_right terminal, dite_eq_right rightTerminal]
 
-/-- Canonical execution has the joint source-order configuration and fixed-exit
+/-- Canonical execution has the joint program-order configuration and fixed disqualification
 payoff law of the compiled source-information game, for every dependency choice
 and arbitrary setup initial law. -/
 theorem canonical_graphObservation_distribution (setup : Setup (Player := Player) (L := L))
     (deps : setup.dataflowGraph.Dependencies)
     {Parameter : Type} (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
-    (disqualifiedPayoff : Player → ℝ) (profile : setup.informationGraph.BehavioralProfile) :
+    (disqualifiedPayoff : Player → ℝ) (profile : setup.programOrderGraph.BehavioralProfile) :
     ((setup.graphInputs deps).bind ((setup.dataflowGraph.withDependencies deps).runPolicies
         (setup.dataflowGraph.withDependencies deps).canonicalScheduler profile)).map
         (setup.graphObservation deps parameter utility disqualifiedPayoff) =
@@ -190,7 +190,7 @@ theorem canonical_graphObservation_distribution (setup : Setup (Player := Player
         (some (terminalConfig setup.program outcome), fun who =>
           disqualificationUtility setup.program disqualifiedPayoff utility
             (setup.eventParameterOutcome parameter outcome) who) := by
-  let readout : setup.informationGraph.Config →
+  let readout : setup.programOrderGraph.Config →
       Option (Config Player L setup.program.terminalCtx) × (Player → ℝ) := fun config =>
     if terminal : config.cut.Terminal then
       (some (terminalConfig setup.program ⟨config, terminal⟩), fun who =>
@@ -198,7 +198,7 @@ theorem canonical_graphObservation_distribution (setup : Setup (Player := Player
           (setup.eventParameterOutcome parameter ⟨config, terminal⟩) who)
     else (none, fun who => disqualifiedPayoff who)
   have play : setup.canonicalEventGame.play profile = (setup.graphInputs deps).bind
-      (setup.informationGraph.terminalOutcomes setup.informationGraph.canonicalScheduler profile)
+      (setup.programOrderGraph.terminalOutcomes setup.programOrderGraph.canonicalScheduler profile)
         := rfl
   rw [play, PMF.map_bind, PMF.map_bind]
   apply bind_congr_on_support _
@@ -206,14 +206,14 @@ theorem canonical_graphObservation_distribution (setup : Setup (Player := Player
   have law := (setup.dataflowGraph.withDependencies
     deps).canonical_fromSequential_config_distribution
     profile initial
-  have outcomes : (setup.informationGraph.terminalOutcomes
-      setup.informationGraph.canonicalScheduler profile initial).map
+  have outcomes : (setup.programOrderGraph.terminalOutcomes
+      setup.programOrderGraph.canonicalScheduler profile initial).map
         (fun outcome => (some (terminalConfig setup.program outcome), fun who =>
           disqualificationUtility setup.program disqualifiedPayoff utility
             (setup.eventParameterOutcome parameter outcome) who)) =
-      (setup.informationGraph.runPolicies setup.informationGraph.canonicalScheduler profile
+      (setup.programOrderGraph.runPolicies setup.programOrderGraph.canonicalScheduler profile
         initial).map readout := by
-    rw [← setup.informationGraph.terminalOutcomes_map_val, PMF.map_comp]
+    rw [← setup.programOrderGraph.terminalOutcomes_map_val, PMF.map_comp]
     apply map_congr_on_support _
     intro outcome _
     simp only [Function.comp_apply, readout, dite_eq_left outcome.2, Subtype.coe_eta]
@@ -221,8 +221,8 @@ theorem canonical_graphObservation_distribution (setup : Setup (Player := Player
   rw [← law, PMF.map_comp]
   apply map_congr_on_support _
   intro config member
-  have reach := setup.informationGraph.run_reachable initial _ config member
-  have terminal := setup.informationGraph.runPolicies_terminal _ profile initial config member
+  have reach := setup.programOrderGraph.run_reachable initial _ config member
+  have terminal := setup.programOrderGraph.runPolicies_terminal _ profile initial config member
   have viewTerminal : ((setup.dataflowGraph.withDependencies deps).fromSequentialConfig
       config).cut.Terminal := terminal
   have recast := rankedConfig_fromSequentialConfig
@@ -230,12 +230,12 @@ theorem canonical_graphObservation_distribution (setup : Setup (Player := Player
   have outcome : (⟨rankedConfig (graph := setup.dataflowGraph.withDependencies deps)
       ((setup.dataflowGraph.withDependencies deps).fromSequentialConfig config) viewTerminal,
       rankedConfig_terminal (graph := setup.dataflowGraph.withDependencies deps) _ viewTerminal⟩ :
-      {config : setup.informationGraph.Config // config.cut.Terminal}) = ⟨config, terminal⟩ :=
+      {config : setup.programOrderGraph.Config // config.cut.Terminal}) = ⟨config, terminal⟩ :=
     Subtype.ext recast
   simp only [Function.comp_apply, graphObservation, graphPayoff, readout,
     dite_eq_left viewTerminal, dite_eq_left terminal, outcome]
 
-/-- Canonical expected fixed-exit payoff agrees with the compiled source-information
+/-- Canonical expected fixed disqualification utility agrees with the compiled source-information
 game, without finiteness or integrability premises. -/
 theorem expect_graphPayoff_canonical
     (setup : Setup (Player := Player) (L := L))
@@ -243,7 +243,7 @@ theorem expect_graphPayoff_canonical
     (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
     (disqualifiedPayoff : Player → ℝ) (who : Player)
-    (profile : setup.informationGraph.BehavioralProfile) :
+    (profile : setup.programOrderGraph.BehavioralProfile) :
     expect ((setup.graphInputs deps).bind ((setup.dataflowGraph.withDependencies deps).runPolicies
         (setup.dataflowGraph.withDependencies deps).canonicalScheduler profile))
         (setup.graphPayoff deps parameter utility disqualifiedPayoff who) =

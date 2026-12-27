@@ -1,8 +1,8 @@
 # Ledger-reading honest clients
 
-A [client](client-language.md) has holes, and the
+A [client](client-language.md) has a filling, and the
 [uniform semantic compiler](semantic-client-compiler.md) shows that they can be filled
-for every supplied intended equilibrium. This note analyzes a manually
+for every supplied abstract equilibrium. This note analyzes a manually
 prescribed diagnostic policy and the additional belief argument needed to
 identify that particular policy with an equilibrium. The generic compiler
 uses the preservation theorem's selected completion instead.
@@ -33,7 +33,7 @@ pending observations from each historical view. Removing only the current
 observation would still allow a policy to recover a pending message from its
 saved history. The projection retains own actions and output and makes the
 candidate's action law invariant under changing the removed fields with all
-retained fields fixed. Own emitted envelopes can themselves retain evidence
+retained fields fixed. Own emitted envelopes can themselves retain certificates
 materialized after a private pending delivery. `IgnoresLeakedFields` therefore does
 not assert independence from every causal effect of pending information. The
 generic ledger-realization theorem uses `DeliversNothing`, so these private
@@ -43,7 +43,7 @@ deliveries do not occur in that theorem's initialized histories.
 
 The strict contract removes many operational decisions. It also permits useful
 information to arrive in a rejected packet. The following scenarios use the
-Odds–Evens program, sequential graph, six-tick deadlines and forced-exit
+Odds–Evens program, sequential graph, six-tick deadlines and disqualification
 application. The [checked scenarios](../VegasTests/TrafficScenarios.lean) reuse
 the actual submission, emission, inclusion, expiry and automatic-completion
 operations.
@@ -51,21 +51,21 @@ operations.
 | Situation | Contract behavior | Consequence for the player |
 | --- | --- | --- |
 | The opponent delays within its deadline | Expiry before tick six leaves the state unchanged. | A delay alone supplies no reason to abandon the game. |
-| A premature opening is included | The call is rejected and its receipt records failure. The game state and the set of disqualified players stay unchanged. | Rejection alone supplies no reason to exit. The packet's information remains observable. |
+| A premature opening is included | The packet is rejected and its receipt records failure. The game state and the set of disqualified players stay unchanged. | Rejection alone supplies no reason to stop. The packet's information remains observable. |
 | The opponent misses its commitment deadline | The opponent is disqualified for good. The survivor can still open; the disqualified owner's later opening automatically fails. | Finishing pays the survivor 200. Voluntary exit would pay 0. |
-| The player itself has been disqualified | Its base utility is fixed at the declared exit value, here 0, for every remaining horizon and activation status. | Additional messages cannot improve that base utility and can create audit liability. Silence is the natural fallback. |
-| An accepted commitment is opened prematurely with an authentic certificate | The opening lacks its event's readiness token and is rejected, while the certificate remains visible in the ledger. | A player that has yet to commit can use the disclosed bit. Its ordinary response packets remain permitted by the audit rules. |
+| The player itself has been disqualified | Its base utility is fixed at the declared disqualification utility, here 0, for every remaining horizon and activation status. | Additional messages cannot improve that base utility and can create audit liability. Silence is the natural fallback. |
+| An accepted commitment is opened prematurely with an authentic certificate | The opening lacks its event's readiness credential and is rejected, while the certificate remains visible in the ledger. | A player that has yet to commit can use the disclosed bit. Its ordinary response packets remain permitted by the audit rules. |
 
 ### The informative rejection
 
 Even commits bit `e` with its normal opaque handle. Before Odd commits, Even is
 activated again and sends a certified opening addressed to Even's later reveal.
 Odd's commitment is a predecessor of that reveal, so the opening has no readiness
-token. Inclusion rejects the call, leaves the application state unchanged and
+credential. Inclusion rejects the packet, leaves the application state unchanged and
 puts the signed packet in the ledger. Odd's next observation contains the
 certificate for the handle that already won Even's commitment.
 
-The tests check both bit values, certificate issuance, the absent token, the
+The tests check both bit values, certificate issuance, the absent credential, the
 accepted commitment and rejected-opening receipts, the unchanged application,
 and Odd's ledger observation. They also check the subsequent ledger handlers
 for all four pairs of commitment bits and their exact typed terminal readout.
@@ -79,7 +79,7 @@ If Even subsequently reveals its committed bit, Odd's choices have these values:
 | Commit the opposite bit and later open | 126 |
 | Draw a fresh fair bit and later open | 100 in expectation |
 | Commit the same bit and later open | 74 |
-| Voluntarily exit | 0 |
+| Stop playing | 0 |
 
 These comparisons condition on the stated continuation. The tests establish
 that the continuation is admitted by the ledger handlers. A claim about
@@ -104,7 +104,7 @@ sequential-equilibrium counterexample or contradict the preservation capstone.
 The opponent's commitment submission can request an owned certificate for the
 very candidate it registers. Certificate issuance follows registration in the
 same atomic response. The application accepts the commitment; its handler
-does not reject attached evidence. The count audit separately forbids evidence
+does not reject an attached certificate. The count audit separately forbids a certificate
 on a commitment. The recipient can read the authentic certificate from the
 included envelope without incurring an audit charge on its own normal packets.
 
@@ -120,7 +120,7 @@ The packet operations, readout and informed client branch are checked in
 [the scenario tests](../VegasTests/TrafficScenarios.lean). The calendar table
 uses the existing builder's checked command order; a combined initialized
 rounds-trace theorem for this table has not been added. The same builder's
-all-history opportunity, inclusion and completion proofs are unchanged.
+reaction, inclusion and completion proofs are unchanged.
 
 An early opening supplies a second route. Before inclusion the ledger reader
 returns no bit. After rejection and ledger inclusion it returns the authentic
@@ -132,7 +132,7 @@ For a valid committed bit in Odds–Evens, successful opening pays at least 74
 for every publication result of the opponent. Own publication failure pays 0.
 These inequalities are checked for both players and include opponent failure.
 Under timely protected turn, they explain the incentive to finish an
-ordinary valid opening and the survivor's payout of 200 after the other's exit.
+ordinary valid opening and the survivor's payout of 200 after the other is disqualified.
 The comparison concerns base utility; raw traffic and audit incentives remain
 governed by the separate enforcement result.
 
@@ -145,7 +145,7 @@ Let `p` be the posterior probability that Even's accepted bit is true. Then
 
 The checked finite payoff calculation shows that fair play is optimal among
 these choices exactly when `p = 1/2`. An authentic opening fixes `p` to zero or
-one and makes the opposite bit optimal. In the intended fair game, hiding the
+one and makes the opposite bit optimal. In the abstract game with fair play, hiding the
 first bit supplies the unbiased posterior. At unusual ledger histories,
 absence of a matching certificate alone does not prove an unbiased posterior.
 The [ledger evidence theorem](../VegasExamples/OddsEvens/ClientPosterior.lean)
@@ -199,7 +199,7 @@ responses. Choosing silence after an incompatible own response gives a total
 admissible policy. Both statements allow opponents to deviate within the menu.
 See the [client admissibility proofs](../VegasExamples/OddsEvens/ClientAdmissibility.lean).
 
-The desired compiler interface supplies an explicit client for each intended
+The desired compiler interface supplies an explicit client for each abstract
 equilibrium, and a consistent sequential-equilibrium assessment agreeing with
 that client at every compatible decision of each player. At other decisions,
 the assessment may select a rational completion. This retains the ordinary
@@ -229,7 +229,7 @@ that is lenient with players who confess meets the specification, and then the c
 **A lenient audit.** Take the periodic builder, no pending delivery and deposits of 800. A player who has sent a
 forbidden packet is charged with certainty, unless Even *confesses*: it sends the opening of its
 own accepted commitment before Odd's commitment is on the ledger. After a confession the probability is 1/4. A
-confession is recognizable in the signed traffic, because an opening that is sent too early carries no readiness token.
+confession is recognizable in the signed traffic, because an opening that is sent too early carries no readiness credential.
 
 | Cycle | Even | Odd |
 | --- | --- | --- |
@@ -270,7 +270,7 @@ all compatible decisions of both players. Two points need care in a proof.
 
 The concrete ledger delivers no pending packets to players. Ledger-reading
 therefore uses all network information supplied to the honest client. The
-generic preservation theorem also permits observation rules that deliver
+generic preservation theorem also permits leak rules that deliver
 private pending packets. A claim that the same client remains sequentially
 optimal while ignoring those extra signals would require a separate argument.
 For example, a pending certificate can reveal an accepted bit before the

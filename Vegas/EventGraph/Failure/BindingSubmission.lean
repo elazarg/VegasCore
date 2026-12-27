@@ -6,11 +6,11 @@ public import Vegas.EventGraph.Failure.PublicationDecision
 
 @[expose] public section
 
-/-! # Replacing binding omissions under fixed exit utility
+/-! # Replacing binding omissions under fixed disqualification utility
 
 An omitted binding immediately disqualifies its owner. Replacing the omission by
 an accepted unopenable binding therefore weakly raises a payoff bounded below
-by its absorbing exit value, independently of later play. The transformation
+by its absorbing disqualification utility, independently of later play. The transformation
 fixes every submitted binding action and every nonbinding action.
 -/
 

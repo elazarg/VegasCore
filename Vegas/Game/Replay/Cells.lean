@@ -207,7 +207,7 @@ variable (setup) in
 /-- The store of a program point: at a field, the value of the field's cell when
 the point finds it. -/
 def pointStore (point : ProtocolState setup.program) :
-    EventGraph.Store setup.informationGraph.layout := fun field =>
+    EventGraph.Store setup.programOrderGraph.layout := fun field =>
   (ProtocolState.cell? setup.program point (fieldCell setup field).1
     (fieldCell setup field).2).map fun value =>
       cast (congrArg EventGraph.EventField.Value (layout_fieldCell setup field).symm)
@@ -220,7 +220,7 @@ theorem cellValue_injective {kind : CellTy Player L} :
 
 /-- Points with the same stored value at a field have the same cell there. -/
 theorem cell?_eq_of_pointStore_eq {p q : ProtocolState setup.program}
-    {field : setup.informationGraph.Field}
+    {field : setup.programOrderGraph.Field}
     (same : pointStore setup p field = pointStore setup q field) :
     ProtocolState.cell? setup.program p (fieldCell setup field).1 (fieldCell setup field).2 =
       ProtocolState.cell? setup.program q (fieldCell setup field).1
@@ -229,7 +229,7 @@ theorem cell?_eq_of_pointStore_eq {p q : ProtocolState setup.program}
 
 /-- Points with the same cell at a field have the same stored value there. -/
 theorem pointStore_eq_of_cell?_eq {p q : ProtocolState setup.program}
-    {field : setup.informationGraph.Field}
+    {field : setup.programOrderGraph.Field}
     (same : ProtocolState.cell? setup.program p (fieldCell setup field).1
         (fieldCell setup field).2 =
       ProtocolState.cell? setup.program q (fieldCell setup field).1 (fieldCell setup field).2) :
@@ -239,9 +239,9 @@ theorem pointStore_eq_of_cell?_eq {p q : ProtocolState setup.program}
 
 /-- **The store holds the cells of the decoded point.** A field is stored
 exactly when the decoded point finds its cell, with the same value. -/
-theorem decodedPoint_store {config : setup.informationGraph.Config}
+theorem decodedPoint_store {config : setup.programOrderGraph.Config}
     {point : ProtocolState setup.program} (decoded : decodedPoint setup config = some point)
-    (field : setup.informationGraph.Field) :
+    (field : setup.programOrderGraph.Field) :
     config.store field = pointStore setup point field := by
   unfold pointStore
   unfold decodedPoint at decoded
@@ -255,7 +255,7 @@ theorem decodedPoint_store {config : setup.informationGraph.Config}
         have found := ProtocolState.cell?_eq_of_base name kind setup.program point
           setup.namesNodup source
         have general : ∀ (cell' : VarId × CellTy Player L), cell' = (name, kind) →
-            ∀ layoutEq : setup.informationGraph.layout (.inl (inputId source)) = cellField cell'.2,
+            ∀ layoutEq : setup.programOrderGraph.layout (.inl (inputId source)) = cellField cell'.2,
             config.store (.inl (inputId source)) =
               (ProtocolState.cell? setup.program point cell'.1 cell'.2).map fun value =>
                 cast (congrArg EventGraph.EventField.Value layoutEq.symm) (cellValue value) := by
@@ -266,7 +266,7 @@ theorem decodedPoint_store {config : setup.informationGraph.Config}
               some (cellValue ((ProtocolState.base setup.program point).get source)) := agrees
           rw [cast_eq_iff_heq] at value
           generalize config.store (.inl (inputId source)) = stored at value ⊢
-          generalize setup.informationGraph.layout (.inl (inputId source)) = field
+          generalize setup.programOrderGraph.layout (.inl (inputId source)) = field
             at layoutEq stored value ⊢
           subst layoutEq
           exact eq_of_heq value
@@ -289,7 +289,7 @@ theorem decodedPoint_store {config : setup.informationGraph.Config}
 
 omit [DecidableEq (CellTy Player L)] in
 /-- The players that have failed in the program have failed in the contract. -/
-theorem mem_disqualified_of_decoded {config : setup.informationGraph.Config}
+theorem mem_disqualified_of_decoded {config : setup.programOrderGraph.Config}
     {point : ProtocolState setup.program} (decoded : decodedPoint setup config = some point)
     {who : Player} :
     who ∈ ProtocolState.disqualified setup.program point ↔ who ∈ config.disqualified := by
@@ -299,8 +299,8 @@ theorem mem_disqualified_of_decoded {config : setup.informationGraph.Config}
 open Classical in
 /-- A stored commitment of a player who follows the rules holds a value. -/
 theorem pointStore_binding_success {point : ProtocolState setup.program} {owner : Player}
-    (intended : ProtocolState.IntendedFor owner setup.program point) {payload : L.Ty}
-    (binding : EventGraph.FieldRef setup.informationGraph.layout (.binding owner payload))
+    (regular : ProtocolState.RegularFor owner setup.program point) {payload : L.Ty}
+    (binding : EventGraph.FieldRef setup.programOrderGraph.layout (.binding owner payload))
     (available : (pointStore setup point binding.field).isSome) :
     ∃ value, binding.get? (pointStore setup point) = some (.success value) := by
   obtain ⟨name, cell⟩ : ∃ name, fieldCell setup binding.field =
@@ -308,15 +308,15 @@ theorem pointStore_binding_success {point : ProtocolState setup.program} {owner 
     ⟨_, Prod.ext rfl (cellField_eq_binding
       ((layout_fieldCell setup binding.field).symm.trans binding.layout_eq))⟩
   have read : ∀ (target : VarId × CellTy Player L) (_ : target = (name, .commitment owner payload))
-      (layoutEq : setup.informationGraph.layout binding.field = cellField target.2)
-      (stored : Option (setup.informationGraph.layout binding.field).Value),
+      (layoutEq : setup.programOrderGraph.layout binding.field = cellField target.2)
+      (stored : Option (setup.programOrderGraph.layout binding.field).Value),
       stored = (ProtocolState.cell? setup.program point target.1 target.2).map (fun value =>
         cast (congrArg EventGraph.EventField.Value layoutEq.symm) (cellValue value)) →
       cast (congrArg (fun kind => Option (EventGraph.EventField.Value kind)) binding.layout_eq)
         stored = ProtocolState.cell? setup.program point name (.commitment owner payload) := by
     rintro _ rfl layoutEq stored same
     rw [cast_eq_iff_heq]
-    generalize setup.informationGraph.layout binding.field = field at layoutEq stored same ⊢
+    generalize setup.programOrderGraph.layout binding.field = field at layoutEq stored same ⊢
     subst layoutEq
     rw [same]
     refine heq_of_eq ?_
@@ -326,7 +326,7 @@ theorem pointStore_binding_success {point : ProtocolState setup.program} {owner 
       (fieldCell setup binding.field).2).isSome := Option.isSome_map.symm.trans available
   rw [cell] at present
   obtain ⟨value, held⟩ := Option.isSome_iff_exists.mp present
-  obtain ⟨success, rfl⟩ := ProtocolState.cell?_commitment_success intended held
+  obtain ⟨success, rfl⟩ := ProtocolState.cell?_commitment_success regular held
   exact ⟨success, found.trans held⟩
 
 end Vegas

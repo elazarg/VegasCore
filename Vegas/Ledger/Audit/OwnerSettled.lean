@@ -5,7 +5,7 @@ module
 public import Vegas.Ledger.Audit.SettledContent
 public import Vegas.Ledger.Audit.CanonicalConformance
 public import Vegas.Ledger.Audit.SettledFacts
-public import Vegas.Ledger.Event.CallSettlement
+public import Vegas.Ledger.Event.PacketSettlement
 public import Interaction.Packet.Receipts
 
 @[expose] public section
@@ -23,33 +23,33 @@ namespace Vegas
 open Interaction Ledger EventGraph GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+  {graph : Vegas.EventGraph Player L} {deadlines : EventDeadlines graph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)}
   {inputs : PMF graph.Inputs}
 
-local notation "app" => reactiveApplication timeouts leaks
+local notation "app" => reactiveApplication deadlines leaks
 
 /-- A completed event accepts the selected owner's protected sole packet.
 All conformance and once-per-event premises concern that owner alone. -/
 theorem owner_packet_accepted {horizon : Nat}
     {builder : (app).Builder}
     {bound : graph.EventId → Nat}
-    (inclusion : ProtectedInclusion timeouts leaks
+    (inclusion : InclusionBound deadlines leaks
         (inputs.map State.initial) horizon builder bound)
     {control : (app).Control}
     (trace : ((app).protocol (inputs.map State.initial) horizon builder).Trace (some control))
-    (who : Player) (calls : OwnFreshCalls bound control.execution who)
-    (conform : FreshCallsConform control.execution who)
-    (once : OneCallPerEvent control.execution who)
-    (message : Message Player (WitnessedPacket graph))
+    (who : Player) (calls : OwnFreshPackets bound control.execution who)
+    (conform : FreshPacketsConform control.execution who)
+    (once : OnePacketPerEvent control.execution who)
+    (message : Message Player (EnvelopeContent graph))
     (authored : message.sender = who)
     (emitted : Emitted control.execution message)
     (event : graph.EventId)
     (ownerSolitary : graph.OwnerSolitary event)
-    (named : message.payload.call.event? graph = some event)
+    (named : message.payload.packet.event? graph = some event)
     (completed : event ∈ control.execution.application.config.cut.completed) :
     (message.id, true) ∈ control.execution.receipts := by
-  have facts := legalFacts timeouts leaks inputs _ _ control trace
+  have facts := legalFacts deadlines leaks inputs _ _ control trace
   obtain ⟨entry, entryMember, material, transmission, entryEmitted, state, known, packet⟩ :=
     facts.provenance.inputs message emitted
   change entry ∈ control.execution.logs message.id.1 at entryMember
@@ -57,22 +57,22 @@ theorem owner_packet_accepted {horizon : Nat}
   rw [authored] at entryMember
   have fresh := conform entry entryMember material message transmission entryEmitted
   obtain ⟨freshEvent, freshNamed, readyView, owned⟩ :=
-    (freshEnvelope_owned timeouts) _ message fresh
+    (freshEnvelope_owned deadlines) _ message fresh
   rw [named] at freshNamed
   cases Option.some.inj freshNamed
   change graph.actor? event = some message.id.1 at owned
   rw [authored] at owned
-  obtain ⟨callEvent, issued, issuedEq, _, _, entryEvent, fits⟩ :=
+  obtain ⟨packetEvent, issued, issuedEq, _, _, entryEvent, fits⟩ :=
     calls entry entryMember material transmission
   rw [entryEmitted] at issuedEq
   cases Option.some.inj issuedEq
-  have callEventEq : callEvent = event := by
+  have packetEventEq : packetEvent = event := by
     rw [submittedEvent_of_issued transmission packet, named] at entryEvent
     exact Option.some.inj entryEvent.symm
-  subst callEvent
+  subst packetEvent
   obtain ⟨earlier, later, split⟩ := List.mem_iff_append.mp entryMember
-  have call : FreshCall
-    timeouts leaks who event bound entry message := {
+  have call : FreshPacket
+    deadlines leaks who event bound entry message := {
     fresh := ⟨material, transmission⟩
     emitted := entryEmitted
     authored := authored
@@ -80,9 +80,9 @@ theorem owner_packet_accepted {horizon : Nat}
     ready := readyView
     fits := fits
     conforming := freshEnvelope.acceptable
-        timeouts fresh }
+        deadlines fresh }
   have sole : ∀ other ∈ earlier ++ later,
-      ¬ EmitsOtherFor timeouts leaks other event message.id := by
+      ¬ EmitsOtherFor deadlines leaks other event message.id := by
     intro other otherMember ⟨second, emittedOther, secondAuthor, secondAddressed, differentId⟩
     have otherRecall : other ∈ control.execution.logs who := by
       rw [split]
@@ -98,15 +98,15 @@ theorem owner_packet_accepted {horizon : Nat}
     change issuer ∈ control.execution.logs second.id.1 at issuerMember
     change second.id.1 = message.id.1 at secondAuthor
     rw [secondAuthor, authored] at issuerMember
-    have issuerEvent : submittedEvent? timeouts leaks issuer.action =
+    have issuerEvent : submittedEvent? deadlines leaks issuer.action =
         some event := by
       rw [submittedEvent_of_issued issuerTransmission issuerPacket]
       exact secondAddressed
     exact differentId (once issuer issuerMember entry entryMember event _ _ issuerEvent
       entryEvent issuerEmitted entryEmitted)
-  have settles : SettlesFreshCalls
-    timeouts leaks who event bound control.execution :=
-    settlesFreshCalls_history timeouts leaks inclusion who event ownerSolitary owned trace
+  have settles : SettlesFreshPackets
+    deadlines leaks who event bound control.execution :=
+    settlesFreshPackets_history deadlines leaks inclusion who event ownerSolitary owned trace
   exact (settles earlier entry later message split call sole).1 completed
 
 /-- A ledger command preserves good content for a packet of one prescribed
@@ -115,7 +115,7 @@ theorem SettledGood.owner_environment (serial : graph.ActorSerial)
     {horizon : Nat}
     {builder : (app).Builder}
     {bound : graph.EventId → Nat}
-    (inclusion : ProtectedInclusion timeouts leaks
+    (inclusion : InclusionBound deadlines leaks
         (inputs.map State.initial) horizon builder bound)
     {execution next : (app).Execution}
     {command : (app).Command}
@@ -125,10 +125,10 @@ theorem SettledGood.owner_environment (serial : graph.ActorSerial)
     (trace :
         ((app).protocol (inputs.map State.initial) horizon builder).Trace
         (some ⟨remaining, command.actor? (app), next⟩))
-    (who : Player) (calls : OwnFreshCalls bound next who)
-    (conform : FreshCallsConform next who)
-    (once : OneCallPerEvent next who)
-    {message : Message Player (WitnessedPacket graph)}
+    (who : Player) (calls : OwnFreshPackets bound next who)
+    (conform : FreshPacketsConform next who)
+    (once : OnePacketPerEvent next who)
+    {message : Message Player (EnvelopeContent graph)}
     (authored : message.sender = who)
     (emitted : Emitted execution message)
     (good : SettledGood execution message) :
@@ -138,7 +138,7 @@ theorem SettledGood.owner_environment (serial : graph.ActorSerial)
     unfold Emitted at emitted ⊢
     rw [inputsEq]
     exact emitted
-  have path := (reactiveApplication_graphSteps timeouts
+  have path := (reactiveApplication_graphSteps deadlines
     leaks).environmentStep execution next command reached
   have prefixOf := (app).environmentStep_receipts_prefix execution next command reached
   obtain ⟨event, named, ⟨ready, unaccepted, pending⟩ | ⟨accepted, completed, content⟩⟩ := good
@@ -147,9 +147,9 @@ theorem SettledGood.owner_environment (serial : graph.ActorSerial)
         message authored nextEmitted event (serial event) named completedNext
       obtain ⟨after, handled, applicationEq⟩ := (app).environmentStep_newly_accepted
         execution next command facts.unique reached emitted unaccepted acceptedNow
-      obtain ⟨onLedger, ledgerHandle, drained⟩ := reactiveHandle_call handled
+      obtain ⟨onLedger, ledgerHandle, drained⟩ := reactiveHandle_packet handled
       obtain ⟨stepEvent, stepNamed, stepReady, stepAction, stepMember⟩ := handle_config_mem_step
-        timeouts execution.application onLedger _ ledgerHandle
+        deadlines execution.application onLedger _ ledgerHandle
       have sameEvent : stepEvent = event := Option.some.inj (stepNamed.symm.trans named)
       subst stepEvent
       have ledgerDone : event ∈ onLedger.config.cut.completed := by
@@ -165,13 +165,13 @@ theorem SettledGood.owner_environment (serial : graph.ActorSerial)
       rw [applicationEq, ← drained]
       exact retained
     · have owned : graph.actor? event = some message.sender := by
-        have legal := legalFacts timeouts leaks inputs horizon builder _ trace
+        have legal := legalFacts deadlines leaks inputs horizon builder _ trace
         obtain ⟨issuer, issuerMember, material, transmission, issuerEmitted, _, _, _⟩ :=
           legal.provenance.inputs message nextEmitted
         rw [authored] at issuerMember
         have conforming := conform issuer issuerMember material message transmission issuerEmitted
         obtain ⟨named', namedEq, _, actor⟩ :=
-          (freshEnvelope_owned timeouts) _ message conforming
+          (freshEnvelope_owned deadlines) _ message conforming
         rw [named] at namedEq
         cases Option.some.inj namedEq
         exact actor
@@ -201,7 +201,7 @@ theorem owner_good_response {execution : (app).Execution}
     (prior : ∀ message, message.sender = who → Emitted execution message →
       SettledGood execution message)
     (fresh : responder = who → ∀ material, response.transmission = some material →
-      (freshEnvelope timeouts) execution.application.publicView
+      (freshEnvelope deadlines) execution.application.publicView
         ⟨(responder, execution.network.nextSerial responder),
           (app).packet
           ((app).submit execution.application responder
@@ -213,7 +213,7 @@ theorem owner_good_response {execution : (app).Execution}
       SettledGood
           (execution.respond (app) responder response)
         message := by
-  obtain ⟨configEq, publicEq⟩ := reactive_respond_application timeouts leaks execution responder
+  obtain ⟨configEq, publicEq⟩ := reactive_respond_application deadlines leaks execution responder
       response
   intro message authored emitted
   rcases respond_emitted facts responder response message emitted with before |
@@ -221,7 +221,7 @@ theorem owner_good_response {execution : (app).Execution}
   · exact (prior message authored before).respond responder response
   · have conforms := fresh authored material submitted
     obtain ⟨event, named, readyView⟩ :=
-      (freshEnvelope_ready timeouts) _ _ conforms
+      (freshEnvelope_ready deadlines) _ _ conforms
     refine ⟨event, named, Or.inl ⟨?_, ?_, ?_⟩⟩
     · rw [configEq]
       exact (execution.application.publicView_eventReady event).mp readyView
@@ -240,11 +240,11 @@ theorem turnPolicy_settledGood
     (serial : graph.ActorSerial) {horizon : Nat}
     {builder : (app).Builder}
     {delay bound : graph.EventId → Nat}
-    (timely : TimelyBuilder timeouts leaks
+    (timely : TimelyBuilder deadlines leaks
         (inputs.map State.initial) horizon builder delay bound)
     (players : Player → (app).Policy) (who : Player)
     {turns : Nat} (timing : TurnTiming graph turns) (reference : graph.BehavioralProfile)
-    (follows : players who = turnPolicy timeouts leaks bound turns timing reference who)
+    (follows : players who = turnPolicy deadlines leaks bound turns timing reference who)
     (count : Nat) (within : count ≤ horizon)
     (execution : (app).Execution)
     (reached : execution ∈
@@ -269,29 +269,29 @@ theorem turnPolicy_settledGood
       rw [show horizon - count = (horizon - (count + 1)) + 1 by omega] at trace
       have facts := settledFacts_history serial (inputs.map State.initial) horizon
         builder trace
-      obtain ⟨calls, once⟩ := turnPolicy_freshCalls builder players who
+      obtain ⟨calls, once⟩ := turnPolicy_freshPackets builder players who
         timing
         reference follows count prior priorMem
-      have conform : FreshCallsConform prior who :=
+      have conform : FreshPacketsConform prior who :=
         fun entry member material message transmission emitted =>
           turnPolicy_freshEnvelope serial builder players who
             timing reference
             follows count prior priorMem entry member material transmission message emitted
-      obtain ⟨command, selected, middle, observed, effect⟩ := round_cases timeouts leaks moved
+      obtain ⟨command, selected, middle, observed, effect⟩ := round_cases deadlines leaks moved
       obtain ⟨middleTrace⟩ := (app).raw_trace_environment (inputs.map State.initial)
         horizon
           builder (horizon - (count + 1)) prior middle command trace selected observed
       have recallEq := (app).environmentStep_recall prior middle command observed
-      have callsMiddle : OwnFreshCalls bound middle who := by
-        unfold OwnFreshCalls
+      have packetsMiddle : OwnFreshPackets bound middle who := by
+        unfold OwnFreshPackets
         rw [recallEq]
         exact calls
-      have onceMiddle : OneCallPerEvent middle who := by
-        unfold OneCallPerEvent
+      have onceMiddle : OnePacketPerEvent middle who := by
+        unfold OnePacketPerEvent
         rw [recallEq]
         exact once
-      have conformMiddle : FreshCallsConform middle who := by
-        unfold FreshCallsConform
+      have conformMiddle : FreshPacketsConform middle who := by
+        unfold FreshPacketsConform
         rw [recallEq]
         exact conform
       have middleGood : ∀ message, message.sender = who → Emitted middle message →
@@ -302,7 +302,8 @@ theorem turnPolicy_settledGood
           rw [← (app).environmentStep_inputs prior middle command observed]
           exact emitted
         exact (good message authored emittedBefore).owner_environment serial timely.inclusion
-          facts observed middleTrace who callsMiddle conformMiddle onceMiddle authored emittedBefore
+          facts observed middleTrace who packetsMiddle conformMiddle onceMiddle authored
+          emittedBefore
       rcases effect with ⟨_, rfl⟩ | ⟨responder, active, response, chosen, rfl⟩
       · exact middleGood
       · apply owner_good_response
@@ -311,7 +312,7 @@ theorem turnPolicy_settledGood
             responder response middleGood
         intro same material submitted
         subst responder
-        let message : Message Player (WitnessedPacket graph) :=
+        let message : Message Player (EnvelopeContent graph) :=
           ⟨(who, middle.network.nextSerial who),
             (app).packet ((app).submit middle.application who material) who
               (middle.network.known who) material⟩
@@ -331,18 +332,18 @@ theorem turnPolicy_owner_settled
     (serial : graph.ActorSerial) {horizon : Nat}
     {builder : (app).Builder}
     {delay bound : graph.EventId → Nat}
-    (timely : TimelyBuilder timeouts leaks
+    (timely : TimelyBuilder deadlines leaks
         (inputs.map State.initial) horizon builder delay bound)
     (players : Player → (app).Policy) (who : Player)
     {turns : Nat} (timing : TurnTiming graph turns) (reference : graph.BehavioralProfile)
-    (follows : players who = turnPolicy timeouts leaks bound turns timing reference who)
+    (follows : players who = turnPolicy deadlines leaks bound turns timing reference who)
     (count : Nat) (within : count ≤ horizon)
     (execution : (app).Execution)
     (reached : execution ∈
         ((app).roundsFrom (inputs.map State.initial) builder players count).support) :
     ∀ record ∈ (app).executionTraffic execution,
       record.envelope.sender = who →
-        (settledRecord timeouts leaks execution).permits
+        (settledRecord deadlines leaks execution).permits
         record.envelope = true := by
   obtain ⟨trace⟩ := (app).raw_trace_roundsFrom (inputs.map State.initial) horizon
     builder

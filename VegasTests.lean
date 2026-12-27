@@ -6,8 +6,8 @@ public import VegasTests.AbsorbingFailure
 public import VegasTests.ChanceScheduling
 public import VegasTests.CompilerCorrectness
 public import VegasTests.DependencyLayers
-public import VegasTests.Disclosure
-public import VegasTests.DisclosureNormalization
+public import VegasTests.Attempt
+public import VegasTests.AttemptNormalization
 public import VegasTests.EventCompilation
 public import VegasTests.EventGraph
 public import VegasTests.EventGraphDisqualification
@@ -34,4 +34,4 @@ public import VegasTests.VenueDeposit
 
 public import VegasTests.PrivateInputs
 public import VegasTests.PendingObservationPrivacy
-public import VegasTests.PaymentDisqualification
+public import VegasTests.PayoutDisqualification

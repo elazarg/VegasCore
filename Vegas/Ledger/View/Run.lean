@@ -33,11 +33,11 @@ namespace Vegas
 open EventGraph Ledger Interaction GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+  {graph : Vegas.EventGraph Player L} {deadlines : EventDeadlines graph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)}
   {inputs : PMF graph.Inputs}
 
-local notation "app" => reactiveApplication timeouts leaks
+local notation "app" => reactiveApplication deadlines leaks
 
 section Counters
 
@@ -47,9 +47,9 @@ private theorem eventRecorded_eq_network
     {control : (app).Control}
     (trace : ((app).protocol initial horizon builder).Trace
       (some control)) (owner : Player) (event : graph.EventId) :
-    eventRecorded timeouts leaks (control.execution.logs owner) event =
+    eventRecorded deadlines leaks (control.execution.logs owner) event =
       (control.execution.network.inputs.filter (fun message => message.sender = owner)).any
-        (fun message => decide (message.payload.call.event? graph = some event)) := by
+        (fun message => decide (message.payload.packet.event? graph = some event)) := by
   classical
   have recalled := (app).history_inputRecall initial horizon builder trace
   change control.execution.InputRecall app at recalled
@@ -59,13 +59,13 @@ private theorem eventRecorded_eq_network
     List.mem_filterMap]
   constructor
   · rintro ⟨entry, member, submitted⟩
-    have emitted := (submittedEvent_eq_recalled_emission timeouts leaks initial horizon builder
+    have emitted := (submittedEvent_eq_recalled_emission deadlines leaks initial horizon builder
       trace owner entry member).symm.trans submitted
     obtain ⟨message, present, named⟩ := Option.bind_eq_some_iff.mp emitted
     exact ⟨message, ⟨entry, member, present⟩, named⟩
   · rintro ⟨message, ⟨entry, member, present⟩, named⟩
     refine ⟨entry, member, ?_⟩
-    rw [submittedEvent_eq_recalled_emission timeouts leaks initial horizon builder trace
+    rw [submittedEvent_eq_recalled_emission deadlines leaks initial horizon builder trace
       owner entry member, present, Option.bind_some]
     exact named
 
@@ -78,10 +78,10 @@ theorem turnIndex_congr_of_traffic
       (some ⟨leftRemaining, none, left⟩))
     (rightTrace : ((app).protocol (inputs.map State.initial) horizon builder).Trace
       (some ⟨rightRemaining, none, right⟩))
-    (same : bindingTraffic timeouts leaks who left = bindingTraffic timeouts leaks who right)
+    (same : bindingTraffic deadlines leaks who left = bindingTraffic deadlines leaks who right)
     (owner : Player) (event : graph.EventId) :
-    turnIndex timeouts leaks owner event (left.logs owner) (left.observe (app) owner) =
-      turnIndex timeouts leaks owner event (right.logs owner) (right.observe (app) owner) := by
+    turnIndex deadlines leaks owner event (left.logs owner) (left.observe (app) owner) =
+      turnIndex deadlines leaks owner event (right.logs owner) (right.observe (app) owner) := by
   have environments : left.environmentRecall = right.environmentRecall :=
     congrArg (fun value => value.2.2.1) same
   have publics : left.application.publicView = right.application.publicView :=
@@ -114,10 +114,10 @@ theorem eventRecorded_congr_of_traffic
       (some ⟨leftRemaining, none, left⟩))
     (rightTrace : ((app).protocol (inputs.map State.initial) horizon builder).Trace
       (some ⟨rightRemaining, none, right⟩))
-    (same : bindingTraffic timeouts leaks who left = bindingTraffic timeouts leaks who right)
+    (same : bindingTraffic deadlines leaks who left = bindingTraffic deadlines leaks who right)
     (owner : Player) (event : graph.EventId) :
-    eventRecorded timeouts leaks (left.logs owner) event =
-      eventRecorded timeouts leaks (right.logs owner) event := by
+    eventRecorded deadlines leaks (left.logs owner) event =
+      eventRecorded deadlines leaks (right.logs owner) event := by
   have networks : left.network = right.network := congrArg Prod.fst same
   rw [eventRecorded_eq_network (inputs.map State.initial) horizon builder leftTrace owner event,
     eventRecorded_eq_network (inputs.map State.initial) horizon builder rightTrace owner event,
@@ -138,7 +138,7 @@ structure ShowsAlike (who : Player) (leftReference rightReference : graph.Behavi
         (shownAction right.application.config.store event)
   submitted : ∀ event owner, graph.actor? event = some owner → owner ≠ who →
     left.application.config.cut.Ready event →
-    eventRecorded timeouts leaks (left.logs owner) event = true →
+    eventRecorded deadlines leaks (left.logs owner) event = true →
     ∀ action, shownAction left.application.config.store event action =
       shownAction right.application.config.store event action
 
@@ -151,21 +151,21 @@ theorem round_traffic_congr (serial : graph.ActorSerial) {horizon : Nat}
     (leftHistory : HonestHistory inputs horizon builder bound (· ≠ who) left)
     (rightHistory : HonestHistory inputs horizon builder bound (· ≠ who) right)
     (within : left.environmentRecall.length < horizon)
-    (same : bindingTraffic timeouts leaks who left = bindingTraffic timeouts leaks who right)
+    (same : bindingTraffic deadlines leaks who left = bindingTraffic deadlines leaks who right)
     (alike : ShowsAlike who leftReference rightReference left right) :
     let players := fun reference => Function.update
-      (turnPolicy timeouts leaks bound turns firstTurnTiming reference) who deviation
-    ((app).round builder (players leftReference) left).map (bindingTraffic timeouts leaks who) =
+      (turnPolicy deadlines leaks bound turns firstTurnTiming reference) who deviation
+    ((app).round builder (players leftReference) left).map (bindingTraffic deadlines leaks who) =
       ((app).round builder (players rightReference) right).map
-        (bindingTraffic timeouts leaks who) := by
+        (bindingTraffic deadlines leaks who) := by
   intro players
   have environments : left.environmentRecall = right.environmentRecall :=
     congrArg (fun value => value.2.2.1) same
   have observed := observeEnvironment_eq_of_bindingTraffic who same
   obtain ⟨leftTrace⟩ := leftHistory.trace
   obtain ⟨rightTrace⟩ := rightHistory.trace
-  have leftFacts := legalFacts timeouts leaks inputs horizon builder _ leftTrace
-  have rightFacts := legalFacts timeouts leaks inputs horizon builder _ rightTrace
+  have leftFacts := legalFacts deadlines leaks inputs horizon builder _ leftTrace
+  have rightFacts := legalFacts deadlines leaks inputs horizon builder _ rightTrace
   refine round_traffic_congr_of_answers builder _ _ who
     (by simp only [players, Function.update_self]) same ?_ ?_
   · intro actor isWho selected sample sampled leftActive rightActive activated
@@ -192,20 +192,20 @@ theorem round_traffic_congr (serial : graph.ActorSerial) {horizon : Nat}
         rw [ReactiveApplication.Execution.observationContext_congr _ environments observed]
         exact sampled) leftTrace
     obtain ⟨rightActiveTrace⟩ := activation right selected sampled rightTrace
-    have sameTurns : ∀ event, turnIndex timeouts leaks actor event (leftActive.logs actor)
+    have sameTurns : ∀ event, turnIndex deadlines leaks actor event (leftActive.logs actor)
           (leftActive.observe app actor) =
-        turnIndex timeouts leaks actor event (rightActive.logs actor)
+        turnIndex deadlines leaks actor event (rightActive.logs actor)
           (rightActive.observe app actor) :=
       turnIndex_congr_of_traffic leftTrace rightTrace same actor
-    have records : ∀ event, eventRecorded timeouts leaks (leftActive.logs actor) event =
-        eventRecorded timeouts leaks (rightActive.logs actor) event :=
+    have records : ∀ event, eventRecorded deadlines leaks (leftActive.logs actor) event =
+        eventRecorded deadlines leaks (rightActive.logs actor) event :=
       eventRecorded_congr_of_traffic leftTrace rightTrace same actor
     have leftHonest : HonestSubmissions bound leftActive actor :=
       let past := leftHistory.submissions actor isWho
-      ⟨past.atTurn, past.slots, past.calls, past.once⟩
+      ⟨past.atTurn, past.slots, past.packets, past.once⟩
     have rightHonest : HonestSubmissions bound rightActive actor :=
       let past := rightHistory.submissions actor isWho
-      ⟨past.atTurn, past.slots, past.calls, past.once⟩
+      ⟨past.atTurn, past.slots, past.packets, past.once⟩
     exact turnPolicy_traffic_congr serial bound turns leftReference rightReference
       (Ne.symm isWho) leftActiveTrace rightActiveTrace activated leftHonest.atTurn
       rightHonest.atTurn leftHonest.slots rightHonest.slots sameTurns records
@@ -213,17 +213,17 @@ theorem round_traffic_congr (serial : graph.ActorSerial) {horizon : Nat}
   · intro id message found
     apply handle_playerView_congr left.application right.application who
       (congrArg (fun value => value.2.2.2.2.1) same) leftFacts.binding rightFacts.binding
-      ⟨message.id, message.payload.call⟩
+      ⟨message.id, message.payload.packet⟩
     intro event candidate raw call owned other ready
     apply alike.submitted event message.sender owned other ready
     obtain ⟨entry, member, material, transmitted, _, state, known, packet⟩ :=
       leftFacts.provenance.lookup id message found
-    refine (eventRecorded_iff timeouts leaks _ event).mpr ⟨entry, member, ?_⟩
-    have named : material.call.packet = message.payload.call :=
-      congrArg (fun value => value.call) packet
+    refine (eventRecorded_iff deadlines leaks _ event).mpr ⟨entry, member, ?_⟩
+    have named : material.prepared.packet = message.payload.packet :=
+      congrArg (fun value => value.packet) packet
     simp only [submittedEvent?, transmitted, named]
-    change message.payload.call.event? graph = some event
-    rw [show message.payload.call = .opening event candidate raw from call]
+    change message.payload.packet.event? graph = some event
+    rw [show message.payload.packet = .opening event candidate raw from call]
     rfl
 
 /-- **What a player sees of a run.** Play two profiles from two executions that look the same to
@@ -235,33 +235,33 @@ theorem runUntilHorizon_traffic_congr (serial : graph.ActorSerial) {horizon : Na
     (leftReference rightReference : graph.BehavioralProfile) (who : Player)
     (deviation : (app).Policy) (stop : (app).Execution → Prop) [DecidablePred stop]
     (seen : ∀ left right : (app).Execution,
-      bindingTraffic timeouts leaks who left = bindingTraffic timeouts leaks who right →
+      bindingTraffic deadlines leaks who left = bindingTraffic deadlines leaks who right →
         (stop left ↔ stop right))
     (leftHolds rightHolds : (app).Execution → Prop)
     (leftRound : ∀ current, HonestHistory inputs horizon builder bound (· ≠ who) current →
       current.environmentRecall.length < horizon → leftHolds current → ¬ stop current →
-      ∀ next ∈ ((app).round builder (Function.update (turnPolicy timeouts leaks bound turns
+      ∀ next ∈ ((app).round builder (Function.update (turnPolicy deadlines leaks bound turns
         firstTurnTiming leftReference) who deviation) current).support, leftHolds next)
     (rightRound : ∀ current, HonestHistory inputs horizon builder bound (· ≠ who) current →
       current.environmentRecall.length < horizon → rightHolds current → ¬ stop current →
-      ∀ next ∈ ((app).round builder (Function.update (turnPolicy timeouts leaks bound turns
+      ∀ next ∈ ((app).round builder (Function.update (turnPolicy deadlines leaks bound turns
         firstTurnTiming rightReference) who deviation) current).support, rightHolds next)
     (alike : ∀ left right, HonestHistory inputs horizon builder bound (· ≠ who) left →
       HonestHistory inputs horizon builder bound (· ≠ who) right →
       leftHolds left → rightHolds right →
-      bindingTraffic timeouts leaks who left = bindingTraffic timeouts leaks who right →
+      bindingTraffic deadlines leaks who left = bindingTraffic deadlines leaks who right →
       ¬ stop left → ShowsAlike who leftReference rightReference left right)
     {left right : (app).Execution}
     (leftHistory : HonestHistory inputs horizon builder bound (· ≠ who) left)
     (rightHistory : HonestHistory inputs horizon builder bound (· ≠ who) right)
     (leftStart : leftHolds left) (rightStart : rightHolds right)
-    (same : bindingTraffic timeouts leaks who left = bindingTraffic timeouts leaks who right) :
+    (same : bindingTraffic deadlines leaks who left = bindingTraffic deadlines leaks who right) :
     let players := fun reference => Function.update
-      (turnPolicy timeouts leaks bound turns firstTurnTiming reference) who deviation
+      (turnPolicy deadlines leaks bound turns firstTurnTiming reference) who deviation
     ((app).runUntilHorizon builder (players leftReference) stop horizon left).map
-        (bindingTraffic timeouts leaks who) =
+        (bindingTraffic deadlines leaks who) =
       ((app).runUntilHorizon builder (players rightReference) stop horizon right).map
-        (bindingTraffic timeouts leaks who) := by
+        (bindingTraffic deadlines leaks who) := by
   intro players
   have environments : left.environmentRecall = right.environmentRecall :=
     congrArg (fun value => value.2.2.1) same
@@ -285,7 +285,7 @@ theorem runUntilHorizon_traffic_congr (serial : graph.ActorSerial) {horizon : Na
   rw [← environments]
   have leftBounded := leftHistory.bounded
   exact (app).runUntil_map_congr_of_rounds builder (players leftReference)
-    (players rightReference) stop (bindingTraffic timeouts leaks who) (invariant leftHolds)
+    (players rightReference) stop (bindingTraffic deadlines leaks who) (invariant leftHolds)
     (invariant rightHolds) (fun _ first second _ _ equal => seen first second equal)
     (fun count first second leftValid rightValid equal running =>
       round_traffic_congr serial builder bound turns leftReference rightReference who deviation

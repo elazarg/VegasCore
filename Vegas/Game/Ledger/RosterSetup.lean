@@ -35,16 +35,16 @@ with the compiler's side conditions on them. -/
 structure RosterSetup (Player : Type) [DecidableEq Player] (L : IExpr)
     [IExpr.ResultTypes L] where
   setup : Setup (Player := Player) (L := L)
-  leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)
-  bounds : MessageBounds setup.informationGraph
-  rosters : setup.informationGraph.EventId → List Player
-  network : (NetworkPolicy (timeouts setup)) leaks
+  leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph)
+  bounds : MessageBounds setup.programOrderGraph
+  rosters : setup.programOrderGraph.EventId → List Player
+  network : (NetworkPolicy (rankDeadlines setup)) leaks
   /-- Every binding value the source can choose has a ledger message form. -/
   values : bounds.CoversBindingValues
   /-- Every supported initial binding table fits the candidate catalogue. -/
   initialValues : ∀ state ∈ (initialDistribution setup).support, bounds.CandidateValues state
   /-- The candidate catalogue has a slot for every event. -/
-  capacity : setup.informationGraph.order.eventCount ≤ bounds.candidateCount
+  capacity : setup.programOrderGraph.order.eventCount ≤ bounds.candidateCount
   /-- Every event actor has an activation at its own event. -/
   opportunities : ActorOpportunities setup.dataflowGraph rosters
   /-- The prior over initial states is finitely supported. -/
@@ -79,7 +79,7 @@ def toAsync : LedgerSetup Player L where
   values := ledger.values
   initialValues := ledger.initialValues
   capacity := ledger.capacity
-  duration := rankDuration ledger.setup ledger.setup.informationDependencies
+  duration := rankDuration ledger.setup ledger.setup.programOrderDependencies
   horizon := ledger.planLength
   builder := ledger.builder
   delay := fun event => event.val

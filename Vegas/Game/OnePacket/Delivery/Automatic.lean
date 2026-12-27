@@ -24,35 +24,35 @@ open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionP
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)} {omits : Bool} {O : ProgramOutline setup omits}
-  {timeouts : EventTimeouts setup.informationGraph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
-  {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {builder : (application setup timeouts leaks).Builder}
-  {h : (onePacketProtocol setup timeouts leaks bounds horizon builder).History}
-  {control : (application setup timeouts leaks).Control}
+  {deadlines : EventDeadlines setup.programOrderGraph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph)}
+  {bounds : MessageBounds setup.programOrderGraph} {horizon : Nat}
+  {builder : (application setup deadlines leaks).Builder}
+  {h : (onePacketProtocol setup deadlines leaks bounds horizon builder).History}
+  {control : (application setup deadlines leaks).Control}
   {x y : (setup.offeredProtocol omits).History} {point : ProtocolState setup.program}
-  {who : Player} {d : DeliveryRecord setup timeouts leaks}
+  {who : Player} {d : DeliveryRecord setup deadlines leaks}
 
-local notation "E" => onePacketProtocol setup timeouts leaks bounds horizon builder
-local notation "N" => onePacketInformation setup timeouts leaks bounds horizon builder
-local notation "D" => delivery O timeouts leaks bounds horizon builder
+local notation "E" => onePacketProtocol setup deadlines leaks bounds horizon builder
+local notation "N" => onePacketInformation setup deadlines leaks bounds horizon builder
+local notation "D" => delivery O deadlines leaks bounds horizon builder
 local notation "Past" => control.execution.logs who
-local notation "View" => control.execution.observe (application setup timeouts leaks) who
+local notation "View" => control.execution.observe (application setup deadlines leaks) who
 
 omit [Fintype Player] in
 /-- The record after the initial draw, given the program point that was drawn. -/
 theorem stand_start {initial : State L setup.context}
-    (drawn : decodedPoint setup (Ledger.State.initial (graph := setup.informationGraph)
+    (drawn : decodedPoint setup (Ledger.State.initial (graph := setup.programOrderGraph)
       (setup.eventInputs initial)).config = some point) (reached : y.state = some point) :
     stand O (some ⟨horizon, none,
-        ReactiveApplication.Execution.initial (application setup timeouts leaks)
-          (Ledger.State.initial (graph := setup.informationGraph)
+        ReactiveApplication.Execution.initial (application setup deadlines leaks)
+          (Ledger.State.initial (graph := setup.programOrderGraph)
             (setup.eventInputs initial))⟩) =
       some (y, reaching (RunRecord.start horizon) y) := by
-  have view : (Ledger.State.initial (graph := setup.informationGraph)
+  have view : (Ledger.State.initial (graph := setup.programOrderGraph)
       (setup.eventInputs initial)).publicView =
         .justOpened (pointObservation setup point) State.initialAccepted 0 := by
-    refine (State.Renewed.publicView (graph := setup.informationGraph)
+    refine (State.Renewed.publicView (graph := setup.programOrderGraph)
       (state := Ledger.State.initial (setup.eventInputs initial))
       ⟨fun _ => none, rfl, fun _ _ => rfl⟩).trans ?_
     exact congrArg (PublicView.justOpened · State.initialAccepted 0)
@@ -62,7 +62,7 @@ theorem stand_start {initial : State L setup.context}
   refine congrArg (fun r => some (y, r)) (DeliveryRecord.ext (congrArg some ?_)
     (congrArg (Option.bind · (toOpen setup)) drawn))
   exact congrArg (fun view => (⟨horizon, none, [], ⟨⟨[], [], [], fun _ => 0⟩, view, []⟩,
-    fun _ => [], fun _ => []⟩ : RunRecord setup timeouts leaks)) view
+    fun _ => [], fun _ => []⟩ : RunRecord setup deadlines leaks)) view
 
 /-- **The initial draw.** Both games draw the private inputs, with the same law. -/
 theorem follow_start (placed : (D).place h = some (x, d)) (before : h.state = none) :
@@ -79,10 +79,10 @@ theorem follow_start (placed : (D).place h = some (x, d)) (before : h.state = no
     (setup.offeredProtocol omits).noop_isLegal (fun over => over)
       (fun who active => by cases active)
   have step : (E).step h.state ⟨_, legal⟩ = setup.initialDistribution.map fun initial =>
-      some ⟨horizon, none, ReactiveApplication.Execution.initial (application setup timeouts leaks)
-        (Ledger.State.initial (graph := setup.informationGraph)
+      some ⟨horizon, none, ReactiveApplication.Execution.initial (application setup deadlines leaks)
+        (Ledger.State.initial (graph := setup.programOrderGraph)
           (setup.eventInputs initial))⟩ := by
-    change (application setup timeouts leaks).transition (initialDistribution setup) horizon
+    change (application setup deadlines leaks).transition (initialDistribution setup) horizon
       builder h.state (E).noop = _
     rw [before]
     exact (congrArg _ (PMF.map_comp _ _ _)).trans (PMF.map_comp _ _ _)
@@ -125,20 +125,20 @@ theorem idle_law (acting : control.actor = some who) (profile : (i : Player) →
       (N).BehavioralPolicy i) (silent : profile who ((N).infoOf who h.trace) =
         PMF.pure ((D).silence who ((N).infoOf who h.trace))) :
     ((N).runBehavioralFrom profile 1 h).map (D).place =
-      PMF.pure (some (y, ⟨some ((runRecord setup timeouts leaks control).respond who none),
+      PMF.pure (some (y, ⟨some ((runRecord setup deadlines leaks control).respond who none),
         toOpen setup point⟩)) := by
   rw [(N).runBehavioralFrom_one_of_active profile (stands.running acting) (stands.alone acting),
     silent, PMF.pure_bind, stands.info acting, AtTurn.silence_eq, stands.follow_action acting
-      (bounds.silence_onePacket timeouts leaks who Past View), stands.silent rfl]
+      (bounds.silence_onePacket deadlines leaks who Past View), stands.silent rfl]
 
 /-- **A builder round.** -/
 theorem scheduled_law {remaining : Nat}
-    {execution : (application setup timeouts leaks).Execution}
+    {execution : (application setup deadlines leaks).Execution}
     (now : control = ⟨remaining + 1, none, execution⟩) :
     (h.follow (E).noop).map (D).place =
-      ((builder (runRecord setup timeouts leaks control).rounds
-        (runRecord setup timeouts leaks control).outside).bind
-          ((runRecord setup timeouts leaks control).passage O (toOpen setup point))).bind
+      ((builder (runRecord setup deadlines leaks control).rounds
+        (runRecord setup deadlines leaks control).outside).bind
+          ((runRecord setup deadlines leaks control).passage O (toOpen setup point))).bind
               fun p => p.arrive y (O.outline.advance y (setup.offeredProtocol omits).noop) := by
   subst now
   have legal : (E).Legal h.state (E).noop := (E).noop_isLegal
@@ -146,10 +146,10 @@ theorem scheduled_law {remaining : Nat}
     (fun who active => by cases stands.active_iff.mp active)
   have step : (E).step h.state ⟨_, legal⟩ =
       (builder execution.environmentRecall (execution.observeEnvironment
-        (application setup timeouts leaks))).bind fun command =>
-          (execution.environmentStep (application setup timeouts leaks) command).map fun next =>
-            some ⟨remaining, command.actor? (application setup timeouts leaks), next⟩ := by
-    change (application setup timeouts leaks).transition (initialDistribution setup) horizon
+        (application setup deadlines leaks))).bind fun command =>
+          (execution.environmentStep (application setup deadlines leaks) command).map fun next =>
+            some ⟨remaining, command.actor? (application setup deadlines leaks), next⟩ := by
+    change (application setup deadlines leaks).transition (initialDistribution setup) horizon
       builder h.state (E).noop = _
     rw [stands.current]
     rfl

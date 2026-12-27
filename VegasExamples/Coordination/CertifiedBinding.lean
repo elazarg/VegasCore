@@ -17,7 +17,7 @@ open Ledger Interaction GameTheory.Math.Probability GameTheory.Enforcement
 
 local notation "aliceBind" => (⟨0, by decide⟩ : compiled.EventId)
 local notation "operaHandle" => ((even, Slot.prepared 0) : Handle compiled)
-local notation "rt" => OddsEvensLedger.timeouts
+local notation "rt" => OddsEvensLedger.deadlines
 
 def certifiedBinding (bit : Bool) : app.Submission :=
   let raw : Raw simpleExpr := ⟨.bool, bit⟩

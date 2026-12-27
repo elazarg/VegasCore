@@ -31,7 +31,7 @@ open GameTheory.Math.Probability
 variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L]
   (setup : Setup (Player := Player) (L := L))
-  (admission : CommitmentInterface setup.program)
+  (admission : AdmissionRules setup.program)
 
 /-- A payoff spread bound on terminal legal histories. Values on impossible
 records of disqualifications and unsupported initial parameters are unrestricted. -/
@@ -39,9 +39,9 @@ def TerminalPayoffSpread {Parameter : Type}
     (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
     (bound : ℝ) : Prop :=
-  ∀ high low : (setup.executionProtocol admission).History,
-    (setup.executionProtocol admission).terminal high.state →
-    (setup.executionProtocol admission).terminal low.state →
+  ∀ high low : (setup.disqualificationProtocol admission).History,
+    (setup.disqualificationProtocol admission).terminal high.state →
+    (setup.disqualificationProtocol admission).terminal low.state →
     ∀ who,
       (setup.protocolReadout high.state).elim 0
           (fun terminal => utility (setup.parameterOutcome parameter terminal) who) -
@@ -50,13 +50,13 @@ def TerminalPayoffSpread {Parameter : Type}
 
 /-- Decode arbitrary legal behavioral policies, uniformly over the setup draw. -/
 def decodeBehavioralProfile
-    (profile : Profile (setup.informationModel admission).behavioralSignature) :
+    (profile : Profile (setup.disqualificationModel admission).behavioralSignature) :
     BehavioralProfile setup.program :=
   fun who => ((setup.behavioralPolicyEquiv admission who).symm (profile who)).1
 
 /-- Decoding a unilateral deviation decodes the deviating coordinate alone. -/
 theorem decodeBehavioralProfile_update
-    (profile : Profile (setup.informationModel admission).behavioralSignature) (who : Player)
+    (profile : Profile (setup.disqualificationModel admission).behavioralSignature) (who : Player)
     (policy : BehavioralPolicy who setup.program)
     (allowed : policy.Admitted setup.program admission) :
     setup.decodeBehavioralProfile admission
@@ -74,7 +74,7 @@ open Classical in
 /-- The state law of one actual protocol step, with its ordinary terminal
 absorption. It uses the protocol's existing observations and transition. -/
 def behavioralStateStep [Fintype Player]
-    (profile : Profile (setup.informationModel admission).behavioralSignature)
+    (profile : Profile (setup.disqualificationModel admission).behavioralSignature)
     (state : setup.ProtocolState) : PMF setup.ProtocolState :=
   if state.elim False (SourceProgram.ProtocolState.terminal setup.program) then
     PMF.pure state
@@ -85,38 +85,38 @@ def behavioralStateStep [Fintype Player]
 /-- Forgetting history commutes with ordinary iteration of the actual source
 step law. The history runner remains the defining execution semantics. -/
 theorem runBehavioralFrom_state [Fintype Player]
-    (profile : Profile (setup.informationModel admission).behavioralSignature)
-    (fuel : Nat) (history : (setup.executionProtocol admission).History) :
-    ((setup.informationModel admission).runBehavioralFrom profile fuel history).map History.state =
-      (fun law => law.bind (setup.behavioralStateStep admission profile))^[fuel]
+    (profile : Profile (setup.disqualificationModel admission).behavioralSignature)
+    (fuel : Nat) (history : (setup.disqualificationProtocol admission).History) :
+    ((setup.disqualificationModel admission).runBehavioralFrom profile fuel history).map
+      History.state = (fun law => law.bind (setup.behavioralStateStep admission profile))^[fuel]
         (PMF.pure history.state) := by
   apply ExecutionProtocol.runRandomizedFor_map_state
   · intro state stopped
     exact ite_eq_left stopped
   · intro current running
-    change ((setup.informationModel admission).behavioralJoint profile current.trace running).bind
-      ((setup.executionProtocol admission).step current.state) = _
+    change ((setup.disqualificationModel admission).behavioralJoint profile current.trace
+      running).bind ((setup.disqualificationProtocol admission).step current.state) = _
     rw [InformationModel.behavioralJoint_eq_independentProduct, PMF.bind_map]
     unfold behavioralStateStep
     have active : ¬ current.state.elim False
         (SourceProgram.ProtocolState.terminal setup.program) := running
     rw [ite_eq_right active]
     change (independentProduct fun who => profile who
-      ((setup.informationModel admission).infoOf who current.trace)).bind
+      ((setup.disqualificationModel admission).infoOf who current.trace)).bind
         (fun choices => setup.protocolStep current.state (fun who => (choices who).1)) = _
-    have observed (who : Player) : (setup.informationModel admission).infoOf who current.trace =
-        setup.protocolObserve who current.state := setup.protocol_info admission who current.trace
-    have infos : (fun who => (setup.informationModel admission).infoOf who current.trace) =
+    have observed (who : Player) : (setup.disqualificationModel admission).infoOf who current.trace
+        = setup.protocolObserve who current.state := setup.protocol_info admission who current.trace
+    have infos : (fun who => (setup.disqualificationModel admission).infoOf who current.trace) =
         (fun who => setup.protocolObserve who current.state) := funext observed
     exact congrArg (fun infos =>
       (independentProduct fun who => profile who (infos who)).bind fun choices =>
         setup.protocolStep current.state (fun who => (choices who).1)) infos
 
 theorem runBehavioralFrom_readout [Finite Player]
-    (profile : Profile (setup.informationModel admission).behavioralSignature)
-    (fuel : Nat) (history : (setup.executionProtocol admission).History)
+    (profile : Profile (setup.disqualificationModel admission).behavioralSignature)
+    (fuel : Nat) (history : (setup.disqualificationProtocol admission).History)
     (enough : setup.protocolRemaining history.state ≤ fuel) :
-    ((setup.informationModel admission).runBehavioralFrom profile fuel history).map
+    ((setup.disqualificationModel admission).runBehavioralFrom profile fuel history).map
         (fun final => setup.protocolReadout final.state) =
       (setup.continuationDistribution (setup.decodeBehavioralProfile admission profile)
         history.state).map
@@ -129,7 +129,7 @@ theorem runBehavioralFrom_readout [Finite Player]
     funext fun who => (setup.behavioralPolicyEquiv admission who).apply_symm_apply (profile who)
   have law := setup.protocol_runBehavioralFrom_eq admission
     (setup.decodeBehavioralProfile admission profile) permitted fuel history enough
-  rw [(setup.informationModel admission).runSingleMoverBehavioralFrom_eq_runBehavioralFrom,
+  rw [(setup.disqualificationModel admission).runSingleMoverBehavioralFrom_eq_runBehavioralFrom,
     same] at law
   exact law
 
@@ -147,7 +147,7 @@ variable {Player : Type} [DecidableEq Player] [Fintype Player]
 namespace Setup
 
 variable (setup : Setup (Player := Player) (L := L))
-  (admission : CommitmentInterface setup.program)
+  (admission : AdmissionRules setup.program)
 
 /-- Encoding the syntactic policies gives exactly their action-marginal
 kernel after setup, with only the existing `some` state embedding. -/

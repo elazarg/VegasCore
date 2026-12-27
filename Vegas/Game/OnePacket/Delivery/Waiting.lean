@@ -25,10 +25,10 @@ namespace TurnKey
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)}
-  {timeouts : EventTimeouts setup.informationGraph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
-  {owner : Player} {toOpen : Option (Raw L)} {event : Option setup.informationGraph.EventId}
-  {turns : List (TurnRecord setup timeouts leaks)}
+  {deadlines : EventDeadlines setup.programOrderGraph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph)}
+  {owner : Player} {toOpen : Option (Raw L)} {event : Option setup.programOrderGraph.EventId}
+  {turns : List (TurnRecord setup deadlines leaks)}
 
 theorem chances_eq_nil_iff :
     chances owner toOpen event turns = [] ↔ ∀ turn ∈ turns, turn.1.1.ownTurn? owner ≠ event := by
@@ -64,17 +64,17 @@ end TurnKey
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)} {omits : Bool} {O : ProgramOutline setup omits}
-  {timeouts : EventTimeouts setup.informationGraph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
-  {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {builder : (application setup timeouts leaks).Builder}
-  {h : (onePacketProtocol setup timeouts leaks bounds horizon builder).History}
-  {control : (application setup timeouts leaks).Control}
+  {deadlines : EventDeadlines setup.programOrderGraph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph)}
+  {bounds : MessageBounds setup.programOrderGraph} {horizon : Nat}
+  {builder : (application setup deadlines leaks).Builder}
+  {h : (onePacketProtocol setup deadlines leaks bounds horizon builder).History}
+  {control : (application setup deadlines leaks).Control}
   {x y : (setup.offeredProtocol omits).History}
-  {point : ProtocolState setup.program} {who : Player} {d : DeliveryRecord setup timeouts leaks}
-  {r : RunRecord setup timeouts leaks}
+  {point : ProtocolState setup.program} {who : Player} {d : DeliveryRecord setup deadlines leaks}
+  {r : RunRecord setup deadlines leaks}
 
-local notation "D" => delivery O timeouts leaks bounds horizon builder
+local notation "D" => delivery O deadlines leaks bounds horizon builder
 
 omit [Fintype Player] in
 open Classical in
@@ -112,33 +112,33 @@ theorem DeliveryRecord.waited_of_late {toOpen : Option (Raw L)} (unsent : ¬ r.S
 
 namespace AtTurn
 
-variable {event : setup.informationGraph.EventId}
+variable {event : setup.programOrderGraph.EventId}
   (turn : AtTurn O h control x point who event)
 include turn
 
-theorem openEvent_eq : (runRecord setup timeouts leaks control).contract.openEvent? =
+theorem openEvent_eq : (runRecord setup deadlines leaks control).contract.openEvent? =
     some event :=
   have opened := (PublicView.ownTurn?_spec _ _ _ turn.own).1
   PublicView.openEvent?_eq_some opened fun _ ready => PublicView.eventReady_unique ready opened
 
 /-- At its turn a player remembers all its earlier chances. -/
 theorem waited_eq :
-    (deliveryRecord setup timeouts leaks (some control)).waited =
-      (turnKey setup timeouts leaks who (control.execution.logs who)
-        (control.execution.observe (application setup timeouts leaks) who)).before := by
-  have key : (turnKey setup timeouts leaks who (control.execution.logs who)
-      (control.execution.observe (application setup timeouts leaks) who)).event? =
+    (deliveryRecord setup deadlines leaks (some control)).waited =
+      (turnKey setup deadlines leaks who (control.execution.logs who)
+        (control.execution.observe (application setup deadlines leaks) who)).before := by
+  have key : (turnKey setup deadlines leaks who (control.execution.logs who)
+      (control.execution.observe (application setup deadlines leaks) who)).event? =
         some event := turn.own
-  by_cases again : (turnKey setup timeouts leaks who (control.execution.logs who)
-      (control.execution.observe (application setup timeouts leaks) who)).Again
+  by_cases again : (turnKey setup deadlines leaks who (control.execution.logs who)
+      (control.execution.observe (application setup deadlines leaks) who)).Again
   · have late := delivery_overdue (bounds := bounds) ⟨turn.placed, turn.turn_eq⟩
       (turn.prompt_of_again again)
     rw [turn.record] at late ⊢
     rw [DeliveryRecord.waited_of_late turn.not_sent late, turn.openEvent_eq, TurnKey.before, key,
       turn.toOpen_eq]
     rfl
-  · have none_ : (turnKey setup timeouts leaks who (control.execution.logs who)
-        (control.execution.observe (application setup timeouts leaks) who)).before = [] :=
+  · have none_ : (turnKey setup deadlines leaks who (control.execution.logs who)
+        (control.execution.observe (application setup deadlines leaks) who)).before = [] :=
       TurnKey.chances_eq_nil_iff.mpr fun old member there =>
         again ⟨old, List.mem_reverse.mp member, there⟩
     rw [none_, turn.record]
@@ -149,7 +149,7 @@ theorem waited_eq :
     obtain rfl := PublicView.eventReady_unique opened ready
     obtain rfl := Option.some.inj (acts.symm.trans acts')
     exact again ⟨old, List.mem_of_find?_eq_some found, (of_decide_eq_true (List.find?_some
-      (p := fun turn : TurnRecord setup timeouts leaks =>
+      (p := fun turn : TurnRecord setup deadlines leaks =>
         decide (turn.1.1.ownTurn? other = some next)) found)).trans turn.own.symm⟩
 
 end AtTurn
@@ -174,8 +174,8 @@ theorem delivery_began (acting : (D).Acting who h x d)
     ∃ key ∈ d.waited, ((D).prompt key).isSome := by
   classical
   obtain ⟨control, _, _, turn, rfl⟩ := atTurn_of_turn acting.1 acting.2
-  have before : (turnKey setup timeouts leaks who (control.execution.logs who)
-      (control.execution.observe (application setup timeouts leaks) who)).Again := by
+  have before : (turnKey setup deadlines leaks who (control.execution.logs who)
+      (control.execution.observe (application setup deadlines leaks) who)).Again := by
     by_contra first
     cases (turn.prompt_of_first first).symm.trans again
   rw [turn.waited_eq]
@@ -189,28 +189,28 @@ theorem delivery_began (acting : (D).Acting who h x d)
 theorem delivery_waited_kept (acting : (D).Acting who h x d) :
     d.kept.waited = (D).keyOf d :: d.waited := by
   obtain ⟨control, _, event, turn, rfl⟩ := atTurn_of_turn acting.1 acting.2
-  have unsent : ¬ ((runRecord setup timeouts leaks control).respond who none).Sent :=
+  have unsent : ¬ ((runRecord setup deadlines leaks control).respond who none).Sent :=
     turn.not_sent
   obtain ⟨opened, acts⟩ := PublicView.ownTurn?_spec _ _ _ turn.own
-  have turns : ((runRecord setup timeouts leaks control).respond who none).turns who =
-      (runRecord setup timeouts leaks control).turns who ++
-        [((runRecord setup timeouts leaks control).seen who, none)] := ite_eq_left rfl
-  have here : ((runRecord setup timeouts leaks control).seen who).1.ownTurn? who =
+  have turns : ((runRecord setup deadlines leaks control).respond who none).turns who =
+      (runRecord setup deadlines leaks control).turns who ++
+        [((runRecord setup deadlines leaks control).seen who, none)] := ite_eq_left rfl
+  have here : ((runRecord setup deadlines leaks control).seen who).1.ownTurn? who =
       some event := turn.own
-  have late : ((runRecord setup timeouts leaks control).respond who none).late = some who := by
+  have late : ((runRecord setup deadlines leaks control).respond who none).late = some who := by
     rw [RunRecord.late_eq_some_iff]
-    cases old : ((runRecord setup timeouts leaks control).turns who).find?
+    cases old : ((runRecord setup deadlines leaks control).turns who).find?
         (fun turn => turn.1.1.ownTurn? who = some event) with
     | none =>
-        refine ⟨event, ((runRecord setup timeouts leaks control).seen who, none), opened, acts,
+        refine ⟨event, ((runRecord setup deadlines leaks control).seen who, none), opened, acts,
           ?_, rfl⟩
         rw [turns, List.find?_append, old, Option.none_or, List.find?_singleton]
         exact ite_eq_left (decide_eq_true here)
     | some first =>
-        have before : (turnKey setup timeouts leaks who (control.execution.logs who)
-            (control.execution.observe (application setup timeouts leaks) who)).Again :=
+        have before : (turnKey setup deadlines leaks who (control.execution.logs who)
+            (control.execution.observe (application setup deadlines leaks) who)).Again :=
           ⟨first, List.mem_of_find?_eq_some old, (of_decide_eq_true (List.find?_some
-            (p := fun turn : TurnRecord setup timeouts leaks =>
+            (p := fun turn : TurnRecord setup deadlines leaks =>
               decide (turn.1.1.ownTurn? who = some event)) old)).trans turn.own.symm⟩
         obtain ⟨event', first', opened', _, found, silent⟩ := (RunRecord.late_eq_some_iff _).mp
           (delivery_overdue acting (turn.prompt_of_again before))
@@ -219,7 +219,7 @@ theorem delivery_waited_kept (acting : (D).Acting who h x d) :
         refine ⟨event', first', opened, acts, ?_, silent⟩
         rw [turns, List.find?_append, old]
         rfl
-  have opens : ((runRecord setup timeouts leaks control).respond who none).contract.openEvent? =
+  have opens : ((runRecord setup deadlines leaks control).respond who none).contract.openEvent? =
       some event := turn.openEvent_eq
   rw [DeliveryRecord.kept, turn.respond_of, DeliveryRecord.waited_of_late unsent late, turns,
     opens, List.reverse_append, List.reverse_singleton, List.singleton_append, TurnKey.chances,
@@ -230,7 +230,7 @@ theorem delivery_waited_kept (acting : (D).Acting who h x d) :
 
 /-- An automatic step that keeps the program lets no chance pass. -/
 theorem delivery_waited_stays
-    {next : (setup.offeredProtocol omits).History → DeliveryRecord setup timeouts leaks}
+    {next : (setup.offeredProtocol omits).History → DeliveryRecord setup deadlines leaks}
     (idle : d.turn = none) (possible : (D).Possible x d (.stays next)) :
     (next x).waited = d.waited := by
   classical
@@ -240,38 +240,38 @@ theorem delivery_waited_stays
   · cases idle.symm.trans turn.turn_eq
   · obtain rfl := Passage.stays.inj same
     rw [stands.record]
-    by_cases sent : (runRecord setup timeouts leaks control).Sent
+    by_cases sent : (runRecord setup deadlines leaks control).Sent
     · rw [DeliveryRecord.waited_of_sent sent]
       exact DeliveryRecord.waited_of_sent sent
-    have nothing : (runRecord setup timeouts leaks control).contract.ownTurn? actor = none := by
+    have nothing : (runRecord setup deadlines leaks control).contract.ownTurn? actor = none := by
       by_contra own
-      have turn : (deliveryRecord setup timeouts leaks (some control)).turn = some actor :=
+      have turn : (deliveryRecord setup deadlines leaks (some control)).turn = some actor :=
         (ite_eq_right sent).trans (Option.filter_eq_some_iff.mpr
           ⟨acting, decide_eq_true (Option.isSome_iff_ne_none.mpr own)⟩)
       cases idle.symm.trans turn
     have elsewhere {who : Player} {event}
-        (opened : (runRecord setup timeouts leaks control).contract.EventReady event)
-        (acts : setup.informationGraph.actor? event = some who) :
-        ((runRecord setup timeouts leaks control).respond actor none).turns who =
-          (runRecord setup timeouts leaks control).turns who := by
+        (opened : (runRecord setup deadlines leaks control).contract.EventReady event)
+        (acts : setup.programOrderGraph.actor? event = some who) :
+        ((runRecord setup deadlines leaks control).respond actor none).turns who =
+          (runRecord setup deadlines leaks control).turns who := by
       refine ite_eq_right fun same => ?_
       cases nothing.symm.trans (same ▸ PublicView.ownTurn?_of_ownTurn _ who event ⟨opened, acts,
         fun _ ready _ => PublicView.eventReady_unique ready opened⟩)
-    have late : ((runRecord setup timeouts leaks control).respond actor none).late =
-        (runRecord setup timeouts leaks control).late := by
+    have late : ((runRecord setup deadlines leaks control).respond actor none).late =
+        (runRecord setup deadlines leaks control).late := by
       refine Option.ext fun who => ?_
       rw [RunRecord.late_eq_some_iff, RunRecord.late_eq_some_iff]
       refine exists_congr fun event => exists_congr fun turn => and_congr_right fun opened =>
         and_congr_right fun acts => ?_
       rw [elsewhere opened acts]
-    cases who : (runRecord setup timeouts leaks control).late with
+    cases who : (runRecord setup deadlines leaks control).late with
     | none =>
         rw [DeliveryRecord.waited_of_punctual who]
         exact DeliveryRecord.waited_of_punctual (late.trans who)
     | some who' =>
         obtain ⟨event, _, opened, acts, _⟩ := (RunRecord.late_eq_some_iff _).mp who
         rw [DeliveryRecord.waited_of_late sent who]
-        refine (DeliveryRecord.waited_of_late (r := (runRecord setup timeouts leaks
+        refine (DeliveryRecord.waited_of_late (r := (runRecord setup deadlines leaks
           control).respond actor none) sent (late.trans who)).trans ?_
         rw [elsewhere opened acts]
         rfl
@@ -282,17 +282,17 @@ theorem delivery_waited_stays
     · obtain rfl := Passage.stays.inj same
       rw [stands.record]
       have order := congrArg EventPublicObservation.completionOrder quiet.observation
-      by_cases sent : (runRecord setup timeouts leaks control).Sent
+      by_cases sent : (runRecord setup deadlines leaks control).Sent
       · rw [DeliveryRecord.waited_of_sent sent]
         exact DeliveryRecord.waited_of_sent (quiet.sent_iff.mpr sent)
       have unsent := mt (quiet.sent_iff (command := command) (leaked := leaked)).mp sent
       have opens : outside.application.openEvent? =
-          (runRecord setup timeouts leaks control).contract.openEvent? := by
+          (runRecord setup deadlines leaks control).contract.openEvent? := by
         unfold PublicView.openEvent?
         refine congrArg (List.find? · _) (funext fun event => decide_eq_decide.mpr ?_)
         unfold PublicView.EventReady
         rw [order]
-      cases who : (runRecord setup timeouts leaks control).late with
+      cases who : (runRecord setup deadlines leaks control).late with
       | none =>
           rw [DeliveryRecord.waited_of_punctual who]
           exact DeliveryRecord.waited_of_punctual ((RunRecord.late_round _ order).trans who)
@@ -302,10 +302,10 @@ theorem delivery_waited_stays
             ((RunRecord.late_round _ order).trans who)).trans ?_
           exact congrArg (TurnKey.chances who' _ · _) opens
     · obtain rfl := Passage.stays.inj same
-      have sent : (deliveryRecord setup timeouts leaks (some control)).Sent := ⟨_, rfl, sent⟩
+      have sent : (deliveryRecord setup deadlines leaks (some control)).Sent := ⟨_, rfl, sent⟩
       rw [DeliveryRecord.waited_eq_nil (Or.inl sent)]
       have here := delivery_fits possible.1.choose_spec.1
-      have leads : (D).Leads (if (deliveryRecord setup timeouts leaks (some control)).Sent then
+      have leads : (D).Leads (if (deliveryRecord setup deadlines leaks (some control)).Sent then
           .stays (reaching r) else .moves (reaching r)) x x (reaching r x) := by
         rw [ite_eq_left sent]
         exact ⟨rfl, rfl⟩
@@ -315,7 +315,7 @@ theorem delivery_waited_stays
 
 /-- When the program goes on, no chance has passed. -/
 theorem delivery_waited_moves
-    {next : (setup.offeredProtocol omits).History → DeliveryRecord setup timeouts leaks}
+    {next : (setup.offeredProtocol omits).History → DeliveryRecord setup deadlines leaks}
     (possible : (D).Possible x d (.moves next)) (onward : (D).Onward x y) :
     (next y).waited = [] := by
   classical
@@ -334,7 +334,7 @@ theorem delivery_waited_moves
 /-- After a player has omitted its action, no chance has passed. -/
 theorem delivery_waited_drops
     {back : (setup.offeredProtocol omits).History → (setup.offeredProtocol omits).History}
-    {next : (setup.offeredProtocol omits).History → DeliveryRecord setup timeouts leaks}
+    {next : (setup.offeredProtocol omits).History → DeliveryRecord setup deadlines leaks}
     (possible : (D).Possible x d (.drops back next)) : (next (back x)).waited = [] := by
   obtain ⟨_, _, _, _, _, _, _, _, _, _, punctual⟩ := delivery_leaves possible
   exact DeliveryRecord.waited_eq_nil (Or.inr punctual)

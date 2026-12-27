@@ -18,20 +18,20 @@ namespace Vegas.Ledger
 open Interaction
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-    {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
-    {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+    {graph : Vegas.EventGraph Player L} {deadlines : EventDeadlines graph}
+    {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)}
 
-local notation "app" => reactiveApplication timeouts leaks
+local notation "app" => reactiveApplication deadlines leaks
 
-variable {initial : PMF (reactiveApplication timeouts leaks).State} {horizon : Nat}
-    {builder : (reactiveApplication timeouts leaks).Builder}
-    {players : Player → (reactiveApplication timeouts leaks).Policy}
+variable {initial : PMF (reactiveApplication deadlines leaks).State} {horizon : Nat}
+    {builder : (reactiveApplication deadlines leaks).Builder}
+    {players : Player → (reactiveApplication deadlines leaks).Policy}
 
 /-- At the first completion of an unfinished event the stopped execution is still supported
 within the horizon, the event is complete, and the number of remaining graph events decreases.
 Several events may complete in the same builder round. -/
 theorem runUntilHorizon_event_progress
-    (completes : CompletesPlay timeouts leaks initial horizon builder)
+    (completes : CompletesPlay deadlines leaks initial horizon builder)
     (event : graph.EventId) (before after : (app).Execution)
     (supported : before ∈ ((app).roundsFrom initial builder players
       before.environmentRecall.length).support)
@@ -57,7 +57,7 @@ theorem runUntilHorizon_event_progress
       exact Finset.eq_univ_iff_forall.mp terminal event
   obtain ⟨used, within, _, length⟩ := (app).runUntil_runRounds builder players stop
     (horizon - before.environmentRecall.length) before after reached
-  have path := reactive_runUntil_graph_steps timeouts leaks builder players stop _
+  have path := reactive_runUntil_graph_steps deadlines leaks builder players stop _
     before after reached
   have proper := Finset.ssubset_iff_subset_ne.mpr
     ⟨EventGraph.Config.Step.path_completed_mono path, fun eq => unfinished (eq ▸ done)⟩

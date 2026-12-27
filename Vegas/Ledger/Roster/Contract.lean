@@ -24,7 +24,7 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 namespace RosterCalendarInvariant
 
 variable (graph : EventGraph Player L) (inputs : PMF graph.Inputs)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize))
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph.sequentialize))
   (rosters : graph.EventId → List Player)
   (builder : (rosterApplication graph leaks).Builder)
   (calendar : ∀ (control : (rosterApplication graph leaks).Control),
@@ -35,8 +35,8 @@ variable (graph : EventGraph Player L) (inputs : PMF graph.Inputs)
 include calendar
 
 /-- Every ready owner is activated within its event's rank bound. -/
-theorem opportunity (opportunities : ActorOpportunities graph rosters) :
-    Opportunity (rosterTimeouts graph) leaks (rosterInitialDistribution graph inputs)
+theorem reaction (opportunities : ActorOpportunities graph rosters) :
+    ReactionBound (rosterDeadlines graph) leaks (rosterInitialDistribution graph inputs)
       (rosterPlan graph rosters).length
       builder (fun event => event.val) := by
   intro control trace event owner entered owned readyView activated late
@@ -61,14 +61,14 @@ theorem opportunity (opportunities : ActorOpportunities graph rosters) :
     · have covered : owner ∈ (rosters event).take offset := by
         rw [List.take_of_length_le (by omega)]
         exact opportunities event owner owned
-      exact phase.opportunity owner owned covered entered ready activated
+      exact phase.reaction owner owned covered entered ready activated
   · unfold EventOrder.Cut.Terminal at terminal
     exact (ready.1 (by rw [terminal]; exact Finset.mem_univ _)).elim
 
 /-- A sole authored identifier for a ready event receives an inclusion receipt
 before any subsequent clock advance, including after an early obsolete-block response. -/
 theorem protectedInclusion :
-    ProtectedInclusion (rosterTimeouts graph) leaks (rosterInitialDistribution graph inputs)
+    InclusionBound (rosterDeadlines graph) leaks (rosterInitialDistribution graph inputs)
       (rosterPlan graph rosters).length
       builder (fun _ => 0) := by
   intro control trace event owner owned earlier later entry message split emitted authored
@@ -100,7 +100,7 @@ theorem protectedInclusion :
 
 /-- Exhausting the fixed command horizon leaves every graph event completed. -/
 theorem completesPlay :
-    CompletesPlay (rosterTimeouts graph) leaks (rosterInitialDistribution graph inputs)
+    CompletesPlay (rosterDeadlines graph) leaks (rosterInitialDistribution graph inputs)
       (rosterPlan graph rosters).length
       builder := by
   intro control trace terminal

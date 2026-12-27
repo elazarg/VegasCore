@@ -45,7 +45,7 @@ Every observation is a function of the observer and the pending pool: the
 rule never depends on the content of an opening beyond showing it, and an
 opening pending at two activations is drawn afresh at each.
 
-The intended game is the same game in which the sender opens at the protected
+The protected version is the same game in which the sender opens at the protected
 turn and adds no raw signal.
 -/
 

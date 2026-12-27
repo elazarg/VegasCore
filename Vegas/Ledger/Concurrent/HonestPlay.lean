@@ -26,11 +26,11 @@ namespace Vegas
 open Interaction Ledger EventGraph GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+  {graph : Vegas.EventGraph Player L} {deadlines : EventDeadlines graph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)}
   {inputs : PMF graph.Inputs}
 
-local notation "app" => reactiveApplication timeouts leaks
+local notation "app" => reactiveApplication deadlines leaks
 
 /-- Clients that open only the commitments that will be accepted have the outcomes of clients that
 open all of them. -/
@@ -51,10 +51,10 @@ private theorem continuation_pure_of_bind {α β : Type*} {law : PMF α} {next :
     (PMF.mem_support_bind_iff _ _ _).mpr ⟨value, selected, member⟩
   rwa [same, PMF.mem_support_pure_iff] at supported
 
-variable {horizon turns : Nat} {builder : (reactiveApplication timeouts leaks).Builder}
+variable {horizon turns : Nat} {builder : (reactiveApplication deadlines leaks).Builder}
   {delay bound : graph.EventId → Nat} (relaxed : graph.RevealRelaxedOrdered)
-  (timely : TimelyBuilder timeouts leaks (inputs.map State.initial) horizon builder delay bound)
-  (meets : MeetsDeadlines timeouts delay bound)
+  (timely : TimelyBuilder deadlines leaks (inputs.map State.initial) horizon builder delay bound)
+  (meets : MeetsDeadlines deadlines delay bound)
 
 include relaxed timely meets
 
@@ -67,17 +67,17 @@ private theorem revealRun_outcomeDistribution {profile : graph.BehavioralProfile
     {start finish : Nat} (reveals : RevealRun graph start finish) {origin final : (app).Execution}
     (inside : origin.application.config.cut.Within start finish)
     (supported : origin ∈ ((app).roundsFrom (inputs.map State.initial) builder
-      (turnPolicy timeouts leaks bound turns firstTurnTiming (effectiveOpening profile))
+      (turnPolicy deadlines leaks bound turns firstTurnTiming (effectiveOpening profile))
       origin.environmentRecall.length).support)
     (reached : final ∈ ((app).runUntilHorizon builder
-      (turnPolicy timeouts leaks bound turns firstTurnTiming (effectiveOpening profile))
+      (turnPolicy deadlines leaks bound turns firstTurnTiming (effectiveOpening profile))
       (fun current => BlockDone finish current.application.config) horizon origin).support) :
     outcomeDistribution profile read final.application.config =
       outcomeDistribution profile read origin.application.config := by
   have shaped := reveals.shaped relaxed
   refine (ReactiveApplication.runUntilHorizon_induction (fun current : (app).Execution =>
     current ∈ ((app).roundsFrom (inputs.map State.initial) builder
-      (turnPolicy timeouts leaks bound turns firstTurnTiming (effectiveOpening profile))
+      (turnPolicy deadlines leaks bound turns firstTurnTiming (effectiveOpening profile))
       current.environmentRecall.length).support ∧
     (¬ BlockDone finish current.application.config →
       current.application.config.cut.Within start finish) ∧
@@ -90,8 +90,8 @@ private theorem revealRun_outcomeDistribution {profile : graph.BehavioralProfile
     have interval := shaped _ (currentInside running) running event ready
     reveals.publications event interval.1 interval.2
   refine ⟨?_, fun unfinished => (currentInside running).path shaped
-    (reactive_round_graph_steps timeouts leaks builder _ current next moved) unfinished,
-    ((reactive_round_outcome_iff independent opens read keyed invariant timeouts leaks _ current
+    (reactive_round_graph_steps deadlines leaks builder _ current next moved) unfinished,
+    ((reactive_round_outcome_iff independent opens read keyed invariant deadlines leaks _ current
       publication).mpr ?_ builder next moved).trans currentLaw⟩
   · rw [(app).round_environmentRecall_length builder _ current next moved, (app).roundsFrom_succ]
     exact (PMF.mem_support_bind_iff _ _ _).mpr ⟨current, currentSupport, moved⟩
@@ -109,7 +109,7 @@ include submits opens
 /-- From every point of the program there is a next phase, and it keeps the distribution of
 outcomes. -/
 private theorem honest_phase_outcomeDistribution {rank : Nat} {origin : (app).Execution}
-    (boundary : PrefixBoundary (inputs.map State.initial) builder (turnPolicy timeouts leaks bound
+    (boundary : PrefixBoundary (inputs.map State.initial) builder (turnPolicy deadlines leaks bound
       turns firstTurnTiming (effectiveOpening (graph.prefixProfile profile))) rank origin)
     (budget : origin.environmentRecall.length ≤ horizon)
     (pending : rank < graph.order.eventCount)
@@ -119,7 +119,7 @@ private theorem honest_phase_outcomeDistribution {rank : Nat} {origin : (app).Ex
       ∀ {Outcome : Type} (read : graph.Config → Outcome),
         (∀ left right, runKey left = runKey right → read left = read right) →
         (∀ config, read config.erase = read config) →
-        ((app).runUntilHorizon builder (turnPolicy timeouts leaks bound turns firstTurnTiming
+        ((app).runUntilHorizon builder (turnPolicy deadlines leaks bound turns firstTurnTiming
             (effectiveOpening (graph.prefixProfile profile)))
           (fun current => BlockDone finish current.application.config) horizon origin).bind
             (fun final => outcomeDistribution (graph.prefixProfile profile) read
@@ -151,7 +151,7 @@ private theorem honest_phase_outcomeDistribution {rank : Nat} {origin : (app).Ex
       (fun current earlier => ⟨fun done => done event (Nat.lt_succ_self _),
         fun done query below => (Nat.lt_succ_iff_lt_or_eq.mp below).elim (earlier query)
           fun same => (Fin.ext same : query = event) ▸ done⟩)
-      (fun current earlier _ next reached => earlier.path (reactive_round_graph_steps timeouts
+      (fun current earlier _ next reached => earlier.path (reactive_round_graph_steps deadlines
         leaks builder _ current next reached)) _ _
       fun query earlier => (boundary.ordered.2 query).mpr earlier
   · obtain ⟨finish, commits⟩ := exists_commitRun isPublic
@@ -172,12 +172,12 @@ private theorem honest_runToHorizon_outcomeDistribution {Outcome : Type}
     (keyed : ∀ left right, runKey left = runKey right → read left = read right)
     (invariant : ∀ config, read config.erase = read config) {rank : Nat}
     {origin : (app).Execution}
-    (boundary : PrefixBoundary (inputs.map State.initial) builder (turnPolicy timeouts leaks bound
+    (boundary : PrefixBoundary (inputs.map State.initial) builder (turnPolicy deadlines leaks bound
       turns firstTurnTiming (effectiveOpening (graph.prefixProfile profile))) rank origin)
     (budget : origin.environmentRecall.length ≤ horizon)
     (safe : outcomeDistribution (graph.prefixProfile profile) Config.disqualified
       origin.application.config = PMF.pure ∅) :
-    ((app).runToHorizon builder (turnPolicy timeouts leaks bound turns firstTurnTiming
+    ((app).runToHorizon builder (turnPolicy deadlines leaks bound turns firstTurnTiming
       (effectiveOpening (graph.prefixProfile profile))) horizon origin).map
         (fun final => read final.application.config) =
       outcomeDistribution (graph.prefixProfile profile) read origin.application.config := by
@@ -208,7 +208,7 @@ private theorem honest_runToHorizon_outcomeDistribution {Outcome : Type}
       obtain ⟨supported, within⟩ := (app).roundsFrom_runUntilHorizon _ _ boundary.supported budget
         reached
       exact ih _ (by omega) ⟨supported,
-        (blockRun_within_of_clear timeouts leaks builder _ _ shaped ends _ origin final start
+        (blockRun_within_of_clear deadlines leaks builder _ _ shaped ends _ origin final start
           reached (disqualified_eq_empty_of_outcomeDistribution _ _ safeFinal)).isPrefix bounded
           done,
         blockRun_untouched shaped builder _ _ ends _ origin final start
@@ -230,7 +230,7 @@ theorem honest_roundsFrom_outcomeDistribution {Outcome : Type} (read : graph.Con
     (invariant : ∀ config, read config.erase = read config)
     (safe : (inputs.map State.initial).bind (fun state => outcomeDistribution
       (graph.prefixProfile profile) Config.disqualified state.config) = PMF.pure ∅) :
-    ((app).roundsFrom (inputs.map State.initial) builder (turnPolicy timeouts leaks bound turns
+    ((app).roundsFrom (inputs.map State.initial) builder (turnPolicy deadlines leaks bound turns
       firstTurnTiming (effectiveOpening (graph.prefixProfile profile))) horizon).map
         (fun final => read final.application.config) =
       (inputs.map State.initial).bind fun state =>

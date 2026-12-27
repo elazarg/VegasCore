@@ -7,11 +7,11 @@ public import Vegas.Source.Language.Setup
 
 @[expose] public section
 
-/-! # Private setup in the source protocol
+/-! # The game with disqualification of a setup
 
-One initial chance step draws the existing setup law. It has no strategic
-owner and emits only each player's source view. Subsequent transitions are
-exactly the source protocol steps. A history after a private draw need not be
+One initial chance step draws the inputs. It has no strategic
+owner and shows each player only its own view of the program. Subsequent transitions are
+exactly the steps of the program. A history after a private draw need not be
 a proper subgame root: information sets range across all supported draws.
 -/
 
@@ -36,7 +36,7 @@ def protocolObserve (setup : Setup (Player := Player) (L := L)) (who : Player)
   state.map (SourceProgram.ProtocolState.observe who setup.program)
 
 def protocolMenu (setup : Setup (Player := Player) (L := L))
-    (admission : CommitmentInterface setup.program) (who : Player) :
+    (admission : AdmissionRules setup.program) (who : Player) :
     setup.ProtocolView who → Option (OwnAction Player L) → Prop
   | none, choice => choice = none
   | some view, choice => SourceProgram.ProtocolView.menu who setup.program admission view choice
@@ -48,8 +48,9 @@ def protocolStep (setup : Setup (Player := Player) (L := L)) :
         (Config.initial initial)))
   | some state, joint => (SourceProgram.ProtocolState.step setup.program state joint).map some
 
-def executionProtocol (setup : Setup (Player := Player) (L := L))
-    (admission : CommitmentInterface setup.program) : ExecutionProtocol Player where
+/-- The protocol of the game with disqualification. -/
+def disqualificationProtocol (setup : Setup (Player := Player) (L := L))
+    (admission : AdmissionRules setup.program) : ExecutionProtocol Player where
   State := setup.ProtocolState
   Action _ := OwnAction Player L
   init := none
@@ -71,10 +72,11 @@ def executionProtocol (setup : Setup (Player := Player) (L := L))
             Option.map_some, Option.elim_some] using member
 
 theorem protocol_singleMover (setup : Setup (Player := Player) (L := L))
-    (admission : CommitmentInterface setup.program) (state : setup.ProtocolState)
+    (admission : AdmissionRules setup.program) (state : setup.ProtocolState)
     {first second : Player}
-    (actsFirst : (setup.executionProtocol admission).active state first)
-    (actsSecond : (setup.executionProtocol admission).active state second) : first = second := by
+    (actsFirst : (setup.disqualificationProtocol admission).active state first)
+    (actsSecond : (setup.disqualificationProtocol admission).active state second) : first =
+      second := by
   cases state with
   | none => exact actsFirst.elim
   | some state =>
@@ -83,8 +85,8 @@ theorem protocol_singleMover (setup : Setup (Player := Player) (L := L))
           actsSecond))
 
 def protocolSignals (setup : Setup (Player := Player) (L := L))
-    (admission : CommitmentInterface setup.program) :
-    InfoSignals (setup.executionProtocol admission) where
+    (admission : AdmissionRules setup.program) :
+    InfoSignals (setup.disqualificationProtocol admission) where
   PublicSignal := Unit
   PrivateSignal := setup.ProtocolView
   initialPublic := ()
@@ -96,22 +98,25 @@ def protocolSignals (setup : Setup (Player := Player) (L := L))
   pushInfo _ _ _ view _ := view
 
 theorem protocol_info (setup : Setup (Player := Player) (L := L))
-    (admission : CommitmentInterface setup.program) (who : Player) :
-    ∀ {state} (trace : (setup.executionProtocol admission).Trace state),
+    (admission : AdmissionRules setup.program) (who : Player) :
+    ∀ {state} (trace : (setup.disqualificationProtocol admission).Trace state),
       (setup.protocolSignals admission).infoOf who trace = setup.protocolObserve who state
   | _, .start => rfl
   | _, .extend _ _ _ _ => rfl
 
-def informationModel (setup : Setup (Player := Player) (L := L))
-    (admission : CommitmentInterface setup.program) :
-    InformationModel (setup.executionProtocol admission) where
+/-- **The game with disqualification**: the owner of a binding may omit it, or submit what the
+admission rule allows, and the owner of a reveal attempts it or withholds. The abstract game
+(`Vegas.SourceProgram.Setup.abstractModel`) restricts its menus. -/
+def disqualificationModel (setup : Setup (Player := Player) (L := L))
+    (admission : AdmissionRules setup.program) :
+    InformationModel (setup.disqualificationProtocol admission) where
   toInfoSignals := setup.protocolSignals admission
   menu who view := {choice | setup.protocolMenu admission who view choice}
   menu_adequate := by
     intro who state trace choice
     rw [protocol_info]
     cases state <;> cases choice <;> simp [protocolMenu, protocolObserve,
-      SourceProgram.ProtocolView.menu, LegalOption, executionProtocol]
+      SourceProgram.ProtocolView.menu, LegalOption, disqualificationProtocol]
 
 def protocolRemaining (setup : Setup (Player := Player) (L := L)) : setup.ProtocolState → Nat
   | none => instructionCount setup.program + 1
@@ -132,10 +137,10 @@ theorem protocol_remaining_step (setup : Setup (Player := Player) (L := L))
         running supported
 
 theorem protocol_history_length (setup : Setup (Player := Player) (L := L))
-    (admission : CommitmentInterface setup.program) :
-    ∀ {state} (trace : (setup.executionProtocol admission).Trace state),
+    (admission : AdmissionRules setup.program) :
+    ∀ {state} (trace : (setup.disqualificationProtocol admission).Trace state),
       trace.length + setup.protocolRemaining state = instructionCount setup.program + 1
-  | _, .start => by simp [Trace.length, protocolRemaining, executionProtocol]
+  | _, .start => by simp [Trace.length, protocolRemaining, disqualificationProtocol]
   | _, .extend (source := before) (target := after) prior joint legal reached => by
       have earlier := setup.protocol_history_length admission prior
       have consumed := setup.protocol_remaining_step before after joint legal.1 reached
@@ -143,8 +148,9 @@ theorem protocol_history_length (setup : Setup (Player := Player) (L := L))
       omega
 
 theorem protocol_bounded (setup : Setup (Player := Player) (L := L))
-    (admission : CommitmentInterface setup.program) :
-    (setup.executionProtocol admission).BoundedHorizon (instructionCount setup.program + 1) := by
+    (admission : AdmissionRules setup.program) :
+    (setup.disqualificationProtocol admission).BoundedHorizon
+      (instructionCount setup.program + 1) := by
   intro state trace enough
   have count := setup.protocol_history_length admission trace
   cases state with

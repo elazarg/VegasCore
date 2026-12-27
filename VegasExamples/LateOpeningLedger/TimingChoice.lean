@@ -16,7 +16,7 @@ open SourceProgram Ledger Interaction GameTheory.Protocol GameTheory.Math.Probab
 local notation "model" q => menu.information initial horizon (builder q)
 
 /-- If a supported first late response waits, it must attain the value of sending at
-the second opportunity. When never sending is strictly inferior, every supported
+the second turn. When never sending is strictly inferior, every supported
 second response then transmits a packet. -/
 theorem supported_wait_timing (q : Chance) (offers : 0 < q.1) (drops : q.1 < 1)
     (reward forfeit : ℝ) (positive : 0 ≤ reward) (penalty : 0 ≤ forfeit)
@@ -83,7 +83,7 @@ theorem supported_wait_timing (q : Chance) (offers : 0 < q.1) (drops : q.1 < 1)
   exact loss.ne (expect_eq_const_of_le_on_support law score late integrable cap equal _ withheld)
 
 /-- For some bit, two private labels separate completely. One transmits at the first
-late opportunity. The other waits there and transmits at the last opportunity. These
+late turn. The other waits there and transmits at the last turn. These
 are restrictions on the actual decoded behavioral strategy, including unreached sites. -/
 theorem equilibrium_timing_separates (q : Chance) (offers : 0 < q.1) (drops : q.1 < 1)
     (reward forfeit : ℝ) (positive : 0 < reward) (penalty : 0 ≤ forfeit)

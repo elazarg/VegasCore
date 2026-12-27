@@ -141,9 +141,9 @@ theorem disqualified_step : {Γ : SourceCtx Player L} → {O : Finset VarId} →
             disqualifications_entry]
           change config.disqualified ⊆
             (revealSuccessor published source config
-              (OwnAction.disclosure (joint owner))).disqualified
+              (OwnAction.attempt (joint owner))).disqualified
           exact revealSuccessor_disqualified_mono published source config
-            (OwnAction.disclosure (joint owner))
+            (OwnAction.attempt (joint owner))
       | inr rest =>
           simp only [step, Sum.elim_inr, PMF.support_map, Set.mem_image] at reached
           obtain ⟨target, supported, rfl⟩ := reached

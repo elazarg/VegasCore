@@ -28,32 +28,32 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 /-- Raw message execution refines graph execution at every initialized prefix
 and every transition, independently of player policies and pending visibility.
 The completion condition additionally makes every typed terminal field available. -/
-theorem reactive_protocol_graph_refinement (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+theorem reactive_protocol_graph_refinement (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
     (inputs : PMF graph.Inputs) (horizon : Nat)
-    (builder : (reactiveApplication timeouts leaks).Builder) :
-    (∀ (before after : (reactiveApplication timeouts leaks).Control)
-      (joint : Player → Option (reactiveApplication timeouts leaks).Action),
-      some after ∈ ((reactiveApplication timeouts leaks).transition
+    (builder : (reactiveApplication deadlines leaks).Builder) :
+    (∀ (before after : (reactiveApplication deadlines leaks).Control)
+      (joint : Player → Option (reactiveApplication deadlines leaks).Action),
+      some after ∈ ((reactiveApplication deadlines leaks).transition
         (inputs.map State.initial) horizon builder (some before) joint).support →
       Relation.ReflTransGen EventGraph.Config.Step before.execution.application.config
         after.execution.application.config) ∧
-    (∀ (control : (reactiveApplication timeouts leaks).Control)
-      (_trace : ((reactiveApplication timeouts leaks).protocol
+    (∀ (control : (reactiveApplication deadlines leaks).Control)
+      (_trace : ((reactiveApplication deadlines leaks).protocol
         (inputs.map State.initial) horizon builder).Trace (some control)),
       (∃ initial ∈ inputs.support, control.execution.application.config.Reachable initial) ∧
-      (CompletesPlay timeouts leaks (inputs.map State.initial) horizon builder →
-        ((reactiveApplication timeouts leaks).protocol (inputs.map State.initial)
+      (CompletesPlay deadlines leaks (inputs.map State.initial) horizon builder →
+        ((reactiveApplication deadlines leaks).protocol (inputs.map State.initial)
           horizon builder).terminal (some control) →
         control.execution.application.config.cut.Terminal ∧
           ∀ field, (control.execution.application.config.store field).isSome = true)) := by
   constructor
   · intro before after joint supported
-    exact reactive_protocol_graph_steps timeouts leaks (inputs.map State.initial)
+    exact reactive_protocol_graph_steps deadlines leaks (inputs.map State.initial)
       horizon builder before after joint supported
   · intro control trace
     obtain ⟨initial, supported, valid⟩ :=
-      reactive_history_invariant timeouts leaks inputs horizon builder trace
+      reactive_history_invariant deadlines leaks inputs horizon builder trace
     refine ⟨⟨initial, supported, valid.reachable⟩, ?_⟩
     intro completes terminal
     have done := completes control trace terminal

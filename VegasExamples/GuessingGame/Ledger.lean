@@ -32,9 +32,9 @@ open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Protocol
 /-- The time for an event, in ticks after it became ready. -/
 def patience (event : graph.EventId) : ℕ := if event.val < 2 then 2 else 3
 
-abbrev deadlines : EventTimeouts graph := ledgerTimeouts setup dependencies patience
+abbrev deadlines : EventDeadlines graph := ledgerDeadlines setup dependencies patience
 
-abbrev Leaks := MessageNetwork.ObservationRule Player (WitnessedPacket graph)
+abbrev Leaks := MessageNetwork.LeakRule Player (EnvelopeContent graph)
 
 /-- What the builder does at one step. -/
 inductive Duty where

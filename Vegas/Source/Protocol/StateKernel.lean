@@ -11,7 +11,7 @@ public import GameTheory.Math.Probability.Mixture
 /-! # One-step reductions for the actual source protocol
 
 The syntactic policy supplies the action marginals in the source protocol
-step. These equations reduce public sampling, binding and disclosure and
+step. These equations reduce public sampling, binding, attempts and
 commute with the protocol's residual-state embedding. They introduce no
 alternative runner.
 -/
@@ -190,7 +190,7 @@ variable {Γ : SourceCtx Player L} {O : Finset VarId} {name : VarId}
   {next : SourceProgram Player L ((name, .commitment owner payload) :: Γ) (insert name O)}
 
 /-- Only the owner's actual binding marginal affects the source commitment
-step; no support conditioning or new commitment interface is introduced. -/
+step; no support conditioning or new admission rule is introduced. -/
 theorem behavioralStateStep_commit_entry
     (profile : BehavioralProfile (.commit name owner fresh guard next))
     (config : Config Player L Γ) :
@@ -267,26 +267,26 @@ theorem behavioralStateStep_reveal_entry
     behavioralStateStep (.reveal published owner name fresh source unresolved next)
         profile (.inl config) =
       (if inactive : owner ∈ (config.view owner).disqualified then PMF.pure false
-        else revealKernel profile (config.view owner) inactive).map (fun disclose =>
-        Sum.inr (entry next (revealSuccessor published source config disclose))) := by
+        else revealKernel profile (config.view owner) inactive).map (fun attempt =>
+        Sum.inr (entry next (revealSuccessor published source config attempt))) := by
   classical
   let program := SourceProgram.reveal published owner name fresh source unresolved next
   let laws who := (profile who).protocolAction program (observe who program (.inl config))
   let advance (action : Option (OwnAction Player L)) :=
     Sum.inr (α := Config Player L Γ)
-      (entry next (revealSuccessor published source config (OwnAction.disclosure action)))
+      (entry next (revealSuccessor published source config (OwnAction.attempt action)))
   simp only [behavioralStateStep, terminal, ite_false, step, Sum.elim_inl]
   change ((independentProduct laws).bind fun joint => PMF.pure (advance (joint owner))) = _
   change (independentProduct laws).map (advance ∘ fun joint => joint owner) = _
   rw [← PMF.map_comp, independentProduct_map_eval]
   change (laws owner).map
-    ((fun disclose => Sum.inr (entry next (revealSuccessor published source config disclose))) ∘
-      OwnAction.disclosure) = _
+    ((fun attempt => Sum.inr (entry next (revealSuccessor published source config attempt))) ∘
+      OwnAction.attempt) = _
   rw [← PMF.map_comp]
   exact congrArg
-    (PMF.map fun disclose => Sum.inr (α := Config Player L Γ)
-      (entry next (revealSuccessor published source config disclose)))
-    (BehavioralPolicy.protocolAction_reveal_disclosure profile (config.view owner))
+    (PMF.map fun attempt => Sum.inr (α := Config Player L Γ)
+      (entry next (revealSuccessor published source config attempt)))
+    (BehavioralPolicy.protocolAction_reveal_attempt profile (config.view owner))
 
 theorem behavioralStateStep_reveal_tail
     (profile : BehavioralProfile (.reveal published owner name fresh source unresolved next))
@@ -309,10 +309,10 @@ theorem behavioralStatePrefix_reveal
       (.reveal published owner name fresh source unresolved next) profile))^[count + 1]
         (PMF.pure (entry _ config)) =
       (if inactive : owner ∈ (config.view owner).disqualified then PMF.pure false
-        else revealKernel profile (config.view owner) inactive).bind fun disclose =>
+        else revealKernel profile (config.view owner) inactive).bind fun attempt =>
         ((fun law => law.bind (behavioralStateStep next (afterReveal profile)))^[count]
           (PMF.pure (entry next
-            (revealSuccessor published source config disclose)))).map Sum.inr := by
+            (revealSuccessor published source config attempt)))).map Sum.inr := by
   induction count with
   | zero =>
       simp only [entry]
@@ -323,7 +323,7 @@ theorem behavioralStatePrefix_reveal
   | succ count ih =>
       rw [Function.iterate_succ_apply', ih, PMF.bind_bind]
       apply bind_congr_on_support _
-      intro disclose _supported
+      intro attempt _supported
       rw [Function.iterate_succ_apply', PMF.bind_map, PMF.map_bind]
       exact bind_congr_on_support _ fun state _ => behavioralStateStep_reveal_tail profile state
 
@@ -439,11 +439,11 @@ theorem continuationDistribution_bind_terminal {Ω : Type} :
           rw [← harmonic (.inl config), behavioralStateStep_reveal_entry, PMF.bind_map]
           simp only [continuationDistribution, Sum.elim_inl, runFrom_reveal, PMF.bind_bind]
           apply bind_congr_on_support _
-          intro disclose _
+          intro attempt _
           simpa only [continuationDistribution_entry, terminalState, Function.comp_apply] using
             continuationDistribution_bind_terminal next (afterReveal profile)
               (fun target => law (.inr target)) tail
-              (entry next (revealSuccessor published selected config disclose))
+              (entry next (revealSuccessor published selected config attempt))
 end ProtocolState
 
 end Vegas.SourceProgram

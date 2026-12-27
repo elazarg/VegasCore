@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import VegasExamples.LateOpeningLedger.Opportunity
+public import VegasExamples.LateOpeningLedger.ReactionBound
 public import VegasExamples.LateOpeningLedger.Decision
 public import Vegas.Ledger.Execution.StateInvariant
 public import Interaction.Packet.Allocation
@@ -16,7 +16,7 @@ public import Interaction.Recall.Invariant
 /-! # Ledger receipt guarantees for the late-opening ledger
 
 Protected author turns consume the newly emitted authenticated envelope even
-when its application call is rejected. These facts concern arbitrary raw
+when its packet is rejected. These facts concern arbitrary raw
 submissions and the actual ledger builder, rather than an assumed delivery
 law or a restricted client policy.
 -/
@@ -159,7 +159,7 @@ theorem protected_submission_receipt (q : Chance)
     omega
 
 theorem inclusion (q : Chance) :
-    (ProtectedInclusion deadlines) leaks initial horizon (builder q) inclusionBound := by
+    (InclusionBound deadlines) leaks initial horizon (builder q) inclusionBound := by
   intro control trace event owner owned earlier later entry message splitRecall emitted
     _authored _addressed _ready _sole unfinished late
   have member : entry ∈ control.execution.logs owner := by rw [splitRecall]; simp
@@ -196,7 +196,7 @@ theorem inclusion (q : Chance) :
 /-- The public builder meets all three obligations on every unrestricted trace. -/
 theorem builder_timely (q : Chance) :
     TimelyBuilder deadlines leaks initial horizon (builder q) delay inclusionBound :=
-  ⟨opportunity q, inclusion q, completes q⟩
+  ⟨reaction q, inclusion q, completes q⟩
 
 theorem meets_deadlines : MeetsDeadlines deadlines delay inclusionBound := by
   intro event _

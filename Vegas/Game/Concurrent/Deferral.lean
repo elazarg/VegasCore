@@ -19,36 +19,36 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   (setup : Setup (Player := Player) (L := L))
   (deps : setup.dataflowGraph.Dependencies)
   (duration : (compiledGraph setup deps).EventId → Nat)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (compiledGraph setup deps)))
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent (compiledGraph setup deps)))
   {horizon turns : Nat} (builder : (ledgerApplication setup deps duration leaks).Builder)
   (bound : (compiledGraph setup deps).EventId → Nat)
   {delay : (compiledGraph setup deps).EventId → Nat}
-  (timely : TimelyBuilder (ledgerTimeouts setup deps duration) leaks
+  (timely : TimelyBuilder (ledgerDeadlines setup deps duration) leaks
     (ledgerInitialDistribution setup deps) horizon builder delay bound)
   (relaxed : (compiledGraph setup deps).RevealRelaxedOrdered)
   (wellFormed : setup.WellFormed) [Finite Player]
-  (meets : MeetsDeadlines (ledgerTimeouts setup deps duration) delay bound)
+  (meets : MeetsDeadlines (ledgerDeadlines setup deps duration) delay bound)
   {Parameter : Type} (parameter : State L setup.context → Parameter)
   (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
-  (intended : Profile setup.intendedModel.behavioralSignature)
-  (target : Profile (setup.informationModel
-    (CommitmentInterface.forfeiture setup.program)).behavioralSignature)
-  (agrees : (setup.intendedRestriction
-    (CommitmentInterface.forfeiture setup.program)).ExtendsProfile intended target)
+  (abstract : Profile setup.abstractModel.behavioralSignature)
+  (target : Profile (setup.disqualificationModel
+    (AdmissionRules.full setup.program)).behavioralSignature)
+  (agrees : (setup.abstractRestriction
+    (AdmissionRules.full setup.program)).ExtendsProfile abstract target)
   (timing : TurnTiming (compiledGraph setup deps) turns)
 
 /-- The effective-opening clients of a source profile, deferring as `timing` prescribes. -/
-abbrev deferringClients (source : Profile (setup.informationModel
-    (CommitmentInterface.forfeiture setup.program)).behavioralSignature) :
+abbrev deferringClients (source : Profile (setup.disqualificationModel
+    (AdmissionRules.full setup.program)).behavioralSignature) :
     Player → (ledgerApplication setup deps duration leaks).Policy :=
-  turnPolicy (ledgerTimeouts setup deps duration) leaks bound turns timing
+  turnPolicy (ledgerDeadlines setup deps duration) leaks bound turns timing
     (effectiveOpening (compilePrescribedProfile setup.program deps
-      (setup.decodeBehavioralProfile (CommitmentInterface.forfeiture setup.program) source)))
+      (setup.decodeBehavioralProfile (AdmissionRules.full setup.program) source)))
 
 include relaxed wellFormed timely meets agrees in
-/-- Deferring clients keep the intended joint law of the ranked readout and declared payoffs
+/-- Deferring clients keep the abstract joint law of the ranked readout and declared payoffs
 within the deferral error. No payoff condition is needed. -/
-theorem ledger_compileIntendedExtension_payoff_withinTV :
+theorem ledger_compileAbstractExtension_payoff_withinTV :
     PMF.WithinTV timing.deferralError
       (((ledgerApplication setup deps duration leaks).roundsFrom
         (ledgerInitialDistribution setup deps) builder
@@ -56,14 +56,14 @@ theorem ledger_compileIntendedExtension_payoff_withinTV :
             (rankedReadout setup deps duration leaks
               ((ledgerApplication setup deps duration leaks).finished final),
               setup.graphConfigPayoff deps parameter utility final.application.config))
-      (setup.intendedReadoutPayoffLaw parameter utility intended) := by
+      (setup.abstractReadoutPayoffLaw parameter utility abstract) := by
   have close := turnPolicy_roundsFrom_bind_within (ledgerInitialDistribution setup deps) builder
     horizon bound timing (effectiveOpening (compilePrescribedProfile setup.program deps
-      (setup.decodeBehavioralProfile (CommitmentInterface.forfeiture setup.program) target)))
+      (setup.decodeBehavioralProfile (AdmissionRules.full setup.program) target)))
         PMF.pure
   simp only [PMF.bind_pure] at close
-  rw [← (ledger_compileIntendedExtension_payoff_distribution setup deps duration leaks builder
-    bound timely relaxed wellFormed meets parameter utility intended target agrees turns).2]
+  rw [← (ledger_compileAbstractExtension_payoff_distribution setup deps duration leaks builder
+    bound timely relaxed wellFormed meets parameter utility abstract target agrees turns).2]
   exact close.map _
 
 variable (finite : setup.program.FiniteBindingTypes) [setup.FiniteInitialSupport]
@@ -74,26 +74,26 @@ variable (finite : setup.program.FiniteBindingTypes) [setup.FiniteInitialSupport
 
 include relaxed wellFormed timely meets agrees finite bounded within in
 /-- **Nash correspondence with deferral.** When each player's ledger payoffs lie in an interval
-of the given width, the intended profile and its deferring clients have the same Nash error, in
+of the given width, the abstract profile and its deferring clients have the same Nash error, in
 both directions, up to twice the deferral error times the width. -/
-theorem ledger_compileIntendedExtension_isεNash_approximate
+theorem ledger_compileAbstractExtension_isεNash_approximate
     (unprofitable : setup.FailuresUnprofitable parameter utility) (ε : ℝ) :
     let error := timing.deferralError
     let clients := deferringClients setup deps duration leaks bound timing target
     let game := ledgerGame setup deps duration leaks builder horizon
     let payoff := setup.graphConfigPayoff deps parameter utility
-    let intendedNash := IsεNash (setup.intendedModel.toBehavioralGameForm
+    let abstractNash := IsεNash (setup.abstractModel.toBehavioralGameForm
       (instructionCount setup.program + 1))
       (fun final who => (setup.protocolReadout final.state).elim 0
         (fun terminal => utility (setup.parameterOutcome parameter terminal) who))
-    (intendedNash ε intended → IsεNash game payoff (ε + (error + error) * width) clients) ∧
-      (IsεNash game payoff ε clients → intendedNash (ε + (error + error) * width) intended) := by
-  intro error clients game payoff intendedNash
+    (abstractNash ε abstract → IsεNash game payoff (ε + (error + error) * width) clients) ∧
+      (IsεNash game payoff ε clients → abstractNash (ε + (error + error) * width) abstract) := by
+  intro error clients game payoff abstractNash
   let first := prefixClients setup deps duration leaks bound turns target
   let reference := effectiveOpening (compilePrescribedProfile setup.program deps
-    (setup.decodeBehavioralProfile (CommitmentInterface.forfeiture setup.program) target))
-  have correspondence := ledger_compileIntendedExtension_isεNash_iff setup deps duration leaks
-    builder bound timely relaxed wellFormed meets parameter utility intended target agrees
+    (setup.decodeBehavioralProfile (AdmissionRules.full setup.program) target))
+  have correspondence := ledger_compileAbstractExtension_isεNash_iff setup deps duration leaks
+    builder bound timely relaxed wellFormed meets parameter utility abstract target agrees
     finite bounded unprofitable turns
   have honest := turnPolicy_roundsFrom_bind_within (ledgerInitialDistribution setup deps) builder
     horizon bound timing reference PMF.pure
@@ -125,33 +125,33 @@ theorem ledger_compileIntendedExtension_isεNash_approximate
 
 omit bounded within in
 include relaxed wellFormed timely meets agrees finite in
-/-- With a forfeit covering the utility spread, deferring clients approximate the intended joint
+/-- With a forfeit covering the utility spread, deferring clients approximate the abstract joint
 readout and payoff law, and the Nash error grows by at most twice the deferral error times the
 payoff width. -/
-theorem ledger_compileIntendedExtension_approximates (forfeit : ℝ)
+theorem ledger_compileAbstractExtension_approximates (forfeit : ℝ)
     (range : ∀ high low who, utility high who - utility low who ≤ forfeit)
     (within : ∀ who config,
       setup.graphForfeitConfigPayoff deps parameter utility forfeit config who ∈
         Set.Icc (low who) (low who + width)) (ε : ℝ)
-    (equilibrium : IsεNash (setup.intendedModel.toBehavioralGameForm
+    (equilibrium : IsεNash (setup.abstractModel.toBehavioralGameForm
       (instructionCount setup.program + 1))
       (fun final who => (setup.protocolReadout final.state).elim 0
-        (fun state => utility (setup.parameterOutcome parameter state) who)) ε intended) :
+        (fun state => utility (setup.parameterOutcome parameter state) who)) ε abstract) :
     (ledgerNashProblem setup deps parameter (forfeitUtility setup.program forfeit utility) duration
       leaks builder horizon
         (ε + (timing.deferralError + timing.deferralError) * width)).Approximates
-        (setup.intendedReadoutPayoffLaw parameter utility intended)
+        (setup.abstractReadoutPayoffLaw parameter utility abstract)
         (fun candidate => candidate = deferringClients setup deps duration leaks bound timing
           target)
         timing.deferralError := by
-  have same := setup.forfeitUtility_of_intended_readout wellFormed parameter utility forfeit
-  refine ⟨_, rfl, ?_, (ledger_compileIntendedExtension_isεNash_approximate setup deps duration leaks
-    builder bound timely relaxed wellFormed meets parameter _ intended target agrees timing
+  have same := setup.forfeitUtility_of_abstract_readout wellFormed parameter utility forfeit
+  refine ⟨_, rfl, ?_, (ledger_compileAbstractExtension_isεNash_approximate setup deps duration leaks
+    builder bound timely relaxed wellFormed meets parameter _ abstract target agrees timing
     finite (setup.forfeitUtility_bounded range) low width within
     (setup.failuresUnprofitable_of_forfeit parameter range) ε).1 (same ▸ equilibrium)⟩
-  have close := ledger_compileIntendedExtension_payoff_withinTV setup deps duration leaks builder
+  have close := ledger_compileAbstractExtension_payoff_withinTV setup deps duration leaks builder
     bound timely relaxed wellFormed meets parameter
-    (forfeitUtility setup.program forfeit utility) intended target agrees timing
-  exact intendedReadoutPayoffLaw_forfeit setup wellFormed parameter utility intended forfeit ▸ close
+    (forfeitUtility setup.program forfeit utility) abstract target agrees timing
+  exact abstractReadoutPayoffLaw_forfeit setup wellFormed parameter utility abstract forfeit ▸ close
 
 end Vegas

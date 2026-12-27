@@ -11,7 +11,7 @@ public import Vegas.Ledger.View.Maintenance
 
 These couplings retain the real network, ledger recall, the viewer's input and
 private recall. They do not equate other players' earlier private submissions.
-The opening response still uses authentic candidate evidence and every passive
+The opening response still uses an authentic certificate and every passive
 sample remains in the actual execution.
 -/
 
@@ -24,22 +24,22 @@ open Interaction GameTheory.Math.Probability
 variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L] {graph : Vegas.EventGraph Player L}
 
-theorem bindingTraffic_include_of_handler (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (left right : (reactiveApplication timeouts leaks).Execution) (viewer : Player)
-    (same : bindingTraffic timeouts leaks viewer left = bindingTraffic timeouts leaks viewer
+theorem bindingTraffic_include_of_handler (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (left right : (reactiveApplication deadlines leaks).Execution) (viewer : Player)
+    (same : bindingTraffic deadlines leaks viewer left = bindingTraffic deadlines leaks viewer
       right)
-    (id : MessageId Player) (message : Message Player (WitnessedPacket graph))
+    (id : MessageId Player) (message : Message Player (EnvelopeContent graph))
     (found : left.network.lookup id = some message)
-    (handled : ((reactiveApplication timeouts leaks).handle left.application message).map
+    (handled : ((reactiveApplication deadlines leaks).handle left.application message).map
         (fun state => state.playerView viewer) =
-      ((reactiveApplication timeouts leaks).handle right.application message).map
+      ((reactiveApplication deadlines leaks).handle right.application message).map
         (fun state => state.playerView viewer)) :
-    bindingTraffic timeouts leaks viewer
-        (left.includePending (reactiveApplication timeouts leaks) id) =
-      bindingTraffic timeouts leaks viewer
-        (right.includePending (reactiveApplication timeouts leaks) id) := by
-  let app := reactiveApplication timeouts leaks
+    bindingTraffic deadlines leaks viewer
+        (left.includePending (reactiveApplication deadlines leaks) id) =
+      bindingTraffic deadlines leaks viewer
+        (right.includePending (reactiveApplication deadlines leaks) id) := by
+  let app := reactiveApplication deadlines leaks
   have networks : left.network = right.network := congrArg Prod.fst same
   have receipts : left.receipts = right.receipts := congrArg (fun value => value.2.1) same
   have environments : left.environmentRecall = right.environmentRecall :=
@@ -53,9 +53,9 @@ theorem bindingTraffic_include_of_handler (timeouts : EventTimeouts graph)
   have rightFound : right.network.lookup id = some message := networks ▸ found
   simp only [bindingTraffic, ReactiveApplication.Execution.includePending,
     MessageNetwork.includePending, found, rightFound]
-  cases first : (reactiveApplication timeouts leaks).handle left.application message with
+  cases first : (reactiveApplication deadlines leaks).handle left.application message with
   | none =>
-      cases second : (reactiveApplication timeouts leaks).handle right.application message with
+      cases second : (reactiveApplication deadlines leaks).handle right.application message with
       | none =>
           simp only [Option.getD_none, Option.isSome_none]
           exact Prod.ext (by rw [networks]) (Prod.ext (by rw [receipts])
@@ -64,7 +64,7 @@ theorem bindingTraffic_include_of_handler (timeouts : EventTimeouts graph)
           simp only [first, second, Option.map_none, Option.map_some] at handled
           cases handled
   | some before =>
-      cases second : (reactiveApplication timeouts leaks).handle right.application message with
+      cases second : (reactiveApplication deadlines leaks).handle right.application message with
       | none =>
           simp only [first, second, Option.map_none, Option.map_some] at handled
           cases handled
@@ -78,18 +78,18 @@ theorem bindingTraffic_include_of_handler (timeouts : EventTimeouts graph)
 
 /-- Real clock and expiry commands preserve the law of the viewer's traffic.
 Public chance is handled with its source sample, rather than by this lemma. -/
-theorem bindingTraffic_maintenance (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (left right : (reactiveApplication timeouts leaks).Execution) (viewer : Player)
-    (same : bindingTraffic timeouts leaks viewer left = bindingTraffic timeouts leaks viewer
+theorem bindingTraffic_maintenance (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (left right : (reactiveApplication deadlines leaks).Execution) (viewer : Player)
+    (same : bindingTraffic deadlines leaks viewer left = bindingTraffic deadlines leaks viewer
       right)
     (command : EnvironmentCommand graph)
     (maintenance : ∀ event, command ≠ .executeSample event) :
-    (left.environmentStep (reactiveApplication timeouts leaks) (.application command)).map
-        (bindingTraffic timeouts leaks viewer) =
-      (right.environmentStep (reactiveApplication timeouts leaks) (.application command)).map
-        (bindingTraffic timeouts leaks viewer) := by
-  let app := reactiveApplication timeouts leaks
+    (left.environmentStep (reactiveApplication deadlines leaks) (.application command)).map
+        (bindingTraffic deadlines leaks viewer) =
+      (right.environmentStep (reactiveApplication deadlines leaks) (.application command)).map
+        (bindingTraffic deadlines leaks viewer) := by
+  let app := reactiveApplication deadlines leaks
   have networks : left.network = right.network := congrArg Prod.fst same
   have receipts : left.receipts = right.receipts := congrArg (fun value => value.2.1) same
   have environments : left.environmentRecall = right.environmentRecall :=
@@ -105,11 +105,11 @@ theorem bindingTraffic_maintenance (timeouts : EventTimeouts graph)
       left.application.publicView left.receipts = _
     rw [networks, publics, receipts]
     rfl
-  have changes := maintenance_playerView_congr timeouts left.application right.application viewer
+  have changes := maintenance_playerView_congr deadlines left.application right.application viewer
     command maintenance views
   simp only [ReactiveApplication.Execution.environmentStep, PMF.map_comp]
-  change (((environmentStep timeouts left.application command).map State.drain).map _) =
-    (((environmentStep timeouts right.application command).map State.drain).map _)
+  change (((environmentStep deadlines left.application command).map State.drain).map _) =
+    (((environmentStep deadlines right.application command).map State.drain).map _)
   rw [PMF.map_comp, PMF.map_comp]
   rw [← PMF.bind_pure_comp, Function.comp_def, ← PMF.bind_pure_comp, Function.comp_def]
   apply bind_eq_of_map_eq _ _ _ _ changes

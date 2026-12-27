@@ -23,60 +23,60 @@ open Interaction GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionPro
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player]
   {L : IExpr} [IExpr.ResultTypes L] {graph : Vegas.EventGraph Player L}
-  (bounds : MessageBounds graph) (timeouts : EventTimeouts graph)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+  (bounds : MessageBounds graph) (deadlines : EventDeadlines graph)
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
   (initial : PMF (State graph)) (horizon : Nat)
-  (builder : (reactiveApplication timeouts leaks).Builder)
+  (builder : (reactiveApplication deadlines leaks).Builder)
 
 private theorem onePacket_normalRecall_invariant :
-    (bounds.onePacketMenu timeouts leaks).RunInvariant builder (fun execution =>
-      ∀ who, (reactiveNormalization timeouts leaks).logs who (execution.logs who) =
+    (bounds.onePacketMenu deadlines leaks).RunInvariant builder (fun execution =>
+      ∀ who, (reactiveNormalization deadlines leaks).logs who (execution.logs who) =
         execution.logs who) where
   respond execution who action fixed member := by
-    have normalAction := (reactiveNormalization timeouts leaks).menu_normal
-      (bounds.rawMenu timeouts leaks) who (execution.logs who)
-      (execution.observe (reactiveApplication timeouts leaks) who) action
-      (bounds.onePacketMenu_in_effective timeouts leaks who _ _ member)
+    have normalAction := (reactiveNormalization deadlines leaks).menu_normal
+      (bounds.rawMenu deadlines leaks) who (execution.logs who)
+      (execution.observe (reactiveApplication deadlines leaks) who) action
+      (bounds.onePacketMenu_in_effective deadlines leaks who _ _ member)
     intro observer
     by_cases same : observer = who
     · subst observer
-      have recalled : ∃ emitted, (execution.respond (reactiveApplication timeouts leaks) who
+      have recalled : ∃ emitted, (execution.respond (reactiveApplication deadlines leaks) who
           action).logs who = execution.logs who ++
-            [⟨execution.observe (reactiveApplication timeouts leaks) who, action, emitted⟩] := by
+            [⟨execution.observe (reactiveApplication deadlines leaks) who, action, emitted⟩] := by
         rcases action with ⟨transmission⟩
         cases transmission <;> simp only [ReactiveApplication.Execution.respond, ↓reduceIte]
           <;> exact ⟨_, rfl⟩
       obtain ⟨emitted, recalled⟩ := recalled
       rw [recalled, ReactiveApplication.SubmissionNormalization.recall_append_action, fixed who,
         normalAction]
-    · rw [(reactiveApplication timeouts leaks).respond_recall_other execution who observer same]
+    · rw [(reactiveApplication deadlines leaks).respond_recall_other execution who observer same]
       exact fixed observer
   environment execution next command fixed _selected moved := by
     intro who
-    rw [(reactiveApplication timeouts leaks).environmentStep_recall execution next command moved]
+    rw [(reactiveApplication deadlines leaks).environmentStep_recall execution next command moved]
     exact fixed who
 
 /-- One-packet histories already have normalized response recall. -/
 theorem onePacket_history_info_normal
     (who : Player)
-    (history : ((bounds.onePacketMenu timeouts leaks).protocol initial horizon builder).History) :
-    (reactiveNormalization timeouts leaks).info who
-        (((bounds.onePacketMenu timeouts leaks).information initial horizon builder).infoOf who
+    (history : ((bounds.onePacketMenu deadlines leaks).protocol initial horizon builder).History) :
+    (reactiveNormalization deadlines leaks).info who
+        (((bounds.onePacketMenu deadlines leaks).information initial horizon builder).infoOf who
           history.trace) =
-      ((bounds.onePacketMenu timeouts leaks).information initial horizon builder).infoOf who
+      ((bounds.onePacketMenu deadlines leaks).information initial horizon builder).infoOf who
         history.trace := by
-  have fixed := (onePacket_normalRecall_invariant bounds timeouts leaks builder).history initial
+  have fixed := (onePacket_normalRecall_invariant bounds deadlines leaks builder).history initial
     horizon (fun _ _ _ => rfl) history.trace
   have observed :
-      ((bounds.onePacketMenu timeouts leaks).information initial horizon builder).infoOf who
-          history.trace = (reactiveApplication timeouts leaks).observe who history.state :=
-    (bounds.onePacketMenu timeouts leaks).info initial horizon builder who history.trace
+      ((bounds.onePacketMenu deadlines leaks).information initial horizon builder).infoOf who
+          history.trace = (reactiveApplication deadlines leaks).observe who history.state :=
+    (bounds.onePacketMenu deadlines leaks).info initial horizon builder who history.trace
   rw [observed]
   cases current : history.state with
   | none => rfl
   | some control =>
       rw [current] at fixed
-      change ∀ who, (reactiveNormalization timeouts leaks).logs who (control.execution.logs who) =
+      change ∀ who, (reactiveNormalization deadlines leaks).logs who (control.execution.logs who) =
         control.execution.logs who at fixed
       by_cases acting : control.actor = some who
       · simp only [ReactiveApplication.observe, acting, ↓reduceIte,
@@ -87,10 +87,10 @@ theorem onePacket_history_info_normal
 
 /-- The information at a decision of the one-packet game is normal. -/
 theorem onePacket_site_info_normal (who : Player)
-    (site : ((bounds.onePacketMenu timeouts leaks).information initial horizon
+    (site : ((bounds.onePacketMenu deadlines leaks).information initial horizon
       builder).InformationSite who) :
-    (reactiveNormalization timeouts leaks).info who site.1 = site.1 := by
+    (reactiveNormalization deadlines leaks).info who site.1 = site.1 := by
   obtain ⟨_, ⟨history, rfl⟩, _⟩ := site
-  exact onePacket_history_info_normal bounds timeouts leaks initial horizon builder who history
+  exact onePacket_history_info_normal bounds deadlines leaks initial horizon builder who history
 
 end Vegas.Ledger.MessageBounds

@@ -292,8 +292,8 @@ theorem decodeSourcePrefix?_actor (who : Player) {Field : Type} [DecidableEq Fie
             rest
             restDecoded (by simpa [eventCount] using inside)
 
-/-- **A decoded action is available at its decoded point** under the forfeiture
-interface, to every player. -/
+/-- **A decoded action is available at its decoded point** under the full
+rule, to every player. -/
 theorem decodeSourcePrefix?_available (who : Player) {Field : Type} [DecidableEq Field]
     {layout : Field → EventGraph.EventField Player L} : ∀ (count : Nat)
     {Γ : SourceCtx Player L} {O : Finset VarId} (program : SourceProgram Player L Γ O)
@@ -308,7 +308,7 @@ theorem decodeSourcePrefix?_available (who : Player) {Field : Type} [DecidableEq
     ∀ (graphAction : EventGraph.EventField.Action (outputLayout program ⟨count, inside⟩))
       (action : OwnAction Player L),
       decodeEventAction program ⟨count, inside⟩ graphAction = some action →
-      action ∈ ProtocolView.available who program (CommitmentInterface.forfeiture program)
+      action ∈ ProtocolView.available who program (AdmissionRules.full program)
         (ProtocolState.observe who program state)
   | 0, _, _, program, refs, registry, revelations, outputs, store, history, disqualifications,
       state, decoded, inside => by
@@ -497,8 +497,8 @@ def decodedPrefix? (setup : Setup (Player := Player) (L := L))
 
 /-- The readout on the graph in program order. -/
 abbrev orderedPrefix? (setup : Setup (Player := Player) (L := L)) :
-    Nat → setup.informationGraph.Config → setup.ProtocolState :=
-  decodedPrefix? setup setup.informationDependencies
+    Nat → setup.programOrderGraph.Config → setup.ProtocolState :=
+  decodedPrefix? setup setup.programOrderDependencies
 
 /-- Continue the sole source evaluator from the actual decoded ledger prefix. -/
 def sourceContinuation (setup : Setup (Player := Player) (L := L))
@@ -575,13 +575,13 @@ theorem decodedPrefix?_terminal_readout
 /-- The sequential ledger prefix reader agrees with the full terminal compiler
 readout, retaining all source configuration fields. -/
 theorem orderedPrefix?_terminal_readout
-    (setup : Setup (Player := Player) (L := L)) (config : setup.informationGraph.Config) :
+    (setup : Setup (Player := Player) (L := L)) (config : setup.programOrderGraph.Config) :
     setup.protocolReadout (orderedPrefix? setup (eventCount setup.program) config) =
       decodeConfig? setup.program setup.program
         (ContextRefs.initial setup.context (outputLayout setup.program))
         (Revelations.initial setup.context) [] (outputEmbedding setup.program) config.store
         (config.history) :=
-  decodedPrefix?_terminal_readout setup setup.informationDependencies config
+  decodedPrefix?_terminal_readout setup setup.programOrderDependencies config
 
 /-- Every completed ledger cut decodes to a terminal source position. Field
 availability suffices; no execution provenance or premise on the builder is needed. -/

@@ -10,7 +10,7 @@ public import Vegas.Ledger.Contract.HandleInvariant
 
 /-! # Authentic opening responses in the full-source retained menu
 
-Successful bindings identify authentic source disclosures independently of public guards.
+Successful bindings identify authentic source attempts independently of public guards.
 Own recall enforces the separate once-per-event rule.
 -/
 
@@ -20,10 +20,10 @@ namespace Vegas.Ledger
 
 section
 
-/-! ## Authentic compiled disclosures
+/-! ## Authentic compiled attempts
 
 An active owner can transmit the authentic value of its accepted binding.
-The handler evaluates public guards, so authentic disclosure can still fail.
+The handler evaluates public guards, so an authentic attempt can still fail.
 These facts require no prediction that the resulting publication succeeds.
 -/
 
@@ -39,7 +39,7 @@ theorem reactiveResolutionPacket_opening {owner : Player}
     (outputEq : graph.outputLayout event = .publication payload)
     (action : graph.Action event) (view : PlayerView graph)
     (active : who ∉ view.publicView.observation.disqualified)
-    (discloses : cast (congrArg EventField.Action outputEq) action = true)
+    (attempts : cast (congrArg EventField.Action outputEq) action = true)
     (value : L.Val payload)
     (stored : binding.get? view.observation.store = some (.success value))
     (candidate : Handle graph)
@@ -47,7 +47,7 @@ theorem reactiveResolutionPacket_opening {owner : Player}
     (owned : candidate.1 = who) :
     reactiveResolutionPacket who event payload binding checks outputEq action view =
       some (.opening event candidate ⟨payload, value⟩) := by
-  simp only [reactiveResolutionPacket, ite_eq_right active, discloses, ↓reduceIte,
+  simp only [reactiveResolutionPacket, ite_eq_right active, attempts, ↓reduceIte,
     stored, associated, owned]
 
 end
@@ -58,14 +58,14 @@ open Interaction EventGraph
 
 variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L] {graph : Vegas.EventGraph Player L}
-  (timeouts : EventTimeouts graph)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+  (deadlines : EventDeadlines graph)
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
 
 /-- The authentic compiler response is the unique semantic normal form
 of its matching certificate, including forwarding aliases. -/
 theorem clientResponse_authentic_opening
-    (execution : (reactiveApplication timeouts leaks).Execution)
-    (recalled : execution.InputRecall (reactiveApplication timeouts leaks))
+    (execution : (reactiveApplication deadlines leaks).Execution)
+    (recalled : execution.InputRecall (reactiveApplication deadlines leaks))
     (owner : Player) (event : graph.EventId) (payload : L.Ty)
     (binding : FieldRef graph.layout (.binding owner payload))
     (checks : List (GuardCheck graph.layout payload))
@@ -79,10 +79,10 @@ theorem clientResponse_authentic_opening
     (fixed : execution.application.candidates.lookup candidate = .openable ⟨payload, value⟩)
     (active : owner ∉ execution.application.config.disqualified)
     (stored : binding.get? execution.application.config.store = some (.success value)) :
-    let app := reactiveApplication timeouts leaks
-    clientResponse timeouts leaks owner (execution.logs owner) (execution.observe app owner)
+    let app := reactiveApplication deadlines leaks
+    clientResponse deadlines leaks owner (execution.logs owner) (execution.observe app owner)
       event (cast (congrArg EventField.Action outputEq.symm) true) =
-      ⟨some ((disclosureSubmission (.opening event candidate ⟨payload, value⟩)).normalizeReactive
+      ⟨some ((attemptSubmission (.opening event candidate ⟨payload, value⟩)).normalizeReactive
           owner
           (app.observePlayer execution.application owner) (execution.network.known owner))⟩ := by
   intro app
@@ -100,7 +100,7 @@ theorem clientResponse_authentic_opening
       .openable ⟨payload, value⟩ := by
     change execution.application.candidates.lookup (owner, candidate.2) = _
     simpa only [← owned, Prod.mk.eta] using fixed
-  have normalized := disclosureSubmission_normalize_opening owner
+  have normalized := attemptSubmission_normalize_opening owner
     (app.observePlayer execution.application owner) event candidate ⟨payload, value⟩
       owned localFixed
   have known := app.known_from_recall execution owner recalled
@@ -112,7 +112,7 @@ theorem clientResponse_authentic_opening
       (app.observePlayer execution.application owner).publicView.observation.disqualified := active
   simp only [clientResponse, view, clientAction, ite_eq_right activeView, node, packet,
     Option.map_some, normalized]
-  change (⟨some ((disclosureSubmission (.opening event candidate
+  change (⟨some ((attemptSubmission (.opening event candidate
       ⟨payload, value⟩)).normalizeReactive
           owner
       (app.observePlayer execution.application owner)

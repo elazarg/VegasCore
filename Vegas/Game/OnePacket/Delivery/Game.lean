@@ -28,27 +28,27 @@ section Definition
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)} {omits : Bool} (O : ProgramOutline setup omits)
-  (timeouts : EventTimeouts setup.informationGraph)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
-  (bounds : MessageBounds setup.informationGraph) (horizon : Nat)
-  (builder : (application setup timeouts leaks).Builder)
+  (deadlines : EventDeadlines setup.programOrderGraph)
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph))
+  (bounds : MessageBounds setup.programOrderGraph) (horizon : Nat)
+  (builder : (application setup deadlines leaks).Builder)
 
 omit [Fintype Player] in
 /-- The response of a player who sends a choice of the program in one of the ways. -/
 def TurnAct.response {count : Nat} (way : TurnAct count) (who : Player)
-    (past : List (application setup timeouts leaks).PlayerEntry)
-    (view : (application setup timeouts leaks).PlayerView)
-    (choice : Option (OwnAction Player L)) : (application setup timeouts leaks).Action :=
-  carrying setup timeouts leaks who past view
-    (way.number (turnKey setup timeouts leaks who past view)) choice
+    (past : List (application setup deadlines leaks).PlayerEntry)
+    (view : (application setup deadlines leaks).PlayerView)
+    (choice : Option (OwnAction Player L)) : (application setup deadlines leaks).Action :=
+  carrying setup deadlines leaks who past view
+    (way.number (turnKey setup deadlines leaks who past view)) choice
 
 open Classical in
 /-- **The one-packet game as a delivery of the program.** -/
 def delivery : Delivery (setup.offeredModel omits)
-    (onePacketInformation setup timeouts leaks bounds horizon builder) where
+    (onePacketInformation setup deadlines leaks bounds horizon builder) where
   toOutline := O.outline
-  Record := DeliveryRecord setup timeouts leaks
-  Key := Option (TurnKey setup timeouts leaks)
+  Record := DeliveryRecord setup deadlines leaks
+  Key := Option (TurnKey setup deadlines leaks)
   Way := TurnAct bounds.candidateCount
   place := place O
   Fits x d := ∃ reached, ¬ O.outline.skips reached ∧ shown setup reached.state = d.shown ∧
@@ -62,45 +62,45 @@ def delivery : Delivery (setup.offeredModel omits)
   keyOf := DeliveryRecord.key
   before key := key.elim [] TurnKey.before
   prompt key := key.bind fun key => if key.Again then none else some .send
-  key who info := info.map fun data => turnKey setup timeouts leaks who data.1 data.2
-  view := projectView setup timeouts leaks
+  key who info := info.map fun data => turnKey setup deadlines leaks who data.1 data.2
+  view := projectView setup deadlines leaks
   omission := O.omission
-  silence who info := responseChoice setup timeouts leaks bounds
+  silence who info := responseChoice setup deadlines leaks bounds
     (initialDistribution setup) horizon builder who info ⟨none⟩
-  play who info way choice := responseChoice setup timeouts leaks bounds
+  play who info way choice := responseChoice setup deadlines leaks bounds
     (initialDistribution setup) horizon builder who info
-      (info.elim ⟨none⟩ fun data => way.response timeouts leaks who data.1 data.2 choice.1)
+      (info.elim ⟨none⟩ fun data => way.response deadlines leaks who data.1 data.2 choice.1)
 
-instance : Finite (delivery O timeouts leaks bounds horizon builder).Way :=
+instance : Finite (delivery O deadlines leaks bounds horizon builder).Way :=
   inferInstanceAs (Finite (TurnAct bounds.candidateCount))
 
 end Definition
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)} {omits : Bool} {O : ProgramOutline setup omits}
-  {timeouts : EventTimeouts setup.informationGraph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
-  {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {builder : (application setup timeouts leaks).Builder}
-  {h : (onePacketProtocol setup timeouts leaks bounds horizon builder).History}
-  {control : (application setup timeouts leaks).Control}
+  {deadlines : EventDeadlines setup.programOrderGraph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph)}
+  {bounds : MessageBounds setup.programOrderGraph} {horizon : Nat}
+  {builder : (application setup deadlines leaks).Builder}
+  {h : (onePacketProtocol setup deadlines leaks bounds horizon builder).History}
+  {control : (application setup deadlines leaks).Control}
   {x y : (setup.offeredProtocol omits).History} {point : ProtocolState setup.program}
-  {who : Player} {d : DeliveryRecord setup timeouts leaks}
+  {who : Player} {d : DeliveryRecord setup deadlines leaks}
 
-local notation "E" => onePacketProtocol setup timeouts leaks bounds horizon builder
-local notation "N" => onePacketInformation setup timeouts leaks bounds horizon builder
-local notation "D" => delivery O timeouts leaks bounds horizon builder
+local notation "E" => onePacketProtocol setup deadlines leaks bounds horizon builder
+local notation "N" => onePacketInformation setup deadlines leaks bounds horizon builder
+local notation "D" => delivery O deadlines leaks bounds horizon builder
 local notation "Past" => control.execution.logs who
-local notation "View" => control.execution.observe (application setup timeouts leaks) who
-local notation "Knows" => turnKey setup timeouts leaks who Past View
-local notation "Recorded" => deliveryRecord setup timeouts leaks (some control)
-local notation "Menu" => bounds.onePacketActions timeouts leaks who Past View
+local notation "View" => control.execution.observe (application setup deadlines leaks) who
+local notation "Knows" => turnKey setup deadlines leaks who Past View
+local notation "Recorded" => deliveryRecord setup deadlines leaks (some control)
+local notation "Menu" => bounds.onePacketActions deadlines leaks who Past View
 
 /-- A history that stands somewhere is empty, or stands with a run record. -/
 theorem place_cases (placed : (D).place h = some (y, d)) :
     (h.state = none ∧ y = (setup.offeredProtocol omits).initHistory ∧ d = ⟨none, none⟩) ∨
       ∃ control x point, Stands O h control x point y ∧
-        d = deliveryRecord setup timeouts leaks (some control) := by
+        d = deliveryRecord setup deadlines leaks (some control) := by
   cases current : h.state with
   | some control =>
       obtain ⟨same, x, point, stands⟩ := place_eq_some current placed
@@ -114,7 +114,7 @@ theorem place_cases (placed : (D).place h = some (y, d)) :
 /-- **The record shows whose turn it is.** -/
 theorem atTurn_of_turn (placed : (D).place h = some (y, d)) (turn : d.turn = some who) :
     ∃ control point event, AtTurn O h control y point who event ∧
-      d = deliveryRecord setup timeouts leaks (some control) := by
+      d = deliveryRecord setup deadlines leaks (some control) := by
   classical
   rcases place_cases placed with ⟨_, _, rfl⟩ | ⟨control, x, point, stands, rfl⟩
   · cases turn
@@ -137,14 +137,14 @@ include ends
 /-- What a player who is activated sees. -/
 theorem info (acting : control.actor = some who) :
     (N).infoOf who h.trace = some (Past, View) := by
-  refine ((bounds.onePacketMenu timeouts leaks).info (initialDistribution setup) horizon builder
+  refine ((bounds.onePacketMenu deadlines leaks).info (initialDistribution setup) horizon builder
     who h.trace).trans ?_
   rw [ends.current]
   exact ite_eq_left acting
 
 /-- A player who is not activated sees nothing. -/
 theorem info_of_idle (idle : control.actor ≠ some who) : (N).infoOf who h.trace = none := by
-  refine ((bounds.onePacketMenu timeouts leaks).info (initialDistribution setup) horizon builder
+  refine ((bounds.onePacketMenu deadlines leaks).info (initialDistribution setup) horizon builder
     who h.trace).trans ?_
   rw [ends.current]
   exact ite_eq_right idle
@@ -171,17 +171,17 @@ end Ends
 /-- The place after an offered response. -/
 theorem Stands.follow_action (stands : Stands O h control x point y)
     (acting : control.actor = some who)
-    {action : (application setup timeouts leaks).Action} (member : action ∈ Menu) :
+    {action : (application setup deadlines leaks).Action} (member : action ∈ Menu) :
     (h.follow ((E).singletonJoint who (some action))).map (D).place =
       PMF.pure (stand O
-        (some (answered setup timeouts leaks control who action))) :=
+        (some (answered setup deadlines leaks control who action))) :=
   stands.follow_response acting ((N).legal_singletonJoint (stands.running acting)
       (stands.alone acting) ⟨some action, stands.info acting ▸ ⟨_, member, rfl⟩⟩)
     ((E).singletonJoint_self who _)
 
 namespace AtTurn
 
-variable {event : setup.informationGraph.EventId}
+variable {event : setup.programOrderGraph.EventId}
   (turn : AtTurn O h control x point who event)
 include turn
 
@@ -192,12 +192,12 @@ theorem turn_eq : (Recorded).turn = some who := by
   · exact decide_eq_true (Option.isSome_iff_exists.mpr ⟨event, turn.own⟩)
 
 /-- It sees what the player sees in the program. -/
-theorem view_eq : projectView setup timeouts leaks who (some (Past, View)) =
+theorem view_eq : projectView setup deadlines leaks who (some (Past, View)) =
     setup.protocolObserve who x.state :=
   (projectView_of_infoOf h (turn.info turn.acting)).trans
     (congrArg (setup.protocolObserve who) (turn.played.trans (congrArg _ turn.current.symm)).symm)
 
-theorem not_sent : ¬ (runRecord setup timeouts leaks control).Sent :=
+theorem not_sent : ¬ (runRecord setup deadlines leaks control).Sent :=
   Option.not_isSome_iff_eq_none.mpr turn.unsent
 
 /-- What the record says that the player knows. -/
@@ -209,7 +209,7 @@ theorem key_of : (Recorded).key = some Knows := by
 
 theorem key_eq : (D).key who (some (Past, View)) = (Recorded).key := turn.key_of.symm
 
-/-- At a first opportunity the player is to send, the way an honest player does. -/
+/-- At a first turn the player is to send, the way an honest player does. -/
 theorem prompt_of_first (first : ¬ (Knows).Again) :
     (D).prompt ((D).keyOf (Recorded)) = some .send :=
   (congrArg (D).prompt turn.key_of).trans (ite_eq_right first)
@@ -220,15 +220,15 @@ theorem prompt_of_again (again : (Knows).Again) :
   (congrArg (D).prompt turn.key_of).trans (ite_eq_left again)
 
 /-- What a response does to the record. -/
-theorem respond_of (packet : TurnKey setup timeouts leaks →
-      Option (WitnessedPacket setup.informationGraph)) :
-    (Recorded).respond packet = ⟨some ((runRecord setup timeouts leaks control).respond who
+theorem respond_of (packet : TurnKey setup deadlines leaks →
+      Option (EnvelopeContent setup.programOrderGraph)) :
+    (Recorded).respond packet = ⟨some ((runRecord setup deadlines leaks control).respond who
       (packet (Knows))), toOpen setup point⟩ := by
   rw [DeliveryRecord.respond, turn.key_of, turn.record]
   rfl
 
 /-- The candidate that a number means is within the bounds. -/
-theorem slot_lt (capacity : ∀ who, bindingEventCount setup.informationGraph who <
+theorem slot_lt (capacity : ∀ who, bindingEventCount setup.programOrderGraph who <
       bounds.candidateCount) {number : Nat}
     (within : number < bounds.candidateCount ∨ number = (Knows).canonicalSlot) :
     (Knows).slot number < bounds.candidateCount := by
@@ -244,7 +244,7 @@ theorem slot_lt (capacity : ∀ who, bindingEventCount setup.informationGraph wh
 
 /-- A choice that is not the omission does something. -/
 theorem sends_of_ne {choice : (setup.offeredModel omits).Choice who
-      (projectView setup timeouts leaks who (some (Past, View)))}
+      (projectView setup deadlines leaks who (some (Past, View)))}
     (different : (D).omission who _ ≠ some choice) : ∀ action ∈ choice.1, action.sent ≠ none := by
   refine fun action chosen fails => different ((O.omission_iff (x := x) ?_
     ((setup.offered_info who x.trace).trans turn.view_eq.symm) choice).mpr ⟨action, chosen, fails⟩)
@@ -257,9 +257,9 @@ theorem sends (covers : bounds.CoversOutputValues) {choice : Option (OwnAction P
     (sends : ∀ action ∈ choice, action.sent ≠ none)
     {number : Nat} (within : (Knows).slot number < bounds.candidateCount) :
     (h.follow ((E).singletonJoint who
-        (some (carrying setup timeouts leaks who Past View number choice)))).map (D).place =
+        (some (carrying setup deadlines leaks who Past View number choice)))).map (D).place =
       (O.outline.advance x ((setup.offeredProtocol omits).singletonJoint who choice)).map
-        fun y => some (y, ⟨some ((runRecord setup timeouts leaks control).respond who
+        fun y => some (y, ⟨some ((runRecord setup deadlines leaks control).respond who
           ((Knows).packet number)), toOpen setup point⟩) := by
   obtain ⟨member, submission, sent, named, content, -, packet⟩ := turn.carries covers offered
     sends within
@@ -271,24 +271,24 @@ theorem sends (covers : bounds.CoversOutputValues) {choice : Option (OwnAction P
 omit turn in
 /-- Keeping silent is an answer without a packet. -/
 theorem silence_eq : ((D).silence who (some (Past, View))).1 = some ⟨none⟩ :=
-  congrArg Subtype.val (dite_eq_left (bounds.silence_onePacket timeouts leaks who Past View))
+  congrArg Subtype.val (dite_eq_left (bounds.silence_onePacket deadlines leaks who Past View))
 
 omit turn in
 /-- The choice that sends an offered response is that response. -/
 theorem play_eq (way : TurnAct bounds.candidateCount)
     (choice : (setup.offeredModel omits).Choice who
-      (projectView setup timeouts leaks who (some (Past, View))))
-    (member : way.response timeouts leaks who Past View choice.1 ∈ Menu) :
+      (projectView setup deadlines leaks who (some (Past, View))))
+    (member : way.response deadlines leaks who Past View choice.1 ∈ Menu) :
     ((D).play who (some (Past, View)) way choice).1 =
-      some (way.response timeouts leaks who Past View choice.1) :=
+      some (way.response deadlines leaks who Past View choice.1) :=
   congrArg Subtype.val (dite_eq_left member)
 
 /-- **The effect of a way to act.** -/
 theorem plays (covers : bounds.CoversOutputValues)
-    (capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount)
+    (capacity : ∀ who, bindingEventCount setup.programOrderGraph who < bounds.candidateCount)
     (way : TurnAct bounds.candidateCount)
     (choice : (setup.offeredModel omits).Choice who
-      (projectView setup timeouts leaks who ((N).infoOf who h.trace)))
+      (projectView setup deadlines leaks who ((N).infoOf who h.trace)))
     (different : (D).omission who _ ≠ some choice) :
     (h.follow ((E).singletonJoint who ((D).play who _ way choice).1)).map (D).place =
       (O.outline.advance x ((setup.offeredProtocol omits).singletonJoint who choice.1)).map
@@ -312,17 +312,17 @@ theorem silence : (h.follow ((E).singletonJoint who ((D).silence who
     PMF.pure (some (x, (Recorded).kept)) := by
   rw [turn.info turn.acting, silence_eq]
   refine (turn.follow_action turn.acting
-    (bounds.silence_onePacket timeouts leaks who Past View)).trans ?_
+    (bounds.silence_onePacket deadlines leaks who Past View)).trans ?_
   rw [turn.toStands.silent rfl, DeliveryRecord.kept, turn.respond_of]
 
 /-- The passages of silence and of sending. -/
 theorem act_cases (o : Option (TurnAct bounds.candidateCount)) :
     (o = none ∧ (D).act (Recorded) o =
-        stayAt ((runRecord setup timeouts leaks control).respond who none)
+        stayAt ((runRecord setup deadlines leaks control).respond who none)
           (toOpen setup point)) ∨
       ∃ number, (number < bounds.candidateCount ∨ number = (Knows).canonicalSlot) ∧
         (D).act (Recorded) o = .moves fun _ =>
-          ⟨some ((runRecord setup timeouts leaks control).respond who
+          ⟨some ((runRecord setup deadlines leaks control).respond who
             ((Knows).packet number)), toOpen setup point⟩ := by
   cases o with
   | none => exact .inl ⟨rfl, congrArg Passage.stays (funext fun _ => turn.respond_of _)⟩
@@ -339,7 +339,7 @@ theorem strays (positive : 0 < bounds.candidateCount)
   have played : ∀ (way : TurnAct bounds.candidateCount) (carried : Option (OwnAction Player L)),
       carried ∈ (setup.offeredModel omits).menu who (setup.protocolObserve who x.state) →
         (∀ action ∈ carried, action.sent ≠ none) →
-        way.response timeouts leaks who Past View carried ≠ action := by
+        way.response deadlines leaks who Past View carried ≠ action := by
     rintro way carried offered sends rfl
     refine stray.2 ⟨h, x, _, ⟨turn.placed, turn.turn_eq⟩, turn.info turn.acting⟩ way
       ⟨carried, (congrArg ((setup.offeredModel omits).menu who) turn.view_eq).symm ▸ offered⟩
@@ -358,8 +358,8 @@ theorem strays (positive : 0 < bounds.candidateCount)
       (turn.active turn.ready turn.owned) turn.acting member rfl
     obtain rfl := Option.some.inj (at_.own.symm.trans turn.own)
     rw [turn.submitted named]
-    cases moved : ahead? O x (callContent setup (answered setup timeouts leaks control who
-        ⟨some submission⟩).execution.application.bindingResult submission.call.packet) with
+    cases moved : ahead? O x (packetContent setup (answered setup deadlines leaks control who
+        ⟨some submission⟩).execution.application.bindingResult submission.prepared.packet) with
     | none => rfl
     | some y =>
         have offered := offered_of_ahead? turn.state turn.acts moved
@@ -372,9 +372,9 @@ end AtTurn
 /-- A player without a turn breaks the rules if it submits something. -/
 theorem Stands.stray_of_idle (stands : Stands O h control x point y)
     (acting : control.actor = some who) (idle : (Recorded).turn = none)
-    {action : (application setup timeouts leaks).Action} (member : action ∈ Menu)
+    {action : (application setup deadlines leaks).Action} (member : action ∈ Menu)
     (sends : action.transmission ≠ none) :
-    stand O (some (answered setup timeouts leaks control who action)) = none := by
+    stand O (some (answered setup deadlines leaks control who action)) = none := by
   unfold stand
   split
   · rename_i orderly

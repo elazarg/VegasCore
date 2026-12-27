@@ -16,7 +16,7 @@ knows in the program together with its key (`Vegas.delivery_tells`). The key nam
 nothing about the program that the player does not know from the program
 (`Vegas.delivery_owner`, `Vegas.delivery_knows`). The key also shows whether the player
 has had the turn before. If so its delivery is late (`Vegas.delivery_overdue`), and what
-it sends at its first opportunity is not (`Vegas.delivery_arrives`). A failure is public,
+it sends at its first turn is not (`Vegas.delivery_arrives`). A failure is public,
 and no player mistakes a later history for its turn (`Vegas.delivery_visible`).
 -/
 
@@ -29,19 +29,19 @@ open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionP
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)} {omits : Bool} {O : ProgramOutline setup omits}
-  {timeouts : EventTimeouts setup.informationGraph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
-  {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {builder : (application setup timeouts leaks).Builder}
-  {h h' : (onePacketProtocol setup timeouts leaks bounds horizon builder).History}
-  {control : (application setup timeouts leaks).Control}
+  {deadlines : EventDeadlines setup.programOrderGraph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph)}
+  {bounds : MessageBounds setup.programOrderGraph} {horizon : Nat}
+  {builder : (application setup deadlines leaks).Builder}
+  {h h' : (onePacketProtocol setup deadlines leaks bounds horizon builder).History}
+  {control : (application setup deadlines leaks).Control}
   {x x' y : (setup.offeredProtocol omits).History}
   {point : ProtocolState setup.program} {who other : Player}
-  {d d' : DeliveryRecord setup timeouts leaks}
+  {d d' : DeliveryRecord setup deadlines leaks}
 
-local notation "E" => onePacketProtocol setup timeouts leaks bounds horizon builder
-local notation "N" => onePacketInformation setup timeouts leaks bounds horizon builder
-local notation "D" => delivery O timeouts leaks bounds horizon builder
+local notation "E" => onePacketProtocol setup deadlines leaks bounds horizon builder
+local notation "N" => onePacketInformation setup deadlines leaks bounds horizon builder
+local notation "D" => delivery O deadlines leaks bounds horizon builder
 
 /-- What the player sees and what its key says, at its turn. -/
 theorem delivery_view_eq (acting : (D).Acting who h x d) :
@@ -64,13 +64,13 @@ theorem delivery_owner (acting : (D).Acting who h x d)
   exact congrArg TurnKey.owner (Option.some.inj (turn'.key_of.symm.trans (same.trans turn.key_of)))
 
 /-- The key contains what the program shows. -/
-theorem AtTurn.shown_key {event : setup.informationGraph.EventId}
+theorem AtTurn.shown_key {event : setup.programOrderGraph.EventId}
     (turn : AtTurn O h control x point who event) :
-    (deliveryRecord setup timeouts leaks (some control)).shown = some
-      ⟨(turnKey setup timeouts leaks who (control.execution.logs who) (control.execution.observe
-          (application setup timeouts leaks) who)).seen.1.observation,
-        (turnKey setup timeouts leaks who (control.execution.logs who) (control.execution.observe
-          (application setup timeouts leaks) who)).toOpen⟩ := by
+    (deliveryRecord setup deadlines leaks (some control)).shown = some
+      ⟨(turnKey setup deadlines leaks who (control.execution.logs who) (control.execution.observe
+          (application setup deadlines leaks) who)).seen.1.observation,
+        (turnKey setup deadlines leaks who (control.execution.logs who) (control.execution.observe
+          (application setup deadlines leaks) who)).toOpen⟩ := by
   rw [turn.record, turn.toOpen_eq]
   rfl
 
@@ -102,7 +102,7 @@ theorem delivery_aware (acting : (D).Acting who h x d)
   rw [turn.info turn.acting] at same
   rcases place_cases placed with ⟨before, _, _⟩ | ⟨control', _, _, stands, rfl⟩
   · have unseen : (N).infoOf who h'.trace = none := by
-      refine ((bounds.onePacketMenu timeouts leaks).info (initialDistribution setup) horizon
+      refine ((bounds.onePacketMenu deadlines leaks).info (initialDistribution setup) horizon
         builder who h'.trace).trans ?_
       rw [before]
       rfl
@@ -116,7 +116,7 @@ theorem delivery_aware (acting : (D).Acting who h x d)
       have own : control'.execution.application.publicView.ownTurn? who = some event := by
         rw [contract]
         exact turn.own
-      have unsent : ¬ (runRecord setup timeouts leaks control').Sent := by
+      have unsent : ¬ (runRecord setup deadlines leaks control').Sent := by
         refine Option.not_isSome_iff_eq_none.mpr (openPacket_eq_none.mpr ?_)
         intro message input name named opened
         have opened : control'.execution.application.publicView.EventReady name := opened
@@ -136,36 +136,36 @@ theorem delivery_aware (acting : (D).Acting who h x d)
 
 namespace AtTurn
 
-variable {event : setup.informationGraph.EventId}
+variable {event : setup.programOrderGraph.EventId}
   (turn : AtTurn O h control x point who event)
 include turn
 
 /-- At its turn the player has followed the rules. -/
-theorem kept : ProtocolState.IntendedFor who setup.program point :=
+theorem kept : ProtocolState.RegularFor who setup.program point :=
   turn.sound who fun gone => turn.active turn.ready turn.owned
     ((mem_disqualified_of_decoded turn.decoded).mp gone)
 
 theorem pending : ∃ event, control.execution.application.config.cut.Ready event ∧
-    ∀ message ∈ (application setup timeouts leaks).outputs (control.execution.logs who),
-      message.payload.call.event? setup.informationGraph ≠ some event :=
+    ∀ message ∈ (application setup deadlines leaks).outputs (control.execution.logs who),
+      message.payload.packet.event? setup.programOrderGraph ≠ some event :=
   ⟨event, turn.ready, fun _ output => turn.unnamed output⟩
 
 /-- **The values and candidates of a player** at its turns are those of the program, given
 the packets it has sent. -/
-theorem agree {control' : (application setup timeouts leaks).Control}
-    {point' : ProtocolState setup.program} {event' : setup.informationGraph.EventId}
+theorem agree {control' : (application setup deadlines leaks).Control}
+    {point' : ProtocolState setup.program} {event' : setup.programOrderGraph.EventId}
     (turn' : AtTurn O h' control' x' point' who event')
     (seen : ProtocolState.observe who setup.program point' =
       ProtocolState.observe who setup.program point)
-    (outputs : (application setup timeouts leaks).outputs (control'.execution.logs who) =
-      (application setup timeouts leaks).outputs (control.execution.logs who)) :
-    (∀ field, setup.informationGraph.fieldVisibleTo who field →
+    (outputs : (application setup deadlines leaks).outputs (control'.execution.logs who) =
+      (application setup deadlines leaks).outputs (control.execution.logs who)) :
+    (∀ field, setup.programOrderGraph.fieldVisibleTo who field →
       control'.execution.application.config.store field =
         control.execution.application.config.store field) ∧
       ∀ slot, control'.execution.application.candidates.lookup (who, slot) =
         control.execution.application.candidates.lookup (who, slot) := by
   classical
-  have store : ∀ field, setup.informationGraph.fieldVisibleTo who field →
+  have store : ∀ field, setup.programOrderGraph.fieldVisibleTo who field →
       control'.execution.application.config.store field =
         control.execution.application.config.store field := fun field visible => by
     rw [decodedPoint_store turn'.decoded, decodedPoint_store turn.decoded]
@@ -178,7 +178,7 @@ theorem agree {control' : (application setup timeouts leaks).Control}
   rw [outputs] at now'
   cases slot with
   | prepared serial =>
-      by_cases named : NamedSlot who ((application setup timeouts leaks).outputs
+      by_cases named : NamedSlot who ((application setup deadlines leaks).outputs
           (control.execution.logs who)) serial
       · obtain ⟨message, output, event, call⟩ := named
         obtain ⟨payload, layoutEq, value, stored, holds⟩ := stored_of_named turn.trace
@@ -212,30 +212,30 @@ theorem delivery_tells (acting : (D).Acting who h x d)
   obtain ⟨control', _, _, turn', rfl⟩ := atTurn_of_turn acting'.1 acting'.2
   have key := Option.some.inj (turn'.key_of.symm.trans (same.trans turn.key_of))
   rw [setup.offered_info, setup.offered_info, turn.state, turn'.state] at seen
-  have outputs : (application setup timeouts leaks).outputs (control'.execution.logs who) =
-      (application setup timeouts leaks).outputs (control.execution.logs who) :=
+  have outputs : (application setup deadlines leaks).outputs (control'.execution.logs who) =
+      (application setup deadlines leaks).outputs (control.execution.logs who) :=
     (turnKey_outputs ..).symm.trans ((congrArg TurnKey.outputs key).trans (turnKey_outputs ..))
   obtain ⟨store, candidates⟩ := turn.agree turn' (Option.some.inj seen) outputs
   rw [turn'.info turn'.acting, turn.info turn.acting]
   exact congrArg some (ownerInfo_eq_of_traces turn'.trace turn.trace turn'.decoded turn.decoded
     turn'.kept turn.kept (congrArg TurnKey.seen key) (congrArg TurnKey.turns key) store candidates)
 
-/-- **After its first opportunity a delivery is late.** -/
+/-- **After its first turn a delivery is late.** -/
 theorem delivery_overdue (acting : (D).Acting who h x d)
     (again : (D).prompt ((D).keyOf d) = none) : d.late = some who := by
   classical
   obtain ⟨control, point, event, turn, rfl⟩ := atTurn_of_turn acting.1 acting.2
-  by_cases before : (turnKey setup timeouts leaks who (control.execution.logs who)
-      (control.execution.observe (application setup timeouts leaks) who)).Again
+  by_cases before : (turnKey setup deadlines leaks who (control.execution.logs who)
+      (control.execution.observe (application setup deadlines leaks) who)).Again
   · obtain ⟨earlier, member, there⟩ := before
     have there : earlier.1.1.ownTurn? who = some event := there.trans turn.own
-    cases found : ((runRecord setup timeouts leaks control).turns who).find?
+    cases found : ((runRecord setup deadlines leaks control).turns who).find?
         (fun turn => turn.1.1.ownTurn? who = some event) with
     | none => exact (List.find?_eq_none.mp found earlier member (decide_eq_true there)).elim
     | some first =>
         refine (RunRecord.late_eq_some_iff _).mpr ⟨event, first,
           (PublicView.ownTurn?_spec _ _ _ turn.own).1, turn.owned, found, ?_⟩
-        have here := of_decide_eq_true (List.find?_some (p := fun turn : TurnRecord setup timeouts
+        have here := of_decide_eq_true (List.find?_some (p := fun turn : TurnRecord setup deadlines
           leaks => decide (turn.1.1.ownTurn? who = some event)) found)
         obtain ⟨entry, recorded, rfl⟩ := List.mem_map.mp (List.mem_of_find?_eq_some found)
         cases emitted : entry.emitted with
@@ -247,16 +247,16 @@ theorem delivery_overdue (acting : (D).Acting who h x d)
               (PublicView.ownTurn?_spec _ _ _ turn.own).1).elim
   · cases (turn.prompt_of_first before).symm.trans again
 
-/-- **What is sent at the first opportunity is not late.** -/
+/-- **What is sent at the first turn is not late.** -/
 theorem delivery_arrives {way : TurnAct bounds.candidateCount} (acting : (D).Acting who h x d)
     (first : (D).prompt ((D).keyOf d) = some way) : (d.sent way).late = none := by
   obtain ⟨control, _, event, turn, rfl⟩ := atTurn_of_turn acting.1 acting.2
-  have again : ¬ (turnKey setup timeouts leaks who (control.execution.logs who)
-      (control.execution.observe (application setup timeouts leaks) who)).Again := fun again => by
+  have again : ¬ (turnKey setup deadlines leaks who (control.execution.logs who)
+      (control.execution.observe (application setup deadlines leaks) who)).Again := fun again => by
     cases (turn.prompt_of_again again).symm.trans first
-  obtain ⟨_, packet, _⟩ := turn.packet_names (way.number (turnKey setup timeouts leaks who
+  obtain ⟨_, packet, _⟩ := turn.packet_names (way.number (turnKey setup deadlines leaks who
     (control.execution.logs who)
-      (control.execution.observe (application setup timeouts leaks) who)))
+      (control.execution.observe (application setup deadlines leaks) who)))
   rw [DeliveryRecord.sent, turn.respond_of]
   refine Option.eq_none_iff_forall_ne_some.mpr fun other late => ?_
   rcases RunRecord.late_respond _ late with before | ⟨_, unsent, _⟩
@@ -265,24 +265,24 @@ theorem delivery_arrives {way : TurnAct bounds.candidateCount} (acting : (D).Act
     obtain rfl := PublicView.eventReady_unique opened ready
     obtain rfl := Option.some.inj (acts.symm.trans acts')
     have there := of_decide_eq_true (List.find?_some (p := fun turn : TurnRecord setup
-      timeouts leaks => decide (turn.1.1.ownTurn? other = some next)) found)
+      deadlines leaks => decide (turn.1.1.ownTurn? other = some next)) found)
     exact again ⟨earlier, List.mem_of_find?_eq_some found, there.trans turn.own.symm⟩
   · cases packet.symm.trans unsent
 
 /-- If a builder round leaves the regular histories, then players may not omit actions, and the
 owner of the open event has failed. -/
 theorem Stands.disqualified_of_lost {remaining : Nat}
-    {execution next : (application setup timeouts leaks).Execution}
+    {execution next : (application setup deadlines leaks).Execution}
     (stands : Stands O h ⟨remaining + 1, none, execution⟩ x point y)
-    {command : (application setup timeouts leaks).Command}
-    (reached : next ∈ (execution.environmentStep (application setup timeouts leaks)
+    {command : (application setup deadlines leaks).Command}
+    (reached : next ∈ (execution.environmentStep (application setup deadlines leaks)
       command).support) (lost : roundPlace O remaining command next = none) :
     omits = false ∧ ∃ event who, execution.application.publicView.EventReady event ∧
-      setup.informationGraph.actor? event = some who ∧
+      setup.programOrderGraph.actor? event = some who ∧
         who ∈ next.application.config.disqualified := by
   have member : (none : Option ((setup.offeredProtocol omits).History ×
-      DeliveryRecord setup timeouts leaks)) ∈ ((execution.environmentStep
-        (application setup timeouts leaks) command).map
+      DeliveryRecord setup deadlines leaks)) ∈ ((execution.environmentStep
+        (application setup deadlines leaks) command).map
           (roundPlace O remaining command)).support :=
     (PMF.mem_support_map_iff _ _ _).mpr ⟨next, reached, lost⟩
   rw [stands.round_law command, PMF.mem_support_bind_iff] at member
@@ -300,11 +300,11 @@ theorem Stands.disqualified_of_lost {remaining : Nat}
 
 /-- Nobody is asked anything where the delivery fails. -/
 theorem actor_of_fails
-    (possible : (D).Possible x (deliveryRecord setup timeouts leaks (some control)) .fails) :
+    (possible : (D).Possible x (deliveryRecord setup deadlines leaks (some control)) .fails) :
     control.actor = none := by
   rcases possible.2 with ⟨_, member⟩ | ⟨_, same | ⟨_, same⟩⟩
   · have member : Passage.fails ∈ (DeliveryRecord.passage O horizon builder
-      (deliveryRecord setup timeouts leaks (some control))).support := member
+      (deliveryRecord setup deadlines leaks (some control))).support := member
     change _ ∈ (match control.actor with
       | some who => PMF.pure _
       | none => _ : PMF (Passage _ _)).support at member
@@ -320,12 +320,12 @@ theorem actor_of_fails
 theorem disqualified_of_reaches {n : Nat} (reaches : (E).ReachesWithin n h h')
     (current : h.state = some control)
     (failed : control.execution.application.config.disqualified ≠ ∅) :
-    ∃ later : (application setup timeouts leaks).Control, h'.state = some later ∧
+    ∃ later : (application setup deadlines leaks).Control, h'.state = some later ∧
       later.execution.application.config.disqualified ≠ ∅ := by
   induction reaches generalizing control with
   | refl _ _ => exact ⟨control, current, failed⟩
   | @step _ h _ joint legal after realized _ ih =>
-      have realized : after ∈ ((application setup timeouts leaks).transition
+      have realized : after ∈ ((application setup deadlines leaks).transition
         (initialDistribution setup) horizon builder (some control) joint).support := by
           rw [← current]
           exact realized
@@ -342,7 +342,7 @@ theorem disqualified_of_reaches {n : Nat} (reaches : (E).ReachesWithin n h h')
       | some next =>
           refine ih rfl fun clear => failed (Finset.subset_empty.mp ?_)
           rw [← clear]
-          exact reactive_protocol_disqualified_mono timeouts leaks (initialDistribution setup)
+          exact reactive_protocol_disqualified_mono deadlines leaks (initialDistribution setup)
             horizon
             builder control next joint realized
 
@@ -352,7 +352,7 @@ theorem delivery_visible {n : Nat}
     (possible : (D).Possible x d .fails) (prior : later.prior = h) (lost : (D).place later = none)
     (reaches : (E).ReachesWithin n later final) :
     ¬ (D).Own who ((N).infoOf who final.trace) := by
-  obtain ⟨control, current, failed⟩ : ∃ control : (application setup timeouts leaks).Control,
+  obtain ⟨control, current, failed⟩ : ∃ control : (application setup deadlines leaks).Control,
       later.state = some control ∧ control.execution.application.config.disqualified ≠ ∅ := by
     have moved : later ≠ (E).initHistory := by
       rintro rfl
@@ -393,11 +393,11 @@ theorem delivery_visible {n : Nat}
   rintro ⟨h', x', d', acting, same⟩
   obtain ⟨control', _, _, turn, _⟩ := atTurn_of_turn acting.1 acting.2
   rw [turn.info turn.acting] at same
-  have info := (bounds.onePacketMenu timeouts leaks).info (initialDistribution setup) horizon
+  have info := (bounds.onePacketMenu deadlines leaks).info (initialDistribution setup) horizon
     builder who final.trace
   by_cases active : last.actor = some who
   · have info : (N).infoOf who final.trace = some (last.execution.logs who,
-        last.execution.observe (application setup timeouts leaks) who) :=
+        last.execution.observe (application setup deadlines leaks) who) :=
       info.trans (by rw [current]; exact ite_eq_left active)
     have view := congrArg Prod.snd (Option.some.inj (same.trans info))
     have contract : control'.execution.application.publicView =

@@ -10,7 +10,7 @@ public import Vegas.Compile.Lowering.Layout
 
 The functions here lower every source constructor.  They are parameterized by
 typed references into one final graph layout. Assembly supplies source-ranked
-references and declared-read dependencies; the source information graph adds
+references and declared-read dependencies; the program-order graph adds
 the ordering needed to retain complete source observations.
 -/
 

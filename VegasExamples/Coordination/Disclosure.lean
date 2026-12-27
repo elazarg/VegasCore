@@ -142,12 +142,12 @@ theorem rational_opera_reply (reply : Reply) (charge : ℝ)
   apply (ENNReal.toReal_eq_toReal_iff' (PMF.apply_ne_top _ _) (PMF.apply_ne_top _ _)).mp
   cases bit <;> simp [PMF.pure_apply, zero] at *; linarith
 
-/-- For every profile giving Alice the intended payoff, sequentially optimizing Bob's
+/-- For every profile giving Alice the abstract payoff, sequentially optimizing Bob's
 certified reply exposes a profitable root deviation whenever the expected charge is below
 25/2. This applies also to profiles that randomize over disclosure on path. -/
 theorem disclosure_obstruction (charge : ℝ) (cheap : charge < 25 / 2)
     (sender : PMF Binding) (reply : Reply)
-    (intended : expect (play sender reply) (payoff charge · false) = 7 / 2)
+    (abstract : expect (play sender reply) (payoff charge · false) = 7 / 2)
     (optimal : ∀ alternative : PMF Bool,
       expect alternative (fun b => payoff charge (⟨true, true⟩, b) true) ≤
         expect (reply (some true)) (fun b => payoff charge (⟨true, true⟩, b) true)) :
@@ -157,7 +157,7 @@ theorem disclosure_obstruction (charge : ℝ) (cheap : charge < 25 / 2)
   have bound := (isεNash_iff_expect_le_of_finite _).1 nash false (PMF.pure ⟨true, true⟩)
   change expect (play (PMF.pure ⟨true, true⟩) reply) (payoff charge · false) ≤
     expect (play sender reply) (payoff charge · false) + 0 at bound
-  rw [intended, value, expect_pure] at bound
+  rw [abstract, value, expect_pure] at bound
   have follows := rational_opera_reply reply charge optimal
   simp [Binding.signal, follows, expect_pure, payoff, cash] at bound
   linarith

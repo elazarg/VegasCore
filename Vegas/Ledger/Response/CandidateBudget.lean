@@ -24,31 +24,31 @@ open Interaction GameTheory.Math.Probability
 variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L] {graph : Vegas.EventGraph Player L}
 
-def Payload.preparedCommitment? : Payload graph → Option Nat
+def Packet.preparedCommitment? : Packet graph → Option Nat
   | .commitment _ (_, .prepared serial) => some serial
   | _ => none
 
-def responseCandidateSlot (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (response : (reactiveApplication timeouts leaks).Action) : Option Nat :=
+def responseCandidateSlot (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (response : (reactiveApplication deadlines leaks).Action) : Option Nat :=
   match response.transmission with
-  | some material => material.call.packet.preparedCommitment?
+  | some material => material.prepared.packet.preparedCommitment?
   | _ => none
 
-def submittedCandidateSlots (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (past : List (reactiveApplication timeouts leaks).PlayerEntry) : List Nat :=
-  (past.map ReactiveApplication.PlayerEntry.action).filterMap ((responseCandidateSlot timeouts)
+def submittedCandidateSlots (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (past : List (reactiveApplication deadlines leaks).PlayerEntry) : List Nat :=
+  (past.map ReactiveApplication.PlayerEntry.action).filterMap ((responseCandidateSlot deadlines)
     leaks)
 
-def CandidateRecall (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (execution : (reactiveApplication timeouts leaks).Execution) : Prop :=
-  ∀ who serial, serial ∉ submittedCandidateSlots timeouts leaks (execution.logs who) →
+def CandidateRecall (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (execution : (reactiveApplication deadlines leaks).Execution) : Prop :=
+  ∀ who serial, serial ∉ submittedCandidateSlots deadlines leaks (execution.logs who) →
     execution.application.candidates.lookup (who, .prepared serial) = .fresh
 
 theorem submission_candidate_other (state : State graph) (sender observer : Player)
-    (serial : Nat) (material : Submission graph)
+    (serial : Nat) (material : PreparedPacket graph)
     (different : observer ≠ sender ∨ material.packet.preparedCommitment? ≠ some serial) :
     (submitStep (material.register state sender) sender material.packet).candidates.lookup
       (observer, .prepared serial) = state.candidates.lookup (observer, .prepared serial) := by
@@ -70,47 +70,47 @@ theorem submission_candidate_other (state : State graph) (sender observer : Play
               · exact different (congrArg some slots.symm)
         cases slot with
         | initial input =>
-            simp only [Submission.register, submitStep, ↓reduceIte]
+            simp only [PreparedPacket.register, submitStep, ↓reduceIte]
             exact state.candidates.lookup_freeze_other _ _ apart
         | prepared used =>
             cases opening with
             | none =>
-                simp only [Submission.register, submitStep, ↓reduceIte]
+                simp only [PreparedPacket.register, submitStep, ↓reduceIte]
                 exact state.candidates.lookup_freeze_other _ _ apart
             | some raw =>
-                simp only [Submission.register, submitStep, ↓reduceIte]
+                simp only [PreparedPacket.register, submitStep, ↓reduceIte]
                 rw [CommitmentCandidates.lookup_freeze_other _ _ _ apart,
                   CommitmentCandidates.lookup_prepare_other _ _ _ _ _ apart]
       · cases slot <;> cases opening <;>
-          simp [Submission.register, submitStep, owned]
+          simp [PreparedPacket.register, submitStep, owned]
   | opening | malformed => cases opening <;> rfl
 
-theorem submittedCandidateSlots_respond (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (execution : (reactiveApplication timeouts leaks).Execution) (who : Player)
-    (response : (reactiveApplication timeouts leaks).Action) :
-    submittedCandidateSlots timeouts leaks
-        ((execution.respond (reactiveApplication timeouts leaks) who response).logs who) =
-      submittedCandidateSlots timeouts leaks (execution.logs who) ++
-        (responseCandidateSlot timeouts leaks response).toList := by
+theorem submittedCandidateSlots_respond (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (execution : (reactiveApplication deadlines leaks).Execution) (who : Player)
+    (response : (reactiveApplication deadlines leaks).Action) :
+    submittedCandidateSlots deadlines leaks
+        ((execution.respond (reactiveApplication deadlines leaks) who response).logs who) =
+      submittedCandidateSlots deadlines leaks (execution.logs who) ++
+        (responseCandidateSlot deadlines leaks response).toList := by
   rw [submittedCandidateSlots, ReactiveApplication.respond_actions]
   simp only [List.filterMap_append, List.filterMap_cons, List.filterMap_nil]
-  cases responseCandidateSlot timeouts leaks response <;> rfl
+  cases responseCandidateSlot deadlines leaks response <;> rfl
 
-theorem candidateRecall_respond (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (execution : (reactiveApplication timeouts leaks).Execution) (who : Player)
-    (response : (reactiveApplication timeouts leaks).Action)
-    (valid : CandidateRecall timeouts leaks execution) :
-    CandidateRecall timeouts leaks
-      (execution.respond (reactiveApplication timeouts leaks) who response) := by
+theorem candidateRecall_respond (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (execution : (reactiveApplication deadlines leaks).Execution) (who : Player)
+    (response : (reactiveApplication deadlines leaks).Action)
+    (valid : CandidateRecall deadlines leaks execution) :
+    CandidateRecall deadlines leaks
+      (execution.respond (reactiveApplication deadlines leaks) who response) := by
   intro observer serial absent
-  have old : serial ∉ submittedCandidateSlots timeouts leaks (execution.logs observer) := by
+  have old : serial ∉ submittedCandidateSlots deadlines leaks (execution.logs observer) := by
     intro present
     apply absent
     unfold submittedCandidateSlots at present ⊢
     exact List.filterMap_subset _ (List.map_subset _
-      ((reactiveApplication timeouts leaks).respond_recall_mono execution who observer response))
+      ((reactiveApplication deadlines leaks).respond_recall_mono execution who observer response))
       present
   have fresh := valid observer serial old
   rcases response with ⟨transmission⟩
@@ -118,65 +118,65 @@ theorem candidateRecall_respond (timeouts : EventTimeouts graph)
   | none => exact fresh
   | some material =>
       apply Eq.trans (submission_candidate_other execution.application who observer serial
-        material.call ?_) fresh
+        material.prepared ?_) fresh
       by_cases same : observer = who
       · subst observer
         right
-        rw [(submittedCandidateSlots_respond timeouts)] at absent
+        rw [(submittedCandidateSlots_respond deadlines)] at absent
         intro selected
         apply absent
         apply List.mem_append_right
-        change serial ∈ material.call.packet.preparedCommitment?.toList
+        change serial ∈ material.prepared.packet.preparedCommitment?.toList
         simp [selected]
       · exact Or.inl same
 
-private theorem candidateRecall_handle (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (execution : (reactiveApplication timeouts leaks).Execution) (next : State graph)
-    (message : Message Player (WitnessedPacket graph))
-    (valid : CandidateRecall timeouts leaks execution)
-    (issued : execution.Issued (reactiveApplication timeouts leaks) message)
-    (accepted : handle timeouts execution.application ⟨message.id, message.payload.call⟩ = some
+private theorem candidateRecall_handle (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (execution : (reactiveApplication deadlines leaks).Execution) (next : State graph)
+    (message : Message Player (EnvelopeContent graph))
+    (valid : CandidateRecall deadlines leaks execution)
+    (issued : execution.Issued (reactiveApplication deadlines leaks) message)
+    (accepted : handle deadlines execution.application ⟨message.id, message.payload.packet⟩ = some
       next)
     (who : Player) (serial : Nat)
-    (absent : serial ∉ submittedCandidateSlots timeouts leaks (execution.logs who)) :
+    (absent : serial ∉ submittedCandidateSlots deadlines leaks (execution.logs who)) :
     next.candidates.lookup (who, .prepared serial) = .fresh := by
-  rcases message with ⟨id, packet, evidence, token⟩
+  rcases message with ⟨id, packet, evidence, credential⟩
   cases packet with
   | commitment event candidate =>
       obtain ⟨candidates, _, owner⟩ :=
-        handle_commitment_tables timeouts _ _ id event candidate accepted
+        handle_commitment_tables deadlines _ _ id event candidate accepted
       have different : (who, Slot.prepared serial) ≠ candidate := by
         intro same
         subst candidate
         change who = id.1 at owner
         subst who
         apply absent
-        refine ReactiveApplication.Issued.mem_response_keys (reactiveApplication timeouts leaks)
-          (responseCandidateSlot timeouts leaks)
-          (fun packet : WitnessedPacket graph => packet.call.preparedCommitment?) ?_ issued rfl
+        refine ReactiveApplication.Issued.mem_response_keys (reactiveApplication deadlines leaks)
+          (responseCandidateSlot deadlines leaks)
+          (fun content : EnvelopeContent graph => content.packet.preparedCommitment?) ?_ issued rfl
         intro response material transmitted state sender known
-        change responseCandidateSlot timeouts leaks response =
-          material.call.packet.preparedCommitment?
+        change responseCandidateSlot deadlines leaks response =
+          material.prepared.packet.preparedCommitment?
         simp only [responseCandidateSlot, transmitted]
       rw [candidates, CommitmentCandidates.lookup_freeze_other _ _ _ different]
       exact valid who serial absent
   | opening event candidate raw =>
-      rw [(handle_resolution_tables timeouts _ _ _ (by intros; simp) accepted).2]
+      rw [(handle_resolution_tables deadlines _ _ _ (by intros; simp) accepted).2]
       exact valid who serial absent
   | malformed raw => simp [handle] at accepted
 
-theorem candidateRecall_environment (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (execution next : (reactiveApplication timeouts leaks).Execution)
-    (command : (reactiveApplication timeouts leaks).Command)
-    (valid : CandidateRecall timeouts leaks execution)
-    (provenance : execution.Provenance (reactiveApplication timeouts leaks))
-    (reached : next ∈ (execution.environmentStep (reactiveApplication timeouts leaks)
-      command).support) : CandidateRecall timeouts leaks next := by
+theorem candidateRecall_environment (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (execution next : (reactiveApplication deadlines leaks).Execution)
+    (command : (reactiveApplication deadlines leaks).Command)
+    (valid : CandidateRecall deadlines leaks execution)
+    (provenance : execution.Provenance (reactiveApplication deadlines leaks))
+    (reached : next ∈ (execution.environmentStep (reactiveApplication deadlines leaks)
+      command).support) : CandidateRecall deadlines leaks next := by
   intro who serial absent
   rw [ReactiveApplication.environmentStep_recall _ execution next command reached] at absent
-  apply (reactiveApplication timeouts leaks).environmentStep_cases execution next command reached
+  apply (reactiveApplication deadlines leaks).environmentStep_cases execution next command reached
     (predicate := fun _ next => next.application.candidates.lookup (who, .prepared serial) = .fresh)
   · exact valid who serial absent
   · exact fun _ _ _ => valid who serial absent
@@ -185,40 +185,40 @@ theorem candidateRecall_environment (timeouts : EventTimeouts graph)
     cases found : execution.network.lookup id with
     | none => exact valid who serial absent
     | some message =>
-        change (State.candidates (((reactiveApplication timeouts leaks).handle
+        change (State.candidates (((reactiveApplication deadlines leaks).handle
           execution.application message).getD execution.application)).lookup
             (who, .prepared serial) = _
-        cases accepted : (reactiveApplication timeouts leaks).handle execution.application
+        cases accepted : (reactiveApplication deadlines leaks).handle execution.application
             message with
         | none => exact valid who serial absent
         | some state =>
             change state.candidates.lookup (who, .prepared serial) = .fresh
-            obtain ⟨onLedger, handled, drained⟩ := reactiveHandle_call accepted
+            obtain ⟨onLedger, handled, drained⟩ := reactiveHandle_packet accepted
             rw [← drained, onLedger.drain_tables.2.1]
-            exact candidateRecall_handle timeouts leaks execution onLedger message valid
+            exact candidateRecall_handle deadlines leaks execution onLedger message valid
               (provenance.pending message (List.mem_of_find?_eq_some found))
               handled who serial absent
   · intro command state changed
-    rw [(reactiveApplication_environment_tables timeouts leaks execution.application state command
+    rw [(reactiveApplication_environment_tables deadlines leaks execution.application state command
       changed).2]
     exact valid who serial absent
 
-theorem candidateRecall_history (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+theorem candidateRecall_history (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
     (inputs : PMF graph.Inputs) (horizon : Nat)
-    (builder : (reactiveApplication timeouts leaks).Builder) :
-    ∀ {state} (_trace : ((reactiveApplication timeouts leaks).protocol
+    (builder : (reactiveApplication deadlines leaks).Builder) :
+    ∀ {state} (_trace : ((reactiveApplication deadlines leaks).protocol
       (inputs.map State.initial) horizon builder).Trace state),
-      ReactiveApplication.runInvariant (CandidateRecall timeouts leaks) state := by
-  have invariant : (reactiveApplication timeouts leaks).RunInvariant builder
-      (fun execution => CandidateRecall timeouts leaks execution ∧
-        execution.Provenance (reactiveApplication timeouts leaks)) := {
+      ReactiveApplication.runInvariant (CandidateRecall deadlines leaks) state := by
+  have invariant : (reactiveApplication deadlines leaks).RunInvariant builder
+      (fun execution => CandidateRecall deadlines leaks execution ∧
+        execution.Provenance (reactiveApplication deadlines leaks)) := {
     respond := fun execution who action valid =>
-      ⟨candidateRecall_respond timeouts leaks execution who action valid.1,
-        (reactiveApplication timeouts leaks).respond_provenance execution who action valid.2⟩
+      ⟨candidateRecall_respond deadlines leaks execution who action valid.1,
+        (reactiveApplication deadlines leaks).respond_provenance execution who action valid.2⟩
     environment := fun execution next command valid _ reached =>
-      ⟨candidateRecall_environment timeouts leaks execution next command valid.1 valid.2 reached,
-        (reactiveApplication timeouts leaks).environment_provenance execution next command
+      ⟨candidateRecall_environment deadlines leaks execution next command valid.1 valid.2 reached,
+        (reactiveApplication deadlines leaks).environment_provenance execution next command
           valid.2 reached⟩ }
   intro state trace
   have valid := invariant.history (inputs.map State.initial) horizon (by
@@ -232,16 +232,16 @@ theorem candidateRecall_history (timeouts : EventTimeouts graph)
 
 /-- The least fresh serial is bounded by the owner's response count, regardless
 of the magnitude of the identifiers it previously chose. -/
-theorem reactiveFreshSlot_le_recall (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (execution : (reactiveApplication timeouts leaks).Execution) (who : Player)
-    (valid : CandidateRecall timeouts leaks execution) :
+theorem reactiveFreshSlot_le_recall (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (execution : (reactiveApplication deadlines leaks).Execution) (who : Player)
+    (valid : CandidateRecall deadlines leaks execution) :
     ∃ serial, serial ≤ (execution.logs who).length ∧
       reactiveFreshSlot
-        (execution.observe (reactiveApplication timeouts leaks) who).application = some serial
+        (execution.observe (reactiveApplication deadlines leaks) who).application = some serial
           := by
   classical
-  let used := submittedCandidateSlots timeouts leaks (execution.logs who)
+  let used := submittedCandidateSlots deadlines leaks (execution.logs who)
   have count : used.toFinset.card ≤ (execution.logs who).length := by
     exact le_trans (List.toFinset_card_le used)
       ((List.length_filterMap_le _ _).trans (List.length_map _).le)

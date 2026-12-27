@@ -51,17 +51,17 @@ structure ObservationContext (Principal Payload : Type) where
 
 /-- The transport selects pending identifiers using the current traffic
 and its ledger history. The result is private to the observer. -/
-abbrev ObservationRule (Principal Payload : Type) :=
+abbrev LeakRule (Principal Payload : Type) :=
   Principal → ObservationContext Principal Payload →
     PMF (Finset (MessageId Principal))
 
-def ObservationRule.fromPending (read : Principal → List (Message Principal Payload) →
-    PMF (Finset (MessageId Principal))) : ObservationRule Principal Payload :=
+def LeakRule.fromPending (read : Principal → List (Message Principal Payload) →
+    PMF (Finset (MessageId Principal))) : LeakRule Principal Payload :=
   fun who input => read who input.pending
 
-/-- An observation rule branches finitely: each observer and pending pool
+/-- An leak rule branches finitely: each observer and pending pool
 yields finitely many possible leaked sets. -/
-class ObservationRule.FiniteSupport (leaks : ObservationRule Principal Payload) : Prop where
+class LeakRule.FiniteSupport (leaks : LeakRule Principal Payload) : Prop where
   support_finite : ∀ who input, (leaks who input).support.Finite
 
 structure PlayerView (Principal Payload : Type) where

@@ -53,7 +53,7 @@ theorem sample_compiled_rate (compiled : ClientCompilation auditedSpec assessmen
 
 namespace PayoffTable
 
-/-- The first player may take a fixed outside option or bet on the second player's
+/-- The first player may take a fixed disqualification utility or bet on the second player's
 bit. The second player earns one when the two bits differ. -/
 def matching (threshold : Set.Icc (0 : ℝ) 1) : PayoffTable := fun bits i =>
   match i with
@@ -130,7 +130,7 @@ theorem exists_audit_outside_client_code {Code : Type*} [Countable Code]
       (Cardinal.Real.Ioo_countable_iff.mp ((Set.countable_range rate).mono covers))
   obtain ⟨r, ⟨pos, small⟩, outside⟩ := Set.not_subset.mp missing
   let t : Set.Icc (0 : ℝ) 1 := ⟨r, pos.le, small.le⟩
-  refine ⟨t, intended_raw_sequentialEquilibrium_preserved _ _ source_equilibrium, ?_⟩
+  refine ⟨t, abstract_raw_sequentialEquilibrium_preserved _ _ source_equilibrium, ?_⟩
   intro compiled c eq
   exact outside ⟨c, eq.trans (compiled_probability t pos small compiled)⟩
 

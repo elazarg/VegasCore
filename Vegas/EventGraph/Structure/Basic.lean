@@ -85,7 +85,7 @@ abbrev Inputs := (input : graph.InputId) → (graph.inputLayout input).Value
 abbrev Outcome := (field : graph.Field) → (graph.layout field).Value
 
 /-- The prescribed action type at one event. Resolve actions retain the
-original disclosure Boolean even when validation stores failure. -/
+original attempt Boolean even when validation stores failure. -/
 abbrev Action (event : graph.EventId) := EventField.Action (graph.outputLayout event)
 
 /-- Completed-event data uses the graph's immutable output layout. -/

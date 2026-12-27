@@ -42,21 +42,21 @@ open Interaction
 
 variable {Player : Type} [Fintype Player] [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L] {graph : Vegas.EventGraph Player L}
-  (bounds : MessageBounds graph) (timeouts : EventTimeouts graph)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+  (bounds : MessageBounds graph) (deadlines : EventDeadlines graph)
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
 
 theorem rawMenu_eq_of_outputs (who : Player)
-    (first second : List (reactiveApplication timeouts leaks).PlayerEntry)
-    (view : (reactiveApplication timeouts leaks).PlayerView)
-    (same : (reactiveApplication timeouts leaks).outputs first =
-      (reactiveApplication timeouts leaks).outputs second) :
-    (bounds.rawMenu timeouts leaks).actions who first view =
-      (bounds.rawMenu timeouts leaks).actions who second view := by
+    (first second : List (reactiveApplication deadlines leaks).PlayerEntry)
+    (view : (reactiveApplication deadlines leaks).PlayerView)
+    (same : (reactiveApplication deadlines leaks).outputs first =
+      (reactiveApplication deadlines leaks).outputs second) :
+    (bounds.rawMenu deadlines leaks).actions who first view =
+      (bounds.rawMenu deadlines leaks).actions who second view := by
   classical
   have known : ReactiveApplication.ResponseMenu.knownPackets
-      (app := reactiveApplication timeouts leaks) first view =
+      (app := reactiveApplication deadlines leaks) first view =
       ReactiveApplication.ResponseMenu.knownPackets
-        (app := reactiveApplication timeouts leaks) second view := by
+        (app := reactiveApplication deadlines leaks) second view := by
     simp only [ReactiveApplication.ResponseMenu.knownPackets, same]
   ext response
   rw [rawMenu, ReactiveApplication.ResponseMenu.fromSubmissions_mem,
@@ -66,13 +66,13 @@ theorem rawMenu_eq_of_outputs (who : Player)
   | some submission => simp only [known]
 
 theorem rawMenu_recall (who : Player)
-    (past : List (reactiveApplication timeouts leaks).PlayerEntry)
-    (view : (reactiveApplication timeouts leaks).PlayerView) :
-    (bounds.rawMenu timeouts leaks).actions who
-        ((reactiveNormalization timeouts leaks).logs who past) view =
-      (bounds.rawMenu timeouts leaks).actions who past view :=
-  bounds.rawMenu_eq_of_outputs timeouts leaks who _ _ view
-    ((reactiveNormalization timeouts leaks).recall_outputs who past)
+    (past : List (reactiveApplication deadlines leaks).PlayerEntry)
+    (view : (reactiveApplication deadlines leaks).PlayerView) :
+    (bounds.rawMenu deadlines leaks).actions who
+        ((reactiveNormalization deadlines leaks).logs who past) view =
+      (bounds.rawMenu deadlines leaks).actions who past view :=
+  bounds.rawMenu_eq_of_outputs deadlines leaks who _ _ view
+    ((reactiveNormalization deadlines leaks).recall_outputs who past)
 
 end
 
@@ -83,58 +83,58 @@ open GameTheory.Protocol.InformationModel
 
 variable {Player : Type} [Fintype Player] [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L] {graph : Vegas.EventGraph Player L}
-  (bounds : MessageBounds graph) (timeouts : EventTimeouts graph)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+  (bounds : MessageBounds graph) (deadlines : EventDeadlines graph)
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
   (initial : PMF (State graph)) (horizon : Nat)
-  (builder : (reactiveApplication timeouts leaks).Builder)
+  (builder : (reactiveApplication deadlines leaks).Builder)
 
 def canonicalRawPolicy (who : Player)
     (source : BehavioralPolicy
-      ((bounds.menu timeouts leaks).information initial horizon builder) who) :
-    ((bounds.rawMenu timeouts leaks).information initial horizon builder).BehavioralPolicy who :=
-  (reactiveNormalization timeouts leaks).canonicalPolicy (bounds.rawMenu timeouts leaks)
-    (bounds.rawMenu_recall timeouts leaks) (bounds.rawMenu_closed timeouts leaks)
+      ((bounds.menu deadlines leaks).information initial horizon builder) who) :
+    ((bounds.rawMenu deadlines leaks).information initial horizon builder).BehavioralPolicy who :=
+  (reactiveNormalization deadlines leaks).canonicalPolicy (bounds.rawMenu deadlines leaks)
+    (bounds.rawMenu_recall deadlines leaks) (bounds.rawMenu_closed deadlines leaks)
     initial horizon builder who source
 
 /-- An SE of the complete normalized ledger menu remains an SE when every
 bounded raw response alias is available. The source-language interpretation
 of this ledger game is a separate obligation. -/
 theorem exists_canonicalRaw_sequentialEquilibrium
-    [(reactiveApplication timeouts leaks).FiniteNature initial builder]
+    [(reactiveApplication deadlines leaks).FiniteNature initial builder]
     (source : BehavioralAssessment
-      ((bounds.menu timeouts leaks).information initial horizon builder))
-    (payoff : Player → (reactiveApplication timeouts leaks).ProtocolState → ℝ)
+      ((bounds.menu deadlines leaks).information initial horizon builder))
+    (payoff : Player → (reactiveApplication deadlines leaks).ProtocolState → ℝ)
     (equilibrium : source.IsSequentialEquilibriumFor
-      ((bounds.menu timeouts leaks).decisionInformationAntichain initial horizon builder)
+      ((bounds.menu deadlines leaks).decisionInformationAntichain initial horizon builder)
       (fun who site => source.truncatedContinuationContext site
         (fun history => payoff who history.state) (2 * horizon + 1))) :
     ∃ target : BehavioralAssessment
-        ((bounds.rawMenu timeouts leaks).information initial horizon builder),
-      target.strategy = (fun who => bounds.canonicalRawPolicy timeouts leaks
+        ((bounds.rawMenu deadlines leaks).information initial horizon builder),
+      target.strategy = (fun who => bounds.canonicalRawPolicy deadlines leaks
         initial horizon builder who (source.strategy who)) ∧
       target.IsSequentialEquilibriumFor
-        ((bounds.rawMenu timeouts leaks).decisionInformationAntichain initial horizon builder)
+        ((bounds.rawMenu deadlines leaks).decisionInformationAntichain initial horizon builder)
         (fun who site => target.truncatedContinuationContext site
-          (fun history => payoff who ((reactiveNormalization timeouts leaks).state history.state))
+          (fun history => payoff who ((reactiveNormalization deadlines leaks).state history.state))
           (2 * horizon + 1)) ∧
       (∀ who (site : InformationSite
-          ((bounds.rawMenu timeouts leaks).information initial horizon builder) who),
+          ((bounds.rawMenu deadlines leaks).information initial horizon builder) who),
         (target.belief who site).map
-            ((reactiveNormalization timeouts leaks).informationHistory (bounds.rawMenu timeouts
+            ((reactiveNormalization deadlines leaks).informationHistory (bounds.rawMenu deadlines
               leaks)
-              (bounds.rawMenu_recall timeouts leaks) initial horizon builder who site.1) =
-          source.belief who ((reactiveNormalization timeouts leaks).site
-            (bounds.rawMenu timeouts leaks) (bounds.rawMenu_recall timeouts leaks)
+              (bounds.rawMenu_recall deadlines leaks) initial horizon builder who site.1) =
+          source.belief who ((reactiveNormalization deadlines leaks).site
+            (bounds.rawMenu deadlines leaks) (bounds.rawMenu_recall deadlines leaks)
               initial horizon builder who site)) ∧
-      (((bounds.rawMenu timeouts leaks).information initial horizon builder).runBehavioral
+      (((bounds.rawMenu deadlines leaks).information initial horizon builder).runBehavioral
           target.strategy (2 * horizon + 1)).map
-            (fun history => (reactiveNormalization timeouts leaks).state history.state) =
-        (((bounds.menu timeouts leaks).information initial horizon builder).runBehavioral
+            (fun history => (reactiveNormalization deadlines leaks).state history.state) =
+        (((bounds.menu deadlines leaks).information initial horizon builder).runBehavioral
           source.strategy (2 * horizon + 1)).map
             GameTheory.Protocol.ExecutionProtocol.History.state :=
-  (reactiveNormalization timeouts leaks).exists_canonical_sequentialEquilibrium
-    (bounds.rawMenu timeouts leaks) (bounds.rawMenu_recall timeouts leaks)
-    (bounds.rawMenu_closed timeouts leaks) initial horizon builder source payoff equilibrium
+  (reactiveNormalization deadlines leaks).exists_canonical_sequentialEquilibrium
+    (bounds.rawMenu deadlines leaks) (bounds.rawMenu_recall deadlines leaks)
+    (bounds.rawMenu_closed deadlines leaks) initial horizon builder source payoff equilibrium
 
 end
 

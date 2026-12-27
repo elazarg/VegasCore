@@ -20,10 +20,10 @@ namespace Vegas.Ledger
 open EventGraph Interaction GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {graph : Vegas.EventGraph Player L} (timeouts : EventTimeouts graph)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+  {graph : Vegas.EventGraph Player L} (deadlines : EventDeadlines graph)
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
 
-local notation "app" => reactiveApplication timeouts leaks
+local notation "app" => reactiveApplication deadlines leaks
 
 /-- Silence never makes a fresh submission. -/
 theorem silentPolicy_not_transmit
@@ -46,12 +46,12 @@ private theorem referencePolicy_canonical_transmission {reference :
     {view : (app).PlayerView}
     {response : (app).Action}
     (chosen : response ∈
-        (referencePolicy timeouts
+        (referencePolicy deadlines
           leaks reference who past view).support)
     {material : (app).Submission}
     (submits : response.transmission = some material) :
     ∃ event action, view.application.publicView.ownTurn? who = some event ∧
-      response = canonicalResponse timeouts leaks who past
+      response = canonicalResponse deadlines leaks who past
         view
           event action := by
   unfold Ledger.referencePolicy at chosen
@@ -77,9 +77,9 @@ private theorem referencePolicy_canonical_transmission {reference :
     subst chosen
     cases submits
 
-/-- A fresh submission of a canonical opportunity is made before the event is
-recorded and while a fresh call fits the deadline. -/
-private theorem referenceOpportunity_canonical_transmission
+/-- A fresh submission of a canonical turn is made before the event is
+recorded and while a fresh packet fits the deadline. -/
+private theorem referenceTurn_canonical_transmission
     {bound : graph.EventId → Nat} {reference :
       graph.BehavioralProfile}
     {who : Player} {event : graph.EventId}
@@ -87,35 +87,35 @@ private theorem referenceOpportunity_canonical_transmission
     {view : (app).PlayerView}
     {response : (app).Action}
     (chosen : response ∈
-        (referenceOpportunity timeouts leaks
+        (referenceTurn deadlines leaks
           bound reference who event past
         view).support) {material : (app).Submission}
     (submits : response.transmission = some material) :
-    eventRecorded timeouts leaks past event = false ∧
-    view.application.publicView.InclusionFitsDeadline timeouts bound
+    eventRecorded deadlines leaks past event = false ∧
+    view.application.publicView.InclusionFitsDeadline deadlines bound
     event ∧ ∃ turnEvent action, view.application.publicView.ownTurn? who = some turnEvent ∧
-    response = canonicalResponse timeouts leaks who past view
+    response = canonicalResponse deadlines leaks who past view
     turnEvent
           action := by
-  unfold Ledger.referenceOpportunity at chosen
+  unfold Ledger.referenceTurn at chosen
   split at chosen
-  · exact (silentPolicy_not_transmit timeouts leaks chosen material submits).elim
+  · exact (silentPolicy_not_transmit deadlines leaks chosen material submits).elim
   · rename_i unrecorded
     split at chosen
     · rename_i fits
       rw [PMF.support_bind] at chosen
       obtain ⟨decided, decidedChosen, member⟩ := Set.mem_iUnion₂.mp chosen
       split at member
-      · exact (silentPolicy_not_transmit timeouts leaks member material submits).elim
+      · exact (silentPolicy_not_transmit deadlines leaks member material submits).elim
       · rw [PMF.mem_support_pure_iff] at member
         subst member
         exact ⟨by simpa using unrecorded, fits,
-          referencePolicy_canonical_transmission timeouts leaks decidedChosen submits⟩
-    · exact (silentPolicy_not_transmit timeouts leaks chosen material submits).elim
+          referencePolicy_canonical_transmission deadlines leaks decidedChosen submits⟩
+    · exact (silentPolicy_not_transmit deadlines leaks chosen material submits).elim
 
 /-- **Fresh submissions of the turn-counted policy.** Every fresh submission on
 its support, at any turn index, is the canonical decision at the player's own
-turn, at an event not yet recorded in its recall, while a fresh call fits the
+turn, at an event not yet recorded in its recall, while a fresh packet fits the
 deadline within the inclusion bound. -/
 theorem turnPolicy_canonical_transmission {bound :
     graph.EventId → Nat}
@@ -125,20 +125,20 @@ theorem turnPolicy_canonical_transmission {bound :
     {view : (app).PlayerView}
     {response : (app).Action}
     (chosen : response ∈
-        (turnPolicy timeouts leaks
+        (turnPolicy deadlines leaks
           bound turns timing reference who past
         view).support) {material : (app).Submission}
     (submits : response.transmission = some material) : ∃ event action,
     view.application.publicView.ownTurn? who = some event ∧
-    eventRecorded timeouts leaks past event = false ∧
-    view.application.publicView.InclusionFitsDeadline timeouts
+    eventRecorded deadlines leaks past event = false ∧
+    view.application.publicView.InclusionFitsDeadline deadlines
     bound event ∧
-      response = canonicalResponse timeouts leaks who past
+      response = canonicalResponse deadlines leaks who past
         view
           event action := by
   unfold Ledger.turnPolicy at chosen
   split at chosen
-  · exact (silentPolicy_not_transmit timeouts leaks chosen material submits).elim
+  · exact (silentPolicy_not_transmit deadlines leaks chosen material submits).elim
   · rename_i event turn
     split at chosen
     · rw [ReactiveApplication.policyMixture_policy, PMF.support_bind] at chosen
@@ -147,12 +147,12 @@ theorem turnPolicy_canonical_transmission {bound :
       dsimp only at member
       split at member
       · obtain ⟨unrecorded, fits, other, action, otherTurn, rfl⟩ :=
-          referenceOpportunity_canonical_transmission timeouts leaks member submits
+          referenceTurn_canonical_transmission deadlines leaks member submits
         have same : other = event := Option.some.inj (otherTurn.symm.trans turn)
         subst same
         exact ⟨other, action, turn, unrecorded, fits, rfl⟩
-      · exact (silentPolicy_not_transmit timeouts leaks member material submits).elim
-    · exact (silentPolicy_not_transmit timeouts leaks chosen material submits).elim
+      · exact (silentPolicy_not_transmit deadlines leaks member material submits).elim
+    · exact (silentPolicy_not_transmit deadlines leaks chosen material submits).elim
 
 /-- Every transmitted response is the canonical decision at the player's own
 turn for an event still unrecorded in that player's recall. -/
@@ -161,18 +161,18 @@ def SubmitsCanonically (policy : (app).Policy) (who : Player) : Prop :=
     ∀ material : (app).Submission,
       response.transmission = some material → ∃ event action,
         view.application.publicView.ownTurn? who = some event ∧
-        eventRecorded timeouts leaks past event = false ∧
-        response = canonicalResponse timeouts leaks who past view event action
+        eventRecorded deadlines leaks past event = false ∧
+        response = canonicalResponse deadlines leaks who past view event action
 
 /-- A timed client sends its canonical decision at an unrecorded own turn. -/
 theorem turnPolicy_submitsCanonically (bound : graph.EventId → Nat) (turns : Nat)
     (timing : Ledger.TurnTiming graph turns) (reference : graph.BehavioralProfile)
     (who : Player) :
-    SubmitsCanonically timeouts leaks (turnPolicy timeouts leaks bound turns timing reference who)
+    SubmitsCanonically deadlines leaks (turnPolicy deadlines leaks bound turns timing reference who)
       who := by
   intro past view response member material transmits
   obtain ⟨event, action, turn, unrecorded, _, rfl⟩ :=
-    turnPolicy_canonical_transmission timeouts leaks member transmits
+    turnPolicy_canonical_transmission deadlines leaks member transmits
   exact ⟨event, action, turn, unrecorded, rfl⟩
 
 /-- **The slot of a canonical decision.** When the canonical decision of the
@@ -186,17 +186,17 @@ theorem canonicalResponse_candidateSlot (who : Player)
     (owned : graph.actor? event = some who)
     (action : graph.Action event)
     (serial : Nat)
-    (slot : responseCandidateSlot timeouts leaks
-      (canonicalResponse timeouts leaks who past view event
+    (slot : responseCandidateSlot deadlines leaks
+      (canonicalResponse deadlines leaks who past view event
           action) = some serial) :
     canonicalFreshSlot who view.application = some serial ∧
       (∃ payload, graph.outputLayout event = .binding who payload) ∧
-      (submittedEvent? timeouts) leaks
-        (canonicalResponse timeouts leaks who past view event
+      (submittedEvent? deadlines) leaks
+        (canonicalResponse deadlines leaks who past view event
             action) =
           some event := by
   by_cases inactive : who ∈ view.application.publicView.observation.disqualified
-  · rw [canonicalResponse_disqualified timeouts leaks who past
+  · rw [canonicalResponse_disqualified deadlines leaks who past
       view event action inactive] at slot
     cases slot
   cases node : nodeView graph event with
@@ -213,7 +213,7 @@ theorem canonicalResponse_candidateSlot (who : Player)
         ⟨cast (congrArg EventGraph.EventField.Action outputEq) action, by simp⟩
       cases choice with
       | none =>
-          rw [canonicalResponse_binding_none timeouts leaks
+          rw [canonicalResponse_binding_none deadlines leaks
             actor past view event actor payload outputEq codeEq node] at slot
           cases slot
       | some result =>
@@ -224,7 +224,7 @@ theorem canonicalResponse_candidateSlot (who : Player)
                 cast_cast, cast_eq, Option.bind_some, selected, Option.map_none] at slot
               cases slot
           | some chosen =>
-              rw [canonicalResponse_binding timeouts leaks
+              rw [canonicalResponse_binding deadlines leaks
                 actor
                 past view event payload outputEq codeEq node inactive chosen selected result]
                   at slot ⊢
@@ -232,7 +232,7 @@ theorem canonicalResponse_candidateSlot (who : Player)
               exact ⟨rfl, ⟨payload, outputEq⟩, rfl⟩
   | resolve actor payload binding checks outputEq codeEq =>
       exfalso
-      rw [canonicalResponse_eq_of_not_bind timeouts leaks who
+      rw [canonicalResponse_eq_of_not_bind deadlines leaks who
         past view event action (fun _ _ _ _ bind => by rw [node] at bind; cases bind)] at slot
       unfold Ledger.clientResponse Ledger.clientAction at slot
       simp only [ite_eq_right inactive, node] at slot
@@ -248,14 +248,14 @@ submitted. -/
 def PendingBinding (execution : (app).Execution)
     (who : Player) : Prop := ∃ event payload, graph.outputLayout event =
     .binding who payload ∧ event ∉ execution.application.config.cut.completed ∧
-    eventRecorded timeouts leaks (execution.logs who) event = true
+    eventRecorded deadlines leaks (execution.logs who) event = true
 
 /-- Every prepared slot `who` has used lies below its public binding count, or
 at it while a binding of `who` it has submitted for is unfinished. -/
 def CanonicalSlotsUsed (execution : (app).Execution)
-    (who : Player) : Prop := ∀ serial ∈ (submittedCandidateSlots timeouts)
+    (who : Player) : Prop := ∀ serial ∈ (submittedCandidateSlots deadlines)
     leaks (execution.logs who), serial < execution.application.publicView.bindingCount who ∨
-    (serial = execution.application.publicView.bindingCount who ∧ PendingBinding timeouts leaks
+    (serial = execution.application.publicView.bindingCount who ∧ PendingBinding deadlines leaks
         execution who)
 
 /-- At an owner-solitary turn at an event it has not submitted for, no binding
@@ -269,15 +269,15 @@ theorem not_pendingBinding_at_turn
         ((app).protocol (inputs.map State.initial)
         horizon builder).Trace (some control))
     (who : Player) (atTurn : OwnSubmissionsAtTurn
-      timeouts leaks control.execution who)
+      deadlines leaks control.execution who)
     (event : graph.EventId)
     (ownerSolitary : graph.OwnerSolitary event)
     (turn : control.execution.application.publicView.ownTurn? who = some event)
-    (unrecorded : eventRecorded timeouts leaks
+    (unrecorded : eventRecorded deadlines leaks
         (control.execution.logs who) event = false) :
-    ¬ PendingBinding timeouts leaks control.execution who := by
+    ¬ PendingBinding deadlines leaks control.execution who := by
   rintro ⟨other, payload, _, unfinished, recorded⟩
-  have facts := legalFacts timeouts leaks inputs horizon builder control trace
+  have facts := legalFacts deadlines leaks inputs horizon builder control trace
   have otherRecorded := recorded
   unfold Ledger.eventRecorded at recorded
   obtain ⟨entry, member, submitted⟩ := List.any_eq_true.mp recorded
@@ -309,27 +309,27 @@ theorem canonicalSlot_fresh_of_used
         ((app).protocol (inputs.map State.initial)
         horizon builder).Trace (some control))
     (who : Player) (atTurn : OwnSubmissionsAtTurn
-      timeouts leaks control.execution who)
-    (valid : CanonicalSlotsUsed timeouts leaks control.execution who)
+      deadlines leaks control.execution who)
+    (valid : CanonicalSlotsUsed deadlines leaks control.execution who)
     (event : graph.EventId)
     (ownerSolitary : graph.OwnerSolitary event)
     (turn : control.execution.application.publicView.ownTurn? who = some event)
-    (unrecorded : eventRecorded timeouts leaks
+    (unrecorded : eventRecorded deadlines leaks
         (control.execution.logs who) event = false) :
     control.execution.application.candidates.lookup
       (who, .prepared (control.execution.application.publicView.bindingCount who)) = .fresh := by
-  have noPending := not_pendingBinding_at_turn timeouts leaks trace who atTurn event
+  have noPending := not_pendingBinding_at_turn deadlines leaks trace who atTurn event
     ownerSolitary turn unrecorded
   have unused : control.execution.application.publicView.bindingCount who ∉
-      submittedCandidateSlots timeouts leaks
+      submittedCandidateSlots deadlines leaks
       (control.execution.logs who) := by
     intro member
     rcases valid _ member with lower | ⟨_, pending⟩
     · exact Nat.lt_irrefl _ lower
     · exact noPending pending
-  have candidates : CandidateRecall timeouts leaks
+  have candidates : CandidateRecall deadlines leaks
     control.execution :=
-    candidateRecall_history timeouts leaks inputs horizon builder
+    candidateRecall_history deadlines leaks inputs horizon builder
       trace
   exact candidates who _ unused
 
@@ -339,10 +339,10 @@ theorem canonicalSlotsUsed_environment
     {command : (app).Command}
     (reached : next ∈
         (execution.environmentStep (app) command).support)
-    (who : Player) (valid : CanonicalSlotsUsed timeouts leaks execution who) :
-    CanonicalSlotsUsed timeouts leaks next who := by
+    (who : Player) (valid : CanonicalSlotsUsed deadlines leaks execution who) :
+    CanonicalSlotsUsed deadlines leaks next who := by
   have recallEq := (app).environmentStep_recall execution next command reached
-  have path := (reactiveApplication_graphSteps timeouts leaks).environmentStep execution next
+  have path := (reactiveApplication_graphSteps deadlines leaks).environmentStep execution next
     command reached
   obtain ⟨extra, appended⟩ := EventGraph.Config.Step.path_history_prefix path
   have historyEq : next.application.config.history = execution.application.config.history ++
@@ -389,12 +389,12 @@ theorem canonicalSlotsUsed_respond_other
     (execution : (app).Execution) {who responder : Player}
     (different : who ≠ responder)
     (response : (app).Action)
-    (valid : CanonicalSlotsUsed timeouts leaks execution who) : CanonicalSlotsUsed timeouts leaks
+    (valid : CanonicalSlotsUsed deadlines leaks execution who) : CanonicalSlotsUsed deadlines leaks
       (execution.respond (app) responder response)
       who := by
   have recallEq := (app).respond_recall_other execution
       responder who different response
-  have appEq := reactive_respond_application timeouts leaks execution
+  have appEq := reactive_respond_application deadlines leaks execution
       responder response
   unfold CanonicalSlotsUsed PendingBinding at valid ⊢
   rw [recallEq, appEq.1, appEq.2]
@@ -412,20 +412,20 @@ theorem canonicalSlotsUsed_respond
         ((app).protocol (inputs.map State.initial)
         horizon builder).Trace (some ⟨remaining, some who, middle⟩))
     {policy : (app).Policy}
-    (canonical : SubmitsCanonically timeouts leaks policy who)
+    (canonical : SubmitsCanonically deadlines leaks policy who)
     {response : (app).Action}
     (chosen : response ∈ (policy (middle.logs who) (middle.observe app who)).support)
-    (atTurn : OwnSubmissionsAtTurn timeouts leaks middle who)
-    (valid : CanonicalSlotsUsed timeouts leaks middle who) :
-    CanonicalSlotsUsed timeouts leaks
+    (atTurn : OwnSubmissionsAtTurn deadlines leaks middle who)
+    (valid : CanonicalSlotsUsed deadlines leaks middle who) :
+    CanonicalSlotsUsed deadlines leaks
         (middle.respond (app) who response)
       who := by
-  have appEq := reactive_respond_application timeouts leaks middle
+  have appEq := reactive_respond_application deadlines leaks middle
       who response
-  obtain ⟨emitted, recalled, _⟩ := respond_recall_self timeouts leaks middle who response
+  obtain ⟨emitted, recalled, _⟩ := respond_recall_self deadlines leaks middle who response
   have recordedMono : ∀ event,
-      eventRecorded timeouts leaks (middle.logs who) event = true →
-        eventRecorded timeouts leaks
+      eventRecorded deadlines leaks (middle.logs who) event = true →
+        eventRecorded deadlines leaks
         ((middle.respond app who response).logs who)
           event = true := by
     intro event recorded
@@ -433,7 +433,7 @@ theorem canonicalSlotsUsed_respond
     unfold Ledger.eventRecorded at recorded ⊢
     rw [List.any_append, recorded, Bool.true_or]
   intro slotIndex used
-  rw [submittedCandidateSlots_respond timeouts leaks middle who
+  rw [submittedCandidateSlots_respond deadlines leaks middle who
           response] at used
   rw [appEq.2]
   rcases List.mem_append.mp used with old | new
@@ -442,7 +442,7 @@ theorem canonicalSlotsUsed_respond
     · refine Or.inr ⟨equal, other, payload, layout, ?_, recordedMono other recorded⟩
       rw [appEq.1]
       exact unfinished
-  · have slot : responseCandidateSlot timeouts leaks response = some
+  · have slot : responseCandidateSlot deadlines leaks response = some
         slotIndex := Option.mem_toList.mp new
     obtain ⟨material, submits⟩ : ∃ material, response.transmission = some material := by
       unfold Ledger.responseCandidateSlot at slot
@@ -452,11 +452,11 @@ theorem canonicalSlotsUsed_respond
     obtain ⟨event, action, turn, unrecorded, rfl⟩ :=
       canonical _ _ response chosen material submits
     have owned := (PublicView.ownTurn?_spec _ who event turn).2
-    have fresh := canonicalSlot_fresh_of_used timeouts leaks trace who atTurn valid event
+    have fresh := canonicalSlot_fresh_of_used deadlines leaks trace who atTurn valid event
       (serial event) turn unrecorded
     have canonical := canonicalFreshSlot_canonical who (middle.observe app who).application fresh
     obtain ⟨selected, ⟨payload, layout⟩, named⟩ :=
-      canonicalResponse_candidateSlot timeouts leaks who (middle.logs who)
+      canonicalResponse_candidateSlot deadlines leaks who (middle.logs who)
         (middle.observe app who) event owned action slotIndex slot
     rw [canonical] at selected
     cases Option.some.inj selected
@@ -479,27 +479,27 @@ theorem canonicalSlots_round
     (serial : graph.ActorSerial) {horizon remaining : Nat}
     {builder : (app).Builder}
     {players : Player → (app).Policy} {who : Player}
-    (canonical : SubmitsCanonically timeouts leaks (players who) who)
-    (submitsAtTurn : SubmitsAtTurn timeouts leaks (players who) who)
+    (canonical : SubmitsCanonically deadlines leaks (players who) who)
+    (submitsAtTurn : SubmitsAtTurn deadlines leaks (players who) who)
     {execution next : (app).Execution}
     (trace :
         ((app).protocol (inputs.map State.initial)
         horizon builder).Trace (some ⟨remaining + 1, none, execution⟩))
-    (atTurn : OwnSubmissionsAtTurn timeouts leaks execution who)
-    (valid : CanonicalSlotsUsed timeouts leaks execution who)
+    (atTurn : OwnSubmissionsAtTurn deadlines leaks execution who)
+    (valid : CanonicalSlotsUsed deadlines leaks execution who)
     (reached : next ∈
         ((app).round builder players
         execution).support) :
     OwnSubmissionsAtTurn
-      timeouts leaks next who ∧
-        CanonicalSlotsUsed timeouts leaks next who := by
-  obtain ⟨command, selected, middle, moved, cases⟩ := round_cases timeouts leaks reached
+      deadlines leaks next who ∧
+        CanonicalSlotsUsed deadlines leaks next who := by
+  obtain ⟨command, selected, middle, moved, cases⟩ := round_cases deadlines leaks reached
   have recallEq := (app).environmentStep_recall execution middle command moved
-  have atMiddle : OwnSubmissionsAtTurn timeouts leaks middle who := by
+  have atMiddle : OwnSubmissionsAtTurn deadlines leaks middle who := by
     unfold Ledger.OwnSubmissionsAtTurn
     rw [recallEq]
     exact atTurn
-  have validMiddle := canonicalSlotsUsed_environment timeouts leaks moved who valid
+  have validMiddle := canonicalSlotsUsed_environment deadlines leaks moved who valid
   rcases cases with ⟨_, rfl⟩ | ⟨responder, active, response, chosen, rfl⟩
   · exact ⟨atMiddle, validMiddle⟩
   · obtain ⟨middleTrace⟩ := (app).raw_trace_environment (inputs.map State.initial) horizon
@@ -507,10 +507,10 @@ theorem canonicalSlots_round
     rw [active] at middleTrace
     by_cases same : responder = who
     · subst responder
-      refine ⟨?_, canonicalSlotsUsed_respond timeouts leaks serial middleTrace canonical
+      refine ⟨?_, canonicalSlotsUsed_respond deadlines leaks serial middleTrace canonical
         chosen atMiddle validMiddle⟩
       obtain ⟨emitted, recalled, _⟩ :=
-        respond_recall_self timeouts leaks middle who response
+        respond_recall_self deadlines leaks middle who response
       intro entry member event submitted
       rw [recalled] at member
       rcases List.mem_append.mp member with old | new
@@ -519,7 +519,7 @@ theorem canonicalSlots_round
         subst new
         exact submitsAtTurn _ _ response chosen event submitted
     · have different : who ≠ responder := fun equal => same equal.symm
-      refine ⟨?_, canonicalSlotsUsed_respond_other timeouts leaks middle different response
+      refine ⟨?_, canonicalSlotsUsed_respond_other deadlines leaks middle different response
         validMiddle⟩
       unfold Ledger.OwnSubmissionsAtTurn
       rw [(app).respond_recall_other middle responder who different response]
@@ -534,14 +534,14 @@ theorem canonicalSlots_roundsFrom
     (players : Player → (app).Policy) (who : Player)
     {bound : graph.EventId → Nat} {turns : Nat}
     (timing : Ledger.TurnTiming graph turns) (reference : graph.BehavioralProfile)
-    (follows : players who = turnPolicy timeouts leaks bound turns
+    (follows : players who = turnPolicy deadlines leaks bound turns
       timing reference
         who) (count : Nat) (execution : (app).Execution)
     (reached : execution ∈
         ((app).roundsFrom (inputs.map State.initial)
         builder players count).support) : OwnSubmissionsAtTurn
-          timeouts leaks execution who ∧
-      CanonicalSlotsUsed timeouts leaks execution who := by
+          deadlines leaks execution who ∧
+      CanonicalSlotsUsed deadlines leaks execution who := by
   induction count generalizing execution with
   | zero =>
       obtain ⟨state, _, supported⟩ := Set.mem_iUnion₂.mp (PMF.support_bind .. ▸ reached)
@@ -556,9 +556,9 @@ theorem canonicalSlots_roundsFrom
       obtain ⟨trace⟩ := (app).raw_trace_roundsFrom (inputs.map State.initial) (count + 1)
           builder players count (Nat.le_succ count) prior priorMem
       rw [show count + 1 - count = 0 + 1 by omega] at trace
-      exact canonicalSlots_round timeouts leaks serial
-        (follows ▸ turnPolicy_submitsCanonically timeouts leaks bound turns timing reference who)
-        (follows ▸ turnPolicy_submitsAtTurn timeouts leaks bound turns timing reference who)
+      exact canonicalSlots_round deadlines leaks serial
+        (follows ▸ turnPolicy_submitsCanonically deadlines leaks bound turns timing reference who)
+        (follows ▸ turnPolicy_submitsAtTurn deadlines leaks bound turns timing reference who)
         trace atTurn valid moved
 
 /-- **The counted slot supplies an unrecorded own decision.** On every legal
@@ -571,12 +571,12 @@ theorem canonicalSlot_resources_of_used {inputs : PMF graph.Inputs}
     (capacity : graph.order.eventCount ≤ bounds.candidateCount)
     {control : (app).Control}
     (trace : ((app).protocol (inputs.map State.initial) horizon builder).Trace (some control))
-    (who : Player) (atTurn : OwnSubmissionsAtTurn timeouts leaks control.execution who)
-    (valid : CanonicalSlotsUsed timeouts leaks control.execution who)
+    (who : Player) (atTurn : OwnSubmissionsAtTurn deadlines leaks control.execution who)
+    (valid : CanonicalSlotsUsed deadlines leaks control.execution who)
     (event : graph.EventId)
     (ownerSolitary : graph.OwnerSolitary event)
     (turn : control.execution.application.publicView.ownTurn? who = some event)
-    (unrecorded : eventRecorded timeouts leaks (control.execution.logs who) event = false) :
+    (unrecorded : eventRecorded deadlines leaks (control.execution.logs who) event = false) :
     control.execution.application.publicView.bindingCount who < bounds.candidateCount ∧
       control.execution.application.candidates.lookup
         (who, .prepared (control.execution.application.publicView.bindingCount who)) = .fresh ∧
@@ -584,7 +584,7 @@ theorem canonicalSlot_resources_of_used {inputs : PMF graph.Inputs}
         (control.execution.observe (app) who).application =
           some (control.execution.application.publicView.bindingCount who) := by
   classical
-  have fresh := canonicalSlot_fresh_of_used timeouts leaks trace who atTurn valid event
+  have fresh := canonicalSlot_fresh_of_used deadlines leaks trace who atTurn valid event
       ownerSolitary turn
     unrecorded
   refine ⟨?_, fresh, canonicalFreshSlot_canonical who _ fresh⟩

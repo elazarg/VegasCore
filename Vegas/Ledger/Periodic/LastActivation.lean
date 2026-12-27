@@ -2,11 +2,11 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Ledger.Periodic.CallSettlement
+public import Vegas.Ledger.Periodic.PacketSettlement
 public import Vegas.Ledger.Execution.DisqualificationEvidence
 public import Vegas.Ledger.Execution.FailureEvidence
 public import Interaction.Recall.History
-public import Vegas.Ledger.Response.OwnerOpportunity
+public import Vegas.Ledger.Response.OwnerActivation
 
 @[expose] public section
 
@@ -20,10 +20,10 @@ open Interaction EventGraph
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L} {roster : Bool ≃ Player}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)}
   {inputLaw : PMF graph.Inputs}
 
-local notation "rt" => timeouts graph
+local notation "rt" => deadlines graph
 local notation "app" => reactiveApplication rt leaks
 local notation "startLaw" => initial graph leaks inputLaw
 local notation "schedule" => builder graph roster leaks
@@ -54,16 +54,16 @@ theorem final_response_before_expiry (control : (app).Control)
 
 private def AppliedResponse (entry : (app).PlayerEntry) (event : graph.EventId)
     (execution : (app).Execution) : Prop :=
-  ∃ message, entry.emitted = some message ∧ message.payload.call.event? graph = some event ∧
-    message.payload.tokenValid = true ∧ AcceptedCall rt message execution
+  ∃ message, entry.emitted = some message ∧ message.payload.packet.event? graph = some event ∧
+    message.payload.credentialValid = true ∧ AcceptedPacket rt message execution
 
 private theorem appliedResponse_mono (entry : (app).PlayerEntry) (event : graph.EventId)
     {before after : (app).Execution} (old : AppliedResponse entry event before)
     (receipts : before.receipts ⊆ after.receipts)
     (path : Relation.ReflTransGen CompletionStep before.application after.application) :
     AppliedResponse entry event after := by
-  obtain ⟨message, emitted, named, token, applied⟩ := old
-  exact ⟨message, emitted, named, token, applied.mono rt receipts path⟩
+  obtain ⟨message, emitted, named, credential, applied⟩ := old
+  exact ⟨message, emitted, named, credential, applied.mono rt receipts path⟩
 
 private theorem lastResponse_environment (remaining : Nat) (execution : (app).Execution)
     (trace : ((app).protocol startLaw horizon schedule).Trace (some ⟨remaining, none, execution⟩))
@@ -129,7 +129,7 @@ private theorem lastResponse_environment (remaining : Nat) (execution : (app).Ex
       | some after =>
         simp only [ReactiveApplication.Execution.includePending, MessageNetwork.includePending,
           found, result, Option.getD_some] at active done
-        obtain ⟨token, onLedger, handled, rfl⟩ :=
+        obtain ⟨credential, onLedger, handled, rfl⟩ :=
           reactiveApplication_handle_eq_some rt leaks _ _ _ result
         have ledgerActive : owner ∉ onLedger.config.disqualified := onLedger.drain_disqualified ▸
             active
@@ -146,8 +146,8 @@ private theorem lastResponse_environment (remaining : Nat) (execution : (app).Ex
         obtain ⟨origin, logged, _, _, emitted, _⟩ := facts.provenance.pending message pending
         rw [sender] at logged
         have within : execution.application.WithinDeadline rt event := by
-          cases packet : message.payload.call with
-          | malformed raw => simp [packet, Payload.event?] at addressed
+          cases packet : message.payload.packet with
+          | malformed raw => simp [packet, Packet.event?] at addressed
           | commitment named candidate =>
             rw [packet] at handled addressed
             cases Option.some.inj addressed
@@ -164,8 +164,8 @@ private theorem lastResponse_environment (remaining : Nat) (execution : (app).Ex
             omega)
         subst origin
         have sameId : message.id = id := by simpa using List.find?_some found
-        refine ⟨message, emitted, addressed, token, ?_, execution.application, onLedger, handled,
-          ?_⟩
+        refine ⟨message, emitted, addressed, credential, ?_, execution.application, onLedger,
+          handled, ?_⟩
         · simp only [ReactiveApplication.Execution.includePending, MessageNetwork.includePending,
             found, result, Option.isSome_some]
           exact List.mem_append_right _ (List.mem_singleton.mpr (by rw [sameId]))
@@ -174,7 +174,7 @@ private theorem lastResponse_environment (remaining : Nat) (execution : (app).Ex
 
 /-- If the owner's event was still ready at the final timely activation and the
 owner survives its completion, that activation's own envelope was applied. Its
-token, addressed event and ledger handler update are all identified. -/
+credential, addressed event and ledger handler update are all identified. -/
 theorem last_activation_of_active_completion (control : (app).Control)
     (trace : ((app).protocol startLaw horizon schedule).Trace (some control))
     (owner : Player) (event : graph.EventId) (owned : graph.actor? event = some owner)
@@ -186,8 +186,8 @@ theorem last_activation_of_active_completion (control : (app).Control)
       lastTimelyCycle (entered + (rt).duration event))
     (active : owner ∉ control.execution.application.config.disqualified)
     (done : event ∈ control.execution.application.config.cut.completed) :
-    ∃ message, entry.emitted = some message ∧ message.payload.call.event? graph = some event ∧
-      message.payload.tokenValid = true ∧ AcceptedCall rt message control.execution := by
+    ∃ message, entry.emitted = some message ∧ message.payload.packet.event? graph = some event ∧
+      message.payload.credentialValid = true ∧ AcceptedPacket rt message control.execution := by
   have all {state} (path : ((app).protocol startLaw horizon schedule).Trace state) :
       state.elim True fun c => entry ∈ c.execution.logs owner →
         owner ∉ c.execution.application.config.disqualified →

@@ -54,7 +54,7 @@ def profileOf (policy : PurePolicy (who := ()) program) :
 /-- Binding failure and opening it publishes failure, which pays nothing. -/
 example :
     (program.run (profileOf failingPolicy) (Env.empty (CellVal simpleExpr))).map
-      (fun final => program.evaluatePayoffs final.state) = PMF.pure [((), 0)] := by
+      (fun final => program.evaluatePayouts final.state) = PMF.pure [((), 0)] := by
   unfold SourceProgram.run program
   rw [SourceProgram.runFrom]
   change ((PMF.pure _).bind _).map _ = _
@@ -70,7 +70,7 @@ open, the publication would carry that value and pay one. -/
 example :
     (program.run (profileOf (PurePolicy.bindValues program failingPolicy))
         (Env.empty (CellVal simpleExpr))).map
-      (fun final => program.evaluatePayoffs final.state) = PMF.pure [((), 0)] := by
+      (fun final => program.evaluatePayouts final.state) = PMF.pure [((), 0)] := by
   unfold SourceProgram.run program
   rw [SourceProgram.runFrom]
   change ((PMF.pure _).bind _).map _ = _
@@ -89,7 +89,7 @@ def genuinePolicy : PurePolicy (who := ()) program :=
 
 example :
     (program.run (profileOf genuinePolicy) (Env.empty (CellVal simpleExpr))).map
-      (fun final => program.evaluatePayoffs final.state) = PMF.pure [((), 1)] := by
+      (fun final => program.evaluatePayouts final.state) = PMF.pure [((), 1)] := by
   unfold SourceProgram.run program
   rw [SourceProgram.runFrom]
   change ((PMF.pure _).bind _).map _ = _
@@ -105,7 +105,7 @@ that refused wherever it saw the canonical value would pay nothing here. -/
 example :
     (program.run (profileOf (PurePolicy.bindValues program genuinePolicy))
         (Env.empty (CellVal simpleExpr))).map
-      (fun final => program.evaluatePayoffs final.state) = PMF.pure [((), 1)] := by
+      (fun final => program.evaluatePayouts final.state) = PMF.pure [((), 1)] := by
   unfold SourceProgram.run program
   rw [SourceProgram.runFrom]
   change ((PMF.pure _).bind _).map _ = _

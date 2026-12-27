@@ -192,8 +192,8 @@ theorem runFrom_consistent {Γ : SourceCtx Player L} {O : Finset VarId}
   | reveal published owner name fresh source unresolved next ih =>
       intro profile config unique accounted consistent outcome supported
       simp only [runFrom, PMF.support_bind, Set.mem_iUnion] at supported
-      obtain ⟨disclose, _, supported⟩ := supported
-      apply ih (afterReveal profile) (revealSuccessor published source config disclose)
+      obtain ⟨attempt, _, supported⟩ := supported
+      apply ih (afterReveal profile) (revealSuccessor published source config attempt)
         (by simp [fresh, unique]) (Accounted.reveal source unique accounted) _ outcome supported
       dsimp only [revealSuccessor]
       intro weakened member revealedAfter
@@ -208,7 +208,7 @@ theorem runFrom_consistent {Γ : SourceCtx Player L} {O : Finset VarId}
             simpa [Obligation.completedBy, revealedBefore] using revealedAfter⟩, rfl⟩
         have failureAccepts := obligation.accepts_reveal_failure config.revelations source unique
           (by simpa using revealedBefore) revealedAfter config.state
-        cases effective : (if owner ∈ config.disqualified then false else disclose) with
+        cases effective : (if owner ∈ config.disqualified then false else attempt) with
         | false =>
             simp only [Bool.false_eq_true, ↓reduceIte, ite_self]
             exact failureAccepts
@@ -241,8 +241,8 @@ theorem Setup.terminal_guards_hold
   simp only [Setup.run, PMF.support_bind, Set.mem_iUnion] at supported
   obtain ⟨initial, _, reached⟩ := supported
   have accepts := runFrom_consistent setup.program profile (Config.initial initial)
-    setup.namesNodup (setup.accounts ▸ Accounted.initial setup.context) (by simp [Config.initial])
-    outcome reached
+    setup.namesNodup (setup.sealedInputs_eq ▸ Accounted.initial setup.context)
+    (by simp [Config.initial]) outcome reached
     obligation member revealed
   simpa only [Config.initial] using accepts
 

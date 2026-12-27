@@ -60,21 +60,21 @@ theorem RunProgress.ready_or_completed {inputs : graph.Inputs} {ticks : Nat}
 
 end State
 
-theorem handle_progress (timeouts : EventTimeouts graph)
+theorem handle_progress (deadlines : EventDeadlines graph)
     (inputs : graph.Inputs) (state next : State graph)
-    (message : Message Player (Payload graph)) (invariant : state.Invariant inputs)
-    (accepted : handle timeouts state message = some next) :
+    (message : Message Player (Packet graph)) (invariant : state.Invariant inputs)
+    (accepted : handle deadlines state message = some next) :
     State.RunProgress inputs 0 state next := by
-  refine ⟨handle_invariant timeouts state next message invariant accepted,
-    handle_completed_subset timeouts state next message accepted, ?_, ?_⟩
-  · simpa using (handle_clock_readySince timeouts state next message accepted).1
-  · exact handle_readySince_of_not_completed timeouts state next message invariant accepted
+  refine ⟨handle_invariant deadlines state next message invariant accepted,
+    handle_completed_subset deadlines state next message accepted, ?_, ?_⟩
+  · simpa using (handle_clock_readySince deadlines state next message accepted).1
+  · exact handle_readySince_of_not_completed deadlines state next message invariant accepted
 
 /-- Sampling completes any ready chance event, independently of the builder. -/
-theorem environmentStep_sample_complete (timeouts : EventTimeouts graph)
+theorem environmentStep_sample_complete (deadlines : EventDeadlines graph)
     (state next : State graph) (event : graph.EventId)
     (ready : state.config.cut.Ready event) (chance : graph.actor? event = none)
-    (supported : next ∈ (environmentStep timeouts state (.executeSample event)).support) :
+    (supported : next ∈ (environmentStep deadlines state (.executeSample event)).support) :
     event ∈ next.config.cut.completed := by
   cases view : nodeView graph event with
   | bind owner payload outputEq codeEq | resolve owner payload binding checks outputEq codeEq =>
@@ -84,7 +84,7 @@ theorem environmentStep_sample_complete (timeouts : EventTimeouts graph)
       simp only [chance] at ownerEq
       contradiction
   | sample payload law outputEq codeEq =>
-      rw [environmentStep_executeSample_eq timeouts state event ready
+      rw [environmentStep_executeSample_eq deadlines state event ready
         payload law outputEq codeEq view, PMF.support_map] at supported
       obtain ⟨config, step, same⟩ := supported
       have configEq := congrArg State.config same
@@ -92,12 +92,12 @@ theorem environmentStep_sample_complete (timeouts : EventTimeouts graph)
       exact Finset.mem_insert_self _ _
 
 /-- Expiry completes a ready strategic event once its original deadline is due. -/
-theorem environmentStep_expire_complete (timeouts : EventTimeouts graph)
+theorem environmentStep_expire_complete (deadlines : EventDeadlines graph)
     (state next : State graph) (event : graph.EventId)
     (ready : state.config.cut.Ready event) (strategic : (graph.actor? event).isSome = true)
     (entered : Nat) (activated : state.readySince event = some entered)
-    (due : timeouts.duration event ≤ state.clock - entered)
-    (supported : next ∈ (environmentStep timeouts state (.expire event)).support) :
+    (due : deadlines.duration event ≤ state.clock - entered)
+    (supported : next ∈ (environmentStep deadlines state (.expire event)).support) :
     event ∈ next.config.cut.completed := by
   cases view : nodeView graph event with
   | sample payload law outputEq codeEq =>
@@ -106,13 +106,13 @@ theorem environmentStep_expire_complete (timeouts : EventTimeouts graph)
       change graph.actor? event = none at ownerEq
       simp [ownerEq] at strategic
   | bind owner payload outputEq codeEq =>
-      rw [environmentStep_expire_bind_eq timeouts state event ready
+      rw [environmentStep_expire_bind_eq deadlines state event ready
         entered activated due owner payload outputEq codeEq view,
         PMF.mem_support_pure_iff _ _] at supported
       rw [supported]
       exact Finset.mem_insert_self _ _
   | resolve owner payload binding checks outputEq codeEq =>
-      rw [environmentStep_expire_resolve_eq timeouts state event ready
+      rw [environmentStep_expire_resolve_eq deadlines state event ready
         entered activated due owner payload binding checks outputEq codeEq view,
         PMF.mem_support_pure_iff _ _] at supported
       rw [supported]

@@ -309,7 +309,7 @@ theorem stored_eq (config : graph.Config) (who : Player) :
 
 /-- What an accepted packet of a player does: it commits, or it publishes the committed value. -/
 inductive Effect (state : Ledger.State graph) (who : Player) :
-    Payload graph → graph.EventId → PublicationResult Bool → Prop
+    Packet graph → graph.EventId → PublicationResult Bool → Prop
   | commit (handle : Handle graph) :
       Effect state who (.commitment (commit who) handle) (commit who)
         (state.bindingResult handle .bool)
@@ -318,7 +318,7 @@ inductive Effect (state : Ledger.State graph) (who : Player) :
       Effect state who (.opening (reveal who) handle ⟨.bool, value⟩) (reveal who) (.success value)
 
 theorem Effect.cases {state : Ledger.State graph} {who : Player}
-    {payload : Payload graph} {event : graph.EventId} {value : PublicationResult Bool}
+    {payload : Packet graph} {event : graph.EventId} {value : PublicationResult Bool}
     (effect : Effect state who payload event value) :
     (event = GuessingGame.commit who ∧ ∃ handle, payload = .commitment event handle ∧
       value = state.bindingResult handle .bool) ∨
@@ -330,7 +330,7 @@ theorem Effect.cases {state : Ledger.State graph} {who : Player}
   | reveal handle bit committed => exact .inr ⟨rfl, handle, bit, rfl, rfl, committed⟩
 
 theorem ledger_handle {state next : Ledger.State graph} (kept : Kept state)
-    {message : Message Player (Payload graph)}
+    {message : Message Player (Packet graph)}
     (accepted : Ledger.handle deadlines state message = some next) :
     ∃ event value, Effect state message.sender message.payload event value ∧
       result state.config event = none ∧ Kept next ∧ next.clock = state.clock ∧
@@ -414,7 +414,7 @@ variable {leaks : Leaks}
 theorem handle_result {state next : (app leaks).State} (kept : Kept state)
     {message : Message Player (app leaks).Payload}
     (accepted : (app leaks).handle state message = some next) :
-    ∃ event value, Effect state message.sender message.payload.call event value ∧
+    ∃ event value, Effect state message.sender message.payload.packet event value ∧
       result state.config event = none ∧ Kept next ∧ Quiet next ∧ next.clock = state.clock ∧
       Drained (Function.update (result state.config) event (some value))
         (result next.config) := by
@@ -469,11 +469,11 @@ theorem submit_result {state : (app leaks).State} (kept : Kept state) (quiet : Q
       ((app leaks).submit state who material).config = state.config ∧
       ((app leaks).submit state who material).publicView = state.publicView := by
   have config : ((app leaks).submit state who material).config = state.config :=
-    (submitStep_config _ who material.call.packet).trans
-      (material.call.register_facts who state).1
+    (submitStep_config _ who material.prepared.packet).trans
+      (material.prepared.register_facts who state).1
   have view : ((app leaks).submit state who material).publicView = state.publicView :=
-    (submitStep_publicView _ who material.call.packet).trans
-      (material.call.register_facts who state).2
+    (submitStep_publicView _ who material.prepared.packet).trans
+      (material.prepared.register_facts who state).2
   have timers : ((app leaks).submit state who material).readySince = state.readySince :=
     congrArg PublicView.readySince view
   have clock : ((app leaks).submit state who material).clock = state.clock :=

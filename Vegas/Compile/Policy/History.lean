@@ -28,7 +28,7 @@ variable {L : IExpr} [R : IExpr.ResultTypes L]
 /-- Read an event's actual source action from its retained completion record. -/
 def decodeActionAt {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames) (event : Fin (eventCount program))
-    (history : List (toInformationGraph program).Completion) : Option (OwnAction Player L) :=
+    (history : List (toProgramOrderGraph program).Completion) : Option (OwnAction Player L) :=
   (history.find? (fun record => decide (record.event = event))).bind
     fun record => record.decision.bind (decodeEventAction program record.event)
 
@@ -36,11 +36,11 @@ def decodeActionAt {Γ : SourceCtx Player L} {openNames : Finset VarId}
 including the distinction between an omitted binding and no actual decision. -/
 theorem decodeActionAt_ownCompletions {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames) (who : Player)
-    (event : Fin (eventCount program)) (owned : (toInformationGraph program).actor? event = some
+    (event : Fin (eventCount program)) (owned : (toProgramOrderGraph program).actor? event = some
       who)
-    (history : List (toInformationGraph program).Completion)
+    (history : List (toProgramOrderGraph program).Completion)
     (nodup : (history.map EventCompletion.event).Nodup) :
-    decodeActionAt program event ((toInformationGraph program).ownCompletions who history) =
+    decodeActionAt program event ((toProgramOrderGraph program).ownCompletions who history) =
       decodeActionAt program event history := by
   unfold decodeActionAt EventGraph.ownCompletions
   rw [EventGraph.find?_filter_of_nodup history nodup]
@@ -49,7 +49,7 @@ theorem decodeActionAt_ownCompletions {Γ : SourceCtx Player L} {openNames : Fin
   | some record =>
       have tagged : record.event = event := by
         simpa only [decide_eq_true_eq] using List.find?_some found
-      have actor : (toInformationGraph program).actor? record.event = some who := tagged ▸ owned
+      have actor : (toProgramOrderGraph program).actor? record.event = some who := tagged ▸ owned
       cases decision : record.decision <;> simp [Option.filter, actor, decision]
 
 open EventGraph in
@@ -90,15 +90,15 @@ theorem completed_binding_source_record
 /-- Source own history retains precisely the player's actual choices. -/
 def decodeHistory {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames)
-    (history : List (toInformationGraph program).Completion) : SourceProgram.History Player L :=
-  fun who => decodeCompletions program ((toInformationGraph program).ownCompletions who history)
+    (history : List (toProgramOrderGraph program).Completion) : SourceProgram.History Player L :=
+  fun who => decodeCompletions program ((toProgramOrderGraph program).ownCompletions who history)
 
 /-- A completion contributes only its actual source decision to own history. -/
 theorem decodeHistory_append_completion {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames)
-    (history : List (toInformationGraph program).Completion)
+    (history : List (toProgramOrderGraph program).Completion)
     (event : Fin (eventCount program))
-    (decision : Option ((toInformationGraph program).Action event))
+    (decision : Option ((toProgramOrderGraph program).Action event))
     (newlyDisqualified : Option Player) :
     decodeHistory program (history ++ [⟨event, decision, newlyDisqualified⟩]) =
       match decision.bind (decodeEventAction program event) with
@@ -115,13 +115,13 @@ theorem decodeHistory_append_completion {Γ : SourceCtx Player L} {openNames : F
       rw [eventOwner?_eq_actor program event] at ownerLaw
       cases decoded : decodeEventAction program event action with
       | none =>
-          have actorNone : (toInformationGraph program).actor? event = none := by
+          have actorNone : (toProgramOrderGraph program).actor? event = none := by
             simpa [decoded] using ownerLaw.symm
           funext who
           simp [decodeHistory, Vegas.EventGraph.ownCompletions, decodeCompletions,
             actorNone, decoded]
       | some sourceAction =>
-          have actorSome : (toInformationGraph program).actor? event =
+          have actorSome : (toProgramOrderGraph program).actor? event =
               some (sourceActionOwner sourceAction) := by
             simpa [decoded] using ownerLaw.symm
           funext who
@@ -129,7 +129,7 @@ theorem decodeHistory_append_completion {Γ : SourceCtx Player L} {openNames : F
           · subst who
             simp [decodeHistory, Vegas.EventGraph.ownCompletions, decodeCompletions,
               actorSome, decoded, Function.update]
-          · have notOwned : (toInformationGraph program).actor? event ≠ some who := by
+          · have notOwned : (toProgramOrderGraph program).actor? event ≠ some who := by
               rw [actorSome]
               simpa using same
             have whoNe : who ≠ sourceActionOwner sourceAction := Ne.symm same
@@ -140,9 +140,9 @@ theorem decodeHistory_append_completion {Γ : SourceCtx Player L} {openNames : F
 Automatic completions and chance steps leave every player's choices unchanged. -/
 theorem decodeHistory_step {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames)
-    (config next : (toInformationGraph program).Config)
+    (config next : (toProgramOrderGraph program).Config)
     (event : Fin (eventCount program)) (ready : config.cut.Ready event)
-    (action : (toInformationGraph program).Action event)
+    (action : (toProgramOrderGraph program).Action event)
     (supported : next ∈ (config.step event ready action).support) :
     decodeHistory program next.history =
       match (config.actualDecision event action).bind (decodeEventAction program event) with
@@ -155,15 +155,15 @@ theorem decodeHistory_step {Γ : SourceCtx Player L} {openNames : Finset VarId}
   rw [history]
   exact decodeHistory_append_completion program config.history event
     (config.actualDecision event action)
-    ((EventGraph.completion (toInformationGraph program) event
+    ((EventGraph.completion (toProgramOrderGraph program) event
       (config.actualDecision event action) value).newlyDisqualified)
 
 /-- A step without an actual source decision leaves decoded own history unchanged. -/
 theorem decodeHistory_step_of_none {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames)
-    (config next : (toInformationGraph program).Config)
+    (config next : (toProgramOrderGraph program).Config)
     (event : Fin (eventCount program)) (ready : config.cut.Ready event)
-    (action : (toInformationGraph program).Action event)
+    (action : (toProgramOrderGraph program).Action event)
     (silent : (config.actualDecision event action).bind (decodeEventAction program event) = none)
     (supported : next ∈ (config.step event ready action).support) :
     decodeHistory program next.history = decodeHistory program config.history := by

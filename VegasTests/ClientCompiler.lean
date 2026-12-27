@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.Client.Payments
+public import Vegas.Game.Client.Payouts
 public import VegasExamples.OddsEvens.RawEquilibrium
 
 @[expose] public section
@@ -24,58 +24,58 @@ open Vegas Vegas.SourceProgram Vegas.Ledger Interaction
 open Vegas.Examples.OddsEvensLedger
 open Vegas.Examples.OddsEvensRaw
 
-def compiled (intended : Vegas.Examples.OddsEvens.setup.intendedModel.BehavioralAssessment)
-    (equilibrium : Vegas.Examples.OddsEvens.setup.IntendedSequentialEquilibrium
-      (fun _ => ()) Vegas.Examples.OddsEvens.sourceUtility intended) :=
-  specification.compile intended equilibrium
+def compiled (abstract : Vegas.Examples.OddsEvens.setup.abstractModel.BehavioralAssessment)
+    (equilibrium : Vegas.Examples.OddsEvens.setup.AbstractSequentialEquilibrium
+      (fun _ => ()) Vegas.Examples.OddsEvens.sourceUtility abstract) :=
+  specification.compile abstract equilibrium
 
-example (intended : Vegas.Examples.OddsEvens.setup.intendedModel.BehavioralAssessment)
-    (equilibrium : Vegas.Examples.OddsEvens.setup.IntendedSequentialEquilibrium
-      (fun _ => ()) Vegas.Examples.OddsEvens.sourceUtility intended) (who : Bool) :
+example (abstract : Vegas.Examples.OddsEvens.setup.abstractModel.BehavioralAssessment)
+    (equilibrium : Vegas.Examples.OddsEvens.setup.AbstractSequentialEquilibrium
+      (fun _ => ()) Vegas.Examples.OddsEvens.sourceUtility abstract) (who : Bool) :
     ReactiveApplication.Policy.IgnoresLeakedFields app
-      ((compiled intended equilibrium).ledgerClients who) :=
-  (compiled intended equilibrium).ledgerClients_ignoreLeakedFields who
+      ((compiled abstract equilibrium).ledgerClients who) :=
+  (compiled abstract equilibrium).ledgerClients_ignoreLeakedFields who
 
-example (intended : Vegas.Examples.OddsEvens.setup.intendedModel.BehavioralAssessment)
-    (equilibrium : Vegas.Examples.OddsEvens.setup.IntendedSequentialEquilibrium
-      (fun _ => ()) Vegas.Examples.OddsEvens.sourceUtility intended)
+example (abstract : Vegas.Examples.OddsEvens.setup.abstractModel.BehavioralAssessment)
+    (equilibrium : Vegas.Examples.OddsEvens.setup.AbstractSequentialEquilibrium
+      (fun _ => ()) Vegas.Examples.OddsEvens.sourceUtility abstract)
     (who : Bool) (past : List app.PlayerEntry) (view : app.PlayerView) :
-    ((compiled intended equilibrium).ledgerClients who past view).support.Finite :=
-  (compiled intended equilibrium).ledgerClients_support_finite who past view
+    ((compiled abstract equilibrium).ledgerClients who past view).support.Finite :=
+  (compiled abstract equilibrium).ledgerClients_support_finite who past view
 
-example (intended : Vegas.Examples.OddsEvens.setup.intendedModel.BehavioralAssessment)
-    (equilibrium : Vegas.Examples.OddsEvens.setup.IntendedSequentialEquilibrium
-      (fun _ => ()) Vegas.Examples.OddsEvens.sourceUtility intended)
+example (abstract : Vegas.Examples.OddsEvens.setup.abstractModel.BehavioralAssessment)
+    (equilibrium : Vegas.Examples.OddsEvens.setup.AbstractSequentialEquilibrium
+      (fun _ => ()) Vegas.Examples.OddsEvens.sourceUtility abstract)
     (state : app.ProtocolState)
     (supported : state ∈ (app.finish initial horizon builder
-      (compiled intended equilibrium).clients none).support)
+      (compiled abstract equilibrium).clients none).support)
     (control : app.Control) (current : state = some control) :
     control.execution.application.config.disqualified = ∅ := by
   unfold initial at supported
   with_reducible
-    exact (compiled intended equilibrium).clients_noneDisqualified state supported control current
+    exact (compiled abstract equilibrium).clients_noneDisqualified state supported control current
 
-example (intended : Vegas.Examples.OddsEvens.setup.intendedModel.BehavioralAssessment)
-    (equilibrium : Vegas.Examples.OddsEvens.setup.IntendedSequentialEquilibrium
-      (fun _ => ()) Vegas.Examples.OddsEvens.sourceUtility intended)
+example (abstract : Vegas.Examples.OddsEvens.setup.abstractModel.BehavioralAssessment)
+    (equilibrium : Vegas.Examples.OddsEvens.setup.AbstractSequentialEquilibrium
+      (fun _ => ()) Vegas.Examples.OddsEvens.sourceUtility abstract)
     (state : app.ProtocolState)
     (supported : state ∈ (app.finish initial horizon builder
-      (compiled intended equilibrium).clients none).support) (who : Bool) :
+      (compiled abstract equilibrium).clients none).support) (who : Bool) :
     GameTheory.Enforcement.TerminalAudit.charge app.stateTraffic
-      (countAudit timeouts leaks specification.game.evidenceCollector.sample) state who = 0 := by
+      (countAudit deadlines leaks specification.game.evidenceCollector.sample) state who = 0 := by
   unfold initial at supported
-  with_reducible exact (compiled intended equilibrium).clients_noCharges state supported who
+  with_reducible exact (compiled abstract equilibrium).clients_noCharges state supported who
 
-example (intended : Vegas.Examples.OddsEvens.setup.intendedModel.BehavioralAssessment)
-    (equilibrium : Vegas.Examples.OddsEvens.setup.IntendedSequentialEquilibrium
-      (fun _ => ()) Vegas.Examples.OddsEvens.sourceUtility intended) :
-    (app.finish initial horizon builder (compiled intended equilibrium).ledgerClients none).bind
+example (abstract : Vegas.Examples.OddsEvens.setup.abstractModel.BehavioralAssessment)
+    (equilibrium : Vegas.Examples.OddsEvens.setup.AbstractSequentialEquilibrium
+      (fun _ => ()) Vegas.Examples.OddsEvens.sourceUtility abstract) :
+    (app.finish initial horizon builder (compiled abstract equilibrium).ledgerClients none).bind
       (specification.game.observation) =
-    (Vegas.Examples.OddsEvens.setup.intendedModel.runBehavioral intended.strategy
+    (Vegas.Examples.OddsEvens.setup.abstractModel.runBehavioral abstract.strategy
       (instructionCount Vegas.Examples.OddsEvens.setup.program + 1)).map
       (Vegas.programReadoutDisqualification Vegas.Examples.OddsEvens.setup (fun _ => ())
         Vegas.Examples.OddsEvens.sourceUtility (fun _ => 0)) :=
-  (compiled intended equilibrium).ledgerClients_outcomeDistribution (by intro _ _; rfl)
+  (compiled abstract equilibrium).ledgerClients_outcomeDistribution (by intro _ _; rfl)
 
 def fairCompilation := compiled Vegas.Examples.OddsEvens.uniformAssessment
   Vegas.Examples.OddsEvens.uniformAssessment_equilibrium
@@ -91,27 +91,28 @@ section MonetaryCompilation
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player]
   {L : IExpr} [IExpr.ResultTypes L]
-  {setup : Setup (Player := Player) (L := L)} {timeouts : EventTimeouts setup.informationGraph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
-  {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {builder : (application setup timeouts leaks).Builder}
+  {setup : Setup (Player := Player) (L := L)} {deadlines : EventDeadlines setup.programOrderGraph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph)}
+  {bounds : MessageBounds setup.programOrderGraph} {horizon : Nat}
+  {builder : (application setup deadlines leaks).Builder}
   {Parameter : Type} (parameter : State L setup.context → Parameter)
   (valuation : Parameter × PublicOutcome setup.program → Player → ℝ)
-  (exitValuation : Player → ℝ)
-  (spec : ClientSpec setup timeouts leaks bounds horizon builder parameter
-    (setup.parameterPaymentUtility valuation)
-    (fun who => exitValuation who + (setup.exitTransfers who : ℝ)))
-  (intended : setup.intendedModel.BehavioralAssessment)
-  (equilibrium : setup.IntendedSequentialEquilibrium parameter
-    (setup.parameterPaymentUtility valuation) intended)
+  (disqualifiedValuation : Player → ℝ)
+  (spec : ClientSpec setup deadlines leaks bounds horizon builder parameter
+    (setup.parameterPayoutUtility valuation)
+    (fun who => disqualifiedValuation who + (setup.disqualificationTransfers who : ℝ)))
+  (abstract : setup.abstractModel.BehavioralAssessment)
+  (equilibrium : setup.AbstractSequentialEquilibrium parameter
+    (setup.parameterPayoutUtility valuation) abstract)
 
 example :
-    ((application setup timeouts leaks).finish (initialDistribution setup) horizon builder
-        (spec.compile intended equilibrium).clients none).bind spec.programPaymentObservation =
-      setup.intendedPaymentDistribution intended :=
-  (spec.compile intended equilibrium).clients_programPayments_preserved setup timeouts leaks bounds
-    horizon builder parameter (setup.parameterPaymentUtility valuation)
-      (fun who => exitValuation who + (setup.exitTransfers who : ℝ)) spec intended
+    ((application setup deadlines leaks).finish (initialDistribution setup) horizon builder
+        (spec.compile abstract equilibrium).clients none).bind spec.programPayoutObservation =
+      setup.abstractPayoutDistribution abstract :=
+  (spec.compile abstract equilibrium).clients_programPayouts_preserved setup deadlines leaks bounds
+    horizon builder parameter (setup.parameterPayoutUtility valuation)
+      (fun who => disqualifiedValuation who + (setup.disqualificationTransfers who : ℝ))
+        spec abstract
 
 end MonetaryCompilation
 

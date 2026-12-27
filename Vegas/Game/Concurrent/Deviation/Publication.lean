@@ -54,12 +54,12 @@ private abbrev prescribed (D : ClientDeviation setup Parameter) : D.graph.Behavi
 
 private theorem prescribed_opens (D : ClientDeviation setup Parameter) :
     D.graph.OpensPublications D.prescribed :=
-  compilePrescribedProfile_opensPublications setup.program D.deps D.profile D.disclosing
+  compilePrescribedProfile_opensPublications setup.program D.deps D.profile D.attempting
 
 private theorem prescribed_independent (D : ClientDeviation setup Parameter) :
     ReadyIndependent D.prescribed :=
   D.relaxed.readyIndependent_prefixProfile _
-    (compileEventProfile_opensPublications setup.program D.deps D.profile D.disclosing).oblivious
+    (compileEventProfile_opensPublications setup.program D.deps D.profile D.attempting).oblivious
 
 section Positions
 
@@ -74,7 +74,7 @@ private theorem Position.outcome_clear [Finite Player] {hidden}
   obtain ⟨_, reachable⟩ := position.reachable
   obtain ⟨history, historyAt⟩ := position.history
   exact position.residual.prescribed_disqualificationDistribution_fromSequential D.deps D.wellFormed
-    (CommitmentInterface.forfeiture setup.program) D.intended D.target D.agrees D.submits reachable
+    (AdmissionRules.full setup.program) D.abstract D.target D.agrees D.submits reachable
     history (historyAt.trans position.reads.decode.symm)
 
 /-- What a player sees at a later position tells it what it saw before. -/
@@ -119,23 +119,23 @@ private theorem Position.run_reveal {published name : VarId} {owner : Player} {p
     {point : ProgramPoint setup D.profile
       (.reveal published owner name fresh selected unresolved next) rank}
     {hidden} (position : D.Position point hidden) (count : Nat) :
-    setup.informationGraph.runPlan (setup.informationGraph.policyPlan
-        (setup.informationGraph.prefixProfile D.reference)
-        setup.informationGraph.canonicalScheduler) (count + 1) hidden.2 =
-      setup.informationGraph.runPlan (setup.informationGraph.policyPlan
-        (setup.informationGraph.prefixProfile D.reference)
-        setup.informationGraph.canonicalScheduler) count (point.revealNext true hidden).2 := by
+    setup.programOrderGraph.runPlan (setup.programOrderGraph.policyPlan
+        (setup.programOrderGraph.prefixProfile D.reference)
+        setup.programOrderGraph.canonicalScheduler) (count + 1) hidden.2 =
+      setup.programOrderGraph.runPlan (setup.programOrderGraph.policyPlan
+        (setup.programOrderGraph.prefixProfile D.reference)
+        setup.programOrderGraph.canonicalScheduler) count (point.revealNext true hidden).2 := by
   have active : owner ∉ hidden.2.disqualified := by
     rw [position.ghost_clear]
     exact Finset.notMem_empty owner
-  have publication : (setup.informationGraph.outputLayout point.event).IsPublication := by
+  have publication : (setup.programOrderGraph.outputLayout point.event).IsPublication := by
     rw [point.reveal_layout]; trivial
-  have opens : setup.informationGraph.prefixProfile D.reference owner point.event
-      point.reveal_actor (setup.informationGraph.playerObserve owner hidden.2) active =
+  have opens : setup.programOrderGraph.prefixProfile D.reference owner point.event
+      point.reveal_actor (setup.programOrderGraph.playerObserve owner hidden.2) active =
         PMF.pure (EventField.openAction _ publication) :=
-    compilePrescribedProfile_opensPublications setup.program setup.informationDependencies
-      D.profile D.disclosing owner point.event point.reveal_actor publication
-      (setup.informationGraph.playerObserve owner hidden.2) active
+    compilePrescribedProfile_opensPublications setup.program setup.programOrderDependencies
+      D.profile D.attempting owner point.event point.reveal_actor publication
+      (setup.programOrderGraph.playerObserve owner hidden.2) active
   rw [runPlan_canonical_actor _ count hidden.2 point.event (position.reads.ready _)
     (position.reads.least _) owner point.reveal_actor active, opens,
     Ledger.openAction_eq_cast_true point.reveal_layout, PMF.pure_bind,
@@ -147,16 +147,16 @@ end of the run. -/
 private theorem exists_reveals [Finite Player] (D : ClientDeviation setup Parameter)
     (count : Nat) : ∀ {rank : Nat} {Γ : SourceCtx Player L} {names : Finset VarId}
       {rest : SourceProgram Player L Γ names} (point : ProgramPoint setup D.profile rest rank),
-      rank + count ≤ setup.informationGraph.order.eventCount →
-      (∀ event : setup.informationGraph.EventId, rank ≤ event.val → event.val < rank + count →
-        (setup.informationGraph.outputLayout event).IsPublication) →
+      rank + count ≤ setup.programOrderGraph.order.eventCount →
+      (∀ event : setup.programOrderGraph.EventId, rank ≤ event.val → event.val < rank + count →
+        (setup.programOrderGraph.outputLayout event).IsPublication) →
     ∃ (Δ : SourceCtx Player L) (later : Finset VarId) (tail : SourceProgram Player L Δ later)
       (last : ProgramPoint setup D.profile tail (rank + count)),
       eventCount rest = count + eventCount tail ∧
       ∀ hidden, D.Position point hidden → ∃ next, D.Position last next ∧
-        setup.informationGraph.runPlan (setup.informationGraph.policyPlan
-          (setup.informationGraph.prefixProfile D.reference)
-          setup.informationGraph.canonicalScheduler) count hidden.2 = PMF.pure next.2 := by
+        setup.programOrderGraph.runPlan (setup.programOrderGraph.policyPlan
+          (setup.programOrderGraph.prefixProfile D.reference)
+          setup.programOrderGraph.canonicalScheduler) count hidden.2 = PMF.pure next.2 := by
   induction count with
   | zero =>
       intro rank Γ names rest point _ _
@@ -198,7 +198,7 @@ private theorem Run.At.revealStart [Finite Player]
     {hidden} (position : D.Position last hidden)
     (potential : canonicalDistribution D.prescribed run.execution.application.config =
       canonicalDistribution D.prescribed (D.graph.fromSequentialConfig hidden.2)) :
-    RevealStart (timeouts := D.timeouts) (leaks := D.leaks)
+    RevealStart (deadlines := D.deadlines) (leaks := D.leaks)
       (setup.initialDistribution.map setup.eventInputs) D.horizon D.turns D.builder D.bound
       D.prescribed D.deviator start finish (D.players run.members) run.execution
       (D.graph.fromSequentialConfig hidden.2) where
@@ -256,14 +256,14 @@ theorem BoundedAt.reveals [Finite Player] (point : ProgramPoint setup D.profile 
   obtain ⟨Δ, later, tail, last, length, advanceExists⟩ := typed
   intro prior at_ informed
   obtain ⟨noise, factor⟩ := informed
-  have : Nonempty (Config Player L Δ × setup.informationGraph.Config) :=
+  have : Nonempty (Config Player L Δ × setup.programOrderGraph.Config) :=
     ⟨(advanceExists _ (at_ _ prior.support_nonempty.choose_spec).position).choose⟩
   choose! advance atLast law using advanceExists
   have path {hidden} (position : D.Position point hidden) :
       Relation.ReflTransGen Config.Step hidden.2 (advance hidden).2 := by
-    apply runPlan_graph_steps (setup.informationGraph.policyPlan
-      (setup.informationGraph.prefixProfile D.reference)
-        setup.informationGraph.canonicalScheduler) (finish - start)
+    apply runPlan_graph_steps (setup.programOrderGraph.policyPlan
+      (setup.programOrderGraph.prefixProfile D.reference)
+        setup.programOrderGraph.canonicalScheduler) (finish - start)
     rw [law hidden position]
     exact (PMF.mem_support_pure_iff _ _).mpr rfl
   have potential (run) (supported : run ∈ prior.support) :
@@ -272,10 +272,10 @@ theorem BoundedAt.reveals [Finite Player] (point : ProgramPoint setup D.profile 
           (advance run.hidden).2) := by
     have here := at_ run supported
     have head := D.graph.runPlan_canonical_fromSequential
-      (setup.informationGraph.prefixProfile D.reference) (finish - start) run.ghost
-    change (setup.informationGraph.runPlan
-      (setup.informationGraph.policyPlan (setup.informationGraph.prefixProfile D.reference)
-        setup.informationGraph.canonicalScheduler) (finish - start) run.ghost).map
+      (setup.programOrderGraph.prefixProfile D.reference) (finish - start) run.ghost
+    change (setup.programOrderGraph.runPlan
+      (setup.programOrderGraph.policyPlan (setup.programOrderGraph.prefixProfile D.reference)
+        setup.programOrderGraph.canonicalScheduler) (finish - start) run.ghost).map
           D.graph.fromSequentialConfig =
         D.graph.runPlan (D.graph.policyPlan D.prescribed D.graph.canonicalScheduler)
           (finish - start) (D.graph.fromSequentialConfig run.ghost) at head
@@ -341,8 +341,8 @@ theorem BoundedAt.reveals [Finite Player] (point : ProgramPoint setup D.profile 
           reached (of_decide_eq_true survived))
       (stagedInformed present))
   obtain ⟨spliced, splice⟩ := exists_canonical_policy_splice
-    (setup.informationGraph.prefixProfile D.reference) D.deviator
-    ((setup.informationGraph.prefixProfile D.reference) D.deviator) policy start (finish - start)
+    (setup.programOrderGraph.prefixProfile D.reference) D.deviator
+    ((setup.programOrderGraph.prefixProfile D.reference) D.deviator) policy start (finish - start)
     (eventCount tail) (whole.le.trans bounded)
   refine ⟨spliced, ?_⟩
   have program : (prior.bind fun run => D.play spliced (eventCount rest) run.ghost) =

@@ -71,8 +71,8 @@ abbrev publication : graph.EventId := 0
 abbrev answer : graph.EventId := 1
 
 abbrev values (bit : Bool) : graph.Inputs := fun _ => .success bit
-abbrev timeouts : EventTimeouts graph := ⟨fun _ => 5⟩
-abbrev app := (reactiveApplication timeouts) (fun _ _ => PMF.pure ∅)
+abbrev deadlines : EventDeadlines graph := ⟨fun _ => 5⟩
+abbrev app := (reactiveApplication deadlines) (fun _ _ => PMF.pure ∅)
 abbrev start (bit : Bool) : app.Execution := ReactiveApplication.Execution.initial app
   (Vegas.Ledger.State.initial (graph := graph) (values bit))
 
@@ -84,22 +84,22 @@ theorem opening_rejected (bit : Bool) :
   rw [openingAccepted, nodeView_eq_resolve (outputEq := rfl) (codeEq := rfl)]
   rfl
 
-def rawOfCall (call : Payload graph) : Option Bool :=
-  match call with
+def rawOfPacket (packet : Packet graph) : Option Bool :=
+  match packet with
   | .opening _ _ raw => raw.as? .bool
   | _ => none
 
 abbrev sent (bit : Bool) : app.Execution :=
   (start bit).respond app false
-    (canonicalResponse timeouts _ false [] ((start bit).observe app false)
+    (canonicalResponse deadlines _ false [] ((start bit).observe app false)
       publication choice)
 
 abbrev delivered (bit : Bool) : app.Execution :=
   (sent bit).includePending app (false, 0)
 
 theorem observed_bit (bit : Bool) :
-    ((delivered bit).observe app true).messages.ledger.map ((fun packet => rawOfCall packet.call) ∘
-      Message.payload) = [some bit] := by
+    ((delivered bit).observe app true).messages.ledger.map
+      ((fun content => rawOfPacket content.packet) ∘ Message.payload) = [some bit] := by
   rfl
 
 theorem ready (bit : Bool) : (start bit).application.config.cut.Ready publication := by
@@ -131,17 +131,17 @@ theorem graph_observation_equal :
 abbrev acceptedHandle : Handle graph := (false, .initial (0 : Fin 1))
 
 theorem delivered_application (bit : Bool) : (delivered bit).application = advanced bit := by
-  have meets : (start bit).application.WithinDeadline timeouts publication := by
+  have meets : (start bit).application.WithinDeadline deadlines publication := by
     change 0 < 5
     decide
   have active : false ∉ (start bit).application.config.disqualified := by
     cases bit <;> decide
-  have handled := handle_opening_eq timeouts (start bit).application (false, 0) publication
+  have handled := handle_opening_eq deadlines (start bit).application (false, 0) publication
     acceptedHandle false BaseTy.bool binding [rejects] rfl rfl (nodeView_eq_resolve rfl rfl)
     (ready bit) meets active rfl rfl rfl bit rfl rfl .failure rfl
   have clear : ∀ event, ¬ (advanced bit).AutomaticReady event := by
     cases bit <;> decide
-  change ((handle timeouts (start bit).application
+  change ((handle deadlines (start bit).application
     ⟨(false, 0), .opening publication acceptedHandle ⟨BaseTy.bool, bit⟩⟩).map
       Vegas.Ledger.State.drain).getD (start bit).application = _
   rw [handled, Option.map_some, Option.getD_some]

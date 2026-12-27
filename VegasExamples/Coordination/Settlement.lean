@@ -15,11 +15,11 @@ namespace Vegas.Examples.CoordinationLedger
 
 open SourceProgram Ledger Interaction OddsEvens OddsEvensLedger
 
-local notation "rt" => OddsEvensLedger.timeouts
+local notation "rt" => OddsEvensLedger.deadlines
 local notation "base" => disqualificationBase setup rt (fun _ => ()) utility (fun _ => 0) leaks
 
 /-- Every completed raw venue history pays the entries of the matrix on its two
-actual publications, including survivor and disqualification payments. -/
+actual publications, including survivor and disqualification payouts. -/
 theorem publication_settlement
     (cash : PublicationResult Bool → PublicationResult Bool → Player → ℝ)
     (noPay : ∀ a b i, (if i then b else a) = .failure → cash a b i = 0)
@@ -31,7 +31,7 @@ theorem publication_settlement
       c.execution.application.config.outputs (publicationEvent true) = some bob ∧
       ∀ who, disqualificationBase setup rt (fun _ => ()) (publicationUtility cash)
         (fun _ => 0) leaks (some c) who = cash alice bob who := by
-  obtain ⟨s, read⟩ := ledgerReadout_exists_of_terminal setup setup.informationDependencies
+  obtain ⟨s, read⟩ := ledgerReadout_exists_of_terminal setup setup.programOrderDependencies
     (rt).duration leaks c (timely.completes c trace terminal)
   have decoding := read
   rw [ledgerReadout_eq_decode, decodeConfig?] at decoding
@@ -47,16 +47,16 @@ theorem publication_settlement
     some (cells.get .here) at b
   refine ⟨_, _, a, b, ?_⟩
   intro who
-  have payment := disqualificationBase_eq_readout_of_readout setup rt (fun _ => ())
+  have payout := disqualificationBase_eq_readout_of_readout setup rt (fun _ => ())
     (publicationUtility cash)
     (fun _ => 0) leaks (some c) _ read who
   change sourceReadout setup rt leaks (some c) = some _ at read
-  rw [read, disqualificationReadoutUtility, Option.elim_some] at payment
+  rw [read, disqualificationReadoutUtility, Option.elim_some] at payout
   by_cases live : who ∉ c.execution.application.config.disqualified
   · rw [disqualificationTerminalUtility_of_not_disqualified setup (fun _ => ())
       (publicationUtility cash)
-      (fun _ => 0) live] at payment
-    exact payment
+      (fun _ => 0) live] at payout
+    exact payout
   · rw [disqualificationBase_of_disqualified setup rt (fun _ => ()) (publicationUtility cash)
       (fun _ => 0) leaks c who
       (Classical.not_not.mp live)]
@@ -118,8 +118,8 @@ theorem publication_ne_failure_of_active (c : app.Control)
     rfl
 
 /-- Surviving the last venue decision guarantees a strictly positive gross
-payment against every continuation of the other player. -/
-theorem positive_payment_of_active (c : app.Control)
+payout against every continuation of the other player. -/
+theorem positive_payout_of_active (c : app.Control)
     (trace : (app.protocol initial horizon builder).Trace (some c))
     (terminal : (app.protocol initial horizon builder).terminal (some c)) (who : Player)
     (active : who ∉ c.execution.application.config.disqualified) : 1 ≤ base (some c) who := by
@@ -143,7 +143,7 @@ structure SenderOpeningPayoff (gross : app.ProtocolState → Player → ℝ) whe
 def venueOpeningPayoff : SenderOpeningPayoff (base) where
   floor := 1
   positive := one_pos
-  active c legal done := positive_payment_of_active c legal done even
+  active c legal done := positive_payout_of_active c legal done even
   disqualified c := disqualificationBase_of_disqualified setup rt (fun _ => ()) utility (fun _ => 0)
     leaks c even
 

@@ -12,7 +12,7 @@ public import Vegas.Ledger.View.Maintenance
 The owner's actual policy can depend on its entire input and response recall.
 When other players respond silently, equal complete traffic of the viewer
 induces equal traffic laws through any finite roster. Passive samples, prepared
-private material and authentic emitted evidence are retained by this equality.
+private material and emitted certificates are retained by this equality.
 -/
 
 noncomputable section
@@ -24,17 +24,17 @@ open Interaction GameTheory.Math.Probability
 variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L] {graph : Vegas.EventGraph Player L}
 
-theorem bindingTraffic_owner_response (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (left right : (reactiveApplication timeouts leaks).Execution) (owner : Player)
-    (same : bindingTraffic timeouts leaks owner left = bindingTraffic timeouts leaks owner
+theorem bindingTraffic_owner_response (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (left right : (reactiveApplication deadlines leaks).Execution) (owner : Player)
+    (same : bindingTraffic deadlines leaks owner left = bindingTraffic deadlines leaks owner
       right)
-    (response : (reactiveApplication timeouts leaks).Action) :
-    bindingTraffic timeouts leaks owner
-        (left.respond (reactiveApplication timeouts leaks) owner response) =
-      bindingTraffic timeouts leaks owner
-        (right.respond (reactiveApplication timeouts leaks) owner response) := by
-  let app := reactiveApplication timeouts leaks
+    (response : (reactiveApplication deadlines leaks).Action) :
+    bindingTraffic deadlines leaks owner
+        (left.respond (reactiveApplication deadlines leaks) owner response) =
+      bindingTraffic deadlines leaks owner
+        (right.respond (reactiveApplication deadlines leaks) owner response) := by
+  let app := reactiveApplication deadlines leaks
   have networks : left.network = right.network := congrArg Prod.fst same
   have receipts : left.receipts = right.receipts := congrArg (fun value => value.2.1) same
   have environments : left.environmentRecall = right.environmentRecall :=
@@ -48,17 +48,17 @@ theorem bindingTraffic_owner_response (timeouts : EventTimeouts graph)
     rw [networks]
     exact congrArg₂ (fun view evidence =>
       (⟨right.network.observe owner, view, evidence⟩ : app.PlayerView)) views receipts
-  have packet (submission : WitnessedSubmission graph) :
+  have packet (submission : Submission graph) :
       app.packet (app.submit left.application owner submission) owner
           (left.network.known owner) submission =
         app.packet (app.submit right.application owner submission) owner
           (right.network.known owner) submission := by
     rw [networks]
-    exact packet_playerView_congr timeouts leaks left.application right.application owner _
+    exact packet_playerView_congr deadlines leaks left.application right.application owner _
       submission views
   have afterRecall := app.respond_viewer_recall_eq left right owner owner response
     networks observed recalled (fun submission _ => packet submission)
-  have afterViews := reactive_respond_playerView_congr timeouts leaks left right owner response
+  have afterViews := reactive_respond_playerView_congr deadlines leaks left right owner response
     views
   refine Prod.ext ?_ (Prod.ext receipts (Prod.ext environments
     (Prod.ext afterRecall (Prod.ext afterViews (congrArg PlayerView.publicView afterViews)))))

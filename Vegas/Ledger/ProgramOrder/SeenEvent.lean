@@ -25,16 +25,16 @@ namespace Vegas
 open EventGraph Ledger Interaction GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph.sequentialize}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize)}
+  {graph : Vegas.EventGraph Player L} {deadlines : EventDeadlines graph.sequentialize}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph.sequentialize)}
 
 local notation "G" => graph.sequentialize
-local notation "app" => reactiveApplication timeouts leaks
+local notation "app" => reactiveApplication deadlines leaks
 
 /-- Once the next event is complete, the ledger has taken one step of the program. -/
 private theorem stoppedAt_exists_step {inputs : PMF (G).Inputs} {horizon : Nat}
     {builder : (app).Builder} {players : Player → (app).Policy} {event : (G).EventId}
-    (completes : CompletesPlay timeouts leaks (inputs.map State.initial) horizon builder)
+    (completes : CompletesPlay deadlines leaks (inputs.map State.initial) horizon builder)
     {start final : (app).Execution}
     (stopped : StoppedAt inputs horizon builder players event.val start)
     (reached : final ∈ ((app).runUntilHorizon builder players
@@ -58,7 +58,7 @@ private theorem stoppedAt_exists_step {inputs : PMF (G).Inputs} {horizon : Nat}
   have drained : start.application.config = State.drainConfig before := stopped.drained
   refine ⟨completed, Config.exists_step_rankPrefix_of_path stopped.ordered
     (fun _ other => graph.sequentialize_ready_unique _ other stopped.ready) ?_ completed⟩
-  refine .trans ?_ (reactive_runUntil_graph_steps timeouts leaks builder players _ _
+  refine .trans ?_ (reactive_runUntil_graph_steps deadlines leaks builder players _ _
     start final reached)
   change Relation.ReflTransGen Config.Step before _
   rw [drained]
@@ -67,7 +67,7 @@ private theorem stoppedAt_exists_step {inputs : PMF (G).Inputs} {horizon : Nat}
 /-- The ledger draws a value with the law of the program. -/
 private theorem stoppedAt_chance_distribution {inputs : PMF (G).Inputs} {horizon : Nat}
     {builder : (app).Builder} {players : Player → (app).Policy} {event : (G).EventId}
-    (completes : CompletesPlay timeouts leaks (inputs.map State.initial) horizon builder)
+    (completes : CompletesPlay deadlines leaks (inputs.map State.initial) horizon builder)
     (ownerless : (G).actor? event = none) {start : (app).Execution}
     (stopped : StoppedAt inputs horizon builder players event.val start) :
     ((app).runUntilHorizon builder players
@@ -82,7 +82,7 @@ private theorem stoppedAt_chance_distribution {inputs : PMF (G).Inputs} {horizon
   have running : start.application.config.cut.Ready event := same ▸ ready
   let action := EventCode.actionOfActorNone ((G).nodes event) ownerless
   have law := congrArg (PMF.map (Config.rankPrefix (event.val + 1)))
-    (chance_completed_config_distribution timeouts leaks
+    (chance_completed_config_distribution deadlines leaks
       (fun next => (graph.sequentialize_solitary next).ownerSolitary) builder players event
       ownerless (graph.sequentialize_solitary event) (horizon - start.environmentRecall.length)
       start running (fun _ reached => (stoppedAt_exists_step completes stopped reached).1))
@@ -98,29 +98,29 @@ private theorem stoppedAt_chance_distribution {inputs : PMF (G).Inputs} {horizon
 deviating player has a policy in the program that takes the step of the ledger. -/
 theorem ledgerPrefix_seen_policyStep {horizon turns : Nat} (builder : (app).Builder)
     (bound : (G).EventId → Nat) (inputs : PMF (G).Inputs) (reference : (G).BehavioralProfile)
-    (completes : CompletesPlay timeouts leaks (inputs.map State.initial) horizon builder)
+    (completes : CompletesPlay deadlines leaks (inputs.map State.initial) horizon builder)
     (deviator : Player) (deviation : (app).Policy) (event : (G).EventId)
     (sees : ∀ owner, (G).actor? event = some owner → owner = deviator) :
     LedgerPrefixPolicyStep builder
-      (Function.update (turnPolicy timeouts leaks bound turns firstTurnTiming reference) deviator
+      (Function.update (turnPolicy deadlines leaks bound turns firstTurnTiming reference) deviator
         deviation) inputs horizon reference deviator event := by
   classical
   intro noise factor
-  let players := Function.update (turnPolicy timeouts leaks bound turns firstTurnTiming reference)
+  let players := Function.update (turnPolicy deadlines leaks bound turns firstTurnTiming reference)
     deviator deviation
-  let prior := ledgerPrefix timeouts leaks builder players inputs horizon event.val
+  let prior := ledgerPrefix deadlines leaks builder players inputs horizon event.val
   let config := fun execution : (app).Execution =>
     Config.rankPrefix event.val execution.application.config
   let after := fun execution : (app).Execution =>
     Config.rankPrefix (event.val + 1) execution.application.config
-  let traffic := bindingTraffic timeouts leaks deviator
+  let traffic := bindingTraffic deadlines leaks deviator
   let observe := (G).playerObserve deviator
   let phase := (app).runUntilHorizon builder players
     (fun current => event ∈ current.application.config.cut.completed) horizon
   have serial : (G).ActorSerial := fun next => (graph.sequentialize_solitary next).ownerSolitary
   have facts (start : (app).Execution) (member : start ∈ prior.support) :
       StoppedAt inputs horizon builder players event.val start :=
-    ledgerPrefix_supported timeouts leaks builder players inputs horizon completes
+    ledgerPrefix_supported deadlines leaks builder players inputs horizon completes
       event.val event.isLt.le start member
   have ready (start : (app).Execution) (member : start ∈ prior.support) :
       (config start).cut.Ready event := (facts start member).ready
@@ -136,7 +136,7 @@ theorem ledgerPrefix_seen_policyStep {horizon turns : Nat} (builder : (app).Buil
   let fallback : (G).Action event :=
     (moves _ prior.support_nonempty.choose_spec _
       (phase prior.support_nonempty.choose).support_nonempty.choose_spec).choose
-  let pick := fun extra : BindingTraffic timeouts leaks =>
+  let pick := fun extra : BindingTraffic deadlines leaks =>
     seenCompletion event extra.2.2.2.2.1.observation
   let advance := completeSeen event fallback
   have picked (start : (app).Execution) (member : start ∈ prior.support)
@@ -176,7 +176,7 @@ theorem ledgerPrefix_seen_policyStep {horizon turns : Nat} (builder : (app).Buil
       equal ▸ (kernel observed).map fun seen => seen.1.getD fallback
     else reference deviator other owned observed active
   refine ⟨policy, nextNoise, ?_⟩
-  have readable : (ledgerPrefix timeouts leaks builder players inputs horizon
+  have readable : (ledgerPrefix deadlines leaks builder players inputs horizon
       (event.val + 1)).map (fun final => (after final, traffic final)) =
       prior.bind fun start => (phase start).map fun final =>
         (advance (config start) (pick (traffic final)), traffic final) := by

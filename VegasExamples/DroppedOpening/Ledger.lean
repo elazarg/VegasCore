@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import VegasExamples.DroppedOpening.Beliefs
-public import VegasExamples.LateOpeningLedger.Opportunity
+public import VegasExamples.LateOpeningLedger.ReactionBound
 public import Vegas.Game.OnePacket.Delivery.Fidelity
 public import Vegas.Game.OnePacket.Delivery.Payoffs
 
@@ -23,22 +23,23 @@ open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Protocol.ExecutionProtocol GameTheory.Protocol.InformationModel
   GameTheory.Math.Probability LateOpeningSource LateOpeningLedger
 
-variable {q : Chance} {h later : (ledger q).History} {x y : (setup.offeredProtocol true).History}
+variable {q : Chance} {h later : (ledger q).History} {x y : setup.omissionProtocol.History}
   {value : ℝ}
 
 local notation "D" => delivery leaving deadlines leaks bounds horizon (builder q)
 
-theorem capacity : ∀ who, bindingEventCount setup.informationGraph who < bounds.candidateCount := by
+theorem capacity : ∀ who, bindingEventCount setup.programOrderGraph who <
+    bounds.candidateCount := by
   decide
 
 /-- The ledger delivers the program. -/
 theorem ledger_laws (q : Chance) :
     (delivery leaving deadlines leaks bounds horizon (builder q)).Laws :=
-  delivery_laws bounds_cover capacity (opportunity q) (inclusion q) (completes q) meets_deadlines
+  delivery_laws bounds_cover capacity (reaction q) (inclusion q) (completes q) meets_deadlines
 
 /-- The payoffs of the ledger game. -/
 abbrev ledgerPays (q : Chance) (who : Player) (final : (ledger q).History) : ℝ :=
-  disqualificationBase setup deadlines parameter utility exitPayoff leaks final.state who
+  disqualificationBase setup deadlines parameter utility disqualifiedPayoff leaks final.state who
 
 /-- Whatever happens after the history, the payoff is `value`, or Bob fails and gets `-2`. -/
 def Settles {S : ExecutionProtocol Player} (payoff : S.History → ℝ) (value : ℝ)
@@ -121,10 +122,10 @@ theorem answer_cases {d : (D).Record} (acts : (D).Acting bob h x d)
     (member : later ∈ (h.follow ((ledger q).singletonJoint bob choice.1)).support) :
     (choice.1.bind (spoken setup deadlines leaks) = none ∧
         (D).place later = some (x, (D).kept d x)) ∨
-      (∃ way y, ∃ carried : (setup.offeredModel true).Choice bob
-          ((setup.offeredModel true).infoOf bob x.trace),
+      (∃ way y, ∃ carried : setup.omissionModel.Choice bob
+          (setup.omissionModel.infoOf bob x.trace),
         carried.1 = choice.1.bind (spoken setup deadlines leaks) ∧
-          y ∈ ((D).advance x ((setup.offeredProtocol true).singletonJoint bob carried.1)).support ∧
+          y ∈ ((D).advance x (setup.omissionProtocol.singletonJoint bob carried.1)).support ∧
             (D).place later = some (y, (D).sent d way y)) ∨
         Delivery.Lost (ledgerPays q bob) (-2) later := by
   have laws := ledger_laws q
@@ -136,8 +137,8 @@ theorem answer_cases {d : (D).Record} (acts : (D).Acting bob h x d)
       laws.alone' other active
     have legal := (ledgerInformation q).legal_singletonJoint running alone choice
     obtain ⟨moved, prior⟩ := History.prior_of_mem_follow legal member
-    exact .inr (.inr (delivery_forfeits parameter utility exitPayoff (completes q) acts.1 moved
-      prior (laws.strays acts.1 running active choice stray later member) (.inl acts.2)))
+    exact .inr (.inr (delivery_forfeits parameter utility disqualifiedPayoff (completes q) acts.1
+      moved prior (laws.strays acts.1 running active choice stray later member) (.inl acts.2)))
   · have regular : choice = (D).silence bob _ ∨ ∃ way carried,
         (D).omission bob _ ≠ some carried ∧ (D).play bob _ way carried = choice := by
       by_contra none'
@@ -155,10 +156,10 @@ theorem answer_cases {d : (D).Record} (acts : (D).Acting bob h x d)
             ((D).play bob info way carried).1.bind (spoken setup deadlines leaks) = carried.1 := by
         rintro _ rfl carried different
         exact turn.spoken_play bounds_cover capacity way different
-      have cast : ∀ info, info = (setup.offeredModel true).infoOf bob x.trace →
-          ∀ choice : (setup.offeredModel true).Choice bob info,
-            ∃ same : (setup.offeredModel true).Choice bob
-              ((setup.offeredModel true).infoOf bob x.trace), same.1 = choice.1 := by
+      have cast : ∀ info, info = setup.omissionModel.infoOf bob x.trace →
+          ∀ choice : setup.omissionModel.Choice bob info,
+            ∃ same : setup.omissionModel.Choice bob
+              (setup.omissionModel.infoOf bob x.trace), same.1 = choice.1 := by
         rintro _ rfl choice
         exact ⟨choice, rfl⟩
       obtain ⟨same, value⟩ := cast _ (laws.view_eq acts) carried
@@ -217,8 +218,8 @@ theorem SettledAt.next (betting : Betting h) (running : ¬ (ledger q).terminal h
           by_cases silent : choice = (D).silence bob _
           · rw [laws.step_of_active quiet running active, PMF.pure_bind]
             exact .inl (silent ▸ member)
-          · have lost := delivery_speaks parameter utility exitPayoff (completes q) placed active
-              turn choice silent (later := h) rfl
+          · have lost := delivery_speaks parameter utility disqualifiedPayoff (completes q) placed
+              active turn choice silent (later := h) rfl
             exact .inr (.inr ((settles_of_lost lost).next moved prior))
         · rw [(ledgerInformation q).runBehavioralFrom_one_of_idle _ running
             fun who active => asked ⟨who, active⟩] at member ⊢
@@ -244,7 +245,7 @@ theorem SettledAt.next (betting : Betting h) (running : ¬ (ledger q).terminal h
           obtain ⟨⟨who, late'⟩, fresh⟩ := laws.drops possible
           obtain rfl := late who late'
           exact .inl ⟨_, _, here, fun who late => (nomatch fresh.symm.trans late),
-            settles_of_lost (lost_of_dropped parameter utility exitPayoff possible late')⟩
+            settles_of_lost (lost_of_dropped parameter utility disqualifiedPayoff possible late')⟩
 
 /-- What is settled is paid at the end. -/
 theorem SettledAt.paid (betting : Betting h) (settled : SettledAt value h)
@@ -279,7 +280,7 @@ theorem SettledAt.paid (betting : Betting h) (settled : SettledAt value h)
     ((bounds.onePacketMenu deadlines leaks).bounded initial horizon (builder q))] at member
   rcases (runs _ member).2 with ⟨x, _, placed, _, settles⟩ | settles
   · rw [show ledgerPays q bob final = pays bob x from
-      delivery_pays parameter utility exitPayoff (completes q) placed over]
+      delivery_pays parameter utility disqualifiedPayoff (completes q) placed over]
     exact settles 0 x (.refl 0 x) ((ledger_laws q).finished placed over).1
   · exact settles 0 final (.refl 0 final) over
 
@@ -356,7 +357,7 @@ theorem settles_of_bet {bit : Bool} {label : Fin 3} {published : Bool} {answer :
       · cases late.symm.trans before
       · exact (Option.some.inj (acts.2.symm.trans turn)).symm
     · obtain ⟨next, moves, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp reached
-      have legal := (setup.offeredModel true).legal_singletonJoint going
+      have legal := setup.omissionModel.legal_singletonJoint going
         (fun _ other => laws.alone other active') carried
       obtain ⟨target, stepped, rfl⟩ := (History.mem_follow_support legal).mp moves
       refine (settles_sealed (bit := bit) (opens := published) (.inl ?_)).settle

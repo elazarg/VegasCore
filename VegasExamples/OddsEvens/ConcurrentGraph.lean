@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import VegasExamples.OddsEvens.FullSource
-public import Vegas.Game.Program.IntendedProfile
+public import Vegas.Game.Program.AbstractProfile
 public import Vegas.Game.Ledger.DisqualificationPayoff
 public import Vegas.Game.Ledger.Basic
 public import Vegas.Game.Graph.PrefixCorrespondence
@@ -30,9 +30,9 @@ theorem all_owned (event : graph.EventId) : ∃ who, graph.actor? event = some w
   fin_cases event <;> exact ⟨_, rfl⟩
 
 theorem relaxed : graph.RevealRelaxedOrdered :=
-  setup.informationGraph.relaxReveals.relaxBindings_revealRelaxedOrdered
-    (setup.informationGraph.relaxReveals_revealRelaxedOrdered
-      (toInformationGraph_barrierOrdered setup.program).revealRelaxedOrdered)
+  setup.programOrderGraph.relaxReveals.relaxBindings_revealRelaxedOrdered
+    (setup.programOrderGraph.relaxReveals_revealRelaxedOrdered
+      (toProgramOrderGraph_barrierOrdered setup.program).revealRelaxedOrdered)
 
 abbrev initial : graph.Config := Config.initial (setup.eventInputs (Env.empty _))
 
@@ -136,12 +136,12 @@ theorem reveals_enabled_after_bindings (evenBit oddBit : Bool) :
   · exact (EventOrder.Cut.mem_enabled _ _).2 (reveals_ready_after_bindings _ _).1
   · exact (EventOrder.Cut.mem_enabled _ _).2 (reveals_ready_after_bindings _ _).2
 
-private theorem sourceUtility_integrable (law : PMF setup.intendedProtocol.History)
+private theorem sourceUtility_integrable (law : PMF setup.abstractProtocol.History)
     (who : Player) : PayoffIntegrable law (terminalUtility who) :=
   payoffIntegrable_of_finite_support _ _ (Set.toFinite _)
 
 theorem uniform_isNash : IsεNash
-    (setup.intendedModel.toBehavioralGameForm (instructionCount setup.program + 1))
+    (setup.abstractModel.toBehavioralGameForm (instructionCount setup.program + 1))
     (fun final who => (setup.protocolReadout final.state).elim 0
       (fun terminal => sourceUtility (setup.parameterOutcome (fun _ => ()) terminal) who))
     0 uniformAssessment.strategy := by
@@ -149,28 +149,28 @@ theorem uniform_isNash : IsεNash
   intro who replacement
   apply (euPreferenceWithin_iff _ _ _ _ _
     (sourceUtility_integrable _ who) (sourceUtility_integrable _ who)).2
-  change expect (setup.intendedModel.runBehavioral
-    (Profile.update (sig := setup.intendedModel.behavioralSignature)
+  change expect (setup.abstractModel.runBehavioral
+    (Profile.update (sig := setup.abstractModel.behavioralSignature)
       uniformProfile who replacement) (instructionCount setup.program + 1))
       (terminalUtility who) ≤
-    expect (setup.intendedModel.runBehavioral uniformProfile
+    expect (setup.abstractModel.runBehavioral uniformProfile
       (instructionCount setup.program + 1)) (terminalUtility who) + 0
   rw [uniform_root_value, uniform_expected_payoff]
   norm_num
 
-abbrev admission := CommitmentInterface.forfeiture program
-def target := setup.intendedSourceProfile admission uniformAssessment.strategy
+abbrev admission := AdmissionRules.full program
+def target := setup.abstractSourceProfile admission uniformAssessment.strategy
 def source := setup.decodeBehavioralProfile admission target
 def graphClients : graph.BehavioralProfile := compilePrescribedProfile program dependencies source
 
-theorem target_extends : (setup.intendedRestriction admission).ExtendsProfile
-    uniformAssessment.strategy target := setup.intendedSourceProfile_extends _ _
+theorem target_extends : (setup.abstractRestriction admission).ExtendsProfile
+    uniformAssessment.strategy target := setup.abstractSourceProfile_extends _ _
 
-theorem source_disclosing (who : Player) : Disclosing program (source who) :=
-  setup.intendedSourceProfile_disclosing admission uniformAssessment.strategy who
+theorem source_attempting (who : Player) : Attempting program (source who) :=
+  setup.abstractSourceProfile_attempting admission uniformAssessment.strategy who
 
 theorem uniform_joint_distribution :
-    (setup.intendedModel.runBehavioral uniformAssessment.strategy
+    (setup.abstractModel.runBehavioral uniformAssessment.strategy
       (instructionCount setup.program + 1)).map (fun final =>
         (setup.protocolReadout final.state, fun who => (setup.protocolReadout final.state).elim 0
           (fun terminal => sourceUtility (setup.parameterOutcome (fun _ => ()) terminal) who))) =
@@ -179,7 +179,7 @@ theorem uniform_joint_distribution :
   apply map_congr_on_support _
   intro final _supported
   refine Prod.ext rfl (funext fun who => ?_)
-  exact (setup.intended_disqualificationReadoutUtility wellFormed (fun _ => ()) sourceUtility
+  exact (setup.abstract_disqualificationReadoutUtility wellFormed (fun _ => ()) sourceUtility
     (fun _ => 0) final who).symm
 
 /-- The declared payouts leave a player that fails a reveal at most what it gets otherwise. -/
@@ -208,14 +208,14 @@ theorem graph_equilibrium (scheduler : graph.PublicScheduler) :
     ∀ who, expect ((graph.gameForm (setup.graphInputs dependencies) scheduler).play graphClients)
       (fun outcome => setup.graphTerminalPayoff dependencies (fun _ => ()) sourceUtility
         outcome who) = 100 := by
-  have exactLaw := (setup.compileIntendedExtension_payoff_distribution dependencies relaxed
+  have exactLaw := (setup.compileAbstractExtension_payoff_distribution dependencies relaxed
     wellFormed (fun _ => ()) sourceUtility uniformAssessment.strategy target target_extends
-    source_disclosing scheduler).trans uniform_joint_distribution
-  refine ⟨(setup.compileIntendedExtension_isεNash_iff dependencies relaxed finiteBindingTypes
+    source_attempting scheduler).trans uniform_joint_distribution
+  refine ⟨(setup.compileAbstractExtension_isεNash_iff dependencies relaxed finiteBindingTypes
       wellFormed (fun _ => ()) sourceUtility uniformAssessment.strategy target target_extends
-      source_disclosing scheduler utility_bounded failures_unprofitable 0).mp uniform_isNash,
-    setup.compileIntendedExtension_clean dependencies relaxed wellFormed
-      uniformAssessment.strategy target target_extends source_disclosing scheduler, exactLaw, ?_⟩
+      source_attempting scheduler utility_bounded failures_unprofitable 0).mp uniform_isNash,
+    setup.compileAbstractExtension_clean dependencies relaxed wellFormed
+      uniformAssessment.strategy target target_extends source_attempting scheduler, exactLaw, ?_⟩
   intro who
   have expected := congrArg (fun law => expect law (fun observed => observed.2 who)) exactLaw
   rw [expect_map] at expected

@@ -15,7 +15,7 @@ public import Vegas.Source.Protocol.Termination
 
 The constructors share the existing event graph and reactive application.
 A dependency choice selects the graph order; a configured deadline counts from
-an event's readiness. The graph in program order retains the total source order.
+an event's readiness. The graph in program order retains the total program order.
 -/
 
 noncomputable section
@@ -39,45 +39,45 @@ abbrev compiledGraph (setup : Setup (Player := Player) (L := L))
     (deps : setup.dataflowGraph.Dependencies) : EventGraph Player L :=
   setup.dataflowGraph.withDependencies deps
 
-/-- The roster timeout in program order: an event may stay ready for its index plus one
+/-- The roster deadline in program order: an event may stay ready for its index plus one
 clock ticks. -/
 abbrev rankDuration (setup : Setup (Player := Player) (L := L))
     (deps : setup.dataflowGraph.Dependencies)
     (event : (compiledGraph setup deps).EventId) : Nat :=
   event.val + 1
 
-/-- Timeout durations for the compiled graph of a dependency choice. Each duration
+/-- Deadline durations for the compiled graph of a dependency choice. Each duration
 is counted from the clock at which the event became ready
 (`Ledger.State.WithinDeadline`). -/
-abbrev ledgerTimeouts (setup : Setup (Player := Player) (L := L))
+abbrev ledgerDeadlines (setup : Setup (Player := Player) (L := L))
     (deps : setup.dataflowGraph.Dependencies)
     (duration : (compiledGraph setup deps).EventId → Nat) :
-    EventTimeouts (compiledGraph setup deps) where
+    EventDeadlines (compiledGraph setup deps) where
   duration := duration
 
-@[simp] theorem ledgerTimeouts_duration (setup : Setup (Player := Player) (L := L))
+@[simp] theorem ledgerDeadlines_duration (setup : Setup (Player := Player) (L := L))
     (deps : setup.dataflowGraph.Dependencies)
     (duration : (compiledGraph setup deps).EventId → Nat) :
-    (ledgerTimeouts setup deps duration).duration = duration := rfl
+    (ledgerDeadlines setup deps duration).duration = duration := rfl
 
-/-- The timeout durations in program order, with `rankDuration`. -/
-abbrev timeouts (setup : Setup (Player := Player) (L := L)) :
-    EventTimeouts setup.informationGraph :=
-  ledgerTimeouts setup setup.informationDependencies
-    (rankDuration setup setup.informationDependencies)
+/-- The deadline durations in program order, with `rankDuration`. -/
+abbrev rankDeadlines (setup : Setup (Player := Player) (L := L)) :
+    EventDeadlines setup.programOrderGraph :=
+  ledgerDeadlines setup setup.programOrderDependencies
+    (rankDuration setup setup.programOrderDependencies)
 
 section Configured
 
 variable (setup : Setup (Player := Player) (L := L))
   (deps : setup.dataflowGraph.Dependencies)
   (duration : (compiledGraph setup deps).EventId → Nat)
-  (leaks : MessageNetwork.ObservationRule Player
-    (WitnessedPacket (compiledGraph setup deps)))
+  (leaks : MessageNetwork.LeakRule Player
+    (EnvelopeContent (compiledGraph setup deps)))
 
-/-- The reactive application of a compiled graph and its timeout durations,
-under an observation rule for pending packets. -/
+/-- The reactive application of a compiled graph and its deadline durations,
+under a leak rule for pending packets. -/
 abbrev ledgerApplication :=
-  reactiveApplication (ledgerTimeouts setup deps duration) leaks
+  reactiveApplication (ledgerDeadlines setup deps duration) leaks
 
 /-- The prior over initial values, compiled to initial states of the ledger
 graph of a dependency choice. -/
@@ -115,14 +115,14 @@ end Configured
 
 variable (setup : Setup (Player := Player) (L := L))
 
-/-- The sequential compiled application with its supplied timeout durations. -/
-abbrev application (timeouts : EventTimeouts setup.informationGraph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)) :=
-  reactiveApplication timeouts leaks
+/-- The sequential compiled application with its supplied deadline durations. -/
+abbrev application (deadlines : EventDeadlines setup.programOrderGraph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph)) :=
+  reactiveApplication deadlines leaks
 
 /-- The initial law of the graph in program order. -/
-abbrev initialDistribution : PMF (Ledger.State setup.informationGraph) :=
-  ledgerInitialDistribution setup setup.informationDependencies
+abbrev initialDistribution : PMF (Ledger.State setup.programOrderGraph) :=
+  ledgerInitialDistribution setup setup.programOrderDependencies
 
 variable {setup}
 

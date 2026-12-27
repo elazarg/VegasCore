@@ -3,11 +3,11 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Source.Choice.BindingSubmission
-public import Vegas.Source.Choice.Disclosure
-public import Vegas.Source.Choice.DisclosureAliases
-public import Vegas.Source.Choice.DisclosureBehavioral
-public import Vegas.Source.Choice.DisclosureOpening
-public import Vegas.Source.Choice.DisclosureSupport
+public import Vegas.Source.Choice.Attempt
+public import Vegas.Source.Choice.AttemptAliases
+public import Vegas.Source.Choice.AttemptBehavioral
+public import Vegas.Source.Choice.AttemptOpening
+public import Vegas.Source.Choice.AttemptSupport
 public import Vegas.Source.Choice.ValueBinding
 public import Vegas.Source.Choice.ValueBindingAdmission
 public import Vegas.Source.Choice.BindingNormalization

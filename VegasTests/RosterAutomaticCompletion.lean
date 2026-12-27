@@ -43,9 +43,9 @@ def consecutiveBindings : SourceProgram Bool simpleExpr [] ∅ :=
   .reveal 7 true 3 (by decide) (.there (.there (.there .here))) (by decide) <|
   .ret []
 
-abbrev compiled := toInformationGraph consecutiveBindings
+abbrev compiled := toProgramOrderGraph consecutiveBindings
 
-def rankedTimeouts : EventTimeouts compiled where
+def rankedDeadlines : EventDeadlines compiled where
   duration event := event.val + 1
 
 def initialLedger : State compiled :=
@@ -92,19 +92,19 @@ private theorem exactDrain : omission.drain = afterThird := by
   exact State.drainFuel_eq_of_clear 5 afterThird finalClear
 
 private theorem rawExpiry :
-    environmentStep rankedTimeouts { initialLedger with clock := 1 } (.expire first) =
+    environmentStep rankedDeadlines { initialLedger with clock := 1 } (.expire first) =
       PMF.pure omission := by
-  exact environmentStep_expire_bind_eq rankedTimeouts { initialLedger with clock := 1 }
+  exact environmentStep_expire_bind_eq rankedDeadlines { initialLedger with clock := 1 }
     first firstReady 0 rfl (by decide) false .bool rfl rfl rfl
 
 def atClock (clock : Nat) : State compiled := { afterThird with clock }
 
 /-- The actual ledger expiry/drain exposes Bob's event at clock one. -/
 private theorem earlyReadyAfterExpiry
-    (leaks : MessageNetwork.ObservationRule Bool (WitnessedPacket compiled)) :
-    (reactiveApplication rankedTimeouts leaks).environment
+    (leaks : MessageNetwork.LeakRule Bool (EnvelopeContent compiled)) :
+    (reactiveApplication rankedDeadlines leaks).environment
         { initialLedger with clock := 1 } (.expire first) = PMF.pure (atClock 1) := by
-  change ((environmentStep rankedTimeouts { initialLedger with clock := 1 }
+  change ((environmentStep rankedDeadlines { initialLedger with clock := 1 }
     (.expire first)).map State.drain) = _
   rw [rawExpiry, PMF.pure_map, exactDrain]
   rfl
@@ -117,8 +117,8 @@ private theorem earlyReadyMetadata :
 
 /-- A clock command increments the ledger clock while preserving readiness. -/
 private theorem clockTick
-    (leaks : MessageNetwork.ObservationRule Bool (WitnessedPacket compiled)) (clock : Nat) :
-    (reactiveApplication rankedTimeouts leaks).environment (atClock clock) .advanceClock =
+    (leaks : MessageNetwork.LeakRule Bool (EnvelopeContent compiled)) (clock : Nat) :
+    (reactiveApplication rankedDeadlines leaks).environment (atClock clock) .advanceClock =
       PMF.pure (atClock (clock + 1)) := by
   change (PMF.pure { atClock clock with clock := (atClock clock).clock + 1 }).map State.drain = _
   rw [PMF.pure_map, State.drain_eq_of_clear]
@@ -127,8 +127,8 @@ private theorem clockTick
 
 /-- The first tick is also an actual ledger operation from the compiled initialization. -/
 private theorem initialLedgerTick
-    (leaks : MessageNetwork.ObservationRule Bool (WitnessedPacket compiled)) :
-    (reactiveApplication rankedTimeouts leaks).environment initialLedger .advanceClock =
+    (leaks : MessageNetwork.LeakRule Bool (EnvelopeContent compiled)) :
+    (reactiveApplication rankedDeadlines leaks).environment initialLedger .advanceClock =
       PMF.pure { initialLedger with clock := 1 } := by
   change (PMF.pure { initialLedger with clock := initialLedger.clock + 1 }).map State.drain = _
   rw [PMF.pure_map, State.drain_eq_of_empty _ (by rfl)]
@@ -136,28 +136,28 @@ private theorem initialLedgerTick
 
 /-- Expiry addressed to a skipped binding does not reset the next owner's clock. -/
 private theorem skippedExpiry
-    (leaks : MessageNetwork.ObservationRule Bool (WitnessedPacket compiled)) :
-    (reactiveApplication rankedTimeouts leaks).environment (atClock 3) (.expire second) =
+    (leaks : MessageNetwork.LeakRule Bool (EnvelopeContent compiled)) :
+    (reactiveApplication rankedDeadlines leaks).environment (atClock 3) (.expire second) =
       PMF.pure (atClock 3) := by
-  change (environmentStep rankedTimeouts (atClock 3) (.expire second)).map State.drain = _
+  change (environmentStep rankedDeadlines (atClock 3) (.expire second)).map State.drain = _
   rw [environmentStep_expire_of_not_ready _ _ _ (by decide), PMF.pure_map]
   rw [State.drain_eq_of_clear (atClock 3) finalClear]
 
 /-- The ledger executor reaches the overdue state after expiry and four further ticks. -/
 example
-    (leaks : MessageNetwork.ObservationRule Bool (WitnessedPacket compiled)) :
-    ((reactiveApplication rankedTimeouts leaks).environment initialLedger .advanceClock).bind
-      (fun state => ((reactiveApplication rankedTimeouts leaks).environment state
+    (leaks : MessageNetwork.LeakRule Bool (EnvelopeContent compiled)) :
+    ((reactiveApplication rankedDeadlines leaks).environment initialLedger .advanceClock).bind
+      (fun state => ((reactiveApplication rankedDeadlines leaks).environment state
         (.expire first)).bind fun state =>
-        ((reactiveApplication rankedTimeouts leaks).environment state .advanceClock).bind
+        ((reactiveApplication rankedDeadlines leaks).environment state .advanceClock).bind
           fun state =>
-        ((reactiveApplication rankedTimeouts leaks).environment state .advanceClock).bind
+        ((reactiveApplication rankedDeadlines leaks).environment state .advanceClock).bind
           fun state =>
-        ((reactiveApplication rankedTimeouts leaks).environment state (.expire second)).bind
+        ((reactiveApplication rankedDeadlines leaks).environment state (.expire second)).bind
           fun state =>
-        ((reactiveApplication rankedTimeouts leaks).environment state .advanceClock).bind
+        ((reactiveApplication rankedDeadlines leaks).environment state .advanceClock).bind
           fun state =>
-        (reactiveApplication rankedTimeouts leaks).environment state .advanceClock) =
+        (reactiveApplication rankedDeadlines leaks).environment state .advanceClock) =
       PMF.pure (atClock 5) := by
   rw [initialLedgerTick]
   erw [PMF.pure_bind, earlyReadyAfterExpiry, PMF.pure_bind, clockTick,
@@ -168,14 +168,14 @@ example
 example :
     (atClock 5).config.cut.Ready bob ∧ (atClock 5).readySince bob = some 1 ∧
       1 + bob.val < (atClock 5).clock ∧
-      ¬ (atClock 5).WithinDeadline rankedTimeouts bob := by
+      ¬ (atClock 5).WithinDeadline rankedDeadlines bob := by
   refine ⟨by decide, by decide, by decide, ?_⟩
   change ¬ (5 - 1 < 4)
   decide
 
 /-- Automatic completion preserves the next active event's original entry time. -/
-example (leaks : MessageNetwork.ObservationRule Bool (WitnessedPacket compiled)) :
-    (reactiveApplication rankedTimeouts leaks).environment
+example (leaks : MessageNetwork.LeakRule Bool (EnvelopeContent compiled)) :
+    (reactiveApplication rankedDeadlines leaks).environment
         { initialLedger with clock := 1 } (.expire first) = PMF.pure (atClock 1) ∧
       (atClock 1).clock = 1 ∧ (atClock 1).readySince bob = some 1 ∧
       (atClock 1).config.cut.Ready bob ∧
@@ -186,7 +186,7 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 /-- A saved public block-entry view determines the clock decision. -/
 example (graph : EventGraph Player L)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize))
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph.sequentialize))
     (rosters : graph.EventId → List Player)
     (past : List (rosterApplication graph leaks).EnvironmentEntry)
     (view : (rosterApplication graph leaks).EnvironmentView)
@@ -199,9 +199,9 @@ example (graph : EventGraph Player L)
 
 /-- The calendar waits at a tick of a block already complete at entry. -/
 example (graph : EventGraph Player L)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize))
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph.sequentialize))
     (rosters : graph.EventId → List Player)
-    (network : (NetworkPolicy (rosterTimeouts graph)) leaks)
+    (network : (NetworkPolicy (rosterDeadlines graph)) leaks)
     (past : List (rosterApplication graph leaks).EnvironmentEntry)
     (view : (rosterApplication graph leaks).EnvironmentView)
     (event : graph.EventId)
@@ -212,9 +212,9 @@ example (graph : EventGraph Player L)
 
 /-- A block live at entry retains its tick after its event completes. -/
 example (graph : EventGraph Player L)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph.sequentialize))
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph.sequentialize))
     (rosters : graph.EventId → List Player)
-    (network : (NetworkPolicy (rosterTimeouts graph)) leaks)
+    (network : (NetworkPolicy (rosterDeadlines graph)) leaks)
     (past : List (rosterApplication graph leaks).EnvironmentEntry)
     (view : (rosterApplication graph leaks).EnvironmentView)
     (event : graph.EventId)

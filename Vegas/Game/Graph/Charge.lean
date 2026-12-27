@@ -14,8 +14,8 @@ public import Vegas.Compile.Readout.Parameter
 
 Every disqualified player in a reachable terminal configuration has failed a reveal.
 A payoff charges failures when a failed reveal leaves its player at most a fixed
-exit value, and otherwise nobody receives more than under a comparison utility.
-Such a payoff is bounded by the fixed-exit payoff of the comparison utility on
+disqualification utility, and otherwise nobody receives more than under a comparison utility.
+Such a payoff is bounded by the fixed disqualification utility of the comparison utility on
 every reachable outcome, and equals it when no reveal fails. These statements
 apply to every valid dependency choice on the compiled event code.
 -/
@@ -65,7 +65,7 @@ theorem graphConfigPayoff_terminal (setup : Setup (Player := Player) (L := L))
   exact dite_eq_left terminal
 
 /-- A disqualified player of a reachable graph terminal configuration has
-failed a reveal in the source-order readout. -/
+failed a reveal in the program-order readout. -/
 theorem failedReveals_pos_of_graph_disqualified (setup : Setup (Player := Player) (L := L))
     (deps : setup.dataflowGraph.Dependencies)
     {inputs : (setup.dataflowGraph.withDependencies deps).Inputs}
@@ -79,7 +79,7 @@ theorem failedReveals_pos_of_graph_disqualified (setup : Setup (Player := Player
             (graph := (setup.dataflowGraph.withDependencies deps)) config terminal⟩)) := by
   obtain ⟨reveal, actor, publication, failed⟩ := failed_publication_of_disqualified
     (graph := (setup.dataflowGraph.withDependencies deps))
-    (toInformationGraph_bindingsRevealed setup.program) reach terminal disqualified
+    (toProgramOrderGraph_bindingsRevealed setup.program) reach terminal disqualified
   exact failedReveals_pos_of_failed_output setup.program _ reveal who publication
     ((eventOwner?_eq_actor setup.program reveal).trans actor) failed
 
@@ -118,8 +118,8 @@ theorem graph_play_reachable (setup : Setup (Player := Player) (L := L))
   exact ⟨initial,
     (setup.dataflowGraph.withDependencies deps).run_reachable initial _ outcome.1 inRun⟩
 
-/-- The payoff `charged` leaves a disqualified player with a failed reveal at most its exit value,
-never exceeds `utility`, and equals it when no reveal fails. -/
+/-- The payoff `charged` leaves a disqualified player with a failed reveal at most its
+disqualification utility, never exceeds `utility`, and equals it when no reveal fails. -/
 structure ChargesFailures (setup : Setup (Player := Player) (L := L)) {Parameter : Type}
     (parameter : State L setup.context → Parameter)
     (charged utility : Parameter × PublicOutcome setup.program → Player → ℝ)
@@ -138,7 +138,7 @@ structure ChargesFailures (setup : Setup (Player := Player) (L := L)) {Parameter
 
 variable {Parameter : Type}
 
-/-- Every fixed-exit graph continuation is bounded below by the exit value. -/
+/-- Every graph continuation is bounded below by the disqualification utility. -/
 theorem disqualifiedPayoff_le_graphPayoff (setup : Setup (Player := Player) (L := L))
     (deps : setup.dataflowGraph.Dependencies) (parameter : State L setup.context → Parameter)
     {charged utility : Parameter × PublicOutcome setup.program → Player → ℝ}
@@ -150,7 +150,8 @@ theorem disqualifiedPayoff_le_graphPayoff (setup : Setup (Player := Player) (L :
   setup.le_graphPayoff deps parameter utility disqualifiedPayoff who
     (fun outcome => charge.floor outcome who) config
 
-/-- One failed reveal of a disqualified player bounds the charged payoff by the exit value. -/
+/-- One failed reveal of a disqualified player bounds the charged payoff by the disqualification
+utility. -/
 theorem graphTerminalPayoff_le_disqualifiedPayoff_of_failed
     (setup : Setup (Player := Player) (L := L))
     (deps : setup.dataflowGraph.Dependencies) (parameter : State L setup.context → Parameter)
@@ -168,7 +169,7 @@ theorem graphTerminalPayoff_le_disqualifiedPayoff_of_failed
   rwa [disqualified_rankedConfig]
 
 /-- With no disqualification or failed reveal in the source readout, the charged payoff is the
-fixed-exit payoff of the comparison utility. -/
+fixed disqualification utility of the comparison utility. -/
 theorem graphTerminalPayoff_eq_graphPayoff_of_clean (setup : Setup (Player := Player) (L := L))
     (deps : setup.dataflowGraph.Dependencies) (parameter : State L setup.context → Parameter)
     {charged utility : Parameter × PublicOutcome setup.program → Player → ℝ}
@@ -186,7 +187,7 @@ theorem graphTerminalPayoff_eq_graphPayoff_of_clean (setup : Setup (Player := Pl
     (disqualificationUtility_of_not_disqualified setup.program disqualifiedPayoff utility
       (outcome := setup.parameterOutcome parameter (setup.graphReadout deps outcome)) active).symm
 
-/-- On a reachable terminal configuration, the charged payoff is at most the fixed-exit
+/-- On a reachable terminal configuration, the charged payoff is at most the fixed disqualification
 payoff of the comparison utility. -/
 theorem graphTerminalPayoff_le (setup : Setup (Player := Player) (L := L))
     (deps : setup.dataflowGraph.Dependencies) (parameter : State L setup.context → Parameter)
@@ -241,7 +242,7 @@ theorem graphConfigPayoff_abs_bound (setup : Setup (Player := Player) (L := L))
   exact ⟨bound, nonnegative, setup.graphConfigPayoff_abs_le deps parameter charged who nonnegative
     fun outcome => (bounded outcome).1⟩
 
-/-- The fixed-exit payoff has a uniform absolute bound, including unfinished states. -/
+/-- The fixed disqualification utility has a uniform absolute bound, including unfinished states. -/
 theorem graphPayoff_abs_bound (setup : Setup (Player := Player) (L := L))
     (deps : setup.dataflowGraph.Dependencies) (parameter : State L setup.context → Parameter)
     {charged utility : Parameter × PublicOutcome setup.program → Player → ℝ}

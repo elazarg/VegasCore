@@ -140,7 +140,7 @@ theorem equilibrium_apart [leaks.FiniteSupport] (positive : 0 < risk.1) (loses :
     (small : risk.1 * (1 + loss) < 1)
     {assessment : (model risk leaks).BehavioralAssessment}
     (equilibrium : IsEquilibrium risk leaks loss assessment)
-    (profile : Profile setup.intendedModel.behavioralSignature) {error : ℝ}
+    (profile : Profile setup.abstractModel.behavioralSignature) {error : ℝ}
     (close : PMF.WithinTV error ((execution assessment.strategy).map ledgerReport)
       ((programRun profile).map programReport)) : 1 / 2 ≤ error := by
   have never : expect ((execution assessment.strategy).map ledgerReport) missed = 0 := by
@@ -171,7 +171,7 @@ the report of every sequential equilibrium is at least one half away from that o
 holds for every loss, if the risk is small enough. -/
 theorem small_risk [leaks.FiniteSupport] (positive : 0 < risk.1) (loses : 0 < loss)
     (small : risk.1 * (1 + loss) < 1)
-    (profile : Profile setup.intendedModel.behavioralSignature) :
+    (profile : Profile setup.abstractModel.behavioralSignature) :
     (IsεNash (game risk leaks) (setup.graphConfigPayoff dependencies secret (utility loss)) 0
         (clients leaks profile) ∧
       ((app leaks).roundsFrom (initial leaks) (builder risk leaks) (clients leaks profile)

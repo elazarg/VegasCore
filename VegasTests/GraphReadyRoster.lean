@@ -58,10 +58,10 @@ abbrev graph : Vegas.EventGraph Bool simpleExpr where
       exact False.elim (Finset.notMem_empty field member)
   payoffs := []
 
-abbrev leaks : MessageNetwork.ObservationRule Bool (WitnessedPacket graph.sequentialize) :=
-  MessageNetwork.ObservationRule.allPending
+abbrev leaks : MessageNetwork.LeakRule Bool (EnvelopeContent graph.sequentialize) :=
+  MessageNetwork.LeakRule.allPending
 
-abbrev network : (NetworkPolicy (rosterTimeouts graph)) leaks :=
+abbrev network : (NetworkPolicy (rosterDeadlines graph)) leaks :=
   fun _ _ => PMF.pure .wait
 
 example : ((rosterBlock graph (ownerRoster graph) 0)[0]?) =
@@ -73,7 +73,7 @@ example : ((rosterBlock graph (ownerRoster graph) 1)[0]?) =
 theorem calendarLength : (rosterPlan graph (ownerRoster graph)).length = 38 := by decide
 
 theorem timely (input : PMF graph.Inputs) :
-    TimelyBuilder (rosterTimeouts graph) leaks
+    TimelyBuilder (rosterDeadlines graph) leaks
       (rosterInitialDistribution graph input) 38
       (readyRosterBuilder graph leaks (ownerRoster graph) network)
       (fun event => event.val) (fun _ => 0) := by

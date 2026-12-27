@@ -17,7 +17,7 @@ open OddsEvens Ledger EventGraph Interaction GameTheory.Math.Probability
 
 local notation "schedule" => OddsEvensLedger.builder
 local notation "leakRule" => OddsEvensLedger.leaks
-local notation "limits" => OddsEvensLedger.timeouts
+local notation "limits" => OddsEvensLedger.deadlines
 local notation "startLaw" => OddsEvensLedger.initial
 local notation "horizon" => OddsEvensLedger.horizon
 
@@ -95,7 +95,7 @@ private theorem even_fixed_response (before : app.Execution)
     (referencePolicy_fixAction initialReference _ before turn).trans (congrArg PMF.pure action)
   rw [fixedPlayers, Function.update_of_ne (show even ≠ odd by decide),
     turnPolicy_first rfl turnZero]
-  simp only [referenceOpportunity, unrecorded, Bool.false_eq_true, ↓reduceIte, fits, drawn,
+  simp only [referenceTurn, unrecorded, Bool.false_eq_true, ↓reduceIte, fits, drawn,
     PMF.pure_bind, fixedResponse, reactiveBinding, reduceCtorEq]
 
 private theorem fixed_rounds137 (before : app.Execution)

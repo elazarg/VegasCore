@@ -26,27 +26,27 @@ variable {Player : Type} [DecidableEq Player]
 
 /-- The contract's settled record at an execution: its public view and the
 receipts of every inclusion. -/
-def settledRecord (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (execution : (reactiveApplication timeouts leaks).Execution) : SettledRecord graph :=
+def settledRecord (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (execution : (reactiveApplication deadlines leaks).Execution) : SettledRecord graph :=
   ⟨execution.application.publicView, execution.receipts⟩
 
 /-- The actual traffic history and the settled record. No private value,
 player response representation or unsampled absence is used. -/
-def auditObservation (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (state : (reactiveApplication timeouts leaks).ProtocolState) :=
-  ((reactiveApplication timeouts leaks).stateTraffic state,
-    state.map fun control => settledRecord timeouts leaks control.execution)
+def auditObservation (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (state : (reactiveApplication deadlines leaks).ProtocolState) :=
+  ((reactiveApplication deadlines leaks).stateTraffic state,
+    state.map fun control => settledRecord deadlines leaks control.execution)
 
 /-- One collected verdict, with arbitrary correlation between players and
 arbitrary sampling inside the supplied authentic traffic audit, which may read
 the settled record. Before initialization nothing is collected. -/
-def settledAudit (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+def settledAudit (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
     (trafficAudit : SettledRecord graph →
-      List (reactiveApplication timeouts leaks).TrafficRecord → PMF (Player → Bool))
-    (observed : List (reactiveApplication timeouts leaks).TrafficRecord ×
+      List (reactiveApplication deadlines leaks).TrafficRecord → PMF (Player → Bool))
+    (observed : List (reactiveApplication deadlines leaks).TrafficRecord ×
       Option (SettledRecord graph)) :
     PMF (Player → Bool) :=
   match observed.2 with
@@ -55,15 +55,15 @@ def settledAudit (timeouts : EventTimeouts graph)
 
 /-- Collection is exactly the supplied signed-traffic verdict probability.
 Public source disqualifications introduce no additional audit charge. -/
-theorem settledAudit_charge (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+theorem settledAudit_charge (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
     (trafficAudit : SettledRecord graph →
-      List (reactiveApplication timeouts leaks).TrafficRecord → PMF (Player → Bool))
-    (control : (reactiveApplication timeouts leaks).Control) (who : Player) :
-    TerminalAudit.charge (auditObservation timeouts leaks)
-        (settledAudit timeouts leaks trafficAudit) (some control) who =
-      ((((trafficAudit (settledRecord timeouts leaks control.execution)
-        ((reactiveApplication timeouts leaks).executionTraffic control.execution)).map
+      List (reactiveApplication deadlines leaks).TrafficRecord → PMF (Player → Bool))
+    (control : (reactiveApplication deadlines leaks).Control) (who : Player) :
+    TerminalAudit.charge (auditObservation deadlines leaks)
+        (settledAudit deadlines leaks trafficAudit) (some control) who =
+      ((((trafficAudit (settledRecord deadlines leaks control.execution)
+        ((reactiveApplication deadlines leaks).executionTraffic control.execution)).map
           (fun verdict => verdict who)) true).toReal) := rfl
 
 end Vegas.Ledger

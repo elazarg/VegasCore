@@ -40,7 +40,7 @@ section Configured
 
 variable (setup : Setup (Player := Player) (L := L)) (deps : setup.dataflowGraph.Dependencies)
   (duration : (compiledGraph setup deps).EventId → Nat)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (compiledGraph setup deps)))
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent (compiledGraph setup deps)))
 
 /-- **The client of a strategy**: it decides at the turn that `timing` draws, and goes on with the
 program whatever the others have done. -/
@@ -48,7 +48,7 @@ def compiledClient (bound : (compiledGraph setup deps).EventId → Nat) (turns :
     (timing : TurnTiming (compiledGraph setup deps) turns)
       (profile : BehavioralProfile setup.program)
     (who : Player) : (ledgerApplication setup deps duration leaks).Policy :=
-  turnPolicy (ledgerTimeouts setup deps duration) leaks bound turns timing
+  turnPolicy (ledgerDeadlines setup deps duration) leaks bound turns timing
     (compileEventProfile setup.program profile) who
 
 end Configured

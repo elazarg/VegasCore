@@ -152,8 +152,8 @@ theorem shownAction_congr_of_shown {left right : EventGraph.Store graph.layout}
             shownAction store event chosen = some (some ⟨payload, value⟩) := by
         simp only [shownAction, node] at shows ⊢
         split at shows
-        · rename_i disclosed
-          rw [ite_eq_left disclosed]
+        · rename_i attempted
+          rw [ite_eq_left attempted]
           split at shows
           · rename_i value stored
             exact ⟨value, stored, rfl⟩
@@ -186,17 +186,17 @@ theorem actionDistribution_map_shownAction_of_submits {reference : graph.Behavio
   obtain ⟨_, rfl⟩ := Option.isSome_iff_exists.mp sent
   rfl
 
-variable {timeouts : EventTimeouts graph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+variable {deadlines : EventDeadlines graph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)}
   {inputs : PMF graph.Inputs}
 
-local notation "app" => reactiveApplication timeouts leaks
+local notation "app" => reactiveApplication deadlines leaks
 
 /-- Two responses of another player that both send nothing, or both send the same packet, keep
 the traffic equal. -/
 theorem bindingTraffic_respond_other {who actor : Player} (different : who ≠ actor)
     {left right : (app).Execution}
-    (same : bindingTraffic timeouts leaks who left = bindingTraffic timeouts leaks who right)
+    (same : bindingTraffic deadlines leaks who left = bindingTraffic deadlines leaks who right)
     (leftResponse rightResponse : (app).Action)
     (packets : (leftResponse.transmission = none ∧ rightResponse.transmission = none) ∨
       ∃ leftMaterial rightMaterial, leftResponse = ⟨some leftMaterial⟩ ∧
@@ -205,8 +205,8 @@ theorem bindingTraffic_respond_other {who actor : Player} (different : who ≠ a
             (left.network.known actor) leftMaterial =
           (app).packet ((app).submit right.application actor rightMaterial) actor
             (right.network.known actor) rightMaterial) :
-    bindingTraffic timeouts leaks who (left.respond (app) actor leftResponse) =
-      bindingTraffic timeouts leaks who (right.respond (app) actor rightResponse) := by
+    bindingTraffic deadlines leaks who (left.respond (app) actor leftResponse) =
+      bindingTraffic deadlines leaks who (right.respond (app) actor rightResponse) := by
   have networks : left.network = right.network := congrArg Prod.fst same
   have receipts : left.receipts = right.receipts := congrArg (fun value => value.2.1) same
   have environments : left.environmentRecall = right.environmentRecall :=
@@ -221,9 +221,9 @@ theorem bindingTraffic_respond_other {who actor : Player} (different : who ≠ a
     cases transmission with
     | none => rfl
     | some material =>
-        exact (submitStep_playerView_other (material.call.register execution.application actor)
-          actor who different material.call.packet).trans
-            (material.call.register_other execution.application actor who different)
+        exact (submitStep_playerView_other (material.prepared.register execution.application actor)
+          actor who different material.prepared.packet).trans
+            (material.prepared.register_other execution.application actor who different)
   have afterViews : (left.respond app actor leftResponse).application.playerView who =
       (right.respond app actor rightResponse).application.playerView who := by
     rw [kept, kept, views]
@@ -252,24 +252,24 @@ private theorem opening_packet (execution : (app).Execution) (owner : Player)
     (event : graph.EventId) (candidate : Handle graph) (raw : Raw L)
     (owned : candidate.1 = owner)
     (fixed : execution.application.candidates.lookup candidate = .openable raw) :
-    let material := (disclosureSubmission (.opening event candidate raw)).normalizeReactive
+    let material := (attemptSubmission (.opening event candidate raw)).normalizeReactive
       owner ((app).observePlayer execution.application owner) (execution.network.known owner)
     (app).packet ((app).submit execution.application owner material) owner
       (execution.network.known owner) material =
       ⟨.opening event candidate raw, some ⟨candidate, raw⟩,
-        execution.application.publicView.tokenFor (.opening event candidate raw)⟩ := by
+        execution.application.publicView.credentialFor (.opening event candidate raw)⟩ := by
   intro material
-  let original := disclosureSubmission (.opening event candidate raw)
-  let normal := reactiveNormalization timeouts leaks
+  let original := attemptSubmission (.opening event candidate raw)
+  let normal := reactiveNormalization deadlines leaks
   change (app).packet ((app).submit execution.application owner
       (normal.normalize owner ((app).observePlayer execution.application owner)
         (execution.network.known owner) original)) owner (execution.network.known owner)
       (normal.normalize owner ((app).observePlayer execution.application owner)
         (execution.network.known owner) original) = _
   rw [normal.submit, normal.packet]
-  change WitnessedPacket.mk _ _ _ = WitnessedPacket.mk _ _ _
+  change EnvelopeContent.mk _ _ _ = EnvelopeContent.mk _ _ _
   congr 1
-  exact WitnessedSubmission.emit_owned original.call
+  exact Submission.emit_owned original.prepared
     ((app).submit execution.application owner original) owner (execution.network.known owner)
     ⟨candidate, raw⟩ owned (by
       change execution.application.candidates.lookup candidate = .openable raw
@@ -280,14 +280,14 @@ theorem canonicalResponse_of_shown_none (execution : (app).Execution) (owner : P
     (event : graph.EventId) (owned : graph.actor? event = some owner)
     (action : graph.Action event)
     (shown : shownAction execution.application.config.store event action = none) :
-    canonicalResponse timeouts leaks owner (execution.logs owner)
+    canonicalResponse deadlines leaks owner (execution.logs owner)
       (execution.observe (app) owner) event action = ⟨none⟩ := by
   have quiet (silent : SilentAction event action) :
-      canonicalResponse timeouts leaks owner (execution.logs owner)
+      canonicalResponse deadlines leaks owner (execution.logs owner)
         (execution.observe (app) owner) event action = ⟨none⟩ := by
     have sent := canonicalResponse_silent owner (execution.logs owner)
       (execution.observe (app) owner) event action silent
-    generalize canonicalResponse timeouts leaks owner (execution.logs owner)
+    generalize canonicalResponse deadlines leaks owner (execution.logs owner)
       (execution.observe (app) owner) event action = response at sent ⊢
     cases response
     cases sent
@@ -301,15 +301,15 @@ theorem canonicalResponse_of_shown_none (execution : (app).Execution) (owner : P
   | resolve actor payload binding checks outputEq codeEq =>
       obtain rfl : actor = owner :=
         Option.some.inj ((nodeView_resolve_actor outputEq codeEq).symm.trans owned)
-      cases disclosed : (cast (congrArg EventField.Action outputEq) action : Bool) with
+      cases attempted : (cast (congrArg EventField.Action outputEq) action : Bool) with
       | false =>
           apply quiet
-          simpa only [SilentAction, node] using disclosed
+          simpa only [SilentAction, node] using attempted
       | true =>
           obtain rfl : action = cast (congrArg EventField.Action outputEq.symm) true := by
-            rw [← disclosed]
+            rw [← attempted]
             simp
-          apply canonicalResponse_resolution_unavailable timeouts leaks actor _ _ event
+          apply canonicalResponse_resolution_unavailable deadlines leaks actor _ _ event
             actor payload binding checks outputEq codeEq node
           intro value _ observed _ _
           have stored : binding.get? execution.application.config.store = some (.success value) :=
@@ -321,8 +321,8 @@ theorem canonicalResponse_of_shown_none (execution : (app).Execution) (owner : P
 commitment has to be fresh, so that the commitment can be made. -/
 theorem canonicalResponse_traffic_congr {who actor : Player} (different : who ≠ actor)
     {left right : (app).Execution}
-    (same : bindingTraffic timeouts leaks who left = bindingTraffic timeouts leaks who right)
-    (leftFacts : LegalFacts timeouts leaks left) (rightFacts : LegalFacts timeouts leaks right)
+    (same : bindingTraffic deadlines leaks who left = bindingTraffic deadlines leaks who right)
+    (leftFacts : LegalFacts deadlines leaks left) (rightFacts : LegalFacts deadlines leaks right)
     {event : graph.EventId} (owned : graph.actor? event = some actor)
     (leftReady : left.application.config.cut.Ready event)
     (rightReady : right.application.config.cut.Ready event)
@@ -333,11 +333,11 @@ theorem canonicalResponse_traffic_congr {who actor : Player} (different : who �
     (leftAction rightAction : graph.Action event)
     (shown : shownAction left.application.config.store event leftAction =
       shownAction right.application.config.store event rightAction) :
-    bindingTraffic timeouts leaks who (left.respond (app) actor
-        (canonicalResponse timeouts leaks actor (left.logs actor)
+    bindingTraffic deadlines leaks who (left.respond (app) actor
+        (canonicalResponse deadlines leaks actor (left.logs actor)
           (left.observe (app) actor) event leftAction)) =
-      bindingTraffic timeouts leaks who (right.respond (app) actor
-        (canonicalResponse timeouts leaks actor (right.logs actor)
+      bindingTraffic deadlines leaks who (right.respond (app) actor
+        (canonicalResponse deadlines leaks actor (right.logs actor)
           (right.observe (app) actor) event rightAction)) := by
   have publics : left.application.publicView = right.application.publicView :=
     congrArg (fun value => value.2.2.2.2.2) same
@@ -374,19 +374,19 @@ theorem canonicalResponse_traffic_congr {who actor : Player} (different : who �
             exact ⟨result, rfl⟩
           obtain ⟨leftResult, rfl⟩ := chosen _ _ seen
           obtain ⟨rightResult, rfl⟩ := chosen _ _ rightSeen
-          rw [canonicalResponse_binding timeouts leaks owner _ (left.observe app owner) event
+          rw [canonicalResponse_binding deadlines leaks owner _ (left.observe app owner) event
               payload outputEq codeEq node leftActive _
               (canonicalFreshSlot_canonical owner (left.observe app owner).application leftFresh)
               leftResult,
-            canonicalResponse_binding timeouts leaks owner _ (right.observe app owner) event
+            canonicalResponse_binding deadlines leaks owner _ (right.observe app owner) event
               payload outputEq codeEq node rightActive _
               (canonicalFreshSlot_canonical owner (right.observe app owner).application rightFresh)
               rightResult]
           refine ⟨_, _, rfl, rfl, ?_⟩
           rw [reactiveApplication_packet_none, reactiveApplication_packet_none]
-          change WitnessedPacket.mk (Payload.commitment event
+          change EnvelopeContent.mk (Packet.commitment event
               (owner, .prepared (left.application.publicView.bindingCount owner))) none
-              (left.application.publicView.tokenFor _) = _
+              (left.application.publicView.credentialFor _) = _
           rw [publics]
           rfl
       | resolve owner payload binding checks outputEq codeEq =>
@@ -422,17 +422,17 @@ theorem canonicalResponse_traffic_congr {who actor : Player} (different : who �
             rightFacts.binding.success_provenance binding result rightStored
           obtain rfl : rightCandidate = candidate :=
             Option.some.inj (acceptedOther.symm.trans rightAccepted)
-          have decision (current : (app).Execution) (facts : LegalFacts timeouts leaks current)
+          have decision (current : (app).Execution) (facts : LegalFacts deadlines leaks current)
               (active : owner ∉ current.application.config.disqualified)
               (accepted : current.application.accepted binding.field = some rightCandidate)
               (fixed : current.application.candidates.lookup rightCandidate =
                 .openable ⟨payload, result⟩)
               (stored : binding.get? current.application.config.store = some (.success result)) :=
-            (canonicalResponse_eq_of_not_bind timeouts leaks owner (current.logs owner)
+            (canonicalResponse_eq_of_not_bind deadlines leaks owner (current.logs owner)
               (current.observe app owner) event
               (cast (congrArg EventField.Action outputEq.symm) true)
               (fun _ _ _ _ bind => by rw [node] at bind; cases bind)).trans
-              (clientResponse_authentic_opening timeouts leaks current facts.inputs owner event
+              (clientResponse_authentic_opening deadlines leaks current facts.inputs owner event
                 payload binding checks outputEq codeEq node rightCandidate result accepted
                 candidateOwner fixed active stored)
           refine ⟨_, _, decision left leftFacts leftActive leftAccepted leftFixed leftStored,
@@ -454,34 +454,34 @@ theorem turnPolicy_traffic_congr {horizon leftRemaining rightRemaining : Nat}
       (some ⟨leftRemaining, some actor, left⟩))
     (rightTrace : ((app).protocol (inputs.map State.initial) horizon builder).Trace
       (some ⟨rightRemaining, some actor, right⟩))
-    (same : bindingTraffic timeouts leaks who left = bindingTraffic timeouts leaks who right)
-    (leftAtTurn : OwnSubmissionsAtTurn timeouts leaks left actor)
-    (rightAtTurn : OwnSubmissionsAtTurn timeouts leaks right actor)
-    (leftSlots : CanonicalSlotsUsed timeouts leaks left actor)
-    (rightSlots : CanonicalSlotsUsed timeouts leaks right actor)
-    (sameTurn : ∀ event, turnIndex timeouts leaks actor event (left.logs actor)
+    (same : bindingTraffic deadlines leaks who left = bindingTraffic deadlines leaks who right)
+    (leftAtTurn : OwnSubmissionsAtTurn deadlines leaks left actor)
+    (rightAtTurn : OwnSubmissionsAtTurn deadlines leaks right actor)
+    (leftSlots : CanonicalSlotsUsed deadlines leaks left actor)
+    (rightSlots : CanonicalSlotsUsed deadlines leaks right actor)
+    (sameTurn : ∀ event, turnIndex deadlines leaks actor event (left.logs actor)
         (left.observe (app) actor) =
-      turnIndex timeouts leaks actor event (right.logs actor) (right.observe (app) actor))
-    (sameRecord : ∀ event, eventRecorded timeouts leaks (left.logs actor) event =
-      eventRecorded timeouts leaks (right.logs actor) event)
+      turnIndex deadlines leaks actor event (right.logs actor) (right.observe (app) actor))
+    (sameRecord : ∀ event, eventRecorded deadlines leaks (left.logs actor) event =
+      eventRecorded deadlines leaks (right.logs actor) event)
     (shown : ∀ event, graph.actor? event = some actor →
       left.application.config.cut.Ready event →
       (actionDistribution leftReference left.application.config event).map
           (shownAction left.application.config.store event) =
         (actionDistribution rightReference right.application.config event).map
           (shownAction right.application.config.store event)) :
-    ((turnPolicy timeouts leaks bound turns firstTurnTiming leftReference actor
+    ((turnPolicy deadlines leaks bound turns firstTurnTiming leftReference actor
         (left.logs actor) (left.observe (app) actor)).map (left.respond (app) actor)).map
-          (bindingTraffic timeouts leaks who) =
-      ((turnPolicy timeouts leaks bound turns firstTurnTiming rightReference actor
+          (bindingTraffic deadlines leaks who) =
+      ((turnPolicy deadlines leaks bound turns firstTurnTiming rightReference actor
         (right.logs actor) (right.observe (app) actor)).map (right.respond (app) actor)).map
-          (bindingTraffic timeouts leaks who) := by
+          (bindingTraffic deadlines leaks who) := by
   have publics : left.application.publicView = right.application.publicView :=
     congrArg (fun value => value.2.2.2.2.2) same
   have silent {leftLaw rightLaw : PMF (app).Action} (leftQuiet : leftLaw = PMF.pure ⟨none⟩)
       (rightQuiet : rightLaw = PMF.pure ⟨none⟩) :
-      (leftLaw.map (left.respond (app) actor)).map (bindingTraffic timeouts leaks who) =
-        (rightLaw.map (right.respond (app) actor)).map (bindingTraffic timeouts leaks who) := by
+      (leftLaw.map (left.respond (app) actor)).map (bindingTraffic deadlines leaks who) =
+        (rightLaw.map (right.respond (app) actor)).map (bindingTraffic deadlines leaks who) := by
     rw [leftQuiet, rightQuiet, PMF.pure_map, PMF.pure_map, PMF.pure_map, PMF.pure_map]
     exact congrArg PMF.pure
       (bindingTraffic_respond_other different same _ _ (Or.inl ⟨rfl, rfl⟩))
@@ -489,7 +489,7 @@ theorem turnPolicy_traffic_congr {horizon leftRemaining rightRemaining : Nat}
   | none =>
       have quiet (reference : graph.BehavioralProfile) (current : (app).Execution)
           (idle : current.application.publicView.ownTurn? actor = none) :
-          turnPolicy timeouts leaks bound turns firstTurnTiming reference actor
+          turnPolicy deadlines leaks bound turns firstTurnTiming reference actor
             (current.logs actor) (current.observe (app) actor) = PMF.pure ⟨none⟩ := by
         have noTurn : (current.observe (app) actor).application.publicView.ownTurn? actor =
           none := idle
@@ -503,24 +503,24 @@ theorem turnPolicy_traffic_congr {horizon leftRemaining rightRemaining : Nat}
       have rightReady : right.application.config.cut.Ready event := by
         rw [← cut_eq_of_publicView_eq publics]
         exact leftReady
-      by_cases first : turnIndex timeouts leaks actor event (left.logs actor)
+      by_cases first : turnIndex deadlines leaks actor event (left.logs actor)
           (left.observe (app) actor) = some 0
       swap
       · exact silent (turnPolicy_later owned serving first)
           (turnPolicy_later owned rightServing (sameTurn event ▸ first))
       have rightFirst := (sameTurn event).symm.trans first
-      by_cases sends : eventRecorded timeouts leaks (left.logs actor) event = false ∧
-          left.application.publicView.InclusionFitsDeadline timeouts bound event
+      by_cases sends : eventRecorded deadlines leaks (left.logs actor) event = false ∧
+          left.application.publicView.InclusionFitsDeadline deadlines bound event
       swap
       · have quiet (reference : graph.BehavioralProfile) (current : (app).Execution)
-            (atFirst : turnIndex timeouts leaks actor event (current.logs actor)
+            (atFirst : turnIndex deadlines leaks actor event (current.logs actor)
               (current.observe (app) actor) = some 0)
-            (closed : ¬ (eventRecorded timeouts leaks (current.logs actor) event = false ∧
-              current.application.publicView.InclusionFitsDeadline timeouts bound event)) :
-            turnPolicy timeouts leaks bound turns firstTurnTiming reference actor
+            (closed : ¬ (eventRecorded deadlines leaks (current.logs actor) event = false ∧
+              current.application.publicView.InclusionFitsDeadline deadlines bound event)) :
+            turnPolicy deadlines leaks bound turns firstTurnTiming reference actor
               (current.logs actor) (current.observe (app) actor) = PMF.pure ⟨none⟩ := by
           rw [turnPolicy_first owned atFirst]
-          unfold referenceOpportunity
+          unfold referenceTurn
           split_ifs with recorded fits
           · rfl
           · exact (closed ⟨Bool.eq_false_of_not_eq_true recorded, fits⟩).elim
@@ -529,25 +529,25 @@ theorem turnPolicy_traffic_congr {horizon leftRemaining rightRemaining : Nat}
           (quiet _ _ rightFirst (by rw [← sameRecord event, ← publics]; exact sends))
       obtain ⟨unrecorded, fits⟩ := sends
       have rightUnrecorded := (sameRecord event).symm.trans unrecorded
-      rw [turnPolicy_first_actionDistribution timeouts leaks leftReference bound turns actor left
+      rw [turnPolicy_first_actionDistribution deadlines leaks leftReference bound turns actor left
           event first owned unrecorded fits,
-        turnPolicy_first_actionDistribution timeouts leaks rightReference bound turns actor right
+        turnPolicy_first_actionDistribution deadlines leaks rightReference bound turns actor right
           event rightFirst owned rightUnrecorded (publics ▸ fits)]
       have responses := bind_eq_of_map_eq _ _ _ _ (shown event owned leftReady)
-        (fun action => PMF.pure (bindingTraffic timeouts leaks who (left.respond (app) actor
-          (canonicalResponse timeouts leaks actor (left.logs actor)
+        (fun action => PMF.pure (bindingTraffic deadlines leaks who (left.respond (app) actor
+          (canonicalResponse deadlines leaks actor (left.logs actor)
             (left.observe (app) actor) event action))))
-        (fun action => PMF.pure (bindingTraffic timeouts leaks who (right.respond (app) actor
-          (canonicalResponse timeouts leaks actor (right.logs actor)
+        (fun action => PMF.pure (bindingTraffic deadlines leaks who (right.respond (app) actor
+          (canonicalResponse deadlines leaks actor (right.logs actor)
             (right.observe (app) actor) event action))))
         (fun leftAction _ rightAction _ equal => congrArg PMF.pure
           (canonicalResponse_traffic_congr different same
-            (legalFacts timeouts leaks inputs horizon builder _ leftTrace)
-            (legalFacts timeouts leaks inputs horizon builder _ rightTrace) owned leftReady
+            (legalFacts deadlines leaks inputs horizon builder _ leftTrace)
+            (legalFacts deadlines leaks inputs horizon builder _ rightTrace) owned leftReady
             rightReady
-            (canonicalSlot_fresh_of_used timeouts leaks leftTrace actor leftAtTurn leftSlots event
+            (canonicalSlot_fresh_of_used deadlines leaks leftTrace actor leftAtTurn leftSlots event
               (serial event) serving unrecorded)
-            (canonicalSlot_fresh_of_used timeouts leaks rightTrace actor rightAtTurn rightSlots
+            (canonicalSlot_fresh_of_used deadlines leaks rightTrace actor rightAtTurn rightSlots
               event (serial event) rightServing rightUnrecorded)
             leftAction rightAction equal))
       simp only [PMF.map_comp]

@@ -14,7 +14,7 @@ namespace Vegas.Examples.OddsEvensRaw
 open SourceProgram Interaction GameTheory GameTheory.Protocol GameTheory.Math.Probability
   OddsEvens OddsEvensLedger
 
-local notation "rt" => OddsEvensLedger.timeouts
+local notation "rt" => OddsEvensLedger.deadlines
 local notation "wire" => OddsEvensLedger.builder
 local notation "raw" => OddsEvens.bounds.rawMenu rt leaks
 local notation "ledgerModel" =>
@@ -26,7 +26,8 @@ private theorem paid_publications (s : app.ProtocolState) (floor : ∀ who, 74 �
       (publicOutcome program t).values.get (.there .here) = .success e ∧
       (publicOutcome program t).values.get .here = .success o ∧
       pay s = fun who => (cash (.success e) (.success o) who : ℝ) := by
-  have readout (who : Bool) := unauditedLedger.zeroExit_eq_readout (fun _ => ()) sourceUtility s who
+  have readout (who : Bool) := unauditedLedger.zeroDisqualifiedPayoff_eq_readout (fun _ => ())
+    sourceUtility s who
   change ∀ who, pay s who = (sourceReadout setup rt leaks s).elim 0 (fun t =>
     disqualificationTerminalUtility setup (fun _ => ()) sourceUtility (fun _ => 0) t who) at readout
   cases read : sourceReadout setup rt leaks s with
@@ -63,36 +64,36 @@ private theorem paid_publications (s : app.ProtocolState) (floor : ∀ who, 74 �
       | success o =>
         exact ⟨t, e, o, rfl, Finset.eq_empty_iff_forall_notMem.mpr active, he, ho, funext cashEq⟩
 
-private def winnerPayment (matched : Bool) (who : Bool) : ℝ :=
+private def winnerPayout (matched : Bool) (who : Bool) : ℝ :=
   if matched = !who then 126 else 74
 
 private theorem winner_cash (e o who : Bool) :
-    (cash (.success e) (.success o) who : ℝ) = winnerPayment (e == o) who := by
+    (cash (.success e) (.success o) who : ℝ) = winnerPayout (e == o) who := by
   cases e <;> cases o <;> cases who <;> rfl
 
 private theorem fair_winner {α : Type*} (law : PMF α) (winner : α → Bool)
-    (mean : expect law (fun x => winnerPayment (winner x) even) = 100) :
+    (mean : expect law (fun x => winnerPayout (winner x) even) = 100) :
     law.map winner = uniformLaw Bool := by
   let coin := law.map winner
-  have avg : expect coin (fun b => winnerPayment b even) = 100 :=
-    (expect_map winner law (fun b => winnerPayment b even)).trans mean
+  have avg : expect coin (fun b => winnerPayout b even) = 100 :=
+    (expect_map winner law (fun b => winnerPayout b even)).trans mean
   have mass := pmf_weight_tsum_one coin
   rw [tsum_fintype, Fintype.sum_bool] at mass
   rw [expect_eq_sum, Fintype.sum_bool] at avg
-  norm_num [winnerPayment, even] at avg
+  norm_num [winnerPayout, even] at avg
   change coin = _
   apply PMF.ext
   intro bit
   apply (ENNReal.toReal_eq_toReal_iff' (PMF.apply_ne_top _ _) (PMF.apply_ne_top _ _)).mp
   cases bit <;> norm_num [uniformLaw_apply] <;> linarith
 
-private theorem reference_payments :
-    uniformJointDistribution.map Prod.snd = (uniformLaw Bool).map winnerPayment := by
+private theorem reference_payouts :
+    uniformJointDistribution.map Prod.snd = (uniformLaw Bool).map winnerPayout := by
   let pairs := (uniformLaw Bool).bind fun e => (uniformLaw Bool).map fun o => (e, o)
   let winner := fun pair : Bool × Bool => pair.1 == pair.2
   let read := fun pair : Bool × Bool => (some (bitConfig pair.1 pair.2),
     fun who => (cash (.success pair.1) (.success pair.2) who : ℝ))
-  have eq : (Prod.snd ∘ read) = winnerPayment ∘ winner := by
+  have eq : (Prod.snd ∘ read) = winnerPayout ∘ winner := by
     funext pair who
     exact winner_cash _ _ _
   have avg := uniformJointDistribution_expected_payoff even
@@ -129,13 +130,13 @@ theorem exists_fair_settlement_without_disqualification :
   let law := (raw).run initial horizon wire a.strategy
   let winner := fun h : ((raw).protocol initial horizon wire).History =>
     decide (pay h.state even = 126)
-  have reports (h) (reached : h ∈ law.support) : pay h.state = winnerPayment (winner h) := by
+  have reports (h) (reached : h ∈ law.support) : pay h.state = winnerPayout (winner h) := by
     obtain ⟨_, e, o, _, _, _, _, cashEq⟩ := paid_publications h.state (safe h reached)
     have settle := cashEq.trans (funext (winner_cash e o))
     have signal : winner h = (e == o) := by
       unfold winner
       rw [settle]
-      cases e <;> cases o <;> norm_num [winnerPayment, even]
+      cases e <;> cases o <;> norm_num [winnerPayout, even]
     rw [signal]
     exact settle
   have mean := (raw_sequential_value a eqm).1 even
@@ -143,9 +144,9 @@ theorem exists_fair_settlement_without_disqualification :
     (congrFun (reports h hm) even).symm)).trans mean)
   refine ⟨a, eqm, ?_, ?_⟩
   · calc
-      _ = law.map (winnerPayment ∘ winner) := map_congr_on_support law reports
-      _ = (uniformLaw Bool).map winnerPayment := by rw [← PMF.map_comp, fair]
-      _ = _ := reference_payments.symm
+      _ = law.map (winnerPayout ∘ winner) := map_congr_on_support law reports
+      _ = (uniformLaw Bool).map winnerPayout := by rw [← PMF.map_comp, fair]
+      _ = _ := reference_payouts.symm
   · intro h reached
     obtain ⟨t, e, o, read, active, aOpens, bOpens, _⟩ :=
       paid_publications h.state (safe h reached)

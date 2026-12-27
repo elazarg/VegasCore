@@ -9,10 +9,10 @@ public import Vegas.Game.Graph.PrefixCorrespondence
 
 /-! # Nash correspondence for concurrent ledger clients
 
-When failed reveals are unprofitable, an intended profile and its effective-opening
+When failed reveals are unprofitable, an abstract profile and its effective-opening
 clients have the same Nash error for the declared payoffs, against every raw ledger
 policy and for every dependency choice that keeps the reveal barriers. The converse
-and the joint readout/payoff law need no payoff condition: each intended deviation
+and the joint readout/payoff law need no payoff condition: each abstract deviation
 compiles to a ledger one with the same law.
 -/
 
@@ -27,11 +27,11 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   (setup : Setup (Player := Player) (L := L))
   (deps : setup.dataflowGraph.Dependencies)
   (duration : (compiledGraph setup deps).EventId → Nat)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (compiledGraph setup deps)))
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent (compiledGraph setup deps)))
   {horizon : Nat} (builder : (ledgerApplication setup deps duration leaks).Builder)
   (bound : (compiledGraph setup deps).EventId → Nat)
   {delay : (compiledGraph setup deps).EventId → Nat}
-  (timely : TimelyBuilder (ledgerTimeouts setup deps duration) leaks
+  (timely : TimelyBuilder (ledgerDeadlines setup deps duration) leaks
     (ledgerInitialDistribution setup deps) horizon builder delay bound)
 
 /-- The value of the initial state read from a completed configuration, zero before play
@@ -80,7 +80,7 @@ private theorem expect_ledger_initialState
     obtain ⟨singleTrace⟩ := app.raw_trace_roundsFrom _ horizon builder players horizon le_rfl
       final single
     obtain ⟨inputs, member, valid⟩ := reactive_history_invariant
-      (ledgerTimeouts setup deps duration) leaks (PMF.pure (setup.eventInputs initial)) horizon
+      (ledgerDeadlines setup deps duration) leaks (PMF.pure (setup.eventInputs initial)) horizon
       builder singleTrace
     have same := (PMF.mem_support_pure_iff _ _).mp member
     subst same
@@ -101,39 +101,39 @@ private theorem expect_ledger_initialState
 
 variable (relaxed : (compiledGraph setup deps).RevealRelaxedOrdered)
   (wellFormed : setup.WellFormed) [Finite Player]
-  (meets : MeetsDeadlines (ledgerTimeouts setup deps duration) delay bound)
+  (meets : MeetsDeadlines (ledgerDeadlines setup deps duration) delay bound)
   {Parameter : Type} (parameter : State L setup.context → Parameter)
   (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
-  (intended : Profile setup.intendedModel.behavioralSignature)
-  (target : Profile (setup.informationModel
-    (CommitmentInterface.forfeiture setup.program)).behavioralSignature)
-  (agrees : (setup.intendedRestriction
-    (CommitmentInterface.forfeiture setup.program)).ExtendsProfile intended target)
+  (abstract : Profile setup.abstractModel.behavioralSignature)
+  (target : Profile (setup.disqualificationModel
+    (AdmissionRules.full setup.program)).behavioralSignature)
+  (agrees : (setup.abstractRestriction
+    (AdmissionRules.full setup.program)).ExtendsProfile abstract target)
 
-/-- The effective-opening clients of a source profile, acting at their first opportunity. -/
-abbrev prefixClients (turns : Nat) (source : Profile (setup.informationModel
-    (CommitmentInterface.forfeiture setup.program)).behavioralSignature) :
+/-- The effective-opening clients of a source profile, acting at their first turn. -/
+abbrev prefixClients (turns : Nat) (source : Profile (setup.disqualificationModel
+    (AdmissionRules.full setup.program)).behavioralSignature) :
     Player → (ledgerApplication setup deps duration leaks).Policy :=
-  turnPolicy (ledgerTimeouts setup deps duration) leaks bound turns
+  turnPolicy (ledgerDeadlines setup deps duration) leaks bound turns
     firstTurnTiming
     (effectiveOpening (compilePrescribedProfile setup.program deps
-      (setup.decodeBehavioralProfile (CommitmentInterface.forfeiture setup.program) source)))
+      (setup.decodeBehavioralProfile (AdmissionRules.full setup.program) source)))
 
 omit [Finite Player] in
-private theorem prefixClients_congr (turns : Nat) {first last : Profile (setup.informationModel
-      (CommitmentInterface.forfeiture setup.program)).behavioralSignature} {who : Player}
+private theorem prefixClients_congr (turns : Nat) {first last : Profile (setup.disqualificationModel
+      (AdmissionRules.full setup.program)).behavioralSignature} {who : Player}
     (same : first who = last who) :
     prefixClients setup deps duration leaks bound turns first who =
       prefixClients setup deps duration leaks bound turns last who := by
   have compiled := setup.compilePrescribedProfile_decode_congr deps _ same
-  unfold prefixClients turnPolicy turnFamily referenceOpportunity referencePolicy effectiveOpening
+  unfold prefixClients turnPolicy turnFamily referenceTurn referencePolicy effectiveOpening
   rw [compiled]
 
 include relaxed wellFormed timely meets agrees in
 /-- Supported play of the clients is terminal with neither disqualifications nor failed reveals, and
-the ranked readout and declared payoffs have the intended joint law. No payoff condition is needed.
+the ranked readout and declared payoffs have the abstract joint law. No payoff condition is needed.
 -/
-theorem ledger_compileIntendedExtension_payoff_distribution (turns : Nat) :
+theorem ledger_compileAbstractExtension_payoff_distribution (turns : Nat) :
     let app := ledgerApplication setup deps duration leaks
     let onLedger := app.roundsFrom (ledgerInitialDistribution setup deps) builder
       (prefixClients setup deps duration leaks bound turns target) horizon
@@ -144,10 +144,10 @@ theorem ledger_compileIntendedExtension_payoff_distribution (turns : Nat) :
             failedReveals setup.program who (publicOutcome setup.program terminal) = 0) ∧
       onLedger.map (fun final => (rankedReadout setup deps duration leaks (app.finished final),
         setup.graphConfigPayoff deps parameter utility final.application.config)) =
-        setup.intendedReadoutPayoffLaw parameter utility intended := by
+        setup.abstractReadoutPayoffLaw parameter utility abstract := by
   intro app onLedger
-  have distribution := ledger_compileIntendedExtension_distribution (turns := turns) setup deps
-    relaxed wellFormed parameter utility (fun _ => 0) intended target agrees duration leaks
+  have distribution := ledger_compileAbstractExtension_distribution (turns := turns) setup deps
+    relaxed wellFormed parameter utility (fun _ => 0) abstract target agrees duration leaks
     builder bound timely meets
   refine ⟨distribution.1, Eq.trans ?_ distribution.2⟩
   apply map_congr_on_support _
@@ -182,45 +182,45 @@ private theorem ledger_payoff_integrable (who : Player)
     (le_max_right limit 0) fun outcome => (inside outcome).trans (le_max_left _ _))
 
 include relaxed wellFormed timely meets agrees finite bounded in
-/-- A Nash error of the clients is one of the intended profile. Disqualifications may be profitable.
+/-- A Nash error of the clients is one of the abstract profile. Disqualifications may be profitable.
 -/
-theorem isεNash_of_ledger_compileIntendedExtension (turns : Nat) (ε : ℝ)
+theorem isεNash_of_ledger_compileAbstractExtension (turns : Nat) (ε : ℝ)
     (equilibrium : IsεNash (ledgerGame setup deps duration leaks builder horizon)
       (setup.graphConfigPayoff deps parameter utility) ε
       (prefixClients setup deps duration leaks bound turns target)) :
-    IsεNash (setup.intendedModel.toBehavioralGameForm (instructionCount setup.program + 1))
+    IsεNash (setup.abstractModel.toBehavioralGameForm (instructionCount setup.program + 1))
       (fun final who => (setup.protocolReadout final.state).elim 0
-        (fun terminal => utility (setup.parameterOutcome parameter terminal) who)) ε intended := by
+        (fun terminal => utility (setup.parameterOutcome parameter terminal) who)) ε abstract := by
   classical
-  let admission := CommitmentInterface.forfeiture setup.program
+  let admission := AdmissionRules.full setup.program
   let game := ledgerGame setup deps duration leaks builder horizon
   let clients := prefixClients setup deps duration leaks bound turns
-  have : Finite (setup.executionProtocol admission).History := setup.finite_history finite _
-  have : Finite setup.intendedProtocol.History :=
-    Finite.of_injective _ (setup.intendedRestriction admission).history.injective
-  have : Finite (setup.intendedModel.toBehavioralGameForm
+  have : Finite (setup.disqualificationProtocol admission).History := setup.finite_history finite _
+  have : Finite setup.abstractProtocol.History :=
+    Finite.of_injective _ (setup.abstractRestriction admission).history.injective
+  have : Finite (setup.abstractModel.toBehavioralGameForm
       (instructionCount setup.program + 1)).sig.Outcome := this
   rw [isεNash_iff_expect_le_of_integrable _ fun who _ =>
     ledger_payoff_integrable setup deps parameter utility bounded who _] at equilibrium
   rw [isεNash_iff_expect_le_of_finite]
-  have value (first : Profile setup.intendedModel.behavioralSignature)
-      (last : Profile (setup.informationModel admission).behavioralSignature)
-      (extending : (setup.intendedRestriction admission).ExtendsProfile first last)
+  have value (first : Profile setup.abstractModel.behavioralSignature)
+      (last : Profile (setup.disqualificationModel admission).behavioralSignature)
+      (extending : (setup.abstractRestriction admission).ExtendsProfile first last)
       (who : Player) :
       expect (game.play (clients last)) (setup.graphConfigPayoff deps parameter utility · who) =
-        expect (setup.intendedModel.runBehavioral first (instructionCount setup.program + 1))
+        expect (setup.abstractModel.runBehavioral first (instructionCount setup.program + 1))
           (fun final => (setup.protocolReadout final.state).elim 0
             (fun terminal => utility (setup.parameterOutcome parameter terminal) who)) := by
     have law := congrArg (fun law => expect law (fun observed => observed.2 who))
-      (ledger_compileIntendedExtension_payoff_distribution setup deps duration leaks builder bound
+      (ledger_compileAbstractExtension_payoff_distribution setup deps duration leaks builder bound
         timely relaxed wellFormed meets parameter utility first last extending turns).2
-    simp only [Setup.intendedReadoutPayoffLaw, expect_map, Function.comp_def] at law
+    simp only [Setup.abstractReadoutPayoffLaw, expect_map, Function.comp_def] at law
     change expect (((ledgerApplication setup deps duration leaks).roundsFrom _ _ _ _).map _) _ = _
     rw [expect_map]
     exact law
   intro who replacement
-  let extension := (setup.intendedRestriction admission).extendProfile
-    (Function.update intended who replacement) target who
+  let extension := (setup.abstractRestriction admission).extendProfile
+    (Function.update abstract who replacement) target who
   have clientsEq : clients (Function.update target who extension) =
       Function.update (clients target) who
         (clients (Function.update target who extension) who) := by
@@ -241,24 +241,24 @@ theorem isεNash_of_ledger_compileIntendedExtension (turns : Nat) (ε : ℝ)
 
 include relaxed wellFormed timely meets agrees finite bounded in
 /-- **Nash correspondence on the concurrent ledger.** When failed reveals are unprofitable, an
-intended profile is an `ε`-Nash equilibrium exactly when its clients are one against every raw
+abstract profile is an `ε`-Nash equilibrium exactly when its clients are one against every raw
 ledger policy, for the same declared payoffs. -/
-theorem ledger_compileIntendedExtension_isεNash_iff
+theorem ledger_compileAbstractExtension_isεNash_iff
     (unprofitable : setup.FailuresUnprofitable parameter utility) (turns : Nat) (ε : ℝ) :
-    IsεNash (setup.intendedModel.toBehavioralGameForm (instructionCount setup.program + 1))
+    IsεNash (setup.abstractModel.toBehavioralGameForm (instructionCount setup.program + 1))
         (fun final who => (setup.protocolReadout final.state).elim 0
-          (fun terminal => utility (setup.parameterOutcome parameter terminal) who)) ε intended ↔
+          (fun terminal => utility (setup.parameterOutcome parameter terminal) who)) ε abstract ↔
       IsεNash (ledgerGame setup deps duration leaks builder horizon)
         (setup.graphConfigPayoff deps parameter utility) ε
         (prefixClients setup deps duration leaks bound turns target) := by
-  refine ⟨fun equilibrium => ?_, isεNash_of_ledger_compileIntendedExtension setup deps duration
-    leaks builder bound timely relaxed wellFormed meets parameter utility intended target
+  refine ⟨fun equilibrium => ?_, isεNash_of_ledger_compileAbstractExtension setup deps duration
+    leaks builder bound timely relaxed wellFormed meets parameter utility abstract target
       agrees
     finite bounded turns ε⟩
   obtain ⟨value, valueBounded, charge⟩ := unprofitable.exists_charge setup bounded
-  have netNash := ledger_compileIntendedExtension_isεNash_of_charge (turns := turns) setup deps
-    relaxed finite wellFormed id charge intended target agrees ε
-    (charge.intended_isεNash finite wellFormed equilibrium) duration leaks builder bound timely
+  have netNash := ledger_compileAbstractExtension_isεNash_of_charge (turns := turns) setup deps
+    relaxed finite wellFormed id charge abstract target agrees ε
+    (charge.abstract_isεNash finite wellFormed equilibrium) duration leaks builder bound timely
     meets
   have reading (who : Player) (law : PMF (compiledGraph setup deps).Config) :
       PayoffIntegrable law (initialReading setup deps (value · who)) := by
@@ -287,30 +287,30 @@ theorem ledger_compileIntendedExtension_isεNash_iff
 
 omit initialFinite in
 include wellFormed in
-/-- The forfeit changes no intended readout and payoff law. -/
-theorem intendedReadoutPayoffLaw_forfeit (forfeit : ℝ) :
-    setup.intendedReadoutPayoffLaw parameter (forfeitUtility setup.program forfeit utility)
-        intended = setup.intendedReadoutPayoffLaw parameter utility intended :=
-  congrArg (fun payoff : setup.intendedProtocol.History → Player → ℝ =>
-    (setup.intendedModel.runBehavioral intended (instructionCount setup.program + 1)).map
-      (fun final : setup.intendedProtocol.History =>
+/-- The forfeit changes no abstract readout and payoff law. -/
+theorem abstractReadoutPayoffLaw_forfeit (forfeit : ℝ) :
+    setup.abstractReadoutPayoffLaw parameter (forfeitUtility setup.program forfeit utility)
+        abstract = setup.abstractReadoutPayoffLaw parameter utility abstract :=
+  congrArg (fun payoff : setup.abstractProtocol.History → Player → ℝ =>
+    (setup.abstractModel.runBehavioral abstract (instructionCount setup.program + 1)).map
+      (fun final : setup.abstractProtocol.History =>
         (setup.protocolReadout final.state, payoff final)))
-    (setup.forfeitUtility_of_intended_readout wellFormed parameter utility forfeit)
+    (setup.forfeitUtility_of_abstract_readout wellFormed parameter utility forfeit)
 
 include relaxed wellFormed timely meets agrees finite in
-/-- With a forfeit covering the utility spread, the clients keep the intended Nash error against all
-raw ledger policies, finish without disqualifications or failed reveals, and keep the intended joint
+/-- With a forfeit covering the utility spread, the clients keep the abstract Nash error against all
+raw ledger policies, finish without disqualifications or failed reveals, and keep the abstract joint
 law of the ranked readout and payoffs. -/
-theorem ledger_compileIntendedExtension_implements (turns : Nat) (forfeit : ℝ)
+theorem ledger_compileAbstractExtension_implements (turns : Nat) (forfeit : ℝ)
     (range : ∀ high low who, utility high who - utility low who ≤ forfeit) (ε : ℝ)
-    (equilibrium : IsεNash (setup.intendedModel.toBehavioralGameForm
+    (equilibrium : IsεNash (setup.abstractModel.toBehavioralGameForm
       (instructionCount setup.program + 1))
       (fun final who => (setup.protocolReadout final.state).elim 0
-        (fun state => utility (setup.parameterOutcome parameter state) who)) ε intended) :
+        (fun state => utility (setup.parameterOutcome parameter state) who)) ε abstract) :
     let app := ledgerApplication setup deps duration leaks
     (ledgerNashProblem setup deps parameter (forfeitUtility setup.program forfeit utility) duration
       leaks builder horizon ε).Implements
-        (setup.intendedReadoutPayoffLaw parameter utility intended)
+        (setup.abstractReadoutPayoffLaw parameter utility abstract)
         (fun candidate => candidate = prefixClients setup deps duration leaks bound turns target ∧
           ∀ final ∈ (app.roundsFrom (ledgerInitialDistribution setup deps) builder candidate
             horizon).support,
@@ -319,14 +319,14 @@ theorem ledger_compileIntendedExtension_implements (turns : Nat) (forfeit : ℝ)
                 some terminal ∧ ∀ who,
                   failedReveals setup.program who (publicOutcome setup.program terminal) = 0) := by
   intro app
-  have same := setup.forfeitUtility_of_intended_readout wellFormed parameter utility forfeit
-  have distribution := ledger_compileIntendedExtension_payoff_distribution setup deps duration leaks
+  have same := setup.forfeitUtility_of_abstract_readout wellFormed parameter utility forfeit
+  have distribution := ledger_compileAbstractExtension_payoff_distribution setup deps duration leaks
     builder bound timely relaxed wellFormed meets parameter
-    (forfeitUtility setup.program forfeit utility) intended target agrees turns
+    (forfeitUtility setup.program forfeit utility) abstract target agrees turns
   exact ⟨_, ⟨rfl, distribution.1⟩, distribution.2.trans
-      (intendedReadoutPayoffLaw_forfeit setup wellFormed parameter utility intended forfeit),
-    (ledger_compileIntendedExtension_isεNash_iff setup deps duration leaks builder bound timely
-      relaxed wellFormed meets parameter _ intended target agrees finite
+      (abstractReadoutPayoffLaw_forfeit setup wellFormed parameter utility abstract forfeit),
+    (ledger_compileAbstractExtension_isεNash_iff setup deps duration leaks builder bound timely
+      relaxed wellFormed meets parameter _ abstract target agrees finite
       (setup.forfeitUtility_bounded range) (setup.failuresUnprofitable_of_forfeit parameter range)
       turns ε).mp (same ▸ equilibrium)⟩
 

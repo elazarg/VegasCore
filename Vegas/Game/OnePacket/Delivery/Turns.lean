@@ -31,50 +31,51 @@ section Response
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   (setup : Setup (Player := Player) (L := L))
-  (timeouts : EventTimeouts setup.informationGraph)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
+  (deadlines : EventDeadlines setup.programOrderGraph)
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph))
 
 /-- What a player who is activated knows about the delivery. It sees the value that it opens. -/
-def turnKey (who : Player) (past : List (application setup timeouts leaks).PlayerEntry)
-    (view : (application setup timeouts leaks).PlayerView) : TurnKey setup timeouts leaks where
+def turnKey (who : Player) (past : List (application setup deadlines leaks).PlayerEntry)
+    (view : (application setup deadlines leaks).PlayerView) : TurnKey setup deadlines leaks where
   owner := who
-  seen := operationalView setup timeouts leaks view
-  turns := past.map fun entry => (operationalView setup timeouts leaks entry.beforeView,
+  seen := operationalView setup deadlines leaks view
+  turns := past.map fun entry => (operationalView setup deadlines leaks entry.beforeView,
     entry.emitted)
   toOpen := (view.application.publicView.ownTurn? who).bind
     (openedBy view.application.observation.store)
 
 theorem turnKey_outputs (who : Player)
-    (past : List (application setup timeouts leaks).PlayerEntry)
-    (view : (application setup timeouts leaks).PlayerView) :
-    (turnKey setup timeouts leaks who past view).outputs =
-      (application setup timeouts leaks).outputs past := List.filterMap_map
+    (past : List (application setup deadlines leaks).PlayerEntry)
+    (view : (application setup deadlines leaks).PlayerView) :
+    (turnKey setup deadlines leaks who past view).outputs =
+      (application setup deadlines leaks).outputs past := List.filterMap_map
 
 /-- **The response that carries a choice** of the program at the open event, with the
 candidate that the number means. -/
-def carrying (who : Player) (past : List (application setup timeouts leaks).PlayerEntry)
-    (view : (application setup timeouts leaks).PlayerView) (number : Nat)
-    (choice : Option (OwnAction Player L)) : (application setup timeouts leaks).Action :=
+def carrying (who : Player) (past : List (application setup deadlines leaks).PlayerEntry)
+    (view : (application setup deadlines leaks).PlayerView) (number : Nat)
+    (choice : Option (OwnAction Player L)) : (application setup deadlines leaks).Action :=
   match view.application.publicView.ownTurn? who with
   | none => ⟨none⟩
-  | some event => slotResponse setup timeouts leaks who past view event
-      ((turnKey setup timeouts leaks who past view).slot number) choice
+  | some event => slotResponse setup deadlines leaks who past view event
+      ((turnKey setup deadlines leaks who past view).slot number) choice
 
 end Response
 
 variable {Player : Type} [DecidableEq Player] [Fintype Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)} {omits : Bool} {O : ProgramOutline setup omits}
-  {timeouts : EventTimeouts setup.informationGraph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
-  {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
-  {builder : (application setup timeouts leaks).Builder}
-  {h : (onePacketProtocol setup timeouts leaks bounds horizon builder).History}
-  {control : (application setup timeouts leaks).Control} {x : (setup.offeredProtocol omits).History}
+  {deadlines : EventDeadlines setup.programOrderGraph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph)}
+  {bounds : MessageBounds setup.programOrderGraph} {horizon : Nat}
+  {builder : (application setup deadlines leaks).Builder}
+  {h : (onePacketProtocol setup deadlines leaks bounds horizon builder).History}
+  {control : (application setup deadlines leaks).Control}
+    {x : (setup.offeredProtocol omits).History}
   {point : ProtocolState setup.program} {who : Player}
 
 namespace AtTurn
 
-variable {event : setup.informationGraph.EventId}
+variable {event : setup.programOrderGraph.EventId}
   (turn : AtTurn O h control x point who event)
 include turn
 
@@ -98,36 +99,36 @@ theorem encodes {choice : Option (OwnAction Player L)}
   | none => exact (offered turn.acts).elim
   | some source =>
       have offered := offered.2
-      obtain ⟨commits, discloses⟩ := commitsValue_of_offered (sends source rfl) _ _ offered
+      obtain ⟨commits, attempts⟩ := commitsValue_of_offered (sends source rfl) _ _ offered
       obtain ⟨rank, ⟨residual⟩⟩ := protocol_sourceResidual (failureProfile setup.program)
-        (bounds.onePacketMenu timeouts leaks) horizon builder turn.trace control rfl
+        (bounds.onePacketMenu deadlines leaks) horizon builder turn.trace control rfl
       have here := Option.some.inj ((decodedPoint_eq residual).symm.trans turn.decoded)
       obtain ⟨action, encoded⟩ := Option.isSome_iff_exists.mp
-        (encodeEventAction?_isSome_of_offered (timeouts := timeouts) (leaks := leaks) who
+        (encodeEventAction?_isSome_of_offered (deadlines := deadlines) (leaks := leaks) who
           control.execution rank residual.reads.checkpoint.ordered point
           (here ▸ residual.decode) event
           turn.own source offered)
-      exact ⟨source, action, rfl, commits, discloses, encoded⟩
+      exact ⟨source, action, rfl, commits, attempts, encoded⟩
 
 /-- The player has not sent a packet for the event. -/
-theorem unnamed {message : Message Player (WitnessedPacket setup.informationGraph)}
-    (output : message ∈ (application setup timeouts leaks).outputs (control.execution.logs who)) :
-    message.payload.call.event? setup.informationGraph ≠ some event := fun named => by
+theorem unnamed {message : Message Player (EnvelopeContent setup.programOrderGraph)}
+    (output : message ∈ (application setup deadlines leaks).outputs (control.execution.logs who)) :
+    message.payload.packet.event? setup.programOrderGraph ≠ some event := fun named => by
   rw [← turn.facts.inputs who] at output
   exact openPacket_eq_none.mp turn.unsent message (List.mem_filter.mp output).1 event named
     ((control.execution.application.publicView_eventReady event).mpr turn.ready)
 
-theorem unrecorded : eventRecorded timeouts leaks (control.execution.logs who) event = false :=
+theorem unrecorded : eventRecorded deadlines leaks (control.execution.logs who) event = false :=
   Bool.eq_false_iff.mpr fun recorded =>
     let ⟨_, output, named⟩ := (history_eventRecorded_iff turn.rawTrace who event).mp recorded
     turn.unnamed output named
 
 /-- The candidate that an honest player uses is read from the record. -/
 theorem canonicalSlot_eq {serial : Nat}
-    (selected : canonicalFreshSlot who (control.execution.observe (application setup timeouts
+    (selected : canonicalFreshSlot who (control.execution.observe (application setup deadlines
       leaks) who).application = some serial) :
-    (turnKey setup timeouts leaks who (control.execution.logs who)
-      (control.execution.observe (application setup timeouts leaks) who)).canonicalSlot =
+    (turnKey setup deadlines leaks who (control.execution.logs who)
+      (control.execution.observe (application setup deadlines leaks) who)).canonicalSlot =
         serial := by
   rw [history_canonicalFreshSlot turn.rawTrace who] at selected
   unfold TurnKey.canonicalSlot
@@ -137,10 +138,10 @@ theorem canonicalSlot_eq {serial : Nat}
 /-- The candidate that a number means is free. -/
 theorem slot_free (number : Nat) :
     control.execution.application.candidates.lookup (who, .prepared
-      ((turnKey setup timeouts leaks who (control.execution.logs who)
-        (control.execution.observe (application setup timeouts leaks) who)).slot number)) =
+      ((turnKey setup deadlines leaks who (control.execution.logs who)
+        (control.execution.observe (application setup deadlines leaks) who)).slot number)) =
       .fresh := by
-  have free : ∀ serial, ¬ SlotCommitted ((application setup timeouts leaks).outputs
+  have free : ∀ serial, ¬ SlotCommitted ((application setup deadlines leaks).outputs
       (control.execution.logs who)) who serial →
         control.execution.application.candidates.lookup (who, .prepared serial) = .fresh :=
     fun serial unused => (preparedFresh_history horizon builder turn.rawTrace who serial).mpr
@@ -156,8 +157,8 @@ theorem slot_free (number : Nat) :
 /-- A free candidate is meant by its own number. -/
 theorem slot_of_free {number : Nat}
     (free : control.execution.application.candidates.lookup (who, .prepared number) = .fresh) :
-    (turnKey setup timeouts leaks who (control.execution.logs who)
-      (control.execution.observe (application setup timeouts leaks) who)).slot number =
+    (turnKey setup deadlines leaks who (control.execution.logs who)
+      (control.execution.observe (application setup deadlines leaks) who)).slot number =
         number := by
   unfold TurnKey.slot
   rw [turnKey_outputs]
@@ -166,15 +167,15 @@ theorem slot_of_free {number : Nat}
 
 /-- A first commitment with a free candidate is permitted. -/
 theorem permits_commitment {payload : L.Ty}
-    (outputEq : setup.informationGraph.outputLayout event = .binding who payload) {slot : Nat}
+    (outputEq : setup.programOrderGraph.outputLayout event = .binding who payload) {slot : Nat}
     (free : control.execution.application.candidates.lookup (who, .prepared slot) = .fresh) :
-    CountPermits ((application setup timeouts leaks).outputs (control.execution.logs who))
-      (slotEnvelope setup timeouts leaks who (control.execution.logs who)
-        (control.execution.observe (application setup timeouts leaks) who) event slot) := by
+    CountPermits ((application setup deadlines leaks).outputs (control.execution.logs who))
+      (slotEnvelope setup deadlines leaks who (control.execution.logs who)
+        (control.execution.observe (application setup deadlines leaks) who) event slot) := by
   have opened := (control.execution.application.publicView_eventReady event).mpr turn.ready
-  refine ⟨(WitnessedPacket.tokenValid_iff _).mpr ⟨event, rfl, ?_⟩,
+  refine ⟨(EnvelopeContent.credentialValid_iff _).mpr ⟨event, rfl, ?_⟩,
     ⟨?_, rfl, rfl, ⟨slot, rfl⟩, ?_⟩, fun other earlier => turn.unnamed earlier.1⟩
-  · exact (PublicView.readinessToken?_eq_some_iff _ event ⟨event⟩).mpr ⟨rfl, opened.2⟩
+  · exact (PublicView.readinessCredential?_eq_some_iff _ event ⟨event⟩).mpr ⟨rfl, opened.2⟩
   · unfold bindingOwnedBy
     rw [outputEq]
     exact decide_eq_true rfl
@@ -185,80 +186,81 @@ theorem permits_commitment {payload : L.Ty}
 
 /-- **A binding choice is sent as a commitment** with a free candidate. -/
 theorem carrying_binding {payload : L.Ty}
-    {outputEq : setup.informationGraph.outputLayout event = .binding who payload}
-    {codeEq : cast (congrArg (EventGraph.EventCode setup.informationGraph.layout) outputEq)
-      (setup.informationGraph.nodes event) = .bind who payload}
-    (node : nodeView setup.informationGraph event = .bind who payload outputEq codeEq)
+    {outputEq : setup.programOrderGraph.outputLayout event = .binding who payload}
+    {codeEq : cast (congrArg (EventGraph.EventCode setup.programOrderGraph.layout) outputEq)
+      (setup.programOrderGraph.nodes event) = .bind who payload}
+    (node : nodeView setup.programOrderGraph event = .bind who payload outputEq codeEq)
     {choice : Option (OwnAction Player L)}
-    {action : setup.informationGraph.Action event} {value : L.Val payload}
+    {action : setup.programOrderGraph.Action event} {value : L.Val payload}
     (encoded : choice.bind (encodeEventAction? setup.program event) = some action)
     (commits : action = cast (congrArg EventGraph.EventField.Action outputEq.symm)
       (some (PublicationResult.success value))) (number : Nat) :
-    carrying setup timeouts leaks who (control.execution.logs who)
-        (control.execution.observe (application setup timeouts leaks) who) number choice =
-      ⟨some ⟨⟨.commitment event (who, .prepared ((turnKey setup timeouts leaks who
-        (control.execution.logs who) (control.execution.observe (application setup timeouts leaks)
+    carrying setup deadlines leaks who (control.execution.logs who)
+        (control.execution.observe (application setup deadlines leaks) who) number choice =
+      ⟨some ⟨⟨.commitment event (who, .prepared ((turnKey setup deadlines leaks who
+        (control.execution.logs who) (control.execution.observe (application setup deadlines leaks)
           who)).slot number)), some ⟨payload, value⟩⟩, .none⟩⟩ := by
   have free := turn.slot_free number
   unfold carrying
-  rw [show (control.execution.observe (application setup timeouts leaks) who).application.publicView
-    = control.execution.application.publicView from rfl, turn.own]
+  rw [show (control.execution.observe (application setup deadlines leaks)
+    who).application.publicView = control.execution.application.publicView from rfl, turn.own]
   dsimp only
-  rw [slotResponse_of_bind setup timeouts leaks who _ _ event node _ choice action encoded, commits]
+  rw [slotResponse_of_bind setup deadlines leaks who _ _ event node _ choice
+    action encoded, commits]
   simp only [cast_cast, cast_eq]
-  rw [reactiveBinding_normal_of_fresh timeouts leaks who _ _ event payload _ _ free]
+  rw [reactiveBinding_normal_of_fresh deadlines leaks who _ _ event payload _ _ free]
   rfl
 
 /-- **An opening choice is sent as an opening** of the value that was bound, with its
 certificate. -/
 theorem carrying_opening {payload : L.Ty}
-    {binding : EventGraph.FieldRef setup.informationGraph.layout (.binding who payload)}
-    {checks : List (EventGraph.GuardCheck setup.informationGraph.layout payload)}
-    {outputEq : setup.informationGraph.outputLayout event = .publication payload}
-    {codeEq : cast (congrArg (EventGraph.EventCode setup.informationGraph.layout) outputEq)
-      (setup.informationGraph.nodes event) = .resolve who payload binding checks}
-    (node : nodeView setup.informationGraph event = .resolve who payload binding checks outputEq
+    {binding : EventGraph.FieldRef setup.programOrderGraph.layout (.binding who payload)}
+    {checks : List (EventGraph.GuardCheck setup.programOrderGraph.layout payload)}
+    {outputEq : setup.programOrderGraph.outputLayout event = .publication payload}
+    {codeEq : cast (congrArg (EventGraph.EventCode setup.programOrderGraph.layout) outputEq)
+      (setup.programOrderGraph.nodes event) = .resolve who payload binding checks}
+    (node : nodeView setup.programOrderGraph event = .resolve who payload binding checks outputEq
       codeEq) {choice : Option (OwnAction Player L)}
-    {action : setup.informationGraph.Action event}
+    {action : setup.programOrderGraph.Action event}
     (encoded : choice.bind (encodeEventAction? setup.program event) = some action)
     (opens : action = cast (congrArg EventGraph.EventField.Action outputEq.symm) true)
     (number : Nat) :
-    ∃ (handle : Handle setup.informationGraph) (value : L.Val payload) (submission : _),
+    ∃ (handle : Handle setup.programOrderGraph) (value : L.Val payload) (submission : _),
       control.execution.application.accepted binding.field = some handle ∧
       binding.get? control.execution.application.config.store = some (.success value) ∧
-      submission.call.packet = .opening event handle ⟨payload, value⟩ ∧
-      carrying setup timeouts leaks who (control.execution.logs who)
-          (control.execution.observe (application setup timeouts leaks) who) number choice =
+      submission.prepared.packet = .opening event handle ⟨payload, value⟩ ∧
+      carrying setup deadlines leaks who (control.execution.logs who)
+          (control.execution.observe (application setup deadlines leaks) who) number choice =
         ⟨some submission⟩ ∧
-      canonicalResponse timeouts leaks who (control.execution.logs who)
-          (control.execution.observe (application setup timeouts leaks) who) event
+      canonicalResponse deadlines leaks who (control.execution.logs who)
+          (control.execution.observe (application setup deadlines leaks) who) event
           (cast (congrArg EventGraph.EventField.Action outputEq.symm) true) =
             ⟨some submission⟩ := by
   obtain ⟨handle, value, accepted, own, openable, stored⟩ := turn.openBinding turn.ready
     (outputEq := outputEq) codeEq
-  have view : (control.execution.observe (application setup timeouts leaks)
+  have view : (control.execution.observe (application setup deadlines leaks)
       who).application.publicView = control.execution.application.publicView := rfl
-  have seen : binding.get? (control.execution.observe (application setup timeouts leaks)
+  have seen : binding.get? (control.execution.observe (application setup deadlines leaks)
       who).application.observation.store = some (.success value) :=
     (EventGraph.FieldRef.get?_playerStore binding who _ rfl).trans stored
-  have active : who ∉ (control.execution.observe (application setup timeouts leaks)
+  have active : who ∉ (control.execution.observe (application setup deadlines leaks)
       who).application.publicView.observation.disqualified := by
-    rw [show (control.execution.observe (application setup timeouts leaks)
+    rw [show (control.execution.observe (application setup deadlines leaks)
       who).application.publicView.observation.disqualified =
         control.execution.application.config.disqualified from rfl]
     exact turn.active turn.ready turn.owned
   have packet : reactiveResolutionPacket who event payload binding checks outputEq
       (cast (congrArg EventGraph.EventField.Action outputEq.symm) true)
-      (control.execution.observe (application setup timeouts leaks) who).application =
+      (control.execution.observe (application setup deadlines leaks) who).application =
         some (.opening event handle ⟨payload, value⟩) := by
     unfold reactiveResolutionPacket
     rw [ite_eq_right active, seen]
     simp only [cast_cast, cast_eq, ↓reduceIte]
-    rw [show (control.execution.observe (application setup timeouts leaks)
+    rw [show (control.execution.observe (application setup deadlines leaks)
       who).application.publicView.accepted binding.field = some handle from accepted]
     exact ite_eq_left own
-  obtain ⟨submission, sends⟩ : ∃ submission, (canonicalResponse timeouts leaks who
-      (control.execution.logs who) (control.execution.observe (application setup timeouts leaks)
+  obtain ⟨submission, sends⟩ : ∃ submission, (canonicalResponse deadlines leaks who
+      (control.execution.logs who) (control.execution.observe (application setup deadlines leaks)
         who) event (cast (congrArg EventGraph.EventField.Action outputEq.symm)
           true)).transmission = some submission := by
     unfold canonicalResponse
@@ -266,7 +268,7 @@ theorem carrying_opening {payload : L.Ty}
       ReactiveApplication.SubmissionNormalization.action]
     exact ⟨_, rfl⟩
   obtain ⟨handle', value', accepted', _, openable', normal⟩ :=
-    disclosure_normal_form turn.rawTrace who event node submission sends
+    attempt_normal_form turn.rawTrace who event node submission sends
   obtain rfl := Option.some.inj (accepted'.symm.trans accepted)
   obtain rfl : value' = value := by
     have same := openable'.symm.trans openable
@@ -286,24 +288,24 @@ theorem opens : toOpen setup point = openedBy control.execution.application.conf
     turn.active turn.ready owned ((mem_disqualified_of_decoded turn.decoded).mp gone)
 
 /-- **The player knows the value that it opens.** -/
-theorem toOpen_eq : (turnKey setup timeouts leaks who (control.execution.logs who)
-    (control.execution.observe (application setup timeouts leaks) who)).toOpen =
+theorem toOpen_eq : (turnKey setup deadlines leaks who (control.execution.logs who)
+    (control.execution.observe (application setup deadlines leaks) who)).toOpen =
       toOpen setup point := by
   refine (congrArg (Option.bind · _) turn.own).trans ((openedBy_congr fun field opens => ?_).trans
     turn.opens.symm)
   exact ite_eq_left (visible_of_opens turn.owned opens)
 
 /-- Whatever way the player chooses to send, it sends a packet for the open event. -/
-theorem packet_names (number : Nat) : ∃ packet,
-    (turnKey setup timeouts leaks who (control.execution.logs who)
-      (control.execution.observe (application setup timeouts leaks) who)).packet number =
-        some packet ∧ packet.call.event? setup.informationGraph = some event := by
-  have here : (turnKey setup timeouts leaks who (control.execution.logs who)
-      (control.execution.observe (application setup timeouts leaks) who)).event? =
+theorem packet_names (number : Nat) : ∃ content,
+    (turnKey setup deadlines leaks who (control.execution.logs who)
+      (control.execution.observe (application setup deadlines leaks) who)).packet number =
+        some content ∧ content.packet.event? setup.programOrderGraph = some event := by
+  have here : (turnKey setup deadlines leaks who (control.execution.logs who)
+      (control.execution.observe (application setup deadlines leaks) who)).event? =
         some event := turn.own
   unfold TurnKey.packet
   rw [here, Option.bind_some]
-  cases node : nodeView setup.informationGraph event with
+  cases node : nodeView setup.programOrderGraph event with
   | sample payload law outputEq codeEq =>
       cases turn.owned.symm.trans (nodeView_sample_actor outputEq codeEq)
   | bind => exact ⟨_, rfl, rfl⟩
@@ -313,8 +315,8 @@ theorem packet_names (number : Nat) : ∃ packet,
       obtain ⟨handle, value, accepted, _, _, stored⟩ := turn.openBinding turn.ready
         (outputEq := outputEq) codeEq
       simp only
-      rw [show (turnKey setup timeouts leaks owner (control.execution.logs owner)
-        (control.execution.observe (application setup timeouts leaks) owner)).seen.1.accepted
+      rw [show (turnKey setup deadlines leaks owner (control.execution.logs owner)
+        (control.execution.observe (application setup deadlines leaks) owner)).seen.1.accepted
           binding.field = some handle from accepted, turn.toOpen_eq,
         turn.opens, openedBy_resolve node stored]
       exact ⟨_, rfl, rfl⟩
@@ -325,30 +327,30 @@ record computes. -/
 theorem carries (covers : bounds.CoversOutputValues) {choice : Option (OwnAction Player L)}
     (offered : choice ∈ (setup.offeredModel omits).menu who (setup.protocolObserve who x.state))
     (sends : ∀ action ∈ choice, action.sent ≠ none)
-    {number : Nat} (within : (turnKey setup timeouts leaks who (control.execution.logs who)
-      (control.execution.observe (application setup timeouts leaks) who)).slot number <
+    {number : Nat} (within : (turnKey setup deadlines leaks who (control.execution.logs who)
+      (control.execution.observe (application setup deadlines leaks) who)).slot number <
         bounds.candidateCount) :
-    carrying setup timeouts leaks who (control.execution.logs who)
-        (control.execution.observe (application setup timeouts leaks) who) number choice ∈
-      bounds.onePacketActions timeouts leaks who (control.execution.logs who)
-        (control.execution.observe (application setup timeouts leaks) who) ∧
-    ∃ submission, carrying setup timeouts leaks who (control.execution.logs who)
-        (control.execution.observe (application setup timeouts leaks) who) number choice =
+    carrying setup deadlines leaks who (control.execution.logs who)
+        (control.execution.observe (application setup deadlines leaks) who) number choice ∈
+      bounds.onePacketActions deadlines leaks who (control.execution.logs who)
+        (control.execution.observe (application setup deadlines leaks) who) ∧
+    ∃ submission, carrying setup deadlines leaks who (control.execution.logs who)
+        (control.execution.observe (application setup deadlines leaks) who) number choice =
           ⟨some submission⟩ ∧
-      submission.call.packet.event? setup.informationGraph = some event ∧
-      callContent setup (answered setup timeouts leaks control who
-        ⟨some submission⟩).execution.application.bindingResult submission.call.packet = choice ∧
-      spoken setup timeouts leaks ⟨some submission⟩ = choice ∧
+      submission.prepared.packet.event? setup.programOrderGraph = some event ∧
+      packetContent setup (answered setup deadlines leaks control who
+        ⟨some submission⟩).execution.application.bindingResult submission.prepared.packet = choice ∧
+      spoken setup deadlines leaks ⟨some submission⟩ = choice ∧
       emitted control.execution who ⟨some submission⟩ =
-        (turnKey setup timeouts leaks who (control.execution.logs who)
-          (control.execution.observe (application setup timeouts leaks) who)).packet number := by
-  obtain ⟨source, action, rfl, commits, discloses, encoded⟩ := turn.encodes offered sends
+        (turnKey setup deadlines leaks who (control.execution.logs who)
+          (control.execution.observe (application setup deadlines leaks) who)).packet number := by
+  obtain ⟨source, action, rfl, commits, attempts, encoded⟩ := turn.encodes offered sends
   have decoded := decodeEventAction_encodeEventAction?_eq_some setup.program event source action
     encoded
-  have here : (turnKey setup timeouts leaks who (control.execution.logs who)
-      (control.execution.observe (application setup timeouts leaks) who)).event? =
+  have here : (turnKey setup deadlines leaks who (control.execution.logs who)
+      (control.execution.observe (application setup deadlines leaks) who)).event? =
         some event := turn.own
-  cases node : nodeView setup.informationGraph event with
+  cases node : nodeView setup.programOrderGraph event with
   | sample payload law outputEq codeEq =>
       have ownerless := nodeView_sample_actor outputEq codeEq
       rw [turn.owned] at ownerless
@@ -363,26 +365,26 @@ theorem carries (covers : bounds.CoversOutputValues) {choice : Option (OwnAction
       have values := covers event
       rw [outputEq] at values
       refine ⟨?_, _, sent, rfl, ?_, ?_, ?_⟩
-      · have member := (slotResponse_mem_onePacket_iff setup timeouts leaks bounds owner
+      · have member := (slotResponse_mem_onePacket_iff setup deadlines leaks bounds owner
           (control.execution.logs owner)
-          (control.execution.observe (application setup timeouts leaks) owner) event node _ within
+          (control.execution.observe (application setup deadlines leaks) owner) event node _ within
           (some source) ⟨action, encoded, fun other otherPayload otherEq _ _ => by
             obtain ⟨rfl, rfl⟩ := EventGraph.EventField.binding.inj (outputEq.symm.trans otherEq)
             exact ⟨value, by rw [commitsValue]; simp, values value⟩⟩).mpr
           ((countPermits_eq_true_iff _ _).mpr (turn.permits_commitment outputEq free))
         unfold carrying
-        rw [show (control.execution.observe (application setup timeouts leaks)
+        rw [show (control.execution.observe (application setup deadlines leaks)
           owner).application.publicView = control.execution.application.publicView from rfl,
           turn.own]
         exact member
-      · have result := submitted_bindingResult timeouts leaks control.execution owner event payload
+      · have result := submitted_bindingResult deadlines leaks control.execution owner event payload
           _ (some ⟨payload, value⟩) free
-        simp only [callContent, node]
+        simp only [packetContent, node]
         rw [← decoded, commitsValue]
         refine congrArg _ (congrArg _ (congrArg some (Eq.trans result ?_)))
         simp [Raw.as?]
       · rw [← decoded, commitsValue]
-        simp only [spoken, Option.bind_some, callContent, node, Option.elim_some, Raw.as?_mk]
+        simp only [spoken, Option.bind_some, packetContent, node, Option.elim_some, Raw.as?_mk]
       · rw [turn.emitted_eq]
         unfold TurnKey.packet
         rw [here, Option.bind_some]
@@ -392,40 +394,40 @@ theorem carries (covers : bounds.CoversOutputValues) {choice : Option (OwnAction
       obtain rfl : owner = who :=
         Option.some.inj ((nodeView_resolve_actor outputEq codeEq).symm.trans turn.owned)
       have opens : action = cast (congrArg EventGraph.EventField.Action outputEq.symm) true := by
-        rw [← encodeEventAction?_discloses setup.program event source discloses action encoded
+        rw [← encodeEventAction?_attempts setup.program event source attempts action encoded
           payload outputEq]
         simp
       obtain ⟨handle, value, submission, accepted, stored, packet, sent, normal⟩ :=
         turn.carrying_opening node (choice := some source) encoded opens number
-      have member := onePacket_disclosure_offered covers turn.trace owner event turn.own
+      have member := onePacket_attempt_offered covers turn.trace owner event turn.own
         turn.unrecorded node submission (by rw [normal])
       rw [normal] at member
       obtain ⟨_, _, _, permitted⟩ := turn.atTurn_of_submits
         (turn.active turn.ready turn.owned) turn.acting member rfl
       refine ⟨sent ▸ member, submission, sent, by rw [packet]; rfl, ?_, ?_, ?_⟩
       · rw [packet]
-        simp only [callContent, node]
+        simp only [packetContent, node]
         rw [← decoded, opens]
-      · simp only [spoken, Option.bind_some, packet, callContent, node]
+      · simp only [spoken, Option.bind_some, packet, packetContent, node]
         rw [← decoded, opens]
       · have certified := permitted.2.1
-        unfold CountCallCorrect at certified
-        rw [show (localEnvelope timeouts leaks owner (control.execution.logs owner)
-          (control.execution.observe (application setup timeouts leaks) owner)
-            submission).payload.call = .opening event handle ⟨payload, value⟩ from packet]
+        unfold CountPacketCorrect at certified
+        rw [show (localEnvelope deadlines leaks owner (control.execution.logs owner)
+          (control.execution.observe (application setup deadlines leaks) owner)
+            submission).payload.packet = .opening event handle ⟨payload, value⟩ from packet]
           at certified
-        obtain ⟨_, _, _, token, envelope⟩ := (certifiedOpening_iff _).mp certified.1
-        have call := (congrArg WitnessedPacket.call envelope).symm.trans packet
+        obtain ⟨_, _, _, credential, envelope⟩ := (certifiedOpening_iff _).mp certified.1
+        have call := (congrArg EnvelopeContent.packet envelope).symm.trans packet
         cases call
-        have tokenEq := congrArg WitnessedPacket.token envelope
-        change control.execution.application.publicView.tokenFor submission.call.packet = token
-          at tokenEq
-        rw [turn.emitted_eq, envelope, ← tokenEq, packet]
+        have credentialEq := congrArg EnvelopeContent.credential envelope
+        change control.execution.application.publicView.credentialFor submission.prepared.packet =
+          credential at credentialEq
+        rw [turn.emitted_eq, envelope, ← credentialEq, packet]
         unfold TurnKey.packet
         rw [here, Option.bind_some]
         simp only [node]
-        rw [show (turnKey setup timeouts leaks owner (control.execution.logs owner)
-          (control.execution.observe (application setup timeouts leaks) owner)).seen.1.accepted
+        rw [show (turnKey setup deadlines leaks owner (control.execution.logs owner)
+          (control.execution.observe (application setup deadlines leaks) owner)).seen.1.accepted
             binding.field = some handle from accepted, turn.toOpen_eq,
           turn.opens, openedBy_resolve node stored]
         rfl
@@ -433,28 +435,28 @@ theorem carries (covers : bounds.CoversOutputValues) {choice : Option (OwnAction
 /-- **Every packet that moves the program carries an offered choice**, and is sent as
 such a choice is. -/
 theorem carried (positive : 0 < bounds.candidateCount)
-    {submission : (application setup timeouts leaks).Submission}
-    (member : (⟨some submission⟩ : (application setup timeouts leaks).Action) ∈
-      bounds.onePacketActions timeouts leaks who (control.execution.logs who)
-        (control.execution.observe (application setup timeouts leaks) who))
-    (named : submission.call.packet.event? setup.informationGraph = some event)
+    {submission : (application setup deadlines leaks).Submission}
+    (member : (⟨some submission⟩ : (application setup deadlines leaks).Action) ∈
+      bounds.onePacketActions deadlines leaks who (control.execution.logs who)
+        (control.execution.observe (application setup deadlines leaks) who))
+    (named : submission.prepared.packet.event? setup.programOrderGraph = some event)
     {choice : Option (OwnAction Player L)}
-    (content : callContent setup (answered setup timeouts leaks control who
-      ⟨some submission⟩).execution.application.bindingResult submission.call.packet = choice)
+    (content : packetContent setup (answered setup deadlines leaks control who
+      ⟨some submission⟩).execution.application.bindingResult submission.prepared.packet = choice)
     (offered : choice ∈ (setup.offeredModel omits).menu who (setup.protocolObserve who x.state)) :
-    ∃ number < bounds.candidateCount, carrying setup timeouts leaks who
-      (control.execution.logs who) (control.execution.observe (application setup timeouts leaks)
+    ∃ number < bounds.candidateCount, carrying setup deadlines leaks who
+      (control.execution.logs who) (control.execution.observe (application setup deadlines leaks)
         who) number choice = ⟨some submission⟩ := by
-  obtain ⟨source, action, rfl, commits, discloses, encoded⟩ := turn.encodes offered
+  obtain ⟨source, action, rfl, commits, attempts, encoded⟩ := turn.encodes offered
     fun _ same => sent_of_callContent (content ▸ same)
   obtain ⟨_, _, _, permitted⟩ := turn.atTurn_of_submits
     (turn.active turn.ready turn.owned) turn.acting member rfl
   have correct := permitted.2.1
-  unfold CountCallCorrect at correct
-  rw [show (localEnvelope timeouts leaks who (control.execution.logs who)
-    (control.execution.observe (application setup timeouts leaks) who)
-      submission).payload.call = submission.call.packet from rfl] at correct
-  cases node : nodeView setup.informationGraph event with
+  unfold CountPacketCorrect at correct
+  rw [show (localEnvelope deadlines leaks who (control.execution.logs who)
+    (control.execution.observe (application setup deadlines leaks) who)
+      submission).payload.packet = submission.prepared.packet from rfl] at correct
+  cases node : nodeView setup.programOrderGraph event with
   | sample payload law outputEq codeEq =>
       have ownerless := nodeView_sample_actor outputEq codeEq
       rw [turn.owned] at ownerless
@@ -463,8 +465,8 @@ theorem carried (positive : 0 < bounds.candidateCount)
       obtain rfl : owner = who :=
         Option.some.inj ((nodeView_bind_actor outputEq codeEq).symm.trans turn.owned)
       obtain ⟨serial, packet⟩ : ∃ serial,
-          submission.call.packet = .commitment event (owner, .prepared serial) := by
-        cases packet : submission.call.packet with
+          submission.prepared.packet = .commitment event (owner, .prepared serial) := by
+        cases packet : submission.prepared.packet with
         | malformed raw => rw [packet] at correct; exact correct.elim
         | opening other candidate raw =>
             rw [packet] at correct named
@@ -479,17 +481,18 @@ theorem carried (positive : 0 < bounds.candidateCount)
       obtain ⟨free, evidence⟩ := onePacket_commitment_fresh turn.trace owner _ member submission
         rfl packet
       have within := offered_commitment_capacity owner _ _ _
-        ((bounds.mem_onePacketActions timeouts leaks owner _ _ _).mp member).1 submission rfl packet
+        ((bounds.mem_onePacketActions deadlines leaks owner _ _ _).mp member).1
+          submission rfl packet
       obtain ⟨⟨call, opening⟩, request⟩ := submission
       change call = _ at packet
       change request = _ at evidence
       subst packet evidence
-      have result := submitted_bindingResult timeouts leaks control.execution owner event payload
+      have result := submitted_bindingResult deadlines leaks control.execution owner event payload
         serial opening free
       obtain ⟨value, commitsValue⟩ := encodeEventAction?_commitsValue setup.program event source
         commits action encoded owner payload outputEq
       have opened : opening = some ⟨payload, value⟩ := by
-        simp only [callContent, node] at content
+        simp only [packetContent, node] at content
         have same := Option.some.inj (encoded.symm.trans
           (encodeEventAction?_decodeEventAction_eq_some setup.program event _ source content))
         have same := eq_of_heq ((cast_heq _ _).symm.trans
@@ -510,13 +513,13 @@ theorem carried (positive : 0 < bounds.candidateCount)
       obtain rfl : owner = who :=
         Option.some.inj ((nodeView_resolve_actor outputEq codeEq).symm.trans turn.owned)
       have opens : action = cast (congrArg EventGraph.EventField.Action outputEq.symm) true := by
-        rw [← encodeEventAction?_discloses setup.program event source discloses action encoded
+        rw [← encodeEventAction?_attempts setup.program event source attempts action encoded
           payload outputEq]
         simp
-      obtain ⟨_, _, disclosed, _, _, _, sent, normal⟩ :=
+      obtain ⟨_, _, attempted, _, _, _, sent, normal⟩ :=
         turn.carrying_opening node (choice := some source) encoded opens 0
       refine ⟨0, positive, sent.trans (normal.symm.trans ?_)⟩
-      exact (onePacket_opening_eq_disclosure turn.trace owner event node disclosed (by rw [normal])
+      exact (onePacket_opening_eq_attempt turn.trace owner event node attempted (by rw [normal])
         _ member submission rfl named).symm
 
 end AtTurn

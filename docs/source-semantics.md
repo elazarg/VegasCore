@@ -6,8 +6,8 @@ initial state can contain public data and persistent owner-private inputs drawn
 from a joint initial law. Owners and instruction order are fixed by the
 program; the language has no branching or loops.
 
-The tower is intended game -> source game -> dependency graph -> ledger model.
-Each level has one executor. The intended game restricts the source menus;
+The tower is abstract game -> game with disqualification -> dependency graph -> ledger model.
+Each level has one executor. The abstract game restricts the source menus;
 source, graph and ledger execution share the same absorbing disqualifications.
 [Compiler correctness](compiler-correctness.md) describes the lower levels.
 
@@ -62,7 +62,7 @@ registries and revelations on actual supported terminal configurations.
 
 ## Policy transformations
 
-[DisclosureBehavioral](../Vegas/Source/Choice/DisclosureBehavioral.lean) suppresses
+[AttemptBehavioral](../Vegas/Source/Choice/AttemptBehavioral.lean) suppresses
 openings that are unopenable or whose retained guards reject publication. This
 preserves the joint law of typed state and the record of disqualifications for arbitrary profiles
 and initial laws. Private intention lists can differ, so the transformation
@@ -73,17 +73,17 @@ even when a guard rejects them.
 accepted unusable bindings with values and withholds their openings, while
 retaining public omission and its exact public outcome law.
 [ValueBinding](../Vegas/Source/Choice/ValueBinding.lean) excludes accepted unusability
-without excluding omission. [Honest](../Vegas/Source/Intended/Honest.lean) instead
-requires successful admission at every active binding and disclosure at every
-active reveal. [Intended/Play](../Vegas/Source/Intended/Play.lean) proves that
-intended play has successful cells and no disqualifications.
+without excluding omission. [Honest](../Vegas/Source/Abstract/Honest.lean) instead
+requires successful admission at every active binding and an attempt at every
+active reveal. [Abstract/Play](../Vegas/Source/Abstract/Play.lean) proves that
+abstract play has successful cells and no disqualifications.
 
 ## Utility
 
 [Utility](../Vegas/Source/Language/Utility.lean) reads disqualification membership. A
-disqualified player receives its declared exit payoff; surviving players can value
+disqualified player receives its declared disqualification utility; surviving players can value
 all typed cells and the complete public history. Failed-reveal counts are
 diagnostics of publication cells, not the controller. Optional count-penalty
 results use the same execution with another payoff rule. Executable transfers
-and an external valuation are separate utility components, so exit transfer and
-total exit utility are distinct when a valuation is present.
+and an external valuation are separate utility components, so disqualification transfer and
+total disqualification utility are distinct when a valuation is present.

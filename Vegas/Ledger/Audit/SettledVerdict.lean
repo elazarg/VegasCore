@@ -18,7 +18,7 @@ A packet for an event the record has not settled is permitted. Once the event
 has settled, a commitment or opening is permitted only when the record accepted
 it, with its content checked against the record:
 
-* a commitment carries no opening evidence and names the author's next prepared
+* a commitment carries no certificate and names the author's next prepared
   handle, counted from the author's bindings settled before the event;
 * an opening carries its exact authentic certificate. Guard rejection is a
   source outcome and retains its declared payoff.
@@ -75,10 +75,10 @@ def Accepts (record : SettledRecord graph) (id : MessageId Player) : Prop :=
 
 /-- The content of a packet the record accepted, checked against the record. -/
 def SettledContent (record : SettledRecord graph)
-    (message : Message Player (WitnessedPacket graph)) : Prop :=
-  match message.payload.call with
+    (message : Message Player (EnvelopeContent graph)) : Prop :=
+  match message.payload.packet with
   | .commitment event candidate =>
-      message.payload.evidence = none ∧
+      message.payload.certificate = none ∧
         candidate =
           (message.sender, .prepared (record.view.bindingCountBefore message.sender event))
   | .opening _ _ _ => certifiedOpening message.payload = true
@@ -89,8 +89,8 @@ packet for a settled event is permitted when the record accepted it and its
 content checks against the record. It reads neither send time nor the ledger
 at transmission. -/
 def Permits (record : SettledRecord graph)
-    (message : Message Player (WitnessedPacket graph)) : Prop :=
-  match message.payload.call.event? graph with
+    (message : Message Player (EnvelopeContent graph)) : Prop :=
+  match message.payload.packet.event? graph with
   | none => False
   | some event =>
       record.view.Unsettled event ∨ (record.Accepts message.id ∧ record.SettledContent message)
@@ -98,19 +98,19 @@ def Permits (record : SettledRecord graph)
 open Classical in
 /-- The settled verdict as a Boolean. -/
 def permits (record : SettledRecord graph)
-    (message : Message Player (WitnessedPacket graph)) : Bool :=
+    (message : Message Player (EnvelopeContent graph)) : Bool :=
   decide (record.Permits message)
 
 theorem permits_eq_true_iff (record : SettledRecord graph)
-    (message : Message Player (WitnessedPacket graph)) :
+    (message : Message Player (EnvelopeContent graph)) :
     record.permits message = true ↔ record.Permits message := by
   classical
   simp only [permits, decide_eq_true_eq]
 
 /-- A packet for an unsettled event is permitted. -/
 theorem permits_of_unsettled (record : SettledRecord graph)
-    (message : Message Player (WitnessedPacket graph)) (event : graph.EventId)
-    (named : message.payload.call.event? graph = some event)
+    (message : Message Player (EnvelopeContent graph)) (event : graph.EventId)
+    (named : message.payload.packet.event? graph = some event)
     (unsettled : record.view.Unsettled event) :
     record.permits message = true := by
   rw [permits_eq_true_iff]
@@ -120,8 +120,8 @@ theorem permits_of_unsettled (record : SettledRecord graph)
 
 /-- An accepted packet with settled content is permitted. -/
 theorem permits_of_accepted (record : SettledRecord graph)
-    (message : Message Player (WitnessedPacket graph)) (event : graph.EventId)
-    (named : message.payload.call.event? graph = some event)
+    (message : Message Player (EnvelopeContent graph)) (event : graph.EventId)
+    (named : message.payload.packet.event? graph = some event)
     (accepted : record.Accepts message.id) (content : record.SettledContent message) :
     record.permits message = true := by
   rw [permits_eq_true_iff]

@@ -21,19 +21,19 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 /-- The first completed sampling boundary has precisely the graph-step configuration
 distribution followed by deterministic automatic completion. -/
 theorem chance_completed_config_distribution
-    (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+    (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
     (serial : graph.ActorSerial)
-    (builder : (reactiveApplication timeouts leaks).Builder)
-    (players : Player → (reactiveApplication timeouts leaks).Policy)
+    (builder : (reactiveApplication deadlines leaks).Builder)
+    (players : Player → (reactiveApplication deadlines leaks).Policy)
     (event : graph.EventId) (ownerless : graph.actor? event = none)
     (solitary : graph.Solitary event) (count : Nat)
-    (before : (reactiveApplication timeouts leaks).Execution)
+    (before : (reactiveApplication deadlines leaks).Execution)
     (ready : before.application.config.cut.Ready event)
-    (completed : ∀ final ∈ ((reactiveApplication timeouts leaks).runUntil builder players
+    (completed : ∀ final ∈ ((reactiveApplication deadlines leaks).runUntil builder players
       (fun final => event ∈ final.application.config.cut.completed) count before).support,
       event ∈ final.application.config.cut.completed) :
-    ((reactiveApplication timeouts leaks).runUntil builder players
+    ((reactiveApplication deadlines leaks).runUntil builder players
       (fun final => event ∈ final.application.config.cut.completed) count before).map
         (fun final => final.application.config) =
       (before.application.config.step event ready
@@ -42,7 +42,7 @@ theorem chance_completed_config_distribution
   let recover := fun output : Option (graph.outputLayout event).Value =>
     output.elim before.application.config (fun value =>
       State.drainConfig (before.application.config.complete event ready action value))
-  have raw := chance_completed_output_distribution timeouts leaks serial builder players event
+  have raw := chance_completed_output_distribution deadlines leaks serial builder players event
     ownerless
     solitary count before ready completed
   have projected := congrArg (PMF.map recover) raw
@@ -55,7 +55,7 @@ theorem chance_completed_config_distribution
       obtain ⟨owner, acting, _⟩ := eligible.owned
       rw [ownerless] at acting
       contradiction
-    obtain ⟨choice, onLedger, primary, drained⟩ := runUntil_completed_primary_drain timeouts leaks
+    obtain ⟨choice, onLedger, primary, drained⟩ := runUntil_completed_primary_drain deadlines leaks
       builder players event count before after ready (fun _ other => solitary _ other ready)
       clear reached (completed after reached)
     obtain rfl := (graph.nodes event).action_eq_of_actor_none ownerless action choice

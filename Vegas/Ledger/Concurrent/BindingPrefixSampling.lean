@@ -24,11 +24,11 @@ namespace Vegas
 open Interaction Ledger EventGraph GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+  {graph : Vegas.EventGraph Player L} {deadlines : EventDeadlines graph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)}
   {inputs : PMF graph.Inputs}
 
-local notation "app" => reactiveApplication timeouts leaks
+local notation "app" => reactiveApplication deadlines leaks
 
 /-- At its turn, the player draws its commitment as in the program at the point `ghost`, if the two
 have the same earlier actions of that player. -/
@@ -48,10 +48,10 @@ private theorem referencePolicy_of_binding_paths
       ∃ owner payload, graph.outputLayout prior = .binding owner payload)
     (own : ∀ prior : graph.EventId, prior.val < event.val → graph.actor? prior = some who →
       completionOf current.application.config prior = completionOf ghost prior) :
-    referencePolicy timeouts leaks (graph.prefixProfile profile) who (current.logs who)
+    referencePolicy deadlines leaks (graph.prefixProfile profile) who (current.logs who)
         (current.observe (app) who) =
       (actionDistribution (graph.prefixProfile profile) ghost event).map
-        (canonicalResponse timeouts leaks who (current.logs who) (current.observe (app) who)
+        (canonicalResponse deadlines leaks who (current.logs who) (current.observe (app) who)
           event) := by
   have turn := current.application.ownTurn?_of_ready (relaxed.actorSerial event) currentReady owned
   have law := prefixProfile_actionDistribution_of_binding_paths relaxed profile origin
@@ -73,7 +73,7 @@ theorem turnPolicy_binding_prefix_mixture
     {event : graph.EventId} (owned : graph.actor? event = some owner)
     (notPublication : ¬ (graph.outputLayout event).IsPublication)
     {players : Player → (app).Policy}
-    (follows : players owner = turnPolicy timeouts leaks bound turns
+    (follows : players owner = turnPolicy deadlines leaks bound turns
       firstTurnTiming (graph.prefixProfile profile) owner)
     (stop : (app).Execution → Prop) [DecidablePred stop] {execution : (app).Execution}
     (began : HonestPrefix inputs horizon builder bound honest start execution)
@@ -86,7 +86,7 @@ theorem turnPolicy_binding_prefix_mixture
     (app).runUntilHorizon builder players stop horizon execution =
       (actionDistribution (graph.prefixProfile profile) ghost event).bind fun action =>
         (app).runUntilHorizon builder
-          (Function.update players owner (turnPolicy timeouts leaks bound turns firstTurnTiming
+          (Function.update players owner (turnPolicy deadlines leaks bound turns firstTurnTiming
             (fixAction (graph.prefixProfile profile) event action) owner)) stop horizon
           execution := by
   classical
@@ -106,8 +106,8 @@ theorem turnPolicy_binding_prefix_mixture
     ?_ ?_ execution (by rwa [Nat.zero_add]) ⟨⟨0, by
       simp only [ReactiveApplication.runRounds, PMF.mem_support_pure_iff]⟩, .refl⟩ ?_
   · intro left current currentTrace valid _ selected middle moved turn
-    have sameApplication := activation_application (timeouts := timeouts) leaks current middle owner
-        moved
+    have sameApplication := activation_application (deadlines := deadlines) leaks current middle
+        owner moved
     have middleReady : middle.application.config.cut.Ready event :=
       (middle.application.publicView_eventReady event).mp
         (middle.application.publicView.ownTurn?_spec owner event turn).1
@@ -115,7 +115,7 @@ theorem turnPolicy_binding_prefix_mixture
       rwa [sameApplication] at middleReady
     have currentActive : owner ∉ current.application.config.disqualified :=
       current.application.active_of_ready_owned
-        (legalFacts timeouts leaks inputs horizon builder _ currentTrace).quiescent currentReady
+        (legalFacts deadlines leaks inputs horizon builder _ currentTrace).quiescent currentReady
           owned
     have middlePath : Relation.ReflTransGen Config.Step execution.application.config
         middle.application.config := by
@@ -150,7 +150,7 @@ theorem turnPolicy_binding_prefix_mixture
       exact recorded.record.trans committed.record.symm
   · intro left current _ valid _ next reached
     refine ⟨?_, valid.2.trans
-      (reactive_round_graph_steps timeouts leaks builder players current next reached)⟩
+      (reactive_round_graph_steps deadlines leaks builder players current next reached)⟩
     obtain ⟨used, before⟩ := valid.1
     refine ⟨used + 1, ?_⟩
     rw [(app).runRounds_add builder players used 1, PMF.mem_support_bind_iff]

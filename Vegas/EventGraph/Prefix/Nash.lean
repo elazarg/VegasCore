@@ -9,7 +9,7 @@ public import Vegas.EventGraph.Canonical.RankedConfig
 
 @[expose] public section
 
-/-! # Prefix policies under absorbing exit payoffs
+/-! # Prefix policies under absorbing disqualification utilities
 
 Canonical bounds for deviations that submit at bindings and ignore observations
 at publications extend to unrestricted graph deviations. Prescribed prefix
@@ -47,8 +47,8 @@ private theorem canonical_prefixProfile_bind
   exact runPolicies_canonical_prefixProfile profile submits initial
 
 /-- Every public-scheduler deviation is bounded by canonical submitted deviations: repairing
-binding omissions and withholding only raises an absorbing-exit payoff, and prefix replay
-transports the remaining deviation to canonical scheduling. -/
+binding omissions and withholding only raises a payoff with absorbing disqualification, and prefix
+replay transports the remaining deviation to canonical scheduling. -/
 theorem RevealRelaxedOrdered.deviation_le_of_canonical (relaxed : graph.RevealRelaxedOrdered)
     (finite : graph.FiniteActions) (profile : graph.BehavioralProfile)
     (submits : graph.SubmitsBindings profile) (oblivious : graph.ObliviousAtPublications profile)
@@ -197,7 +197,7 @@ theorem RevealRelaxedOrdered.deviation_le_of_canonical_of_factors
   exact relaxed.deviation_le_of_canonical finite profile submits oblivious who decisive value
     disqualifiedPayoff low atDisqualified inputs finiteInputs bound canonical scheduler policy
 
-/-- Intended prefix-oblivious play retains its Nash error under every public scheduler once
+/-- Abstract prefix-oblivious play retains its Nash error under every public scheduler once
 canonical submitting deviations are bounded. Arbitrary deviations may omit or withhold. -/
 theorem RevealRelaxedOrdered.isεNash_prefixProfile (relaxed : graph.RevealRelaxedOrdered)
     (finite : graph.FiniteActions) (profile : graph.BehavioralProfile)

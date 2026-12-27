@@ -3,12 +3,12 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import VegasExamples.OddsEvens.FairDistribution
-public import Vegas.Game.Program.IntendedPreservation
+public import Vegas.Game.Program.AbstractPreservation
 public import Vegas.Game.Ledger.DisqualificationPayoff
 
 @[expose] public section
 
-/-! # The fair equilibrium in the source game allowing failed moves -/
+/-! # The fair equilibrium in the game with disqualification allowing failed moves -/
 
 noncomputable section
 
@@ -56,17 +56,17 @@ theorem cash_zero_of_failedReveals (result : Unit × PublicOutcome program) (who
     | solve | norm_num [PublicationResult.isFailure] at failed
     | norm_num [sourceUtility, cash, publicationOutcome, Env.get, Env.cons, even, odd]
 
-abbrev fullAdmission := CommitmentInterface.forfeiture program
-abbrev fullProtocol := setup.executionProtocol fullAdmission
-abbrev fullModel := setup.informationModel fullAdmission
+abbrev fullRules := AdmissionRules.full program
+abbrev fullProtocol := setup.disqualificationProtocol fullRules
+abbrev fullModel := setup.disqualificationModel fullRules
 theorem fullBounded : fullProtocol.BoundedHorizon (instructionCount program + 1) :=
-  setup.protocol_bounded fullAdmission
+  setup.protocol_bounded fullRules
 
 def fullPayoff (who : Player) (final : fullProtocol.History) : ℝ :=
   (setup.protocolReadout final.state).elim 0
     (fun terminal => sourceUtility (setup.parameterOutcome (fun _ => ()) terminal) who)
 
-theorem terminalUtility_nonnegative (who : Player) (history : setup.intendedProtocol.History) :
+theorem terminalUtility_nonnegative (who : Player) (history : setup.abstractProtocol.History) :
     0 ≤ terminalUtility who history := by
   unfold terminalUtility
   cases setup.protocolReadout history.state with
@@ -75,16 +75,16 @@ theorem terminalUtility_nonnegative (who : Player) (history : setup.intendedProt
 
 open Classical in
 theorem full_extra_value_zero (profile : ∀ who, fullModel.BehavioralPolicy who)
-    (who : Player) (site : setup.intendedModel.InformationSite who)
-    (action : fullModel.Choice who ((setup.intendedRestriction fullAdmission).site who site).1)
-    (extra : action ∉ Set.range ((setup.intendedRestriction fullAdmission).choice who site.1))
-    (history : setup.intendedModel.InformationHistory who site.1) :
+    (who : Player) (site : setup.abstractModel.InformationSite who)
+    (action : fullModel.Choice who ((setup.abstractRestriction fullRules).site who site).1)
+    (extra : action ∉ Set.range ((setup.abstractRestriction fullRules).choice who site.1))
+    (history : setup.abstractModel.InformationHistory who site.1) :
     expect (fullModel.runBehavioralTerminalFrom fullBounded.wellFoundedHistories
       (Profile.update (sig := fullModel.behavioralSignature) profile who
-        ((profile who).commit ((setup.intendedRestriction fullAdmission).site who site).1 action))
-      ((setup.intendedRestriction fullAdmission).history history.1)) (fullPayoff who) = 0 := by
+        ((profile who).commit ((setup.abstractRestriction fullRules).site who site).1 action))
+      ((setup.abstractRestriction fullRules).history history.1)) (fullPayoff who) = 0 := by
   classical
-  have deviation := setup.deviation_failedReveals_pos fullAdmission wellFormed
+  have deviation := setup.deviation_failedReveals_pos fullRules wellFormed
     fullBounded.wellFoundedHistories profile who site action extra history
   calc _ = expect _ (fun _ => 0) := by
          apply expect_congr_on_support
@@ -97,35 +97,35 @@ theorem full_extra_value_zero (profile : ∀ who, fullModel.BehavioralPolicy who
 
 /-- Both a missed commitment and a withheld reveal are legal in this source
 game. The unchanged program settlement deters every added move, so the fair
-intended assessment extends without an additional penalty mechanism. -/
+abstract assessment extends without an additional penalty mechanism. -/
 theorem fair_full_source_equilibrium_exists :
     ∃ target : fullModel.BehavioralAssessment,
-      target.IsSequentialEquilibrium (setup.decision_antichain fullAdmission)
+      target.IsSequentialEquilibrium (setup.decision_antichain fullRules)
         fullBounded.wellFoundedHistories fullPayoff ∧
-      (setup.intendedRestriction fullAdmission).ExtendsProfile uniformProfile target.strategy ∧
+      (setup.abstractRestriction fullRules).ExtendsProfile uniformProfile target.strategy ∧
       (fullModel.runBehavioralTerminalFrom fullBounded.wellFoundedHistories target.strategy
         fullProtocol.initHistory).map
         (fun final => (setup.protocolReadout final.state, fun who => fullPayoff who final)) =
           uniformJointDistribution := by
   classical
-  let restriction := setup.intendedRestriction fullAdmission
-  let sourceCertificate := setup.intended_bounded.wellFoundedHistories
+  let restriction := setup.abstractRestriction fullRules
+  let sourceCertificate := setup.abstract_bounded.wellFoundedHistories
   let targetCertificate := fullBounded.wellFoundedHistories
-  have : Finite fullProtocol.History := setup.finite_history finiteBindingTypes fullAdmission
-  have matching : ∀ who (history : setup.intendedProtocol.History),
+  have : Finite fullProtocol.History := setup.finite_history finiteBindingTypes fullRules
+  have matching : ∀ who (history : setup.abstractProtocol.History),
       fullPayoff who (restriction.history history) = terminalUtility who history := by
     intro who history
     rfl
-  let comparator : ∀ who (site : setup.intendedModel.InformationSite who),
+  let comparator : ∀ who (site : setup.abstractModel.InformationSite who),
       fullModel.Choice who (restriction.site who site).1 →
-        PMF (setup.intendedModel.Choice who site.1) :=
+        PMF (setup.abstractModel.Choice who site.1) :=
     fun _ _ _ => PMF.pure (Classical.arbitrary _)
   obtain ⟨target, sequential, extends_, _, _, jointDistribution⟩ :=
     restriction.sequentialEquilibrium_extends_of_comparator_unclocked
-      setup.intended_decision_antichain sourceCertificate targetCertificate
-      (setup.uniformReference finiteBindingTypes fullAdmission)
-      (setup.uniformReference_fullyMixed finiteBindingTypes fullAdmission)
-      (setup.protocol_decisionRecall fullAdmission) terminalUtility fullPayoff matching comparator
+      setup.abstract_decision_antichain sourceCertificate targetCertificate
+      (setup.uniformReference finiteBindingTypes fullRules)
+      (setup.uniformReference_fullyMixed finiteBindingTypes fullRules)
+      (setup.protocol_decisionRecall fullRules) terminalUtility fullPayoff matching comparator
       (by
         intro sourceProfile targetProfile _ who site action extra history
         rw [full_extra_value_zero targetProfile who site action extra history]
@@ -135,17 +135,17 @@ theorem fair_full_source_equilibrium_exists :
   have readouts := congrArg (PMF.map fun pair => (setup.protocolReadout pair.1.state, pair.2))
     jointDistribution
   simp only [PMF.map_comp] at readouts
-  change (setup.intendedModel.runBehavioralTerminalFrom sourceCertificate
-    uniformProfile setup.intendedProtocol.initHistory).map
+  change (setup.abstractModel.runBehavioralTerminalFrom sourceCertificate
+    uniformProfile setup.abstractProtocol.initHistory).map
       (fun final => (setup.protocolReadout final.state, fun who => terminalUtility who final)) =
     (fullModel.runBehavioralTerminalFrom fullBounded.wellFoundedHistories target.strategy
       fullProtocol.initHistory).map
       (fun final => (setup.protocolReadout final.state,
         fun who => fullPayoff who final)) at readouts
   apply readouts.symm.trans
-  rw [setup.intendedModel.runBehavioralTerminalFrom_eq_runBehavioralFrom_of_bounded
-    sourceCertificate setup.intended_bounded]
-  have same : (fun final : setup.intendedProtocol.History =>
+  rw [setup.abstractModel.runBehavioralTerminalFrom_eq_runBehavioralFrom_of_bounded
+    sourceCertificate setup.abstract_bounded]
+  have same : (fun final : setup.abstractProtocol.History =>
       (setup.protocolReadout final.state, fun who => terminalUtility who final)) =
       programReadoutDisqualification setup (fun _ => ()) sourceUtility (fun _ => 0) := by
     funext final
@@ -155,7 +155,7 @@ theorem fair_full_source_equilibrium_exists :
       change terminalUtility who final =
         disqualificationReadoutUtility setup (fun _ => ()) sourceUtility (fun _ => 0)
           (setup.protocolReadout final.state) who
-      exact (setup.intended_disqualificationReadoutUtility wellFormed (fun _ => ()) sourceUtility
+      exact (setup.abstract_disqualificationReadoutUtility wellFormed (fun _ => ()) sourceUtility
         (fun _ => 0) final who).symm
   rw [same]
   exact uniform_source_joint_distribution

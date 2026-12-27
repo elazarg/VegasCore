@@ -14,7 +14,7 @@ namespace Vegas.Examples.OddsEvensRaw
 open SourceProgram Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability OddsEvensLedger
 
-local notation "rt" => OddsEvensLedger.timeouts
+local notation "rt" => OddsEvensLedger.deadlines
 local notation "one" => OddsEvens.bounds.onePacketMenu rt leaks
 local notation "raw" => OddsEvens.bounds.rawMenu rt leaks
 local notation "base" => disqualificationBase OddsEvens.setup rt (fun _ => ())
@@ -46,10 +46,11 @@ theorem fair_unaudited_onePacket_equilibrium :
         OddsEvens.uniformJointDistribution := by
   let := specification.finiteNature
   obtain ⟨target, _, sequential, _, law⟩ :=
-    intended_onePacket_sequentialEquilibrium_preserved (timeouts := rt)
+    abstract_onePacket_sequentialEquilibrium_preserved (deadlines := rt)
       (fun _ => ()) OddsEvens.sourceUtility (fun _ => 0) OddsEvens.wellFormed
-      timely.opportunity timely.inclusion timely.completes specification.meets
-      specification.exitBelow OddsEvens.uniformAssessment OddsEvens.uniformAssessment_equilibrium
+      timely.reaction timely.inclusion timely.completes specification.meets
+      specification.disqualifiedPayoff_le OddsEvens.uniformAssessment
+        OddsEvens.uniformAssessment_equilibrium
       OddsEvens.outputValues OddsEvens.candidateCapacity
   exact ⟨target, (target.isSequentialEquilibrium_iff_truncated_of_bounded _ _
     ((one).bounded initial horizon OddsEvensLedger.builder).wellFoundedHistories
@@ -57,7 +58,7 @@ theorem fair_unaudited_onePacket_equilibrium :
     law.trans OddsEvens.uniform_source_joint_distribution⟩
 
 /-- Even the two successful fair payoff rows rule out a zero uniform funding gap.
-This lower bound is about the certificate, independently of actual incentives to disclose. -/
+This lower bound is about the certificate, independently of actual incentives to attempt. -/
 theorem fair_payoffs_force_funding (spec : ClientSpec OddsEvens.setup rt leaks
     OddsEvens.bounds horizon OddsEvensLedger.builder (fun _ => ()) OddsEvens.sourceUtility
       (fun _ => 0))

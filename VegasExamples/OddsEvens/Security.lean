@@ -210,7 +210,7 @@ theorem fixed_bit_publication (bit who : Bool) (profile : BehavioralProfile prog
     by decide) who bit choice a b opened
 
 /-- Against every source opponent a fair opening always earns at least the losing
-successful payment, even on an individual terminal execution. -/
+successful payout, even on an individual terminal execution. -/
 theorem fair_bit_minimum (profile : BehavioralProfile program) (who : Bool)
     (honest : profile who = sourceBitProfile (uniformLaw Bool) (uniformLaw Bool) who)
     (s : Config Bool simpleExpr setup.program.terminalCtx)
@@ -225,7 +225,7 @@ theorem fair_bit_minimum (profile : BehavioralProfile program) (who : Bool)
   have floor : ∀ (e o : Binding) (p : Bool), 74 ≤ protectedCash e o p := by decide
   exact (show (74 : ℝ) ≤ protectedCash pair.1 pair.2 who by exact_mod_cast floor ..).trans clean
 
-/-- A fair private commitment followed by disclosure secures an expected 100 against
+/-- A fair private commitment followed by an attempt secures an expected 100 against
 every behavioral source policy, including missed bindings and adaptive withholding. -/
 theorem fair_bit_security (profile : BehavioralProfile program) (who : Bool)
     (honest : profile who = sourceBitProfile (uniformLaw Bool) (uniformLaw Bool) who) :

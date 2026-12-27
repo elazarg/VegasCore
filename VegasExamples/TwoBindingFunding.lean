@@ -14,7 +14,7 @@ namespace Vegas.Examples.OddsEvensRaw
 open SourceProgram Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability OddsEvens OddsEvensLedger
 
-local notation "rt" => OddsEvensLedger.timeouts
+local notation "rt" => OddsEvensLedger.deadlines
 local notation "wire" => OddsEvensLedger.builder
 local notation "one" => OddsEvens.bounds.onePacketMenu rt leaks
 local notation "raw" => OddsEvens.bounds.rawMenu rt leaks
@@ -30,9 +30,9 @@ private def aloneConfig (who : Bool) : Config Player simpleExpr program.terminal
     (!who)) who
 
 private theorem alone_run (who : Bool) :
-    setup.run (normalizeDisclosureProfile program (openAlone who)) =
+    setup.run (normalizeAttemptProfile program (openAlone who)) =
       PMF.pure (aloneConfig who) := by
-  let p := normalizeDisclosureProfile program (openAlone who)
+  let p := normalizeAttemptProfile program (openAlone who)
   change (PMF.pure (Env.empty (CellVal simpleExpr))).bind
     (fun initial => SourceProgram.run program p initial) = _
   rw [PMF.pure_bind]
@@ -69,27 +69,27 @@ private theorem raw_sole_publisher (who : Bool) :
     ∃ h : ((raw).protocol initial horizon wire).TerminalHistory,
       sourceReadout setup rt leaks h.1.state = some (aloneConfig who) := by
   let p := openAlone who
-  let clients := compiledClient setup setup.informationDependencies (rt).duration leaks
-    (fun _ => 2) horizon firstTurnTiming (normalizeDisclosureProfile program p)
+  let clients := compiledClient setup setup.programOrderDependencies (rt).duration leaks
+    (fun _ => 2) horizon firstTurnTiming (normalizeAttemptProfile program p)
   have admissible (i) : (raw).AdmitsPlay initial horizon wire i (clients i) := by
     have covered : OddsEvens.bounds.CoversBindingValues := by
       intro event
       have values := outputValues event
       cases layout : compiled.outputLayout event <;>
         first | trivial | simpa only [layout] using values
-    exact rawMenu_admits_compiledClient_of_bindingCount (timeouts := (rt)) (leaks := leaks)
+    exact rawMenu_admits_compiledClient_of_bindingCount (deadlines := (rt)) (leaks := leaks)
       (bound := fun _ => 2) covered (candidateValues_initial (setup := setup) inputValues)
       candidateCapacity firstTurnTiming _ i
   have graph := sourceReadout_distribution_of_config_distribution setup rt leaks _
     (compiledClient_canonicalGraph_config_distribution_eq (turns := horizon)
       rt leaks wire (fun _ => 3) (fun _ => 2) p timely specification.meets)
   have decoded := congrArg (PMF.map some) (canonical_setup_distribution setup
-    (normalizeDisclosureProfile program p))
+    (normalizeAttemptProfile program p))
   rw [PMF.map_comp] at decoded
   have joined := graph.trans decoded
   change (app.roundsFrom initial wire clients horizon).map
     (fun e => sourceReadout setup rt leaks (app.finished e)) =
-    (setup.run (normalizeDisclosureProfile program (openAlone who))).map some at joined
+    (setup.run (normalizeAttemptProfile program (openAlone who))).map some at joined
   rw [alone_run, PMF.pure_map] at joined
   obtain ⟨e, reached⟩ := (app.roundsFrom initial wire clients horizon).support_nonempty
   have read : sourceReadout setup rt leaks (app.finished e) ∈

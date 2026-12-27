@@ -26,7 +26,7 @@ variable {graph : Vegas.EventGraph Player L}
 
 /-- The same outgoing commitment seals equal owner catalogues in the same way. -/
 theorem submitStep_candidates_congr (left right : State graph) (who : Player)
-    (packet : Payload graph)
+    (packet : Packet graph)
     (same : (fun slot => left.candidates.lookup (who, slot)) =
       fun slot => right.candidates.lookup (who, slot)) :
     (fun slot => (submitStep left who packet).candidates.lookup (who, slot)) =

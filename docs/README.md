@@ -17,7 +17,7 @@ The maintained development centers on checked non-concurrent SE preservation.
 * [Compiler correctness](compiler-correctness.md): the theorems between source, graph and ledger, and their hypotheses.
 * [Adding ledger operations one at a time](gradual-compilation.md): which equilibria a late, droppable message can remove.
 * [Road map to the compilation tower](tower-roadmap.md): what each step preserves, what is missing, and in which order.
-* [Clients with holes](client-language.md): what each action of the program becomes on the ledger, and what the compiler leaves open.
+* [Clients with a filling](client-language.md): what each action of the program becomes on the ledger, and what the compiler leaves open.
 * [A handwritten client](ledger-client-correctness.md): what it reads, how it reacts to irregular traffic, and what its rationality still needs.
 * [Uniform semantic client compiler and realization proofs](semantic-client-compiler.md).
 * [Commitment and distance](commitment-and-distance.md), a discussion of what hides a move.

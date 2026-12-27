@@ -12,7 +12,7 @@ public import Vegas.EventGraph.Relaxation.Choice
 
 The existing source fixture numbers one owner's binding and reveal as 0 and 2,
 and the other's as 1 and 3. Ready sets distinguish evaluation dependencies
-from source information order and the two independent relaxations.
+from program order and the two independent relaxations.
 -/
 
 noncomputable section
@@ -22,10 +22,10 @@ namespace VegasTests.DependencyLayers
 open Vegas EventGraph
 
 abbrev dataflowGraph := toEventGraph EventCompilation.pairSource
-abbrev informationGraph := toInformationGraph EventCompilation.pairSource
-abbrev revealGraph := informationGraph.relaxReveals
-abbrev bindingGraph := informationGraph.relaxBindings
-abbrev combinedGraph := informationGraph.relaxReveals.relaxBindings
+abbrev programOrderGraph := toProgramOrderGraph EventCompilation.pairSource
+abbrev revealGraph := programOrderGraph.relaxReveals
+abbrev bindingGraph := programOrderGraph.relaxBindings
+abbrev combinedGraph := programOrderGraph.relaxReveals.relaxBindings
 
 /-- A cut with precisely the first `length` events completed. -/
 private def prefixCut (order : EventOrder) (length : Nat) : order.Cut where
@@ -36,7 +36,7 @@ private def prefixCut (order : EventOrder) (length : Nat) : order.Cut where
     exact lt_trans (order.predecessor_lt predecessor) completed
 
 private theorem binding_independence (prior event : Fin 4) :
-    informationGraph.IndependentBindings prior event ↔
+    programOrderGraph.IndependentBindings prior event ↔
       prior.val < 2 ∧ event.val < 2 ∧ prior ≠ event := by
   have layout (event : Fin 4) : dataflowGraph.outputLayout event =
       if event.val < 2 then .binding (event.val == 1) .bool else .publication .bool := by
@@ -45,7 +45,7 @@ private theorem binding_independence (prior event : Fin 4) :
     simp [IndependentBindings, layout]
 
 private theorem relaxed_binding_independence (prior event : Fin 4) :
-    informationGraph.relaxReveals.IndependentBindings prior event ↔
+    programOrderGraph.relaxReveals.IndependentBindings prior event ↔
       prior.val < 2 ∧ event.val < 2 ∧ prior ≠ event :=
   binding_independence prior event
 
@@ -55,8 +55,8 @@ example :
   decide
 
 example :
-    (prefixCut informationGraph.order 0).enabled = ({0} : Finset (Fin 4)) ∧
-    (prefixCut informationGraph.order 2).enabled = ({2} : Finset (Fin 4)) := by
+    (prefixCut programOrderGraph.order 0).enabled = ({0} : Finset (Fin 4)) ∧
+    (prefixCut programOrderGraph.order 2).enabled = ({2} : Finset (Fin 4)) := by
   decide
 
 example :
@@ -88,12 +88,12 @@ example :
     relaxed_binding_independence, IndependentReveals]
   all_goals fin_cases event <;> decide
 
-example : combinedGraph = informationGraph.relaxBindings.relaxReveals :=
-  informationGraph.relaxReveals_relaxBindings
+example : combinedGraph = programOrderGraph.relaxBindings.relaxReveals :=
+  programOrderGraph.relaxReveals_relaxBindings
 
 example (event : Fin 4) :
     dataflowGraph.order.predecessors event ⊆ combinedGraph.order.predecessors event :=
-  informationGraph.dataflow_predecessors_subset_combinedRelaxation event
+  programOrderGraph.dataflow_predecessors_subset_combinedRelaxation event
 
 example (event : Fin 4) :
     combinedGraph.order.predecessors event ⊆ revealGraph.order.predecessors event ∧
@@ -103,8 +103,8 @@ example (event : Fin 4) :
   · intro prior member
     obtain ⟨revealed, notBinding⟩ :=
       (revealGraph.relaxBindings_predecessors prior event).mp member
-    exact (informationGraph.relaxBindings_predecessors prior event).mpr
-      ⟨((informationGraph.relaxReveals_predecessors prior event).mp revealed).1, notBinding⟩
+    exact (programOrderGraph.relaxBindings_predecessors prior event).mpr
+      ⟨((programOrderGraph.relaxReveals_predecessors prior event).mp revealed).1, notBinding⟩
 
 /-- Per-owner ledger can be unambiguous without source information barriers. -/
 example : dataflowGraph.ActorSerial ∧ ¬ dataflowGraph.BarrierOrdered := by
@@ -135,7 +135,7 @@ example : ¬ (toEventGraph AbsorbingFailure.twoBindings).ActorSerial := by
 
 /-- Binding relaxation keeps the information edge between the same owner's bindings. -/
 example : (0 : Fin 4) ∈
-    (toInformationGraph AbsorbingFailure.twoBindings).relaxBindings.order.predecessors
+    (toProgramOrderGraph AbsorbingFailure.twoBindings).relaxBindings.order.predecessors
       (1 : Fin 4) := by
   rw [relaxBindings_predecessors]
   refine ⟨by decide, ?_⟩

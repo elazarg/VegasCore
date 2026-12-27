@@ -122,7 +122,7 @@ theorem decodeState?_isSome_of_available {Field : Type}
 state. Totality follows from terminal store availability, not from a disqualification. -/
 def terminalState {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames)
-    (result : {config : (toInformationGraph program).Config //
+    (result : {config : (toProgramOrderGraph program).Config //
       config.cut.Terminal}) : State L program.terminalCtx :=
   (decodeState? (terminalRefs program) result.1.store).get
     (decodeState?_isSome_of_available _ result.1.store
@@ -134,12 +134,12 @@ the left side exposes this without introducing a default payload. -/
 theorem terminalOutcomes_map_decode
     {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames)
-    (scheduler : (toInformationGraph program).PublicScheduler)
-    (profile : (toInformationGraph program).BehavioralProfile)
-    (inputs : (toInformationGraph program).Inputs) :
-    (((toInformationGraph program).terminalOutcomes scheduler profile inputs).map
+    (scheduler : (toProgramOrderGraph program).PublicScheduler)
+    (profile : (toProgramOrderGraph program).BehavioralProfile)
+    (inputs : (toProgramOrderGraph program).Inputs) :
+    (((toProgramOrderGraph program).terminalOutcomes scheduler profile inputs).map
         (terminalState program)).map some =
-      (((toInformationGraph program).runPolicies scheduler profile inputs).map
+      (((toProgramOrderGraph program).runPolicies scheduler profile inputs).map
         Vegas.EventGraph.Config.store).map
           (decodeState? (terminalRefs program)) := by
   have decodeTerminal : (some ∘ terminalState program) =
@@ -148,14 +148,14 @@ theorem terminalOutcomes_map_decode
     funext result
     exact Option.some_get _
   rw [PMF.map_comp, decodeTerminal, ← PMF.map_comp,
-    (toInformationGraph program).terminalOutcomes_map_val,
+    (toProgramOrderGraph program).terminalOutcomes_map_val,
     PMF.map_comp]
 
 /-- Agreement identifies the no-disqualification terminal decoder with the simulated
 source terminal state. -/
 theorem terminalState_eq {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames)
-    (result : {config : (toInformationGraph program).Config //
+    (result : {config : (toProgramOrderGraph program).Config //
       config.cut.Terminal})
     (state : State L program.terminalCtx)
     (refsAgree : (terminalRefs program).Agrees state result.1.store) :
@@ -166,16 +166,16 @@ theorem terminalState_eq {Γ : SourceCtx Player L} {openNames : Finset VarId}
 
 /-- Under terminal context-reference agreement, the compiled graph payoff
 readout is exactly the source terminal expression evaluation. -/
-theorem terminalPayoffs_eq_source {Γ : SourceCtx Player L}
+theorem payoutValues_eq_source {Γ : SourceCtx Player L}
     {openNames : Finset VarId} (program : SourceProgram Player L Γ openNames)
-    (config : (toInformationGraph program).Config)
+    (config : (toProgramOrderGraph program).Config)
     (terminal : config.cut.Terminal)
     (state : State L program.terminalCtx)
     (agree : (terminalRefs program).Agrees state config.store) :
-    config.terminalPayoffs terminal =
-      program.terminalPayoffs.map fun payoff =>
+    config.payoutValues terminal =
+      program.payoutExpressions.map fun payoff =>
         (payoff.1, L.eval payoff.2 (sourcePublicEnv state)) := by
-  unfold Vegas.EventGraph.Config.terminalPayoffs
+  unfold Vegas.EventGraph.Config.payoutValues
   change (payoffs program).map _ = _
   rw [payoffs, List.map_map]
   apply List.map_congr_left
@@ -189,18 +189,18 @@ theorem terminalPayoffs_eq_source {Γ : SourceCtx Player L}
 /-- Integer payout readout of one completed compiled event execution. -/
 def terminalPayouts {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames)
-    (result : {config : (toInformationGraph program).Config //
+    (result : {config : (toProgramOrderGraph program).Config //
       config.cut.Terminal}) : List (Player × Int) :=
-  (result.1.terminalPayoffs result.2).map fun payoff => (payoff.1, L.toInt payoff.2)
+  (result.1.payoutValues result.2).map fun payoff => (payoff.1, L.toInt payoff.2)
 
 /-- Executable compiled payout readout agrees pointwise with evaluating the
 source payout expressions on the decoded complete source state. -/
 theorem terminalPayouts_eq_source {Γ : SourceCtx Player L}
     {openNames : Finset VarId} (program : SourceProgram Player L Γ openNames)
-    (result : {config : (toInformationGraph program).Config //
+    (result : {config : (toProgramOrderGraph program).Config //
       config.cut.Terminal}) :
     terminalPayouts program result =
-      program.evaluatePayoffs (terminalState program result) := by
+      program.evaluatePayouts (terminalState program result) := by
   let available : ∀ field, (result.1.store field).isSome = true :=
     fun field => result.1.store_available_of_terminal result.2 field
   obtain ⟨state, decoded, agree⟩ := exists_decodeState_agrees
@@ -209,8 +209,8 @@ theorem terminalPayouts_eq_source {Γ : SourceCtx Player L}
     unfold terminalState
     simp [decoded]
   rw [stateEq, terminalPayouts,
-    terminalPayoffs_eq_source program result.1 result.2 state agree]
-  simp [SourceProgram.evaluatePayoffs, List.map_map]
+    payoutValues_eq_source program result.1 result.2 state agree]
+  simp [SourceProgram.evaluatePayouts, List.map_map]
 
 /-- Reconstruct a terminal source configuration from the graph's typed store,
 actual decisions, record of disqualifications, and syntax-determined metadata. -/
@@ -223,7 +223,7 @@ def decodeConfig?
     (revelations : Revelations Γ) (registry : Registry Γ)
     (embedding : OutputEmbedding (inputLayout wholeΓ) (outputLayout whole) program)
     (store : Vegas.EventGraph.Store (graphLayout whole))
-    (history : List (toInformationGraph whole).Completion) :
+    (history : List (toProgramOrderGraph whole).Completion) :
     Option (SourceProgram.Config Player L program.terminalCtx) :=
   (decodeState? (terminalRefsWith program refs embedding.ref) store).map fun state =>
     ⟨state, finalRegistry program registry, finalRevelations program revelations,
@@ -233,7 +233,7 @@ def decodeConfig?
 values. Terminality supplies availability of every referenced typed field. -/
 def terminalConfig {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames)
-    (result : {config : (toInformationGraph program).Config // config.cut.Terminal}) :
+    (result : {config : (toProgramOrderGraph program).Config // config.cut.Terminal}) :
     SourceProgram.Config Player L program.terminalCtx :=
   ⟨terminalState program result, finalRegistry program [],
     finalRevelations program (Revelations.initial Γ),
@@ -243,7 +243,7 @@ def terminalConfig {Γ : SourceCtx Player L} {openNames : Finset VarId}
 exactly the total terminal readout. -/
 theorem decodeConfig?_terminal {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames)
-    (result : {config : (toInformationGraph program).Config // config.cut.Terminal}) :
+    (result : {config : (toProgramOrderGraph program).Config // config.cut.Terminal}) :
     decodeConfig? program program (ContextRefs.initial Γ (outputLayout program))
         (Revelations.initial Γ) [] (outputEmbedding program) result.1.store result.1.history =
       some (terminalConfig program result) := by
@@ -260,12 +260,12 @@ graph execution law; the terminality certificate adds no semantic information. -
 theorem terminalOutcomes_map_decodeConfig
     {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames)
-    (scheduler : (toInformationGraph program).PublicScheduler)
-    (profile : (toInformationGraph program).BehavioralProfile)
-    (inputs : (toInformationGraph program).Inputs) :
-    (((toInformationGraph program).terminalOutcomes scheduler profile inputs).map
+    (scheduler : (toProgramOrderGraph program).PublicScheduler)
+    (profile : (toProgramOrderGraph program).BehavioralProfile)
+    (inputs : (toProgramOrderGraph program).Inputs) :
+    (((toProgramOrderGraph program).terminalOutcomes scheduler profile inputs).map
         (terminalConfig program)).map some =
-      ((toInformationGraph program).runPolicies scheduler profile inputs).map
+      ((toProgramOrderGraph program).runPolicies scheduler profile inputs).map
         (fun final => decodeConfig? program program
           (ContextRefs.initial Γ (outputLayout program))
           (Revelations.initial Γ) [] (outputEmbedding program) final.store final.history) := by
@@ -277,6 +277,6 @@ theorem terminalOutcomes_map_decodeConfig
     funext result
     exact (decodeConfig?_terminal program result).symm
   rw [PMF.map_comp, decodeTerminal, ← PMF.map_comp,
-    (toInformationGraph program).terminalOutcomes_map_val]
+    (toProgramOrderGraph program).terminalOutcomes_map_val]
 
 end Vegas

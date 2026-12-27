@@ -30,22 +30,22 @@ def SuccessfulOpeningChecks (graph : Vegas.EventGraph Player L) : Prop :=
         EventCode.resolveOutput? ref checks true store = some (.success value)
 
 theorem SuccessfulOpeningChecks.handle_disqualifications (passes : SuccessfulOpeningChecks graph)
-    (timeouts : EventTimeouts graph) (s next : State graph) (m : Message Player (Payload graph))
-    (handled : handle timeouts s m = some next) : next.config.disqualified = s.config.disqualified
+    (deadlines : EventDeadlines graph) (s next : State graph) (m : Message Player (Packet graph))
+    (handled : handle deadlines s m = some next) : next.config.disqualified = s.config.disqualified
       := by
   rcases m with ⟨id, packet⟩
   cases packet with
   | malformed bits => simp [handle] at handled
   | commitment e c =>
     obtain ⟨_, _, _, who, ty, layout, code, _, _, _, _, _, rfl⟩ :=
-      (handle_commitment_iff timeouts ..).mp handled
+      (handle_commitment_iff deadlines ..).mp handled
     change (s.config.complete e _ _ _).disqualifications.disqualified = _
     rw [Config.complete_disqualifications, s.config.completion_bind_some_newlyDisqualified e who ty
       layout code]
     rfl
   | opening e c raw =>
     obtain ⟨_, _, _, who, ty, ref, checks, layout, code, value, _, _, _, _, _, _, _, stored,
-      result, rfl⟩ := (handle_opening_iff timeouts ..).mp handled
+      result, rfl⟩ := (handle_opening_iff deadlines ..).mp handled
     rw [passes e who ty ref checks layout code value _ stored] at result
     cases Option.some.inj result
     change (s.config.complete e _ _ _).disqualifications.disqualified = _
@@ -56,10 +56,10 @@ theorem SuccessfulOpeningChecks.handle_disqualifications (passes : SuccessfulOpe
 
 namespace Periodic
 
-variable {roster : Bool ≃ Player} {leaks : MessageNetwork.ObservationRule Player
-  (WitnessedPacket graph)} {inputLaw : PMF graph.Inputs}
+variable {roster : Bool ≃ Player} {leaks : MessageNetwork.LeakRule Player
+  (EnvelopeContent graph)} {inputLaw : PMF graph.Inputs}
 
-local notation "rt" => timeouts graph
+local notation "rt" => deadlines graph
 local notation "app" => reactiveApplication rt leaks
 local notation "startLaw" => initial graph leaks inputLaw
 local notation "schedule" => builder graph roster leaks
@@ -94,7 +94,7 @@ private theorem include_disqualifications (passes : SuccessfulOpeningChecks grap
       simp [ReactiveApplication.Execution.includePending, MessageNetwork.includePending,
         found, result]
     | some next =>
-      obtain ⟨onLedger, handled, rfl⟩ := reactiveHandle_call result
+      obtain ⟨onLedger, handled, rfl⟩ := reactiveHandle_packet result
       simp only [ReactiveApplication.Execution.includePending, MessageNetwork.includePending, found,
         result, Option.getD_some, State.drain_disqualified]
       exact passes.handle_disqualifications rt _ _ _ handled

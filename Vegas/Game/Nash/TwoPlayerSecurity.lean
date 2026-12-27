@@ -21,26 +21,26 @@ variable {L : IExpr} [IExpr.ResultTypes L]
 cells and disqualifications can be realized with that player's source strategy fixed. -/
 theorem twoPlayer_client_readout_distribution
     (setup : Setup (Player := Bool) (L := L))
-    {duration : setup.informationGraph.EventId → Nat}
-    (leaks : MessageNetwork.ObservationRule Bool (WitnessedPacket setup.informationGraph))
+    {duration : setup.programOrderGraph.EventId → Nat}
+    (leaks : MessageNetwork.LeakRule Bool (EnvelopeContent setup.programOrderGraph))
     {horizon : Nat} {builder : (application setup ⟨duration⟩ leaks).Builder}
-    {delay bound : setup.informationGraph.EventId → Nat}
+    {delay bound : setup.programOrderGraph.EventId → Nat}
     (timely : TimelyBuilder ⟨duration⟩ leaks (initialDistribution setup) horizon builder
       delay bound)
     (meets : MeetsDeadlines ⟨duration⟩ delay bound) (turns : Nat)
     (source : BehavioralProfile setup.program) (who : Bool)
     (players : Bool → (application setup ⟨duration⟩ leaks).Policy)
-    (usesClient : players who = compiledClient setup setup.informationDependencies duration
+    (usesClient : players who = compiledClient setup setup.programOrderDependencies duration
       leaks bound turns firstTurnTiming
-      (normalizeDisclosureProfile setup.program source) who) :
+      (normalizeAttemptProfile setup.program source) who) :
     ∃ matched : BehavioralProfile setup.program, matched who = source who ∧
       (((application setup ⟨duration⟩ leaks).roundsFrom (initialDistribution setup) builder
         players horizon).map fun e => (sourceReadout setup ⟨duration⟩ leaks
           ((application setup ⟨duration⟩ leaks).finished e)).map fun z =>
             (z.state, z.disqualifications)) =
         (setup.run matched).map (fun z => some (z.state, z.disqualifications)) := by
-  let clients := compiledClient setup setup.informationDependencies duration leaks bound turns
-    firstTurnTiming (normalizeDisclosureProfile setup.program source)
+  let clients := compiledClient setup setup.programOrderDependencies duration leaks bound turns
+    firstTurnTiming (normalizeAttemptProfile setup.program source)
   have unchanged : Function.update clients (!who) (players (!who)) = players := by
     funext other
     by_cases same : other = !who
@@ -73,9 +73,9 @@ theorem LedgerSetup.twoPlayer_nash_value
     IsεNash ledger.unrestrictedGame utility 0 players →
       ∀ i, expect (ledger.unrestrictedGame.play players) (utility · i) = value i := by
   intro read utility equilibrium
-  let clients := compiledClient ledger.setup ledger.setup.informationDependencies
+  let clients := compiledClient ledger.setup ledger.setup.programOrderDependencies
     ledger.duration ledger.leaks ledger.bound turns firstTurnTiming
-    (normalizeDisclosureProfile ledger.setup.program source)
+    (normalizeAttemptProfile ledger.setup.program source)
   have integrable (profile : Profile ledger.unrestrictedGame.sig) (i : Bool) :
       UtilityIntegrable utility i (ledger.unrestrictedGame.play profile) :=
     payoffIntegrable_of_bounded _ _ fun state => bounded (read state) i

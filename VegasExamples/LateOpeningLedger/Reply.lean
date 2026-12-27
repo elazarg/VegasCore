@@ -21,7 +21,7 @@ def bindAnswer (answer : Answer) : app.Submission :=
   bindingSubmission bob bobBindEvent (.range 0 5) (.success answer) 0
 
 def openAnswer (answer : Answer) : app.Submission :=
-  disclosureSubmission (.opening bobRevealEvent answerCandidate ⟨.range 0 5, answer⟩)
+  attemptSubmission (.opening bobRevealEvent answerCandidate ⟨.range 0 5, answer⟩)
 
 /-- The two lottery branches differ in the publication and in the time when the receiver's
 binding became ready. Both reach the answer activation at clock three. -/
@@ -79,7 +79,7 @@ theorem answer_binding_accepts (bit : Bool) (label : Fin 3) (published : Bool)
     intro accepted
     obtain ⟨_, _, _, _, _, same⟩ := State.initial_accepted_eq_some _ _ _ accepted
     cases same
-  rw [reactiveApplication_handle_of_tokenValid deadlines leaks _ _ rfl]
+  rw [reactiveApplication_handle_of_credentialValid deadlines leaks _ _ rfl]
   change (handle deadlines s ⟨(bob, 0), .commitment bobBindEvent answerCandidate⟩).map _ = _
   rw [handle_commitment_eq deadlines s (bob, 0) bobBindEvent answerCandidate bob (.range 0 5)
     rfl rfl (nodeView_eq_bind rfl rfl) (answer_ready bit label published answer)
@@ -118,7 +118,7 @@ theorem answer_opening_packet (bit : Bool) (label : Fin 3) (published : Bool) (a
       ⟨.opening bobRevealEvent answerCandidate ⟨.range 0 5, answer⟩,
         some ⟨answerCandidate, ⟨.range 0 5, answer⟩⟩, some ⟨bobRevealEvent⟩⟩ := by
   change app.packet (boundAnswer bit label published answer) bob known
-    (disclosureSubmission (.opening bobRevealEvent answerCandidate _)) = _
+    (attemptSubmission (.opening bobRevealEvent answerCandidate _)) = _
   rw [windowOpening_packet deadlines leaks bob bobRevealEvent answerCandidate _ _ known rfl
     (bound_candidate bit label published answer)]
   rfl
@@ -141,7 +141,7 @@ theorem answer_opening_accepts (bit : Bool) (label : Fin 3) (published : Bool)
           some ⟨answerCandidate, ⟨.range 0 5, answer⟩⟩, some ⟨bobRevealEvent⟩⟩⟩ =
       some (settledAnswer bit label published answer) := by
   let s := boundAnswer bit label published answer
-  rw [reactiveApplication_handle_of_tokenValid deadlines leaks _ _ rfl]
+  rw [reactiveApplication_handle_of_credentialValid deadlines leaks _ _ rfl]
   change (handle deadlines s ⟨(bob, 1), .opening bobRevealEvent answerCandidate
     ⟨.range 0 5, answer⟩⟩).map _ = _
   have active : bob ∉ s.config.disqualified := by

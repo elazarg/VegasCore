@@ -8,16 +8,16 @@ public import GameTheory.Core.UtilityTransfer
 public import GameTheoryExtensions.Analysis.Implementation
 public import Vegas.Game.Graph.Charge
 public import Vegas.Game.Ledger.Payoffs
-public import Vegas.Source.Intended.Game
+public import Vegas.Source.Abstract.Game
 
 @[expose] public section
 
-/-! # Intended Nash equilibria on a ledger with concurrent events
+/-! # Abstract Nash equilibria on a ledger with concurrent events
 
-The canonical source game bounds each ledger deviation. Honest ledger play has the
-intended complete source-configuration law and no failed reveals, so the actual
-payoff agrees with ordinary utility. Binding repair and forced source disclosure leave
-the effective-opening ledger clients unchanged, allowing every intended extension.
+The canonical game with disqualification bounds each ledger deviation. Honest ledger play has the
+abstract complete source-configuration law and no failed reveals, so the actual
+payoff agrees with ordinary utility. Binding repair and forced source attempts leave
+the effective-opening ledger clients unchanged, allowing every abstract extension.
 -/
 
 noncomputable section
@@ -31,13 +31,13 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 /-! ## Nash implementation by ledger clients -/
 
-/-- The intended joint law of the full source configuration and all players' payoffs. -/
-def SourceProgram.Setup.intendedReadoutPayoffLaw (setup : Setup (Player := Player) (L := L))
+/-- The abstract joint law of the full source configuration and all players' payoffs. -/
+def SourceProgram.Setup.abstractReadoutPayoffLaw (setup : Setup (Player := Player) (L := L))
     [Finite Player] {Parameter : Type} (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
-    (intended : Profile setup.intendedModel.behavioralSignature) :
+    (abstract : Profile setup.abstractModel.behavioralSignature) :
     PMF (Option (Config Player L setup.program.terminalCtx) × (Player → ℝ)) :=
-  (setup.intendedModel.runBehavioral intended (instructionCount setup.program + 1)).map
+  (setup.abstractModel.runBehavioral abstract (instructionCount setup.program + 1)).map
     fun final =>
       let readout := setup.protocolReadout final.state
       (readout, fun who => readout.elim 0
@@ -50,7 +50,7 @@ def ledgerNashProblem (setup : Setup (Player := Player) (L := L))
     (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
     (duration : (compiledGraph setup deps).EventId → Nat)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (compiledGraph setup deps)))
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent (compiledGraph setup deps)))
     (builder : (ledgerApplication setup deps duration leaks).Builder) (horizon : Nat)
     (ε : ℝ) :
     ImplementationProblem (Profile (ledgerGame setup deps duration leaks builder horizon).sig)
@@ -67,7 +67,7 @@ def ledgerNashProblem (setup : Setup (Player := Player) (L := L))
 theorem graphObservation_read_eq_rankedReadout
     (setup : Setup (Player := Player) (L := L)) (deps : setup.dataflowGraph.Dependencies)
     (duration : (compiledGraph setup deps).EventId → Nat)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (compiledGraph setup deps)))
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent (compiledGraph setup deps)))
     {Parameter : Type} (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
       (disqualifiedPayoff : Player → ℝ)
@@ -96,7 +96,7 @@ same graph readout. -/
 theorem graphReadout_of_ledger_clean
     (setup : Setup (Player := Player) (L := L)) (deps : setup.dataflowGraph.Dependencies)
     (duration : (compiledGraph setup deps).EventId → Nat)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (compiledGraph setup deps)))
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent (compiledGraph setup deps)))
     (final : (ledgerApplication setup deps duration leaks).Execution)
     (terminal : final.application.config.cut.Terminal)
     (clear : final.application.config.disqualified = ∅)
@@ -131,10 +131,10 @@ theorem graphReadout_of_ledger_clean
   rw [disqualified_rankedConfig]
   exact clear
 
-/-- When payoffs charge failures, effective-opening prescribed clients of every intended
+/-- When payoffs charge failures, effective-opening prescribed clients of every abstract
 extension preserve its Nash error for the comparison payoff against all raw ledger policies.
-No disclosure premise is required of the extension. -/
-theorem ledger_compileIntendedExtension_isεNash_of_charge
+No attempt premise is required of the extension. -/
+theorem ledger_compileAbstractExtension_isεNash_of_charge
     (setup : Setup (Player := Player) (L := L)) [Finite Player]
     (deps : setup.dataflowGraph.Dependencies)
     (relaxed : (compiledGraph setup deps).RevealRelaxedOrdered)
@@ -144,28 +144,28 @@ theorem ledger_compileIntendedExtension_isεNash_of_charge
     {utility charged : Parameter × PublicOutcome setup.program → Player → ℝ}
     {disqualifiedPayoff : Player → ℝ}
     (charge : setup.ChargesFailures parameter charged utility disqualifiedPayoff)
-    (intended : Profile setup.intendedModel.behavioralSignature)
-    (target : Profile (setup.informationModel
-      (CommitmentInterface.forfeiture setup.program)).behavioralSignature)
-    (agrees : (setup.intendedRestriction
-      (CommitmentInterface.forfeiture setup.program)).ExtendsProfile intended target)
+    (abstract : Profile setup.abstractModel.behavioralSignature)
+    (target : Profile (setup.disqualificationModel
+      (AdmissionRules.full setup.program)).behavioralSignature)
+    (agrees : (setup.abstractRestriction
+      (AdmissionRules.full setup.program)).ExtendsProfile abstract target)
     (ε : ℝ)
-    (equilibrium : IsεNash (setup.intendedModel.toBehavioralGameForm
+    (equilibrium : IsεNash (setup.abstractModel.toBehavioralGameForm
       (instructionCount setup.program + 1))
       (fun final who => (setup.protocolReadout final.state).elim 0
-        (fun state => utility (setup.parameterOutcome parameter state) who)) ε intended)
+        (fun state => utility (setup.parameterOutcome parameter state) who)) ε abstract)
     (duration : (compiledGraph setup deps).EventId → Nat)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (compiledGraph setup deps)))
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent (compiledGraph setup deps)))
     {horizon turns : Nat}
     (builder : (ledgerApplication setup deps duration leaks).Builder)
     (bound : (compiledGraph setup deps).EventId → Nat)
     {delay : (compiledGraph setup deps).EventId → Nat}
-    (timely : TimelyBuilder (ledgerTimeouts setup deps duration) leaks
+    (timely : TimelyBuilder (ledgerDeadlines setup deps duration) leaks
       (ledgerInitialDistribution setup deps) horizon builder delay bound)
-    (meets : MeetsDeadlines (ledgerTimeouts setup deps duration) delay bound) :
-    let admission := CommitmentInterface.forfeiture setup.program
+    (meets : MeetsDeadlines (ledgerDeadlines setup deps duration) delay bound) :
+    let admission := AdmissionRules.full setup.program
     let source := setup.decodeBehavioralProfile admission target
-    let clients := turnPolicy (ledgerTimeouts setup deps duration) leaks bound turns
+    let clients := turnPolicy (ledgerDeadlines setup deps duration) leaks bound turns
       firstTurnTiming
       (effectiveOpening (compilePrescribedProfile setup.program deps source))
     IsεNash (ledgerGame setup deps duration leaks builder horizon)
@@ -173,56 +173,56 @@ theorem ledger_compileIntendedExtension_isεNash_of_charge
   classical
   intro admission source clients
   let app := ledgerApplication setup deps duration leaks
-  let forced := setup.disclosingSourceProfile target
+  let forced := setup.attemptingSourceProfile target
   let repaired := setup.submittedSourceProfile forced
   let repairedSource := setup.decodeBehavioralProfile admission repaired
-  let reference := setup.informationGraph.submitProfile
+  let reference := setup.programOrderGraph.submitProfile
     (compileEventProfile setup.program repairedSource)
-  let repairedClients := turnPolicy (ledgerTimeouts setup deps duration) leaks bound turns
+  let repairedClients := turnPolicy (ledgerDeadlines setup deps duration) leaks bound turns
     firstTurnTiming
     (effectiveOpening ((compiledGraph setup deps).prefixProfile reference))
   let gameOnLedger := ledgerGame setup deps duration leaks builder horizon
   let G := compiledGraph setup deps
-  let sourceGame := setup.informationGraph.gameForm
-    (setup.graphInputs setup.informationDependencies) setup.informationGraph.canonicalScheduler
-  let sourceProfile := setup.informationGraph.prefixProfile reference
-  let sourceUtility := fun outcome : sourceGame.sig.Outcome => fun who =>
-    setup.graphPayoff setup.informationDependencies parameter utility disqualifiedPayoff who
+  let graphGame := setup.programOrderGraph.gameForm
+    (setup.graphInputs setup.programOrderDependencies) setup.programOrderGraph.canonicalScheduler
+  let sourceProfile := setup.programOrderGraph.prefixProfile reference
+  let sourceUtility := fun outcome : graphGame.sig.Outcome => fun who =>
+    setup.graphPayoff setup.programOrderDependencies parameter utility disqualifiedPayoff who
       outcome.1
   let ledgerUtility := setup.graphConfigPayoff deps parameter charged
-  have repairedAgrees : (setup.intendedRestriction admission).ExtendsProfile intended repaired :=
-    setup.submittedSourceProfile_extends wellFormed intended forced
-      (setup.disclosingSourceProfile_extends intended target agrees)
+  have repairedAgrees : (setup.abstractRestriction admission).ExtendsProfile abstract repaired :=
+    setup.submittedSourceProfile_extends wellFormed abstract forced
+      (setup.attemptingSourceProfile_extends abstract target agrees)
   have repairedSubmits : ∀ who, SourceProgram.SubmitsBindings setup.program
       (repairedSource who) := setup.submittedSourceProfile_submits forced
-  have repairedDisclosing : ∀ who, Disclosing setup.program (repairedSource who) :=
-    fun who => setup.submittedSourceProfile_disclosing forced who
-      (setup.disclosingSourceProfile_disclosing target who)
+  have repairedAttempting : ∀ who, Attempting setup.program (repairedSource who) :=
+    fun who => setup.submittedSourceProfile_attempting forced who
+      (setup.attemptingSourceProfile_attempting target who)
   have clientsEq : repairedClients = clients := by
-    change turnPolicy (ledgerTimeouts setup deps duration) leaks bound turns
+    change turnPolicy (ledgerDeadlines setup deps duration) leaks bound turns
       firstTurnTiming
       (effectiveOpening (compilePrescribedProfile setup.program deps repairedSource)) = clients
     dsimp only [repairedSource, repaired, admission, source, clients]
     rw [setup.decodeBehavioralProfile_submittedSourceProfile,
       compilePrescribedProfile_submitBindings,
-      setup.decodeBehavioralProfile_disclosingSourceProfile,
-      effectiveOpening_compilePrescribedProfile_forceDisclose]
-  have infoRelaxed : setup.informationGraph.RevealRelaxedOrdered :=
+      setup.decodeBehavioralProfile_attemptingSourceProfile,
+      effectiveOpening_compilePrescribedProfile_forceAttempt]
+  have infoRelaxed : setup.programOrderGraph.RevealRelaxedOrdered :=
     setup.dataflowGraph.sequentialize_barrierOrdered.revealRelaxedOrdered
-  have sourceNash : IsεNash sourceGame sourceUtility ε sourceProfile :=
-    setup.isεNash_compileIntendedExtension setup.informationDependencies infoRelaxed finite
+  have disqualificationNash : IsεNash graphGame sourceUtility ε sourceProfile :=
+    setup.isεNash_compileAbstractExtension setup.programOrderDependencies infoRelaxed finite
       wellFormed parameter utility disqualifiedPayoff
       charge.floor
-      intended repaired repairedAgrees repairedDisclosing ε equilibrium
-      setup.informationGraph.canonicalScheduler
-  have ledgerDistribution := ledger_compileIntendedExtension_distribution
+      abstract repaired repairedAgrees repairedAttempting ε equilibrium
+      setup.programOrderGraph.canonicalScheduler
+  have ledgerDistribution := ledger_compileAbstractExtension_distribution
     (turns := turns) setup deps relaxed
-    wellFormed parameter utility disqualifiedPayoff intended target agrees duration leaks
+    wellFormed parameter utility disqualifiedPayoff abstract target agrees duration leaks
     builder bound timely meets
-  have graphLaw := setup.compileIntendedExtension_distribution setup.informationDependencies
+  have graphLaw := setup.compileAbstractExtension_distribution setup.programOrderDependencies
     infoRelaxed
-    wellFormed parameter utility disqualifiedPayoff intended repaired repairedAgrees
-    repairedDisclosing setup.informationGraph.canonicalScheduler
+    wellFormed parameter utility disqualifiedPayoff abstract repaired repairedAgrees
+    repairedAttempting setup.programOrderGraph.canonicalScheduler
   have ledgerClean (final : app.Execution)
       (supported : final ∈ (app.roundsFrom (ledgerInitialDistribution setup deps) builder clients
         horizon).support) : ledgerUtility final.application.config =
@@ -239,8 +239,8 @@ theorem ledger_compileIntendedExtension_isεNash_of_charge
   have honestLaw : ((gameOnLedger.play clients).map fun config =>
       ((setup.graphObservation deps parameter utility disqualifiedPayoff config).1,
         ledgerUtility config)) =
-      (sourceGame.play sourceProfile).map fun outcome =>
-        (some (setup.graphReadout setup.informationDependencies outcome),
+      (graphGame.play sourceProfile).map fun outcome =>
+        (some (setup.graphReadout setup.programOrderDependencies outcome),
           sourceUtility outcome) := by
     change ((app.roundsFrom (ledgerInitialDistribution setup deps) builder clients horizon).map
       (fun final => final.application.config)).map _ = _
@@ -260,27 +260,27 @@ theorem ledger_compileIntendedExtension_isεNash_of_charge
       UtilityIntegrable ledgerUtility who law := by
     obtain ⟨payoffBound, _, bounded⟩ := setup.graphConfigPayoff_abs_bound deps parameter charge who
     exact payoffIntegrable_of_bounded law _ bounded
-  have sourceIntegral (who : Player) (law : PMF sourceGame.sig.Outcome) :
+  have sourceIntegral (who : Player) (law : PMF graphGame.sig.Outcome) :
       UtilityIntegrable sourceUtility who law := by
     obtain ⟨payoffBound, _nonnegative, bounded⟩ := setup.graphPayoff_abs_bound
-      setup.informationDependencies parameter charge who
+      setup.programOrderDependencies parameter charge who
     exact payoffIntegrable_of_bounded law _ (fun outcome => bounded outcome.1)
-  have sourceExpect (players : setup.informationGraph.BehavioralProfile) (who : Player) :
-      expect (sourceGame.play players) (fun outcome => sourceUtility outcome who) =
-        expect ((setup.graphInputs setup.informationDependencies).bind
-          (setup.informationGraph.runPolicies setup.informationGraph.canonicalScheduler players))
-          (setup.graphPayoff setup.informationDependencies parameter utility
+  have sourceExpect (players : setup.programOrderGraph.BehavioralProfile) (who : Player) :
+      expect (graphGame.play players) (fun outcome => sourceUtility outcome who) =
+        expect ((setup.graphInputs setup.programOrderDependencies).bind
+          (setup.programOrderGraph.runPolicies setup.programOrderGraph.canonicalScheduler players))
+          (setup.graphPayoff setup.programOrderDependencies parameter utility
             disqualifiedPayoff who) := by
-    have law := congrArg (fun law => expect law (setup.graphPayoff setup.informationDependencies
+    have law := congrArg (fun law => expect law (setup.graphPayoff setup.programOrderDependencies
       parameter utility disqualifiedPayoff who))
-      (setup.informationGraph.gameForm_play_map_val
-        (setup.graphInputs setup.informationDependencies)
-        setup.informationGraph.canonicalScheduler players)
+      (setup.programOrderGraph.gameForm_play_map_val
+        (setup.graphInputs setup.programOrderDependencies)
+        setup.programOrderGraph.canonicalScheduler players)
     simp only [expect_map, Function.comp_def] at law
     exact law
-  apply GameForm.isεNash_of_deviation_bounds (source := sourceGame) (target := gameOnLedger)
+  apply GameForm.isεNash_of_deviation_bounds (source := graphGame) (target := gameOnLedger)
     sourceProfile clients
-    (sourceUtility := sourceUtility) (targetUtility := ledgerUtility) _ _ ε sourceNash
+    (sourceUtility := sourceUtility) (targetUtility := ledgerUtility) _ _ ε disqualificationNash
   · intro who _hasExpectation
     refine ⟨(ledgerIntegral who _).hasExpectation, ?_⟩
     rw [extendedExpectedUtility_eq (ledgerIntegral who _),
@@ -291,8 +291,8 @@ theorem ledger_compileIntendedExtension_isεNash_of_charge
   · intro who replacement
     obtain ⟨policy, compared⟩ := ClientDeviation.bounded {
       deps, duration, leaks, horizon, builder, bound, turns, wellFormed, relaxed, timely
-      meets, intended, target := repaired, agrees := repairedAgrees, submits := repairedSubmits
-      disclosing := repairedDisclosing, parameter, utility, charged, disqualifiedPayoff, charge
+      meets, abstract, target := repaired, agrees := repairedAgrees, submits := repairedSubmits
+      attempting := repairedAttempting, parameter, utility, charged, disqualifiedPayoff, charge
       deviator := who, deviation := replacement }
     change expect (app.roundsFrom (ledgerInitialDistribution setup deps) builder
       (Function.update repairedClients who replacement) horizon)

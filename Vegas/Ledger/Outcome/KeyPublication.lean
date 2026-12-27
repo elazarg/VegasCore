@@ -52,28 +52,28 @@ theorem openAction_eq_cast_true {event : graph.EventId} {payload : L.Ty}
   subst outputEq
   rfl
 
-/-- An accepted call at a publication-only configuration preserves the
+/-- An accepted packet at a publication-only configuration preserves the
 canonical key law of a ready-independent opening profile. -/
 theorem handle_canonicalDistribution_of_publications {profile : graph.BehavioralProfile}
     (independent : ReadyIndependent profile) (opens : graph.OpensPublications profile)
-    (timeouts : EventTimeouts graph) (state next : State graph)
-    (message : Message Player (Payload graph))
+    (deadlines : EventDeadlines graph) (state next : State graph)
+    (message : Message Player (Packet graph))
     (publications : ∀ event, state.config.cut.Ready event →
       (graph.outputLayout event).IsPublication)
-    (accepted : handle timeouts state message = some next) :
+    (accepted : handle deadlines state message = some next) :
     canonicalDistribution profile next.config = canonicalDistribution profile state.config := by
   rcases message with ⟨id, packet⟩
   cases packet with
   | malformed raw => simp [handle] at accepted
   | commitment event candidate =>
       obtain ⟨_, ready, _, owner, payload, outputEq, _⟩ :=
-        (handle_commitment_iff timeouts state next id event candidate).mp accepted
+        (handle_commitment_iff deadlines state next id event candidate).mp accepted
       have publication := publications event ready
       rw [outputEq] at publication
       exact publication.elim
   | opening event candidate raw =>
       obtain ⟨ready, action, stepped, _, _, owner, payload, binding, checks, outputEq, codeEq, _,
-        actionEq⟩ := handle_opening_config_step timeouts state next id event candidate raw accepted
+        actionEq⟩ := handle_opening_config_step deadlines state next id event candidate raw accepted
       have acting := nodeView_resolve_actor outputEq codeEq
       by_cases inactive : owner ∈ state.config.disqualified
       · exact State.canonicalDistribution_of_mem_step_disqualified independent _ _ event ready
@@ -90,26 +90,26 @@ and invariant under automatic completion, all builders preserve it exactly when 
 due active failure satisfies it. Every local obstruction has a deterministic command. -/
 theorem reactive_round_publication_iff {profile : graph.BehavioralProfile}
     (independent : ReadyIndependent profile) (opens : graph.OpensPublications profile)
-    (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (players : Player → (reactiveApplication timeouts leaks).Policy)
-    (execution : (reactiveApplication timeouts leaks).Execution)
+    (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (players : Player → (reactiveApplication deadlines leaks).Policy)
+    (execution : (reactiveApplication deadlines leaks).Execution)
     (publications : ∀ event, execution.application.config.cut.Ready event →
       (graph.outputLayout event).IsPublication)
     (P : graph.Config → Prop)
     (same : ∀ config, canonicalDistribution profile config =
       canonicalDistribution profile execution.application.config → P config)
     (drain : ∀ state : State graph, P state.drain.config ↔ P state.config) :
-    (∀ builder next, next ∈ ((reactiveApplication timeouts leaks).round builder players
+    (∀ builder next, next ∈ ((reactiveApplication deadlines leaks).round builder players
       execution).support → P next.application.config) ↔
-    ∀ event owner (due : execution.application.Due timeouts event),
+    ∀ event owner (due : execution.application.Due deadlines event),
       graph.actor? event = some owner → owner ∉ execution.application.config.disqualified →
         P (execution.application.completeFailure event due.ready).config := by
   have owned event (ready : execution.application.config.cut.Ready event) :=
     actor_of_publication (publications event ready)
-  rw [reactive_round_owned_iff timeouts leaks players execution owned P (same _ rfl) drain
+  rw [reactive_round_owned_iff deadlines leaks players execution owned P (same _ rfl) drain
     (fun onLedger message handled => same _ (handle_canonicalDistribution_of_publications
-      independent opens timeouts _ onLedger message publications handled))]
+      independent opens deadlines _ onLedger message publications handled))]
   refine ⟨fun checked event _ due _ _ => checked event due, ?_⟩
   intro expiry event due
   obtain ⟨owner, actor⟩ := owned event due.ready

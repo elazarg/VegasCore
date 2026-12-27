@@ -172,7 +172,7 @@ theorem PolicyInvariant.runRounds_congr {players : Principal → app.Policy}
 
 /-- Completing the policies of any set of players changes no execution law from
 an execution where each of their recalls is consistent with its own policy,
-even with arbitrary other players, builder, and passive observation rule. -/
+even with arbitrary other players, builder, and passive leak rule. -/
 theorem Policy.recoverWhere_runRounds (players : Principal → app.Policy)
     (deviator : Principal → Prop) [DecidablePred deviator] (recovery : Principal → app.Policy)
     (builder : app.Builder) (count : Nat) (execution : app.Execution)

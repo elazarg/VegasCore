@@ -7,7 +7,7 @@ public import Vegas.Compile.Correctness.Distribution
 
 @[expose] public section
 
-/-! # Whole-program canonical source information graph law
+/-! # Whole-program canonical program-order graph law
 
 The suffix correspondence specializes to initial configurations and the total
 terminal decoder. Typed-state and expression-payout laws are projections of
@@ -31,8 +31,8 @@ theorem canonical_terminalConfig_distribution
     (program : SourceProgram Player L Γ openNames)
     (profile : BehavioralProfile program)
     (state : State L Γ) :
-    ((toInformationGraph program).terminalOutcomes
-        (toInformationGraph program).canonicalScheduler
+    ((toProgramOrderGraph program).terminalOutcomes
+        (toProgramOrderGraph program).canonicalScheduler
         (compileEventProfile program profile) (encodeInputs state)).map
       (terminalConfig program) =
     SourceProgram.run program profile state := by
@@ -42,8 +42,8 @@ theorem canonical_terminalConfig_distribution
     (ContextRefs.initial Γ (outputLayout program)) (SourceProgram.Config.initial state)
     (outputEmbedding program) (initialRefsBefore program) 0
     (CompiledPolicySuffix.whole program profile)
-    (EventGraph.Config.initial (graph := toInformationGraph program) (encodeInputs state))
-    (EventOrder.Cut.empty_isPrefix (toInformationGraph program).order)
+    (EventGraph.Config.initial (graph := toProgramOrderGraph program) (encodeInputs state))
+    (EventOrder.Cut.empty_isPrefix (toProgramOrderGraph program).order)
     (initialConfig_agrees program state) rfl rfl
   exact law
 
@@ -54,8 +54,8 @@ theorem canonical_terminalState_distribution
     (program : SourceProgram Player L Γ openNames)
     (profile : BehavioralProfile program)
     (state : State L Γ) :
-    ((toInformationGraph program).terminalOutcomes
-        (toInformationGraph program).canonicalScheduler
+    ((toProgramOrderGraph program).terminalOutcomes
+        (toProgramOrderGraph program).canonicalScheduler
         (compileEventProfile program profile) (encodeInputs state)).map
       (terminalState program) =
     (SourceProgram.run program profile state).map SourceProgram.Config.state := by
@@ -71,20 +71,20 @@ theorem canonical_payout_distribution
     (program : SourceProgram Player L Γ openNames)
     (profile : BehavioralProfile program)
     (state : State L Γ) :
-    ((toInformationGraph program).terminalOutcomes
-        (toInformationGraph program).canonicalScheduler
+    ((toProgramOrderGraph program).terminalOutcomes
+        (toProgramOrderGraph program).canonicalScheduler
         (compileEventProfile program profile) (encodeInputs state)).map
       (terminalPayouts program) =
     (SourceProgram.run program profile state).map
-      (fun config => program.evaluatePayoffs config.state) := by
+      (fun config => program.evaluatePayouts config.state) := by
   calc
-    _ = ((toInformationGraph program).terminalOutcomes
-          (toInformationGraph program).canonicalScheduler
+    _ = ((toProgramOrderGraph program).terminalOutcomes
+          (toProgramOrderGraph program).canonicalScheduler
           (compileEventProfile program profile) (encodeInputs state)).map
-        ((fun config => program.evaluatePayoffs config.state) ∘ terminalConfig program) := by
+        ((fun config => program.evaluatePayouts config.state) ∘ terminalConfig program) := by
       apply congrArg (fun readout =>
-        ((toInformationGraph program).terminalOutcomes
-          (toInformationGraph program).canonicalScheduler
+        ((toProgramOrderGraph program).terminalOutcomes
+          (toProgramOrderGraph program).canonicalScheduler
           (compileEventProfile program profile) (encodeInputs state)).map readout)
       funext result
       exact terminalPayouts_eq_source program result
@@ -96,7 +96,7 @@ across an arbitrary distribution of private and public initial states. -/
 theorem canonical_setup_distribution
     (setup : Setup (Player := Player) (L := L))
     (profile : BehavioralProfile setup.program) :
-    ((setup.informationGraph.canonicalGame
+    ((setup.programOrderGraph.canonicalGame
         (setup.initialDistribution.map fun initial => setup.eventInputs initial)).play
       (compileEventProfile setup.program profile)).map
         (terminalConfig setup.program) =

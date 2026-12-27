@@ -737,10 +737,10 @@ binding failure and rejected publication remain ordinary output values. -/
 def resolveOutput? {Field : Type} [DecidableEq Field]
     {layout : Field → EventField Player L} {owner : Player} {payload : L.Ty}
     (binding : FieldRef layout (.binding owner payload))
-    (checks : List (GuardCheck layout payload)) (disclose : Bool)
+    (checks : List (GuardCheck layout payload)) (attempt : Bool)
     (store : Store layout) : Option (PublicationResult (L.Val payload)) := do
   let bound ← binding.get? store
-  let proposal := if disclose then bound else .failure
+  let proposal := if attempt then bound else .failure
   let accepted ← GuardCheck.allAccepted? checks store proposal
   pure (if accepted then proposal else .failure)
 
@@ -750,21 +750,21 @@ deterministic output defined. -/
 theorem resolveOutput?_isSome {Field : Type} [DecidableEq Field]
     {layout : Field → EventField Player L} {owner : Player} {payload : L.Ty}
     (binding : FieldRef layout (.binding owner payload))
-    (checks : List (GuardCheck layout payload)) (disclose : Bool)
+    (checks : List (GuardCheck layout payload)) (attempt : Bool)
     (store : Store layout)
     (available : ∀ field ∈ insert binding.field
       (GuardCheck.listReadFields checks), (store field).isSome = true) :
-    (resolveOutput? binding checks disclose store).isSome = true := by
+    (resolveOutput? binding checks attempt store).isSome = true := by
   have bindingPresent := binding.get?_isSome store
     (available binding.field (Finset.mem_insert_self _ _))
   cases hbinding : binding.get? store with
   | none => simp [hbinding] at bindingPresent
   | some bound =>
       have checksPresent := GuardCheck.allAccepted?_isSome checks store
-        (if disclose then bound else .failure)
+        (if attempt then bound else .failure)
         (fun field member => available field (Finset.mem_insert_of_mem member))
       cases hchecks : GuardCheck.allAccepted? checks store
-          (if disclose then bound else .failure) with
+          (if attempt then bound else .failure) with
       | none => simp [hchecks] at checksPresent
       | some accepted => simp [resolveOutput?, hbinding, hchecks]
 
@@ -796,12 +796,12 @@ check footprint retained by the node. -/
 theorem resolveOutput?_congr {Field : Type} [DecidableEq Field]
     {layout : Field → EventField Player L} {owner : Player} {payload : L.Ty}
     (binding : FieldRef layout (.binding owner payload))
-    (checks : List (GuardCheck layout payload)) (disclose : Bool)
+    (checks : List (GuardCheck layout payload)) (attempt : Bool)
     (left right : Store layout)
     (agree : Store.AgreeOn left right
       (insert binding.field (GuardCheck.listReadFields checks))) :
-    resolveOutput? binding checks disclose left =
-      resolveOutput? binding checks disclose right := by
+    resolveOutput? binding checks attempt left =
+      resolveOutput? binding checks attempt right := by
   have bindingEq := binding.get?_congr left right
     (agree binding.field (Finset.mem_insert_self _ _))
   cases hbound : binding.get? left with
@@ -811,7 +811,7 @@ theorem resolveOutput?_congr {Field : Type} [DecidableEq Field]
   | some bound =>
       rw [hbound] at bindingEq
       have checksEq := GuardCheck.allAccepted?_congr checks left right
-        (if disclose then bound else .failure)
+        (if attempt then bound else .failure)
         (fun field member => agree field (Finset.mem_insert_of_mem member))
       simp [resolveOutput?, hbound, ← bindingEq, checksEq]
 
@@ -822,8 +822,8 @@ def eval? {Field : Type} [DecidableEq Field]
     {output : EventField Player L} → (code : EventCode layout output) →
       EventField.Action output → Store layout → Option (PMF output.Value)
   | _, .bind _ _, action, _ => some (PMF.pure (action.getD .failure))
-  | _, .resolve _ _ binding checks, disclose, store =>
-      (resolveOutput? binding checks disclose store).map PMF.pure
+  | _, .resolve _ _ binding checks, attempt, store =>
+      (resolveOutput? binding checks attempt store).map PMF.pure
   | _, .sample _ law, _, store => law.eval? store
 
 /-- Every node evaluation is a finite law: strategic nodes produce point laws
@@ -849,10 +849,10 @@ their transition law against `eval?` through this equation. -/
 @[simp] theorem resolve_eval? {Field : Type} [DecidableEq Field]
     {layout : Field → EventField Player L} {owner : Player} {payload : L.Ty}
     (binding : FieldRef layout (.binding owner payload))
-    (checks : List (GuardCheck layout payload)) (disclose : Bool)
+    (checks : List (GuardCheck layout payload)) (attempt : Bool)
     (store : Store layout) :
-    (EventCode.resolve owner payload binding checks).eval? disclose store =
-      (resolveOutput? binding checks disclose store).map PMF.pure := rfl
+    (EventCode.resolve owner payload binding checks).eval? attempt store =
+      (resolveOutput? binding checks attempt store).map PMF.pure := rfl
 
 /-- Availability of the finite node footprint is sufficient for evaluation. -/
 theorem eval?_isSome_of_reads {Field : Type} [DecidableEq Field]

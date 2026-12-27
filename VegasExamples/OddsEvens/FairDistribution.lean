@@ -35,14 +35,14 @@ theorem bitConfig_disqualification_value (e o : Bool) (who : Player) :
   cases who <;> rfl
 
 theorem uniform_source_joint_distribution :
-    (setup.intendedModel.runBehavioral uniformProfile (instructionCount setup.program + 1)).map
+    (setup.abstractModel.runBehavioral uniformProfile (instructionCount setup.program + 1)).map
       (programReadoutDisqualification setup (fun _ => ()) sourceUtility (fun _ => 0)) =
         uniformJointDistribution := by
   let joint := fun readout : Option (Config Player simpleExpr program.terminalCtx) =>
     (readout, disqualificationReadoutUtility setup (fun _ => ()) sourceUtility (fun _ => 0) readout)
   have law := congrArg (PMF.map joint) (sourceDecoded_run uniformProfile)
   rw [PMF.map_comp] at law
-  change (setup.intendedModel.runBehavioral uniformProfile _).map
+  change (setup.abstractModel.runBehavioral uniformProfile _).map
     (joint ∘ fun final => setup.protocolReadout final.state) = _
   rw [law, PMF.map_comp, sourceDecoded_bitRun, firstBitDistribution_uniform,
     secondBitDistribution_uniform]

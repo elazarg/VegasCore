@@ -76,7 +76,7 @@ theorem read_outcome (outcome : graph.gameSignature.Outcome) :
     source.1 = bitOf outcome.1 ∧ ∀ who,
       result outcome.1 (reveal who) = some (published source.2 who) := by
   intro source
-  let ranked : {config : (toInformationGraph program).Config // config.cut.Terminal} :=
+  let ranked : {config : (toProgramOrderGraph program).Config // config.cut.Terminal} :=
     ⟨rankedConfig (graph := graph) outcome.1 outcome.2,
       rankedConfig_terminal (graph := graph) outcome.1 outcome.2⟩
   obtain ⟨state, _, agree⟩ := exists_decodeState_agrees (terminalRefs program) ranked.1.store
@@ -111,8 +111,8 @@ theorem OnSchedule.terminal {e : (app leaks).Execution} (valid : OnSchedule ⟨0
   have position := valid.finished rfl
   refine Finset.eq_univ_of_forall fun event => result_ne_none.mp ?_
   obtain ⟨who, rfl | rfl⟩ := event_cases event
-  · exact valid.committed who (((firstCall_le who).2.2.1.trans (by decide)).trans position.ge)
-  · exact valid.revealed who ((firstCall_le who).2.2.2.2.trans position.ge)
+  · exact valid.committed who (((firstPacket_le who).2.2.1.trans (by decide)).trans position.ge)
+  · exact valid.revealed who ((firstPacket_le who).2.2.2.2.trans position.ge)
 
 /-- **The payoffs of the program, read from the ledger.** -/
 theorem payoff_eq {e : (app leaks).Execution} (valid : OnSchedule ⟨0, none, e⟩)
@@ -142,7 +142,7 @@ theorem payoff_bounded (state : (app leaks).ProtocolState) (who : Player) :
 theorem OnSchedule.results {e : (app leaks).Execution} (valid : OnSchedule ⟨0, none, e⟩) :
     ∃ results : Player → PublicationResult Bool, ∀ who, shown e who = some (results who) :=
   Classical.skolem.mp fun who => Option.ne_none_iff_exists'.mp (valid.revealed who
-    ((firstCall_le who).2.2.2.2.trans (valid.finished rfl).ge))
+    ((firstPacket_le who).2.2.2.2.trans (valid.finished rfl).ge))
 
 theorem OnSchedule.guess {e : (app leaks).Execution} (valid : OnSchedule ⟨0, none, e⟩) :
     ∃ guess, shown e alice = some guess :=
@@ -220,10 +220,10 @@ theorem onSchedule_begin (bit : Bool) : OnSchedule ⟨horizon, none, begin_ leak
   waiting _ := Nat.zero_le _
   unborn who _ := result_opened bit _
   committed who late := by
-    change bindingCall who ≤ 0 at late
+    change bindingPacket who ≤ 0 at late
     cases who <;> cases late
   revealed who late := by
-    change lastCall who ≤ 0 at late
+    change lastPacket who ≤ 0 at late
     cases who <;> cases late
   early _ _ impossible := by cases impossible
 

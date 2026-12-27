@@ -36,13 +36,13 @@ theorem thinnedCountEvidence_coverage (capture delivery : Set.Icc (0 : ℝ) 1) :
 /-- One or more forbidden packets cost exactly the product of the capture and delivery
 rates. All items in each batch share the same capture and delivery draws. -/
 theorem thinnedCountAudit_charge_of_forbidden (capture delivery : Set.Icc (0 : ℝ) 1)
-    (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (traffic : List (reactiveApplication timeouts leaks).TrafficRecord)
-    (record : (reactiveApplication timeouts leaks).TrafficRecord) (member : record ∈ traffic)
+    (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (traffic : List (reactiveApplication deadlines leaks).TrafficRecord)
+    (record : (reactiveApplication deadlines leaks).TrafficRecord) (member : record ∈ traffic)
     (forbidden : countPermits (traffic.map ReactiveApplication.TrafficRecord.envelope)
       record.envelope = false) :
-    (((countAudit timeouts leaks (EvidenceCollector.thinned capture delivery).sample
+    (((countAudit deadlines leaks (EvidenceCollector.thinned capture delivery).sample
       traffic).map (fun verdict => verdict record.envelope.sender)) true).toReal =
         capture.val * delivery.val := by
   unfold countAudit
@@ -55,10 +55,10 @@ open Classical in
 /-- Whole-batch thinning collects the same charge for any positive number of
 own violations. Clean own traffic pays zero even amid violations by others. -/
 theorem thinnedCountAudit_charge_eq (capture delivery : Set.Icc (0 : ℝ) 1)
-    (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (traffic : List (reactiveApplication timeouts leaks).TrafficRecord) (who : Player) :
-    (((countAudit timeouts leaks (EvidenceCollector.thinned capture delivery).sample
+    (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (traffic : List (reactiveApplication deadlines leaks).TrafficRecord) (who : Player) :
+    (((countAudit deadlines leaks (EvidenceCollector.thinned capture delivery).sample
       traffic).map (fun verdict => verdict who)) true).toReal =
         if ∃ record ∈ traffic, record.envelope.sender = who ∧
           countPermits (traffic.map ReactiveApplication.TrafficRecord.envelope) record.envelope =
@@ -69,7 +69,7 @@ theorem thinnedCountAudit_charge_eq (capture delivery : Set.Icc (0 : ℝ) 1)
   · rename_i caught
     obtain ⟨record, member, owner, bad⟩ := caught
     rw [← owner]
-    exact thinnedCountAudit_charge_of_forbidden capture delivery timeouts leaks traffic
+    exact thinnedCountAudit_charge_of_forbidden capture delivery deadlines leaks traffic
       record member bad
   · rename_i clean
     apply countAudit_charge_zero_of_own_permitted
@@ -81,17 +81,17 @@ open Classical in
 /-- On a legal history, the whole-batch expected charge is determined by
 the player's own emitted packets. Foreign traffic cannot affect it. -/
 theorem thinnedCountAudit_charge_of_recall (capture delivery : Set.Icc (0 : ℝ) 1)
-    (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+    (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
     (initial : PMF (State graph)) (horizon : Nat)
-    (builder : (reactiveApplication timeouts leaks).Builder)
-    (control : (reactiveApplication timeouts leaks).Control)
-    (trace : ((reactiveApplication timeouts leaks).protocol initial horizon builder).Trace
+    (builder : (reactiveApplication deadlines leaks).Builder)
+    (control : (reactiveApplication deadlines leaks).Control)
+    (trace : ((reactiveApplication deadlines leaks).protocol initial horizon builder).Trace
       (some control)) (who : Player) :
-    let app := reactiveApplication timeouts leaks
+    let app := reactiveApplication deadlines leaks
     let own := app.outputs (control.execution.logs who)
     GameTheory.Enforcement.TerminalAudit.charge app.stateTraffic
-      (countAudit timeouts leaks (EvidenceCollector.thinned capture delivery).sample)
+      (countAudit deadlines leaks (EvidenceCollector.thinned capture delivery).sample)
       (some control) who =
       if ∀ message ∈ own, countPermits own message = true
       then 0 else capture.val * delivery.val := by

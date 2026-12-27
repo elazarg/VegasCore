@@ -20,11 +20,11 @@ open SourceProgram Ledger Interaction GameTheory.Protocol GameTheory.Math.Probab
 
 abbrev Chance := Set.Icc (0 : ℝ) 1
 
-def deadlines : EventTimeouts ledgerGraph :=
+def deadlines : EventDeadlines ledgerGraph :=
   ⟨fun event => if event = bobRevealEvent then 4 else 3⟩
 
-/-- The receiver can inspect the pool between the two late opportunities. -/
-def leaks : MessageNetwork.ObservationRule Player (WitnessedPacket ledgerGraph) :=
+/-- The receiver can inspect the pool between the two late turns. -/
+def leaks : MessageNetwork.LeakRule Player (EnvelopeContent ledgerGraph) :=
   fun who context => PMF.pure <| if who = bob ∧ context.clock = 1 then
     (context.pending.map Message.id).toFinset else ∅
 
@@ -59,7 +59,7 @@ instance : leaks.FiniteSupport where
 
 instance (q : Chance) : app.FiniteNature initial (builder q) where
   toFiniteEnvironment := inferInstance
-  initial_finite := ledgerInitialDistribution_support_finite setup setup.informationDependencies
+  initial_finite := ledgerInitialDistribution_support_finite setup setup.programOrderDependencies
   builder_finite past view := by
     change (command q past.length view).support.Finite
     unfold command

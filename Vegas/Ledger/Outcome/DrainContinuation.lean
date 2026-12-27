@@ -89,20 +89,20 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 /-- Acceptance has the continuation of its certified graph completion, for every
 continuation that automatic completion leaves unchanged. -/
 theorem AcceptanceWitness.reactive_continuation {graph : Vegas.EventGraph Player L}
-    (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+    (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
     {Result : Type*} (continuation : graph.Config → PMF Result)
     (drained : ∀ state : State graph, continuation state.drain.config = continuation state.config)
-    {event : graph.EventId} {message : Message Player (WitnessedPacket graph)}
+    {event : graph.EventId} {message : Message Player (EnvelopeContent graph)}
     {sent : graph.Config} {action : graph.Action event}
     {output : (graph.outputLayout event).Value} {state next : State graph}
     (witness : AcceptanceWitness event message sent action output state)
     (sameConfig : state.config = sent)
-    (accepted : (reactiveApplication timeouts leaks).handle state message = some next) :
+    (accepted : (reactiveApplication deadlines leaks).handle state message = some next) :
     ∃ ready : sent.cut.Ready event, sent.actualDecision event action = some action ∧
       continuation next.config = continuation (sent.complete event ready action output) := by
-  obtain ⟨onLedger, handled, nextEq⟩ := reactiveHandle_call accepted
-  obtain ⟨ready, recorded, completed⟩ := witness.complete timeouts sameConfig handled
+  obtain ⟨onLedger, handled, nextEq⟩ := reactiveHandle_packet accepted
+  obtain ⟨ready, recorded, completed⟩ := witness.complete deadlines sameConfig handled
   refine ⟨ready, recorded, ?_⟩
   rw [← nextEq]
   simpa only [completed] using drained onLedger

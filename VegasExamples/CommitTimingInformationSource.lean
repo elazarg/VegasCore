@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.Program.EquilibriumExistence
-public import Vegas.Game.Program.IntendedHistory
+public import Vegas.Game.Program.AbstractHistory
 public import Vegas.Game.Ledger.Basic
 public import Vegas.Game.Program.AuthenticOpening
 public import Vegas.Source.Language.InitialState
@@ -18,7 +18,7 @@ public import GameTheoryExtensions.Math.Probability.Expectation
 
 Bob's private input remains in the terminal context and is never published.
 Alice commits a guess, Bob commits a helper value, and both publications are
-mandatory in the honest source game. Utilities retain the true input jointly
+mandatory in the honest game with disqualification. Utilities retain the true input jointly
 with the public result.
 -/
 
@@ -63,10 +63,10 @@ def setup : Setup (Player := Player) (L := simpleExpr) where
   context := initialCtx
   namesNodup := by decide
   initialDistribution := bitDistribution.map sourceInitial
-  obligations := ∅
+  sealedInputs := ∅
   program := program
-  accounts := rfl
-  exitTransfers := fun _ => 0
+  sealedInputs_eq := rfl
+  disqualificationTransfers := fun _ => 0
 
 @[simp] theorem initialParameter_sourceInitial (bit : Bool) :
     initialParameter (sourceInitial bit) = bit := rfl
@@ -242,22 +242,23 @@ theorem constant_profile_bob_value (guess helper : Bool) :
       (fun bit _ => (utility_finalConfig bit guess helper).2)
     _ = 0 := expect_zero _
 
-theorem honest_decisionRecall : setup.intendedModel.DecisionRecall :=
-  setup.intendedModel.decisionRecall_of_perfectRecall
-    ((setup.informationModel _).restrictMenu_perfectRecall _ _ (setup.protocol_perfectRecall _))
+theorem honest_decisionRecall : setup.abstractModel.DecisionRecall :=
+  setup.abstractModel.decisionRecall_of_perfectRecall
+    ((setup.disqualificationModel _).restrictMenu_perfectRecall _ _
+      (setup.protocol_perfectRecall _))
 
-def honestPayoff (who : Player) (history : setup.intendedProtocol.History) : ℝ :=
+def honestPayoff (who : Player) (history : setup.abstractProtocol.History) : ℝ :=
   (setup.protocolReadout history.state).elim 0 (fun terminal => utility terminal who)
 
-theorem honest_bob_payoff_zero (history : setup.intendedProtocol.History) :
+theorem honest_bob_payoff_zero (history : setup.abstractProtocol.History) :
     honestPayoff bob history = 0 := by
   unfold honestPayoff
   cases read : setup.protocolReadout history.state with
   | none => rfl
   | some terminal =>
       change Config Player simpleExpr program.terminalCtx at terminal
-      have noFailure := setup.failedReveals_eq_zero_of_intendedState
-        (setup.intendedState_trace wellFormed history.trace) alice read
+      have noFailure := setup.failedReveals_eq_zero_of_regularState
+        (setup.regularState_trace wellFormed history.trace) alice read
       change failedReveals program alice (publicOutcome program terminal) = 0 at noFailure
       change (if terminalParameter terminal then (-1 : ℝ) else 1) *
         (if 0 < failedReveals program alice (publicOutcome program terminal) then 1 else 0) = 0
@@ -265,10 +266,10 @@ theorem honest_bob_payoff_zero (history : setup.intendedProtocol.History) :
       norm_num
 
 theorem exists_honest_sequentialEquilibrium :
-    ∃ assessment : setup.intendedModel.BehavioralAssessment,
+    ∃ assessment : setup.abstractModel.BehavioralAssessment,
       assessment.IsSequentialEquilibrium honest_decisionRecall.decisionInformationAntichain
-        setup.intended_bounded.wellFoundedHistories honestPayoff := by
-  have : Finite setup.intendedProtocol.History := setup.intended_finite_history finiteBindingTypes
+        setup.abstract_bounded.wellFoundedHistories honestPayoff := by
+  have : Finite setup.abstractProtocol.History := setup.abstract_finite_history finiteBindingTypes
   exact setup.exists_sequentialEquilibrium_of_payoff false honestPayoff
 
 def guessReward (bit : Bool) : PublicationResult Bool → ℝ
@@ -305,51 +306,51 @@ theorem run_alice_payoff (profile : BehavioralProfile program)
   simp only [PMF.support_bind, PMF.support_map, PMF.support_pure, Set.mem_iUnion,
     Set.mem_image, Set.mem_singleton_iff] at supported
   rcases supported with
-    ⟨helper, _, disclosedAlice, opened, disclosedBob, _, terminal, rfl, rfl⟩
+    ⟨helper, _, attemptedAlice, opened, attemptedBob, _, terminal, rfl, rfl⟩
   rcases guess with _ | (_ | guess)
   all_goals rcases helper with _ | (_ | helper)
   all_goals
     first
-    | have same : disclosedAlice = false := (PMF.mem_support_pure_iff _ _).mp opened
-      subst disclosedAlice
-    | have same : disclosedAlice = true := (PMF.mem_support_pure_iff _ _).mp opened
-      subst disclosedAlice
-  all_goals cases disclosedBob <;> rfl
+    | have same : attemptedAlice = false := (PMF.mem_support_pure_iff _ _).mp opened
+      subst attemptedAlice
+    | have same : attemptedAlice = true := (PMF.mem_support_pure_iff _ _).mp opened
+      subst attemptedAlice
+  all_goals cases attemptedBob <;> rfl
 
 def liftedHonestProfile
-    (profile : ∀ who, setup.intendedModel.BehavioralPolicy who) :
-    ∀ who, (setup.informationModel (CommitmentInterface.values program)).BehavioralPolicy who :=
+    (profile : ∀ who, setup.abstractModel.BehavioralPolicy who) :
+    ∀ who, (setup.disqualificationModel (AdmissionRules.values program)).BehavioralPolicy who :=
   fun who info => (profile who info).map
-    ((setup.intendedRestriction (CommitmentInterface.values program)).choice who info)
+    ((setup.abstractRestriction (AdmissionRules.values program)).choice who info)
 
 def honestSourceProfile
-    (profile : ∀ who, setup.intendedModel.BehavioralPolicy who) : BehavioralProfile program :=
-  fun who => ((setup.behavioralPolicyEquiv (CommitmentInterface.values program) who).symm
+    (profile : ∀ who, setup.abstractModel.BehavioralPolicy who) : BehavioralProfile program :=
+  fun who => ((setup.behavioralPolicyEquiv (AdmissionRules.values program) who).symm
     (liftedHonestProfile profile who)).1
 
 private theorem honestSourceProfile_admitted
-    (profile : ∀ who, setup.intendedModel.BehavioralPolicy who) (who : Player) :
-    (honestSourceProfile profile who).Admitted program (CommitmentInterface.values program) :=
-  ((setup.behavioralPolicyEquiv (CommitmentInterface.values program) who).symm
+    (profile : ∀ who, setup.abstractModel.BehavioralPolicy who) (who : Player) :
+    (honestSourceProfile profile who).Admitted program (AdmissionRules.values program) :=
+  ((setup.behavioralPolicyEquiv (AdmissionRules.values program) who).symm
     (liftedHonestProfile profile who)).2
 
 private theorem honestSourceProfile_roundtrip
-    (profile : ∀ who, setup.intendedModel.BehavioralPolicy who) (who : Player) :
-    setup.toProtocolBehavioralPolicy (CommitmentInterface.values program) who
+    (profile : ∀ who, setup.abstractModel.BehavioralPolicy who) (who : Player) :
+    setup.toProtocolBehavioralPolicy (AdmissionRules.values program) who
       (honestSourceProfile profile who) (honestSourceProfile_admitted profile who) =
         liftedHonestProfile profile who :=
-  (setup.behavioralPolicyEquiv (CommitmentInterface.values program) who).apply_symm_apply _
+  (setup.behavioralPolicyEquiv (AdmissionRules.values program) who).apply_symm_apply _
 
 private theorem honestSourceProfile_opens
-    (profile : ∀ who, setup.intendedModel.BehavioralPolicy who) (view) (active) :
+    (profile : ∀ who, setup.abstractModel.BehavioralPolicy who) (view) (active) :
     (honestSourceProfile profile alice).2.2.1 rfl view active = PMF.pure true := by
-  have disclosing : Disclosing program (honestSourceProfile profile alice) :=
-    setup.intendedSourceProfile_disclosing (CommitmentInterface.values setup.program)
+  have attempting : Attempting program (honestSourceProfile profile alice) :=
+    setup.abstractSourceProfile_attempting (AdmissionRules.values setup.program)
       profile alice
-  exact eq_pure_true_of_false_not_mem (disclosing.1 rfl view active)
+  exact eq_pure_true_of_false_not_mem (attempting.1 rfl view active)
 
 private theorem honestSourceProfile_alice_value
-    (profile : ∀ who, setup.intendedModel.BehavioralPolicy who) :
+    (profile : ∀ who, setup.abstractModel.BehavioralPolicy who) :
     expect (setup.run (honestSourceProfile profile)) (fun terminal => utility terminal alice) =
       1 / 2 := by
   let selected := honestSourceProfile profile
@@ -412,22 +413,22 @@ private theorem honestSourceProfile_alice_value
     _ = 1 / 2 := expect_constant _ _
 
 private theorem honest_protocol_readout
-    (profile : ∀ who, setup.intendedModel.BehavioralPolicy who) :
-    (setup.intendedModel.runBehavioral profile 5).map
+    (profile : ∀ who, setup.abstractModel.BehavioralPolicy who) :
+    (setup.abstractModel.runBehavioral profile 5).map
         (fun history => setup.protocolReadout history.state) =
       (setup.run (honestSourceProfile profile)).map some := by
-  let restriction := setup.intendedRestriction (CommitmentInterface.values program)
+  let restriction := setup.abstractRestriction (AdmissionRules.values program)
   have extended : restriction.ExtendsProfile profile (liftedHonestProfile profile) :=
     fun _ _ => rfl
   have transported := congrArg (PMF.map fun history :
-      (setup.executionProtocol (CommitmentInterface.values program)).History =>
+      (setup.disqualificationProtocol (AdmissionRules.values program)).History =>
         setup.protocolReadout history.state)
     (restriction.initialized_law profile (liftedHonestProfile profile) extended 5)
   rw [PMF.map_comp] at transported
-  have evaluated := setup.protocol_runBehavioral_eq (CommitmentInterface.values program)
+  have evaluated := setup.protocol_runBehavioral_eq (AdmissionRules.values program)
     (honestSourceProfile profile) (honestSourceProfile_admitted profile)
   rw [InformationModel.runSingleMoverBehavioralFrom_eq_runBehavioralFrom] at evaluated
-  have same : (fun who => setup.toProtocolBehavioralPolicy (CommitmentInterface.values program)
+  have same : (fun who => setup.toProtocolBehavioralPolicy (AdmissionRules.values program)
       who (honestSourceProfile profile who) (honestSourceProfile_admitted profile who)) =
         liftedHonestProfile profile := funext (honestSourceProfile_roundtrip profile)
   rw [same] at evaluated
@@ -435,15 +436,15 @@ private theorem honest_protocol_readout
 
 /-- Every honest behavioral protocol policy has the same initialized Alice
 value. Her first choice cannot observe Bob's retained fair private input. -/
-theorem honest_alice_value (profile : ∀ who, setup.intendedModel.BehavioralPolicy who) :
-    expect (setup.intendedModel.runBehavioralTerminalFrom
-      setup.intended_bounded.wellFoundedHistories profile setup.intendedProtocol.initHistory)
+theorem honest_alice_value (profile : ∀ who, setup.abstractModel.BehavioralPolicy who) :
+    expect (setup.abstractModel.runBehavioralTerminalFrom
+      setup.abstract_bounded.wellFoundedHistories profile setup.abstractProtocol.initHistory)
         (honestPayoff alice) = 1 / 2 := by
   rw [InformationModel.runBehavioralTerminalFrom_eq_runBehavioralFrom_of_bounded
-    setup.intendedModel _ setup.intended_bounded]
-  change expect (setup.intendedModel.runBehavioral profile 5) (honestPayoff alice) = 1 / 2
+    setup.abstractModel _ setup.abstract_bounded]
+  change expect (setup.abstractModel.runBehavioral profile 5) (honestPayoff alice) = 1 / 2
   calc
-    _ = expect ((setup.intendedModel.runBehavioral profile 5).map
+    _ = expect ((setup.abstractModel.runBehavioral profile 5).map
         (fun history => setup.protocolReadout history.state))
       (fun result => result.elim 0 (fun terminal => utility terminal alice)) :=
         (expect_map _ _ _).symm
@@ -455,12 +456,12 @@ theorem honest_alice_value (profile : ∀ who, setup.intendedModel.BehavioralPol
     _ = 1 / 2 := honestSourceProfile_alice_value profile
 
 theorem exists_honest_sequentialEquilibrium_alice_value :
-    ∃ assessment : setup.intendedModel.BehavioralAssessment,
+    ∃ assessment : setup.abstractModel.BehavioralAssessment,
       assessment.IsSequentialEquilibrium honest_decisionRecall.decisionInformationAntichain
-        setup.intended_bounded.wellFoundedHistories honestPayoff ∧
-      expect (setup.intendedModel.runBehavioralTerminalFrom
-        setup.intended_bounded.wellFoundedHistories assessment.strategy
-          setup.intendedProtocol.initHistory) (honestPayoff alice) = 1 / 2 := by
+        setup.abstract_bounded.wellFoundedHistories honestPayoff ∧
+      expect (setup.abstractModel.runBehavioralTerminalFrom
+        setup.abstract_bounded.wellFoundedHistories assessment.strategy
+          setup.abstractProtocol.initHistory) (honestPayoff alice) = 1 / 2 := by
   obtain ⟨assessment, equilibrium⟩ := exists_honest_sequentialEquilibrium
   exact ⟨assessment, equilibrium, honest_alice_value assessment.strategy⟩
 

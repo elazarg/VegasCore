@@ -30,17 +30,17 @@ namespace Vegas.Examples.OddsEvensLedgerClient
 
 open OddsEvens Ledger Interaction GameTheory.Math.Probability
 
-abbrev timeouts := OddsEvensLedger.timeouts
+abbrev deadlines := OddsEvensLedger.deadlines
 abbrev app := OddsEvensLedger.app
 
 abbrev eventId (n : Fin 4) : compiled.EventId := n
 
-/-- Inspect only authenticated certificates for the accepted handle. The call
+/-- Inspect only authenticated certificates for the accepted handle. The packet
 carrying a certificate can itself have been rejected. -/
 def acceptedBit? (view : app.PlayerView) : Option Bool := do
   let accepted ← view.application.publicView.accepted (.inr ⟨0, by decide⟩)
   view.messages.ledger.findSome? fun message => do
-    let fact ← message.payload.evidence
+    let fact ← message.payload.certificate
     if fact.handle = accepted then fact.raw.as? .bool else none
 
 /-- The second player's source choice after reading the ledger. -/
@@ -53,14 +53,14 @@ def oddBitDistribution (view : app.PlayerView) : PMF Bool :=
 def ordinaryResponse (who : Player) (past : List app.PlayerEntry)
     (view : app.PlayerView) (event : compiled.EventId) (choice : compiled.Action event) :
     app.Action :=
-  (canonicalResponse timeouts) OddsEvensLedger.leaks who past view event choice
+  (canonicalResponse deadlines) OddsEvensLedger.leaks who past view event choice
 
 def respond (who : Player) : app.Policy := fun past view =>
   if who ∈ view.application.publicView.observation.disqualified then PMF.pure ⟨none⟩
   else match view.application.publicView.ownTurn? who with
     | none => PMF.pure ⟨none⟩
     | some event =>
-        if (eventRecorded timeouts) OddsEvensLedger.leaks
+        if (eventRecorded deadlines) OddsEvensLedger.leaks
             past
             event then PMF.pure ⟨none⟩
         else match event with
@@ -100,7 +100,7 @@ theorem acceptedBit?_ledgerOnly (view : app.PlayerView) :
 theorem policy_at_informed_commitment (past : List app.PlayerEntry) (view : app.PlayerView)
     (included : odd ∉ view.application.publicView.observation.disqualified)
     (turn : view.application.publicView.ownTurn? odd = some (eventId 1))
-    (unsent : (eventRecorded timeouts) OddsEvensLedger.leaks
+    (unsent : (eventRecorded deadlines) OddsEvensLedger.leaks
       (past.map (ReactiveApplication.PlayerEntry.ledgerOnly app)) (eventId 1) =
           false)
     (bit : Bool) (known : acceptedBit? view = some bit) :
@@ -117,9 +117,9 @@ theorem policy_at_informed_commitment (past : List app.PlayerEntry) (view : app.
   rfl
 
 private theorem recorded_ledgerOnly (past : List app.PlayerEntry) (event : compiled.EventId) :
-    (eventRecorded timeouts) OddsEvensLedger.leaks
+    (eventRecorded deadlines) OddsEvensLedger.leaks
       (past.map (ReactiveApplication.PlayerEntry.ledgerOnly app)) event =
-    (eventRecorded timeouts) OddsEvensLedger.leaks
+    (eventRecorded deadlines) OddsEvensLedger.leaks
       past event := by
   simp only [eventRecorded, List.any_map, Function.comp_def,
     ReactiveApplication.PlayerEntry.ledgerOnly]
@@ -128,7 +128,7 @@ private theorem recorded_ledgerOnly (past : List app.PlayerEntry) (event : compi
 theorem policy_of_recorded (who : Player) (past : List app.PlayerEntry) (view : app.PlayerView)
     (event : compiled.EventId)
     (turn : view.application.publicView.ownTurn? who = some event)
-    (recorded : (eventRecorded timeouts) OddsEvensLedger.leaks
+    (recorded : (eventRecorded deadlines) OddsEvensLedger.leaks
       past event =
         true) : policy who past view = PMF.pure ⟨none⟩ := by
   simp only [policy, ReactiveApplication.ledgerPolicy, respond,

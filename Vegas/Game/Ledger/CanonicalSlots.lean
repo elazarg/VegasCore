@@ -5,7 +5,7 @@ module
 public import Vegas.Ledger.Client.CanonicalSlots
 public import Vegas.Ledger.Menu.Canonical
 public import Interaction.Trace.RawRoundTrace
-public import Vegas.Ledger.Client.OwnFreshCalls
+public import Vegas.Ledger.Client.OwnFreshPackets
 public import Vegas.Ledger.Response.CanonicalTransmission
 public import Vegas.Game.Ledger.Basic
 public import Vegas.Ledger.Response.ExecutionFacts
@@ -29,7 +29,7 @@ variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L]
   (setup : Setup (Player := Player) (L := L)) {deps : setup.dataflowGraph.Dependencies}
   {duration : (compiledGraph setup deps).EventId → Nat}
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket (compiledGraph setup deps)))
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent (compiledGraph setup deps)))
 
 /-! ## Fresh submissions only at the author's own turn
 
@@ -62,13 +62,13 @@ theorem compiledClient_submission {bound : (compiledGraph setup deps).EventId �
         view).support) {material : (ledgerApplication setup deps duration leaks).Submission}
     (submits : response.transmission = some material) : ∃ event action,
     view.application.publicView.ownTurn? who = some event ∧
-    (eventRecorded (ledgerTimeouts setup deps duration)) leaks past event = false ∧
-    view.application.publicView.InclusionFitsDeadline (ledgerTimeouts setup deps duration)
+    (eventRecorded (ledgerDeadlines setup deps duration)) leaks past event = false ∧
+    view.application.publicView.InclusionFitsDeadline (ledgerDeadlines setup deps duration)
     bound event ∧
-      response = (canonicalResponse (ledgerTimeouts setup deps duration)) leaks who past
+      response = (canonicalResponse (ledgerDeadlines setup deps duration)) leaks who past
         view
           event action := by
-  exact turnPolicy_canonical_transmission (ledgerTimeouts setup deps duration) leaks
+  exact turnPolicy_canonical_transmission (ledgerDeadlines setup deps duration) leaks
     chosen submits
 
 /-- Compiled source clients use the canonical decision at each unrecorded own turn. -/
@@ -76,10 +76,10 @@ theorem compiledClient_submitsCanonically (bound : (compiledGraph setup deps).Ev
     (turns : Nat) (timing : TurnTiming (compiledGraph setup deps) turns)
       (profile : BehavioralProfile setup.program)
     (who : Player) :
-    Ledger.SubmitsCanonically (ledgerTimeouts setup deps duration) leaks
+    Ledger.SubmitsCanonically (ledgerDeadlines setup deps duration) leaks
       (compiledClient setup deps duration leaks bound turns timing profile who)
       who :=
-  turnPolicy_submitsCanonically (ledgerTimeouts setup deps duration) leaks bound turns timing
+  turnPolicy_submitsCanonically (ledgerDeadlines setup deps duration) leaks bound turns timing
     (compileEventProfile setup.program profile) who
 
 end CompiledClients

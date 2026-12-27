@@ -2,13 +2,13 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Source.Intended.Play
+public import Vegas.Source.Abstract.Play
 public import Vegas.Source.Language.InitialState
 public import Vegas.Expr.Simple
 public import GameTheoryExtensions.Math.Probability.Uniform
 public import Vegas.Game.Ledger.Basic
 public import Vegas.Game.Program.EquilibriumExistence
-public import Vegas.Game.Program.IntendedHistory
+public import Vegas.Game.Program.AbstractHistory
 public import Vegas.Game.Program.AuthenticOpening
 public import GameTheoryExtensions.Analysis.Protocol.Beliefs.ConsistencyCompletion
 public import GameTheory.Math.Probability.FiniteUniform
@@ -77,12 +77,12 @@ def setup : Setup (Player := Player) (L := simpleExpr) where
   context := initialCtx
   namesNodup := by decide
   initialDistribution := prior.map fun parameter => sourceInitial parameter.1 parameter.2
-  obligations := {0}
+  sealedInputs := {0}
   program := program
-  accounts := rfl
-  exitTransfers := fun _ => 0
+  sealedInputs_eq := rfl
+  disqualificationTransfers := fun _ => 0
 
-abbrev ledgerGraph := setup.informationGraph
+abbrev ledgerGraph := setup.programOrderGraph
 abbrev aliceEvent : ledgerGraph.EventId := ⟨0, by decide⟩
 abbrev bobBindEvent : ledgerGraph.EventId := ⟨1, by decide⟩
 abbrev bobRevealEvent : ledgerGraph.EventId := ⟨2, by decide⟩
@@ -186,7 +186,7 @@ def constantProfile (aliceOpens : Bool) (answer : Answer) (bobOpens : Bool) :
   ⟨fun _ _ _ => PMF.pure aliceOpens,
     ⟨fun _ _ _ => PMF.pure (some (.success answer)), ⟨fun _ _ _ => PMF.pure bobOpens, PUnit.unit⟩⟩⟩
 
-def intendedProfile : BehavioralProfile program := constantProfile true safe true
+def abstractProfile : BehavioralProfile program := constantProfile true safe true
 
 theorem run_constant (bit : Bool) (label : Fin 3) (aliceOpens : Bool)
     (answer : Answer) (bobOpens : Bool) :
@@ -216,12 +216,12 @@ theorem run_constant (bit : Bool) (label : Fin 3) (aliceOpens : Bool)
   simp only [revealKernel, afterCommit, afterReveal, constantProfile, PMF.pure_bind]
   rfl
 
-theorem run_intended : setup.run intendedProfile =
+theorem run_abstract : setup.run abstractProfile =
     prior.map (fun parameter => finalConfig parameter.1 parameter.2 true safe true) := by
   change (prior.map (fun parameter => sourceInitial parameter.1 parameter.2)).bind
-    (fun initial => SourceProgram.run program intendedProfile initial) = _
+    (fun initial => SourceProgram.run program abstractProfile initial) = _
   rw [PMF.bind_map]
-  simp only [Function.comp_def, intendedProfile, run_constant]
+  simp only [Function.comp_def, abstractProfile, run_constant]
   rfl
 
 def parameter (state : State simpleExpr initialCtx) : Parameter :=
@@ -260,7 +260,7 @@ def grossUtility (reward : ℝ) (result : Parameter × PublicOutcome program)
         else if answer.val = (result.1.2.val : Int) + 1 then 1 else 0
       else if answer.val = (if result.1.1 then 5 else 4) then 1 else 0
 
-theorem intended_gross (reward : ℝ) (bit : Bool) (label : Fin 3) :
+theorem abstract_gross (reward : ℝ) (bit : Bool) (label : Fin 3) :
     grossUtility reward ((bit, label),
       publicOutcome program (finalConfig bit label true safe true)) alice = reward / 2 ∧
     grossUtility reward ((bit, label),
@@ -332,7 +332,7 @@ theorem bob_safe_strictly_best (reward : ℝ) (bit : Bool) (answer : Answer)
   rw [ite_eq_right nonzero]
   split <;> norm_num
 
-theorem intended_forfeit (reward forfeit : ℝ) (bit : Bool) (label : Fin 3) :
+theorem abstract_forfeit (reward forfeit : ℝ) (bit : Bool) (label : Fin 3) :
     forfeitUtility program forfeit (grossUtility reward)
       ((bit, label), publicOutcome program (finalConfig bit label true safe true)) alice =
         reward / 2 ∧
@@ -361,9 +361,9 @@ theorem intended_forfeit (reward forfeit : ℝ) (bit : Bool) (label : Fin 3) :
               | there cell => cases cell
   rw [forfeitUtility_of_successful program forfeit (grossUtility reward) _ _ success alice,
     forfeitUtility_of_successful program forfeit (grossUtility reward) _ _ success bob]
-  exact intended_gross reward bit label
+  exact abstract_gross reward bit label
 
-def intendedFallbackAction (who : Player) (view : setup.ProtocolView who) :
+def abstractFallbackAction (who : Player) (view : setup.ProtocolView who) :
     Option (OwnAction Player simpleExpr) :=
   match view with
   | none => none
@@ -376,11 +376,11 @@ def intendedFallbackAction (who : Player) (view : setup.ProtocolView who) :
       if bob = who ∧ bob ∉ observed.disqualified then some (.reveal bob 3 true) else none
   | some (.inr (.inr (.inr _))) => none
 
-theorem intendedFallbackAction_mem (who : Player) (view : setup.ProtocolView who) :
-    intendedFallbackAction who view ∈ setup.intendedMenu who view := by
+theorem abstractFallbackAction_mem (who : Player) (view : setup.ProtocolView who) :
+    abstractFallbackAction who view ∈ setup.abstractMenu who view := by
   rcases view with _ | (view | (view | (view | view)))
   all_goals
-    simp only [intendedFallbackAction]
+    simp only [abstractFallbackAction]
     try split_ifs with turn
   all_goals
     first
@@ -391,65 +391,65 @@ theorem intendedFallbackAction_mem (who : Player) (view : setup.ProtocolView who
     | (intro acts; cases acts)
     | rfl
 
-def intendedFallback (who : Player) : setup.intendedModel.Policy who :=
-  fun view => ⟨intendedFallbackAction who view, intendedFallbackAction_mem who view⟩
+def abstractFallback (who : Player) : setup.abstractModel.Policy who :=
+  fun view => ⟨abstractFallbackAction who view, abstractFallbackAction_mem who view⟩
 
-theorem intended_decisionRecall : setup.intendedModel.DecisionRecall :=
-  setup.intendedModel.decisionRecall_of_perfectRecall
-    ((setup.informationModel _).restrictMenu_perfectRecall _ _
+theorem abstract_decisionRecall : setup.abstractModel.DecisionRecall :=
+  setup.abstractModel.decisionRecall_of_perfectRecall
+    ((setup.disqualificationModel _).restrictMenu_perfectRecall _ _
       (setup.protocol_perfectRecall _))
 
-def intendedPayoff (reward : ℝ) (who : Player)
-    (history : setup.intendedProtocol.History) : ℝ :=
+def abstractPayoff (reward : ℝ) (who : Player)
+    (history : setup.abstractProtocol.History) : ℝ :=
   (setup.protocolReadout history.state).elim 0 (fun terminal =>
     grossUtility reward (setup.parameterOutcome parameter terminal) who)
 
-/-- The actual initialized three-instruction source game has a sequential
-equilibrium under its intended mandatory-publication interface. -/
-theorem exists_intended_sequential_equilibrium (reward : ℝ) :
-    ∃ assessment : setup.intendedModel.BehavioralAssessment,
-      assessment.IsSequentialEquilibrium intended_decisionRecall.decisionInformationAntichain
-        setup.intended_bounded.wellFoundedHistories (intendedPayoff reward) := by
-  have : Finite setup.intendedProtocol.History := setup.intended_finite_history finiteBindingTypes
-  exact setup.exists_sequentialEquilibrium_of_payoff false (intendedPayoff reward)
+/-- The actual initialized three-instruction game with disqualification has a sequential
+equilibrium of the abstract game. -/
+theorem exists_abstract_sequential_equilibrium (reward : ℝ) :
+    ∃ assessment : setup.abstractModel.BehavioralAssessment,
+      assessment.IsSequentialEquilibrium abstract_decisionRecall.decisionInformationAntichain
+        setup.abstract_bounded.wellFoundedHistories (abstractPayoff reward) := by
+  have : Finite setup.abstractProtocol.History := setup.abstract_finite_history finiteBindingTypes
+  exact setup.exists_sequentialEquilibrium_of_payoff false (abstractPayoff reward)
 
-def intendedUniformProfile : ∀ who, setup.intendedModel.BehavioralPolicy who := by
+def abstractUniformProfile : ∀ who, setup.abstractModel.BehavioralPolicy who := by
   classical
-  have : Finite setup.intendedProtocol.History := setup.intended_finite_history finiteBindingTypes
+  have : Finite setup.abstractProtocol.History := setup.abstract_finite_history finiteBindingTypes
   intro who info
-  by_cases decision : setup.intendedModel.IsDecisionInfo who info
-  · have : Finite (setup.intendedModel.Choice who
-        (⟨info, decision⟩ : setup.intendedModel.InformationSite who).1) :=
-      InformationModel.InformationSite.finite_choice setup.intendedModel who ⟨info, decision⟩
-    letI : Fintype (setup.intendedModel.Choice who info) := Fintype.ofFinite _
-    letI : Nonempty (setup.intendedModel.Choice who info) := ⟨intendedFallback who info⟩
+  by_cases decision : setup.abstractModel.IsDecisionInfo who info
+  · have : Finite (setup.abstractModel.Choice who
+        (⟨info, decision⟩ : setup.abstractModel.InformationSite who).1) :=
+      InformationModel.InformationSite.finite_choice setup.abstractModel who ⟨info, decision⟩
+    letI : Fintype (setup.abstractModel.Choice who info) := Fintype.ofFinite _
+    letI : Nonempty (setup.abstractModel.Choice who info) := ⟨abstractFallback who info⟩
     exact uniformLaw _
-  · exact PMF.pure (intendedFallback who info)
+  · exact PMF.pure (abstractFallback who info)
 
-theorem intendedUniformProfile_mixed
-    (who : Player) (site : setup.intendedModel.InformationSite who)
-    (choice : setup.intendedModel.Choice who site.1) :
-    choice ∈ (intendedUniformProfile who site.1).support := by
+theorem abstractUniformProfile_mixed
+    (who : Player) (site : setup.abstractModel.InformationSite who)
+    (choice : setup.abstractModel.Choice who site.1) :
+    choice ∈ (abstractUniformProfile who site.1).support := by
   classical
-  have : Finite setup.intendedProtocol.History := setup.intended_finite_history finiteBindingTypes
-  have : Finite (setup.intendedModel.Choice who site.1) :=
-    InformationModel.InformationSite.finite_choice setup.intendedModel who site
-  let : Fintype (setup.intendedModel.Choice who site.1) := Fintype.ofFinite _
-  let : Nonempty (setup.intendedModel.Choice who site.1) := ⟨intendedFallback who site.1⟩
-  unfold intendedUniformProfile
+  have : Finite setup.abstractProtocol.History := setup.abstract_finite_history finiteBindingTypes
+  have : Finite (setup.abstractModel.Choice who site.1) :=
+    InformationModel.InformationSite.finite_choice setup.abstractModel who site
+  let : Fintype (setup.abstractModel.Choice who site.1) := Fintype.ofFinite _
+  let : Nonempty (setup.abstractModel.Choice who site.1) := ⟨abstractFallback who site.1⟩
+  unfold abstractUniformProfile
   rw [dite_eq_left site.2]
   exact mem_support_uniformLaw choice
 
 /-- The prescribed safe policy has a belief completion satisfying the common
 fully mixed limiting requirement. Rationality is a separate obligation. -/
 theorem exists_consistent_safe_assessment :
-    ∃ assessment : setup.intendedModel.BehavioralAssessment,
-      assessment.strategy = (fun who info => PMF.pure (intendedFallback who info)) ∧
-      assessment.IsSequentiallyConsistent intended_decisionRecall.decisionInformationAntichain := by
-  have : Finite setup.intendedProtocol.History := setup.intended_finite_history finiteBindingTypes
+    ∃ assessment : setup.abstractModel.BehavioralAssessment,
+      assessment.strategy = (fun who info => PMF.pure (abstractFallback who info)) ∧
+      assessment.IsSequentiallyConsistent abstract_decisionRecall.decisionInformationAntichain := by
+  have : Finite setup.abstractProtocol.History := setup.abstract_finite_history finiteBindingTypes
   exact InformationModel.BehavioralAssessment.exists_consistent_completion
-    (InformationModel.BehavioralAssessment.ofStrategy intendedUniformProfile)
-    intendedUniformProfile_mixed intended_decisionRecall.decisionInformationAntichain _
+    (InformationModel.BehavioralAssessment.ofStrategy abstractUniformProfile)
+    abstractUniformProfile_mixed abstract_decisionRecall.decisionInformationAntichain _
 
 def afterAliceState (bit : Bool) (label : Fin 3) :
     State simpleExpr ((2, .publication .bool) :: initialCtx) :=
@@ -503,27 +503,27 @@ def openedState (bit : Bool) (label : Fin 3) : setup.ProtocolState :=
   some (.inr (.inl (revealSuccessor 2 .here
     (Config.initial (sourceInitial bit label)) true)))
 
-theorem initialJointLegal : setup.intendedProtocol.Legal none (fun _ => none) := by
+theorem initialJointLegal : setup.abstractProtocol.Legal none (fun _ => none) := by
   change ¬ False ∧ ∀ _ : Player, ¬ False
   exact ⟨not_false, fun _ => not_false⟩
 
 theorem initialDraw_supported (bit : Bool) (label : Fin 3) :
     drawnState bit label ∈
-      (setup.intendedProtocol.step none ⟨fun _ => none, initialJointLegal⟩).support := by
+      (setup.abstractProtocol.step none ⟨fun _ => none, initialJointLegal⟩).support := by
   change drawnState bit label ∈
     (setup.initialDistribution.map (fun initial => some (ProtocolState.entry program
       (Config.initial initial)))).support
   rw [PMF.support_map]
   exact ⟨sourceInitial bit label, (initialDistribution_support _).mpr ⟨bit, label, rfl⟩, rfl⟩
 
-def drawnHistory (bit : Bool) (label : Fin 3) : setup.intendedProtocol.History :=
-  setup.intendedProtocol.initHistory.extend initialJointLegal (initialDraw_supported bit label)
+def drawnHistory (bit : Bool) (label : Fin 3) : setup.abstractProtocol.History :=
+  setup.abstractProtocol.initHistory.extend initialJointLegal (initialDraw_supported bit label)
 
 def aliceJoint (who : Player) : Option (OwnAction Player simpleExpr) :=
   if who = alice then some (.reveal alice 0 true) else none
 
 theorem aliceJointLegal (bit : Bool) (label : Fin 3) :
-    setup.intendedProtocol.Legal (drawnState bit label) aliceJoint := by
+    setup.abstractProtocol.Legal (drawnState bit label) aliceJoint := by
   refine ⟨?_, ?_⟩
   · change ¬ False
     exact not_false
@@ -535,7 +535,7 @@ theorem aliceJointLegal (bit : Bool) (label : Fin 3) :
 
 theorem opening_supported (bit : Bool) (label : Fin 3) :
     openedState bit label ∈
-      (setup.intendedProtocol.step (drawnState bit label)
+      (setup.abstractProtocol.step (drawnState bit label)
         ⟨aliceJoint, aliceJointLegal bit label⟩).support := by
   change openedState bit label ∈
     ((PMF.pure (Sum.inr (Sum.inl (revealSuccessor 2 .here
@@ -544,7 +544,7 @@ theorem opening_supported (bit : Bool) (label : Fin 3) :
   rw [PMF.pure_map]
   exact (PMF.mem_support_pure_iff _ _).mpr rfl
 
-def openedHistory (bit : Bool) (label : Fin 3) : setup.intendedProtocol.History :=
+def openedHistory (bit : Bool) (label : Fin 3) : setup.abstractProtocol.History :=
   (drawnHistory bit label).extend (aliceJointLegal bit label) (opening_supported bit label)
 
 def bobBindingInfo (bit : Bool) : setup.ProtocolView bob :=
@@ -557,14 +557,14 @@ theorem bob_afterAlice_view (bit : Bool) (label other : Fin 3) :
   exact bob_afterAlice_observation bit label other
 
 theorem bobBindingInfo_opened (bit : Bool) (label : Fin 3) :
-    setup.intendedModel.infoOf bob (openedHistory bit label).trace = bobBindingInfo bit := by
+    setup.abstractModel.infoOf bob (openedHistory bit label).trace = bobBindingInfo bit := by
   refine (setup.offered_info bob (openedHistory bit label).trace).trans ?_
   change some (Sum.inr (Sum.inl ((afterAliceConfig bit label true).view bob))) = _
   rw [bob_afterAlice_view bit label 0]
   rfl
 
 theorem bobBindingInfo_state
-    {bit : Bool} (history : setup.intendedModel.InformationHistory bob (bobBindingInfo bit)) :
+    {bit : Bool} (history : setup.abstractModel.InformationHistory bob (bobBindingInfo bit)) :
     ∃ config, history.1.state = some (.inr (.inl config)) := by
   have observed := (setup.offered_info bob history.1.trace).symm.trans history.2
   rcases history with ⟨⟨state, trace⟩, member⟩
@@ -581,15 +581,15 @@ theorem bobBindingInfo_state
               cases observed
 
 theorem bobBindingInfo_length
-    {bit : Bool} (history : setup.intendedModel.InformationHistory bob (bobBindingInfo bit)) :
+    {bit : Bool} (history : setup.abstractModel.InformationHistory bob (bobBindingInfo bit)) :
     history.1.trace.length = 2 := by
   obtain ⟨config, state⟩ := bobBindingInfo_state history
-  have count := setup.protocol_history_length (CommitmentInterface.values program)
-    ((setup.intendedRestriction (CommitmentInterface.values setup.program)).history history.1).trace
-  rw [(setup.intendedRestriction (CommitmentInterface.values setup.program)).length history.1]
+  have count := setup.protocol_history_length (AdmissionRules.values program)
+    ((setup.abstractRestriction (AdmissionRules.values setup.program)).history history.1).trace
+  rw [(setup.abstractRestriction (AdmissionRules.values setup.program)).length history.1]
     at count
   have remaining :
-      setup.protocolRemaining ((setup.intendedRestriction (CommitmentInterface.values
+      setup.protocolRemaining ((setup.abstractRestriction (AdmissionRules.values
         setup.program)).history history.1).state = 2 :=
     (congrArg setup.protocolRemaining state).trans rfl
   rw [remaining] at count
@@ -597,8 +597,8 @@ theorem bobBindingInfo_length
   omega
 
 private theorem alice_choice_drawn (bit : Bool) (label : Fin 3)
-    (choice : setup.intendedModel.Choice alice
-      (setup.intendedModel.infoOf alice (drawnHistory bit label).trace)) :
+    (choice : setup.abstractModel.Choice alice
+      (setup.abstractModel.infoOf alice (drawnHistory bit label).trace)) :
     choice.val = some (.reveal alice 0 true) := by
   have allowed := choice.property
   cases value : choice.val with
@@ -613,16 +613,16 @@ private theorem alice_choice_drawn (bit : Bool) (label : Fin 3)
       · exact congrArg some addressed
 
 private theorem alice_joint_drawn
-    (profile : ∀ who, setup.intendedModel.BehavioralPolicy who) (bit : Bool) (label : Fin 3) :
-    setup.intendedModel.behavioralJoint profile (drawnHistory bit label).trace
+    (profile : ∀ who, setup.abstractModel.BehavioralPolicy who) (bit : Bool) (label : Fin 3) :
+    setup.abstractModel.behavioralJoint profile (drawnHistory bit label).trace
       (aliceJointLegal bit label).1 =
       PMF.pure ⟨aliceJoint, aliceJointLegal bit label⟩ := by
   classical
-  have unique (who : Player) (acts : setup.intendedProtocol.active (drawnState bit label) who) :
+  have unique (who : Player) (acts : setup.abstractProtocol.active (drawnState bit label) who) :
       who = alice := by
     change some alice = some who at acts
     exact (Option.some.inj acts).symm
-  rw [setup.intendedModel.behavioralJoint_eq_map_of_at_most_one_active profile
+  rw [setup.abstractModel.behavioralJoint_eq_map_of_at_most_one_active profile
     (drawnHistory bit label).trace (aliceJointLegal bit label).1 alice unique]
   apply pmf_eq_pure_of_support_subset_singleton
   intro draw supported
@@ -630,7 +630,7 @@ private theorem alice_joint_drawn
   obtain ⟨choice, _, rfl⟩ := supported
   apply Subtype.ext
   funext who
-  change setup.intendedProtocol.singletonJoint alice choice.val who = aliceJoint who
+  change setup.abstractProtocol.singletonJoint alice choice.val who = aliceJoint who
   by_cases same : who = alice
   · subst who
     simp only [ExecutionProtocol.singletonJoint, ↓reduceDIte]
@@ -638,13 +638,13 @@ private theorem alice_joint_drawn
   · simp [ExecutionProtocol.singletonJoint, same, aliceJoint]
 
 private theorem opening_round
-    (profile : ∀ who, setup.intendedModel.BehavioralPolicy who) (bit : Bool) (label : Fin 3) :
-    setup.intendedModel.runBehavioralFrom profile 1 (drawnHistory bit label) =
+    (profile : ∀ who, setup.abstractModel.BehavioralPolicy who) (bit : Bool) (label : Fin 3) :
+    setup.abstractModel.runBehavioralFrom profile 1 (drawnHistory bit label) =
       PMF.pure (openedHistory bit label) := by
-  rw [setup.intendedModel.runBehavioralFrom_succ_of_not_terminal profile 0
+  rw [setup.abstractModel.runBehavioralFrom_succ_of_not_terminal profile 0
       (aliceJointLegal bit label).1,
     alice_joint_drawn, PMF.pure_bind]
-  have step : setup.intendedProtocol.step (drawnHistory bit label).state
+  have step : setup.abstractProtocol.step (drawnHistory bit label).state
       ⟨aliceJoint, aliceJointLegal bit label⟩ = PMF.pure (openedState bit label) := by
     change (PMF.pure (Sum.inr (Sum.inl (revealSuccessor 2 .here
       (Config.initial (sourceInitial bit label)) true)) : ProtocolState program)).map some = _
@@ -661,32 +661,32 @@ private theorem opening_round
   exact (PMF.mem_support_pure_iff _ _).mp supported
 
 /-- Before Bob's binding, initialized types have their original law under
-every intended behavioral strategy. There has been no discretionary action. -/
+every abstract behavioral strategy. There has been no discretionary action. -/
 theorem opening_prefix
-    (profile : ∀ who, setup.intendedModel.BehavioralPolicy who) :
-    setup.intendedModel.runBehavioral profile 2 =
+    (profile : ∀ who, setup.abstractModel.BehavioralPolicy who) :
+    setup.abstractModel.runBehavioral profile 2 =
       prior.map (fun parameter => openedHistory parameter.1 parameter.2) := by
-  have transition : setup.intendedProtocol.step setup.intendedProtocol.init
+  have transition : setup.abstractProtocol.step setup.abstractProtocol.init
       ⟨fun _ => none, initialJointLegal⟩ =
       prior.map (fun parameter => drawnState parameter.1 parameter.2) := by
     change (prior.map (fun parameter => sourceInitial parameter.1 parameter.2)).map _ = _
     rw [PMF.map_comp]
     rfl
-  change setup.intendedModel.runBehavioralFrom profile (1 + 1)
-    setup.intendedProtocol.initHistory = _
-  rw [setup.intendedModel.runBehavioralFrom_succ_of_not_terminal profile 1 initialJointLegal.1,
-    setup.intendedModel.behavioralJoint_eq_pure_of_no_active profile
-      setup.intendedProtocol.initHistory.trace initialJointLegal.1
+  change setup.abstractModel.runBehavioralFrom profile (1 + 1)
+    setup.abstractProtocol.initHistory = _
+  rw [setup.abstractModel.runBehavioralFrom_succ_of_not_terminal profile 1 initialJointLegal.1,
+    setup.abstractModel.behavioralJoint_eq_pure_of_no_active profile
+      setup.abstractProtocol.initHistory.trace initialJointLegal.1
       (fun _ => not_false), PMF.pure_bind]
-  let continuation (target : setup.intendedProtocol.State)
+  let continuation (target : setup.abstractProtocol.State)
       (supported : target ∈
         (prior.map (fun parameter => drawnState parameter.1 parameter.2)).support) :=
-    setup.intendedModel.runBehavioralFrom profile 1
-      (setup.intendedProtocol.initHistory.extend initialJointLegal (transition.symm ▸ supported))
+    setup.abstractModel.runBehavioralFrom profile 1
+      (setup.abstractProtocol.initHistory.extend initialJointLegal (transition.symm ▸ supported))
   refine (bindOnSupport_congr_measure transition _ continuation
     (fun _ _ _ => rfl)).trans ?_
   rw [bindOnSupport_map]
-  change prior.bindOnSupport (fun parameter _ => setup.intendedModel.runBehavioralFrom profile 1
+  change prior.bindOnSupport (fun parameter _ => setup.abstractModel.runBehavioralFrom profile 1
     (drawnHistory parameter.1 parameter.2)) = _
   simp only [opening_round]
   exact PMF.bindOnSupport_eq_bind prior _
@@ -708,7 +708,7 @@ theorem openedHistory_injective : Function.Injective
     exact congrArg (fun state => state.get (.there member)) envs
   exact sourceInitial_injective initialEq
 
-def bobBindingSite (bit : Bool) : setup.intendedModel.InformationSite bob :=
+def bobBindingSite (bit : Bool) : setup.abstractModel.InformationSite bob :=
   ⟨bobBindingInfo bit, by
     refine ⟨⟨openedHistory bit 0, bobBindingInfo_opened bit 0⟩, ?_,
       OwnAction.commit bob 3 (.range 0 5) (some (.success safe)), ?_⟩

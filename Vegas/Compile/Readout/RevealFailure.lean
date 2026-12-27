@@ -4,7 +4,7 @@ module
 
 public import Vegas.Compile.Readout.Basic
 public import Vegas.Compile.Policy.Basic
-public import Vegas.Source.Intended.Forfeit
+public import Vegas.Source.Abstract.Forfeit
 public import Vegas.EventGraph.Failure.PublicationDecision
 
 @[expose] public section
@@ -137,9 +137,9 @@ the compiled graph, a failed output at a reveal event of a player counts as a
 failed reveal of that player in the decoded public outcome. -/
 theorem failedReveals_pos_of_failed_output {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames)
-    (result : {config : (toInformationGraph program).Config // config.cut.Terminal})
-    (event : (toInformationGraph program).EventId) (who : Player)
-    (publication : ((toInformationGraph program).outputLayout event).IsPublication)
+    (result : {config : (toProgramOrderGraph program).Config // config.cut.Terminal})
+    (event : (toProgramOrderGraph program).EventId) (who : Player)
+    (publication : ((toProgramOrderGraph program).outputLayout event).IsPublication)
     (owned : eventOwner? program event = some who)
     (failed : ∃ value, result.1.outputs event = some value ∧
       EventGraph.EventField.FailedValue _ value) :
@@ -180,12 +180,12 @@ theorem failedReveals_pos_of_failed_output {Γ : SourceCtx Player L} {openNames 
 terminal configuration is a failed output at a reveal event of the same player. -/
 theorem exists_failed_output_of_failedReveals {Γ : SourceCtx Player L}
     {openNames : Finset VarId} (program : SourceProgram Player L Γ openNames)
-    (result : {config : (toInformationGraph program).Config // config.cut.Terminal})
+    (result : {config : (toProgramOrderGraph program).Config // config.cut.Terminal})
     (who : Player)
     (failed : 1 ≤ failedReveals program who (publicOutcome program
       (terminalConfig program result))) :
-    ∃ event : (toInformationGraph program).EventId,
-      ((toInformationGraph program).outputLayout event).IsPublication ∧
+    ∃ event : (toProgramOrderGraph program).EventId,
+      ((toProgramOrderGraph program).outputLayout event).IsPublication ∧
       eventOwner? program event = some who ∧
       ∃ value, result.1.outputs event = some value ∧
         EventGraph.EventField.FailedValue _ value := by

@@ -20,13 +20,13 @@ namespace Vegas.Ledger
 open Interaction GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-    {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
-    {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+    {graph : Vegas.EventGraph Player L} {deadlines : EventDeadlines graph}
+    {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)}
     {initial : PMF (State graph)} {horizon : Nat}
-    {builder : (reactiveApplication timeouts leaks).Builder}
-    {players : Player → (reactiveApplication timeouts leaks).Policy}
+    {builder : (reactiveApplication deadlines leaks).Builder}
+    {players : Player → (reactiveApplication deadlines leaks).Policy}
 
-local notation "app" => reactiveApplication timeouts leaks
+local notation "app" => reactiveApplication deadlines leaks
 
 /-- From each nonterminal boundary, choose an unfinished event. Once it completes, the
 stopped ledger is a boundary again, and finishing there with the graph plan gives
@@ -52,7 +52,7 @@ determines the entire distribution of the selected terminal graph readout. -/
 theorem EventCompletionPreservesReadout.runToHorizon {Outcome : Type*} {plan : graph.EventPlan}
     {read : graph.Config → Outcome} {boundary : (app).Execution → Prop}
     (localLaw : EventCompletionPreservesReadout plan read builder players horizon boundary)
-    (completes : CompletesPlay timeouts leaks initial horizon builder)
+    (completes : CompletesPlay deadlines leaks initial horizon builder)
     (start : (app).Execution) (atBoundary : boundary start)
     (supported : start ∈ ((app).roundsFrom initial builder players
       start.environmentRecall.length).support)
@@ -72,7 +72,7 @@ theorem EventCompletionPreservesReadout.runToHorizon {Outcome : Type*} {plan : g
       change ((app).runRounds builder players _ start).map _ = _
       rw [map_congr_on_support _ (g := fun _ => read start.application.config)
         (fun final reached => congrArg read (EventGraph.Config.Step.path_eq_of_terminal
-          (reactive_runRounds_graph_steps timeouts leaks builder players _ start final reached)
+          (reactive_runRounds_graph_steps deadlines leaks builder players _ start final reached)
           terminal)), pmf_map_fun_const]
     · obtain ⟨event, unfinished, closed, agrees⟩ := localLaw start atBoundary bounded terminal
       rw [(app).runToHorizon_eq_runUntilHorizon_bind builder players
@@ -89,7 +89,7 @@ initializer. The initial distribution and graph reader can be supplied by any fr
 theorem EventCompletionPreservesReadout.roundsFrom {Outcome : Type*} {plan : graph.EventPlan}
     {read : graph.Config → Outcome} {boundary : (app).Execution → Prop}
     (localLaw : EventCompletionPreservesReadout plan read builder players horizon boundary)
-    (completes : CompletesPlay timeouts leaks initial horizon builder)
+    (completes : CompletesPlay deadlines leaks initial horizon builder)
     (starts : ∀ state ∈ initial.support,
       boundary (ReactiveApplication.Execution.initial (app) state)) :
     ((app).roundsFrom initial builder players horizon).map

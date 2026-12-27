@@ -39,7 +39,7 @@ def turns : Player → ℕ → ℕ
 def hour (n : ℕ) : ℕ := if n ≤ 4 then 0 else if n ≤ 8 then 1 else 2
 
 /-- The number of commands after which a player surely has a result. -/
-def lastCall : Player → ℕ
+def lastPacket : Player → ℕ
   | false => 10
   | true => 11
 
@@ -67,7 +67,7 @@ structure OnSchedule (c : (app leaks).Control) : Prop where
   acts : ∀ who, c.actor = some who → Acts who c.execution.environmentRecall.length
   early : c.execution.environmentRecall.length ≤ 9 →
     ∀ who, result c.execution.application.config who ≠ some .failure
-  over : ∀ who, lastCall who ≤ c.execution.environmentRecall.length →
+  over : ∀ who, lastPacket who ≤ c.execution.environmentRecall.length →
     result c.execution.application.config who ≠ none
   sent : c.execution.network.pending ⊆ c.execution.network.inputs
   untried : ∀ who, Untried c.execution who → c.execution.network.nextSerial who = 0 ∧
@@ -100,7 +100,7 @@ theorem onSchedule_start : OnSchedule (leaks := leaks)
   acts _ impossible := by cases impossible
   early _ _ impossible := by cases impossible
   over who late := by
-    change lastCall who ≤ 0 at late
+    change lastPacket who ≤ 0 at late
     cases who <;> cases late
   sent := List.Subset.refl _
   untried _ _ := ⟨rfl, fun impossible => by cases impossible⟩
@@ -320,8 +320,8 @@ theorem onSchedule : (app leaks).TurnInvariant (builder leaks) (fun _ _ _ => Tru
         · exact valid.early (show e.environmentRecall.length ≤ 9 by omega) who
             (same.symm.trans failed)
         · cases success.symm.trans failed
-      · have : 10 ≤ lastCall who := by cases who <;> decide
-        change lastCall who ≤ next.environmentRecall.length at late
+      · have : 10 ≤ lastPacket who := by cases who <;> decide
+        change lastPacket who ≤ next.environmentRecall.length at late
         omega
       · change next.network.pending ⊆ next.network.inputs
         rw [moves.inputs]
@@ -336,8 +336,8 @@ theorem onSchedule : (app leaks).TurnInvariant (builder leaks) (fun _ _ _ => Tru
         · exact tried before
     · have expiry (target : Player) (late : 2 ≤ e.application.clock)
           (is : cmd = .application (.expire (reveal target)))
-          (others : ∀ who ≠ target, lastCall who ≤ next.environmentRecall.length →
-            lastCall who ≤ e.environmentRecall.length) :
+          (others : ∀ who ≠ target, lastPacket who ≤ next.environmentRecall.length →
+            lastPacket who ≤ e.environmentRecall.length) :
           OnSchedule ⟨remaining, cmd.actor? (app leaks), next⟩ := by
         subst is
         obtain ⟨kept, network, update⟩ := expiry_step valid.kept target late moved

@@ -169,7 +169,7 @@ theorem bounds_cover : bounds.CoversOutputValues := by
 
 /-- What matters of the program if players may leave. -/
 abbrev leaving : ProgramOutline setup true :=
-  .exits independentInputs finiteBindingTypes wellFormed
+  .omissions independentInputs finiteBindingTypes wellFormed
 
 /-- The history stands at a history of the program: so far everybody has followed the rules. -/
 def Placed (h : (ledger q).History) : Prop := ∃ x d, place leaving h = some (x, d)
@@ -201,7 +201,7 @@ theorem placed_of_silence {who : Player} (moved : h ≠ (ledger q).initHistory)
 
 /-- Before the first step a history stands at the start of the program. -/
 private theorem placed_of_start (before : h.state = none) :
-    place leaving h = some ((setup.offeredProtocol true).initHistory, ⟨none, none⟩) := by
+    place leaving h = some (setup.omissionProtocol.initHistory, ⟨none, none⟩) := by
   obtain ⟨_, trace⟩ := h
   cases trace with
   | start => exact stand_none

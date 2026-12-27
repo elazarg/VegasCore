@@ -51,9 +51,9 @@ certificate at every nonnegative price. No regularity of the rule is required. -
 theorem uniformCompilerBudget_iff (budget : ℝ → ℝ) :
     UniformCompilerBudget budget ↔ ∀ d, 0 ≤ d → d ≤ budget d := by
   refine ⟨fun guarantee => guarantee.certified_le, ?_⟩
-  intro enough Player dec finite L types setup timeouts leaks bounds horizon builder Parameter
-    parameter utility exit spec intended equilibrium
-  obtain ⟨compiled⟩ := intended_raw_sequentialEquilibrium_preserved spec intended equilibrium
+  intro enough Player dec finite L types setup deadlines leaks bounds horizon builder Parameter
+    parameter utility disqualifiedPayoff spec abstract equilibrium
+  obtain ⟨compiled⟩ := abstract_raw_sequentialEquilibrium_preserved spec abstract equilibrium
   exact ⟨spec.game.deposit, fun i => ⟨spec.deposit_nonnegative i,
     enough _ (spec.deposit_nonnegative i)⟩, compiled.implementsAtDeposit⟩
 

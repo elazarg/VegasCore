@@ -21,7 +21,7 @@ def completed (view : app.PlayerView) : List (Fin 4) :=
 
 def submittedEvent (response : app.Action) : Option (Fin 4) := do
   let material ← response.transmission
-  match material.call.packet with
+  match material.prepared.packet with
   | .commitment event _ | .opening event _ _ => some event
   | .malformed _ => none
 
@@ -33,7 +33,7 @@ def booleanValue (raw : Raw simpleExpr) : Option Bool :=
 def readCertificate (view : app.PlayerView) : Option Bool := do
   let handle ← view.application.publicView.accepted (.inr (0 : Fin 4))
   view.messages.ledger.findSome? fun message => do
-    let fact ← message.payload.evidence
+    let fact ← message.payload.certificate
     if (fact.handle : Bool × Slot 0) = handle then booleanValue fact.raw else none
 
 def owns (event : Fin 4) : Bool := event == 1 || event == 3
@@ -87,15 +87,15 @@ theorem readObservation_eq (who : Player) (past : List app.PlayerEntry) (view : 
     readObservation who past view = decodeObservation who past view := by
   have recorded (event : Fin 4) :
       past.any (fun entry => decide (submittedEvent entry.action = some event)) =
-        eventRecorded OddsEvensLedger.timeouts OddsEvensLedger.leaks past event := by
+        eventRecorded OddsEvensLedger.deadlines OddsEvensLedger.leaks past event := by
     unfold eventRecorded
     congr 1
     funext entry
     cases sent : entry.action.transmission with
     | none => simp [submittedEvent, submittedEvent?, sent]
     | some material =>
-        cases call : material.call.packet <;> simp [submittedEvent, submittedEvent?, sent, call,
-          Payload.event?]
+        cases call : material.prepared.packet <;> simp [submittedEvent, submittedEvent?, sent, call,
+          Packet.event?]
   simp only [readObservation, decodeObservation, readCertificate_eq, pendingEvent_eq,
     isDisqualified, decide_eq_true_iff, EventPublicObservation.disqualified, recorded]
   rfl

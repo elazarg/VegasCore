@@ -11,7 +11,7 @@ public import GameTheory.Core.MixtureSimulationComposition
 
 /-! # Strategic correctness of source-to-graph compilation
 
-The information graph preserves source order under every public scheduler.
+The program-order graph preserves program order under every public scheduler.
 Compilation preserves complete public outcomes, and each graph deviation is
 represented by one source policy fixed before private setup is sampled.
 -/
@@ -27,7 +27,7 @@ variable {L : IExpr} [R : IExpr.ResultTypes L]
 
 /-- The public source result of a completed play. -/
 def eventPublicOutcome (setup : Setup (Player := Player) (L := L))
-    (outcome : setup.informationGraph.gameSignature.Outcome) : PublicOutcome setup.program :=
+    (outcome : setup.programOrderGraph.gameSignature.Outcome) : PublicOutcome setup.program :=
   publicOutcome setup.program (terminalConfig setup.program outcome)
 
 /-- Canonical compilation preserves every observation of the whole terminal configuration,
@@ -55,19 +55,19 @@ def canonicalObservedEventSimulation {Observation : Type}
 fresh-binding alphabets and a finitely supported initial law. -/
 theorem eventGame_play_support_finite (setup : Setup (Player := Player) (L := L))
     (finite : setup.program.FiniteBindingTypes) [setup.FiniteInitialSupport]
-    (scheduler : setup.informationGraph.PublicScheduler) (profile :
-      setup.informationGraph.BehavioralProfile) :
+    (scheduler : setup.programOrderGraph.PublicScheduler) (profile :
+      setup.programOrderGraph.BehavioralProfile) :
     ((setup.eventGame scheduler).play profile).support.Finite :=
-  setup.informationGraph.gameForm_play_support_finite _
+  setup.programOrderGraph.gameForm_play_support_finite _
     (by rw [PMF.support_map]; exact setup.initialDistribution_support_finite.image _) scheduler _
-    ((toInformationGraph_finiteActions setup.program finite).profileFiniteSupport _)
+    ((toProgramOrderGraph_finiteActions setup.program finite).profileFiniteSupport _)
 
 /-- Public scheduling preserves and reflects Nash even for payoff functions that read private
 components of the terminal configuration. The scheduler and strategies retain their own views. -/
 theorem observedEventGame_isεNash_iff {Observation : Type}
     (setup : Setup (Player := Player) (L := L))
     (finite : setup.program.FiniteBindingTypes) [setup.FiniteInitialSupport]
-    (scheduler : setup.informationGraph.PublicScheduler)
+    (scheduler : setup.programOrderGraph.PublicScheduler)
     (read : Config Player L setup.program.terminalCtx → Observation)
     (utility : Observation → Player → ℝ) (ε : ℝ) (profile : BehavioralProfile setup.program) :
     IsεNash (setup.eventGame scheduler)
@@ -87,7 +87,7 @@ for every real-valued utility of the public source result. -/
 theorem eventGame_approximate_nash_iff
     (setup : Setup (Player := Player) (L := L))
     (finite : setup.program.FiniteBindingTypes) [setup.FiniteInitialSupport]
-    (scheduler : setup.informationGraph.PublicScheduler)
+    (scheduler : setup.programOrderGraph.PublicScheduler)
     (utility : PublicOutcome setup.program → Player → ℝ)
     (ε : ℝ) (profile : BehavioralProfile setup.program) :
     IsεNash (setup.eventGame scheduler)

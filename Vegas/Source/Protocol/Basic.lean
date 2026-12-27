@@ -7,10 +7,10 @@ public import GameTheory.Protocol.Information
 
 @[expose] public section
 
-/-! # Source games as execution protocols
+/-! # Programs as execution protocols
 
 The protocol uses the existing source successor functions. Its legal actions
-enforce the commitment interface at every history. The information model gives
+enforce the admission rule at every history. The information model gives
 policies exactly the existing source view at the current program point.
 -/
 
@@ -43,9 +43,9 @@ omit [DecidableEq Player] [IExpr.ResultTypes L] in
   have equality := found.choose_spec
   simpa only [Option.some.injEq, OwnAction.commit.injEq, heq_eq_eq, true_and] using equality.symm
 
-/-- A disclosure decision carries no payload-dependent cast. -/
-def disclosure : Option (OwnAction Player L) → Bool
-  | some (.reveal _ _ disclose) => disclose
+/-- The choice whether to attempt carries no payload-dependent cast. -/
+def attempt : Option (OwnAction Player L) → Bool
+  | some (.reveal _ _ attempt) => attempt
   | _ => false
 
 end OwnAction
@@ -73,7 +73,7 @@ def step : {Γ : SourceCtx Player L} → {O : Finset VarId} →
   | _, _, .reveal published owner _ _ source _ next => fun state joint =>
       Sum.elim
         (fun config => PMF.pure (Sum.inr (entry next
-          (revealSuccessor published source config (OwnAction.disclosure (joint owner))))))
+          (revealSuccessor published source config (OwnAction.attempt (joint owner))))))
         (fun rest => (step next rest joint).map Sum.inr) state
 
 /-- A step at a point where owner acts reads only owner's choice. -/
@@ -170,7 +170,7 @@ theorem step_support_finite : {Γ : SourceCtx Player L} → {O : Finset VarId} �
 /-- A value or a withholding decision is always available. Guards constrain
 publication, not the admission of a binding action. -/
 theorem progress : {Γ : SourceCtx Player L} → {O : Finset VarId} →
-    (program : SourceProgram Player L Γ O) → (admission : CommitmentInterface program) →
+    (program : SourceProgram Player L Γ O) → (admission : AdmissionRules program) →
     (state : ProtocolState program) →
     ∃ joint : Player → Option (OwnAction Player L), ∀ who,
       ProtocolView.menu who program admission (observe who program state) (joint who)
@@ -193,7 +193,7 @@ theorem progress : {Γ : SourceCtx Player L} → {O : Finset VarId} →
             by_cases own : owner = who
             · subst who
               simp [ProtocolView.menu, ProtocolView.actor, ProtocolView.available, observe,
-                inactive, CommitmentAdmission.Admits]
+                inactive, AdmissionRule.Admits]
             · simp [ProtocolView.menu, ProtocolView.actor, observe, inactive, own]
       | inr rest => exact progress next (fun site => admission (some site)) rest
   | _, _, .reveal _ owner name _ _ _ next, admission, state => by

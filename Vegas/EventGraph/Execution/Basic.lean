@@ -125,7 +125,7 @@ def outcome (config : graph.Config) (terminal : config.cut.Terminal) : graph.Out
 /-- Evaluate the graph's retained terminal payoff expressions. This is a
 distinguished semantic projection of the complete outcome, not a definition of
 players' utilities. -/
-def terminalPayoffs (config : graph.Config) (terminal : config.cut.Terminal) :
+def payoutValues (config : graph.Config) (terminal : config.cut.Terminal) :
     List (Player × L.Val L.int) :=
   graph.payoffs.map fun payoff =>
     ⟨payoff.1, (payoff.2.eval? config.store).get
@@ -879,14 +879,14 @@ theorem completion_resolve_newlyDisqualified (config : graph.Config) (event : gr
     (outputEq : graph.outputLayout event = .publication payload)
     (codeEq : cast (congrArg (EventCode graph.layout) outputEq)
       (graph.nodes event) = .resolve owner payload binding checks)
-    (disclose : Bool) (value : PublicationResult (L.Val payload)) :
+    (attempt : Bool) (value : PublicationResult (L.Val payload)) :
     (EventGraph.completion graph event
-      (config.actualDecision event (cast (congrArg EventField.Action outputEq.symm) disclose))
+      (config.actualDecision event (cast (congrArg EventField.Action outputEq.symm) attempt))
       (cast (congrArg EventField.Value outputEq.symm) value)).newlyDisqualified =
       if owner ∈ config.disqualified then none else if value.isFailure then some owner else none :=
         by
   rw [config.completion_newlyDisqualified_of_code event outputEq
-    (.resolve owner payload binding checks) codeEq disclose value]
+    (.resolve owner payload binding checks) codeEq attempt value]
   by_cases inactive : owner ∈ config.disqualified <;>
     simp [EventCode.actualDecision, EventCode.actor, EventCode.newlyDisqualified,
       EventCode.disqualifies, inactive]

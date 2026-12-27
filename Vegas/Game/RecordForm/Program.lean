@@ -2,13 +2,13 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Source.Intended.FailureChoice
+public import Vegas.Source.Abstract.FailureChoice
 public import Vegas.Source.Language.IndependentInputs
-public import Vegas.Source.Intended.PublicPlay
-public import Vegas.Source.Intended.Omission
+public import Vegas.Source.Abstract.PublicPlay
+public import Vegas.Source.Abstract.Omission
 public import Vegas.Source.Protocol.ChoiceFiniteness
 public import Vegas.Game.RecordForm.Basic
-public import Vegas.Game.Program.IntendedPreservation
+public import Vegas.Game.Program.AbstractPreservation
 
 @[expose] public section
 
@@ -66,8 +66,8 @@ private theorem joins_drawn (who : Player) {own rest : State L setup.context}
 /-- **The game of a program is in record form**, if the private inputs are independent. Failures are
 the actions without a name. -/
 @[reducible] def recordForm (independent : setup.IndependentInputs)
-    (finite : setup.program.FiniteBindingTypes) (admission : CommitmentInterface setup.program) :
-    RecordForm (setup.informationModel admission) where
+    (finite : setup.program.FiniteBindingTypes) (admission : AdmissionRules setup.program) :
+    RecordForm (setup.disqualificationModel admission) where
   Public := Option (PublicState setup.program)
   Private who := Option (SourceObservation L who setup.context) × List (OwnAction Player L)
   Action := OwnAction Player L
@@ -145,7 +145,8 @@ the actions without a name. -/
         refine Prod.ext (ownInputs_step who reached) ?_
         change setup.ownHistory who target = _
         rw [ownHistory_step who legal reached,
-          ((setup.executionProtocol admission).legalOption_of_legal legal who).eq_none_of_inactive
+          ((setup.disqualificationProtocol admission).legalOption_of_legal legal
+          who).eq_none_of_inactive
             _ idle]
         exact List.append_nil _
   own legal legal' _ _ who reached reached' same keeps :=
@@ -154,9 +155,9 @@ the actions without a name. -/
     ⟨Prod.ext (ownInputs_back who reached reached' before (congrArg Prod.fst keeps)) acts.1, acts.2⟩
   law := by
     intro h h' (joint : Player → Option (OwnAction Player L)) legal legal' who acts same keeps
-    have pairs {h : (setup.executionProtocol admission).History}
-        (legal : (setup.executionProtocol admission).Legal h.state joint)
-        (acts : (setup.executionProtocol admission).active h.state who) :
+    have pairs {h : (setup.disqualificationProtocol admission).History}
+        (legal : (setup.disqualificationProtocol admission).Legal h.state joint)
+        (acts : (setup.disqualificationProtocol admission).active h.state who) :
         (setup.protocolStep h.state joint).map
             (fun target => (setup.shown target, kept who target)) =
           ((setup.protocolStep h.state joint).map setup.shown).map

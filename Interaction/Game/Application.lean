@@ -15,7 +15,7 @@ response may submit one envelope. Implementation memory is private
 state of the strategy, not a field of the response or game history. Only the
 public envelope enters the network input history. The builder
 can activate a player again after observing that output.
-Before a response, the separate observation rule privately samples pending
+Before a response, the separate leak rule privately samples pending
 message identifiers. The builder sees public traffic and its own command
 recall, with no access to the sample or any player's leaked-message knowledge.
 -/
@@ -40,7 +40,7 @@ structure ReactiveApplication (Principal : Type) where
   observePlayer : State → Principal → LocalObservation
   observePublic : State → PublicObservation
   networkClock : PublicObservation → Nat := fun _ => 0
-  observePending : MessageNetwork.ObservationRule Principal Payload
+  observePending : MessageNetwork.LeakRule Principal Payload
 
 namespace ReactiveApplication
 

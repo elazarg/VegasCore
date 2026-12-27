@@ -8,10 +8,10 @@ public import VegasExamples.LateLeak.SettleLateIncentives
 
 /-! # Outcome laws of the settle-late game
 
-The outcome law is the law of the final state of play. In the intended outcome
+The outcome law is the law of the final state of play. In the safe distribution
 every type opens at the protected turn, emits nothing more, and the listener
 answers safely. Its mass at one type is the product of the probabilities of
-these three choices, so an outcome law equal to the intended one forces all
+these three choices, so an outcome law equal to the safe distribution forces all
 three.
 -/
 
@@ -29,9 +29,9 @@ def settleLateOutcomeDistribution (G : SettleLateParameters) (late : Bool)
   ((settleLateModel G late).runBehavioralTerminalFrom (settleLate_terminates G late) profile
     (settleLateExecution G late).initHistory).map ExecutionProtocol.History.state
 
-/-- The intended outcome: every type opens at the protected turn, emits no raw
+/-- The safe distribution: every type opens at the protected turn, emits no raw
 signal, and the listener gives the safe answer. -/
-def settleLateIntendedOutcome : PMF SettleLateState :=
+def settleLateSafeDistribution : PMF SettleLateState :=
   lateLeakPrior.map fun secret => .protectedDone secret none .safe
 
 theorem settleLateOutcomeDistribution_eq (G : SettleLateParameters) (late : Bool)
@@ -40,8 +40,8 @@ theorem settleLateOutcomeDistribution_eq (G : SettleLateParameters) (late : Bool
       (PMF.pure .initial) :=
   settleLate_terminal_map_state _ profile _
 
-theorem settleLateIntendedOutcome_apply (secret : LateLeakType) :
-    settleLateIntendedOutcome (.protectedDone secret none .safe) = lateLeakPrior secret :=
+theorem settleLateSafeDistribution_apply (secret : LateLeakType) :
+    settleLateSafeDistribution (.protectedDone secret none .safe) = lateLeakPrior secret :=
   pmf_map_apply_of_injective lateLeakPrior
     (f := fun secret => SettleLateState.protectedDone secret none .safe)
     (fun _ _ same => (SettleLateState.protectedDone.inj same).1) secret
@@ -138,10 +138,10 @@ theorem settleLateOutcomeDistribution_protected_safe (profile : SettleLateProfil
   simp only [protectedValue]
   rw [expect_ite_eq]
 
-/-- An outcome law equal to the intended one forces opening at the protected
+/-- An outcome law equal to the safe distribution forces opening at the protected
 turn, no raw signal afterwards, and the safe answer. -/
-theorem settleLate_intended_distribution_forces (profile : SettleLateProfile G late)
-    (same : settleLateOutcomeDistribution G late profile = settleLateIntendedOutcome)
+theorem settleLate_safe_distribution_forces (profile : SettleLateProfile G late)
+    (same : settleLateOutcomeDistribution G late profile = settleLateSafeDistribution)
     (secret : LateLeakType) :
     settleLateSenderDistribution profile (.protectedTurn secret) = PMF.pure (some
       (.emit .opening)) ∧
@@ -150,7 +150,7 @@ theorem settleLate_intended_distribution_forces (profile : SettleLateProfile G l
       settleLateListenerDistribution profile (.protectedAsked secret.1 none) =
         PMF.pure (some (.reply .safe)) := by
   have mass := settleLateOutcomeDistribution_protected_safe profile secret
-  rw [same, settleLateIntendedOutcome_apply] at mass
+  rw [same, settleLateSafeDistribution_apply] at mass
   have positive : 0 < (lateLeakPrior secret).toReal :=
     ENNReal.toReal_pos (lateLeakPrior_ne_zero secret) (PMF.apply_ne_top _ _)
   set a := (settleLateSenderDistribution profile (.protectedTurn secret) (some

@@ -65,7 +65,7 @@ variable (D : ClientDeviation setup Parameter)
 /-- Both runs before anything has happened. -/
 private abbrev start (initial : State L setup.context) : D.Run setup.context where
   source := Config.initial initial
-  ghost := EventGraph.Config.initial (graph := setup.informationGraph) (setup.eventInputs initial)
+  ghost := EventGraph.Config.initial (graph := setup.programOrderGraph) (setup.eventInputs initial)
   members := D.reference
   execution := ReactiveApplication.Execution.initial D.app
     (Ledger.State.initial (graph := D.graph) (setup.eventInputs initial))
@@ -77,14 +77,14 @@ private theorem start_at {initial : State L setup.context}
     reads := ⟨rfl, rfl, SourceCheckpoint.initial setup initial⟩
     reachable := ⟨setup.eventInputs initial, .initial⟩
     history := by
-      have legal : setup.intendedProtocol.Legal setup.intendedProtocol.initHistory.state
-          (fun _ => none) := setup.intendedProtocol.legal_of_legalOption
+      have legal : setup.abstractProtocol.Legal setup.abstractProtocol.initHistory.state
+          (fun _ => none) := setup.abstractProtocol.legal_of_legalOption
             (fun impossible => impossible) (fun _ impossible => impossible)
       have reached : some (ProtocolState.entry setup.program (Config.initial initial)) ∈
-          (setup.intendedProtocol.step setup.intendedProtocol.initHistory.state
+          (setup.abstractProtocol.step setup.abstractProtocol.initHistory.state
             ⟨_, legal⟩).support :=
         (PMF.mem_support_map_iff _ _ _).mpr ⟨initial, supported, rfl⟩
-      exact ⟨setup.intendedProtocol.initHistory.extend legal reached, rfl⟩ }
+      exact ⟨setup.abstractProtocol.initHistory.extend legal reached, rfl⟩ }
   submits := D.graph.submitsBindings_submitProfile _
   future := fun _ _ _ _ _ _ => rfl
   boundary := by
@@ -100,12 +100,12 @@ private theorem start_at {initial : State L setup.context}
 /-- **A deviating client gains no more than a player of the program can.** Private inputs may be
 correlated, and the client may use everything it has seen. -/
 theorem bounded [Finite Player] :
-    ∃ policy : setup.informationGraph.BehavioralPolicy D.deviator,
+    ∃ policy : setup.programOrderGraph.BehavioralPolicy D.deviator,
       expect (D.app.roundsFrom (ledgerInitialDistribution setup D.deps) D.builder
         (D.players D.reference) D.horizon) D.ledgerPayoff ≤
-      expect ((setup.graphInputs setup.informationDependencies).bind
-        (setup.informationGraph.runPolicies setup.informationGraph.canonicalScheduler
-          (Function.update (setup.informationGraph.prefixProfile D.reference) D.deviator policy)))
+      expect ((setup.graphInputs setup.programOrderDependencies).bind
+        (setup.programOrderGraph.runPolicies setup.programOrderGraph.canonicalScheduler
+          (Function.update (setup.programOrderGraph.prefixProfile D.reference) D.deviator policy)))
         D.programPayoff := by
   obtain ⟨noise, factor⟩ := source_initial_traffic_factorization setup
     (deps := D.deps) (duration := D.duration) D.leaks D.deviator
@@ -116,14 +116,14 @@ theorem bounded [Finite Player] :
       exact D.start_at supported)
     ⟨noise, by
       have tagged := congrArg (PMF.map fun seen : Config Player L setup.context × _ =>
-        ((seen.1, EventGraph.Config.initial (graph := setup.informationGraph)
+        ((seen.1, EventGraph.Config.initial (graph := setup.programOrderGraph)
           (setup.eventInputs seen.1.state)), seen.2)) factor
       rw [PMF.map_comp, PMF.map_bind, PMF.bind_map] at tagged
       rw [PMF.map_comp, PMF.map_comp, PMF.bind_map]
       refine tagged.trans (bind_congr_on_support _ fun initial _ => ?_)
       exact PMF.map_comp _ _ _⟩
   refine ⟨policy, ?_⟩
-  have count : setup.informationGraph.order.eventCount = eventCount setup.program := rfl
+  have count : setup.programOrderGraph.order.eventCount = eventCount setup.program := rfl
   simpa only [count, Function.comp_def, ReactiveApplication.roundsFrom, Setup.graphInputs,
     ledgerInitialDistribution, PMF.bind_map, ReactiveApplication.runToHorizon, Run.finish,
     ReactiveApplication.Execution.initial, List.length_nil, Nat.sub_zero, EventGraph.runPolicies,

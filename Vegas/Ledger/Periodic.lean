@@ -5,7 +5,7 @@ module
 public import Vegas.Ledger.Periodic.ActivationRecall
 public import Vegas.Ledger.Periodic.Basic
 public import Vegas.Ledger.Periodic.Binding
-public import Vegas.Ledger.Periodic.CallSettlement
+public import Vegas.Ledger.Periodic.PacketSettlement
 public import Vegas.Ledger.Periodic.CandidateSupply
 public import Vegas.Ledger.Periodic.Capacity
 public import Vegas.Ledger.Periodic.Clock
@@ -14,7 +14,7 @@ public import Vegas.Ledger.Periodic.Delivery
 public import Vegas.Ledger.Periodic.ExpiryRecall
 public import Vegas.Ledger.Periodic.LastActivation
 public import Vegas.Ledger.Periodic.LedgerRecall
-public import Vegas.Ledger.Periodic.Opportunity
+public import Vegas.Ledger.Periodic.ReactionBound
 public import Vegas.Ledger.Periodic.Pending
 public import Vegas.Ledger.Periodic.Receipts
 

@@ -26,24 +26,24 @@ open GameTheory.Math.Probability Interaction
 variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L] {graph : Vegas.EventGraph Player L}
 
-def windowOpening (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+def windowOpening (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
     (event : graph.EventId) (candidate : Handle graph) (raw : Raw L) :
-    (reactiveApplication timeouts leaks).Action :=
-  ⟨some (disclosureSubmission (.opening event candidate raw))⟩
+    (reactiveApplication deadlines leaks).Action :=
+  ⟨some (attemptSubmission (.opening event candidate raw))⟩
 
-theorem windowOpening_packet (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+theorem windowOpening_packet (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
     (owner : Player) (event : graph.EventId) (candidate : Handle graph) (raw : Raw L)
-    (state : State graph) (known : List (Message Player (WitnessedPacket graph)))
+    (state : State graph) (known : List (Message Player (EnvelopeContent graph)))
     (owned : candidate.1 = owner) (valid : state.candidates.lookup candidate = .openable raw) :
-    (reactiveApplication timeouts leaks).packet state owner known
-      (disclosureSubmission (.opening event candidate raw)) =
+    (reactiveApplication deadlines leaks).packet state owner known
+      (attemptSubmission (.opening event candidate raw)) =
         ⟨.opening event candidate raw, some ⟨candidate, raw⟩,
-          state.publicView.tokenFor (.opening event candidate raw)⟩ := by
+          state.publicView.credentialFor (.opening event candidate raw)⟩ := by
   have verified : state.candidates.verify candidate raw = true :=
     (CommitmentCandidates.verify_eq_true_iff _ _ _).mpr valid
-  simp only [reactiveApplication, disclosureSubmission, WitnessedSubmission.emit,
+  simp only [reactiveApplication, attemptSubmission, Submission.emit,
     owned, verified, and_self, ↓reduceIte]
 
 end Vegas.Ledger

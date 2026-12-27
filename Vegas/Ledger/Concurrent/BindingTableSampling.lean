@@ -24,20 +24,20 @@ namespace Vegas
 open Interaction Ledger EventGraph GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+  {graph : Vegas.EventGraph Player L} {deadlines : EventDeadlines graph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)}
   {inputs : PMF graph.Inputs}
 
-local notation "app" => reactiveApplication timeouts leaks
+local notation "app" => reactiveApplication deadlines leaks
 
 section
 
 variable {horizon turns start finish : Nat}
-  {builder : (reactiveApplication timeouts leaks).Builder} {bound : graph.EventId → Nat}
+  {builder : (reactiveApplication deadlines leaks).Builder} {bound : graph.EventId → Nat}
   (relaxed : graph.RevealRelaxedOrdered) (profile : graph.BehavioralProfile)
   (submits : graph.SubmitsBindings profile) (commits : CommitRun graph start finish)
-  (stop : (reactiveApplication timeouts leaks).Execution → Prop) [DecidablePred stop]
-  {execution : (reactiveApplication timeouts leaks).Execution}
+  (stop : (reactiveApplication deadlines leaks).Execution → Prop) [DecidablePred stop]
+  {execution : (reactiveApplication deadlines leaks).Execution}
 
 include relaxed submits commits in
 /-- **The commitments of a run can be drawn first.** The `compiled` players play `profile`. Their
@@ -48,7 +48,7 @@ theorem ledger_binding_subfamily_mixture (compiled : Player → Prop) [Decidable
     (began : HonestPrefix inputs horizon builder bound compiled start execution)
     (clear : execution.application.config.disqualified = ∅) :
     let prescribed := fun reference actor =>
-      if compiled actor then turnPolicy timeouts leaks bound turns firstTurnTiming reference actor
+      if compiled actor then turnPolicy deadlines leaks bound turns firstTurnTiming reference actor
       else background actor
     (app).runUntilHorizon builder (prescribed (graph.prefixProfile profile)) stop horizon
         execution =
@@ -100,7 +100,7 @@ theorem ledger_binding_subfamily_mixture (compiled : Player → Prop) [Decidable
             prescribed (fixAction (frozen (start + past) ghost) event action) =
               if compiled owner then
                 Function.update (prescribed (frozen (start + past) ghost)) owner
-                (turnPolicy timeouts leaks bound turns firstTurnTiming
+                (turnPolicy deadlines leaks bound turns firstTurnTiming
                   (fixAction (frozen (start + past) ghost) event action) owner)
               else prescribed (frozen (start + past) ghost) := by
           funext actor
@@ -109,7 +109,7 @@ theorem ledger_binding_subfamily_mixture (compiled : Player → Prop) [Decidable
             by_cases selected : compiled owner
             · simp only [prescribed, ite_eq_left selected, Function.update_self]
             · simp only [prescribed, ite_eq_right selected]
-          · have unchanged := turnPolicy_fixAction_of_ne (timeouts := timeouts) (leaks := leaks)
+          · have unchanged := turnPolicy_fixAction_of_ne (deadlines := deadlines) (leaks := leaks)
               bound turns (frozen (start + past) ghost) action owned same
             split
             · rw [Function.update_of_ne same]
@@ -167,7 +167,7 @@ theorem ledger_binding_subfamily_mixture (compiled : Player → Prop) [Decidable
     simp only [sourceRun, runPlan, PMF.mem_support_pure_iff])
   simpa only [Nat.add_zero, within, frozen, freezeBindingsBefore_at_start] using result
 
-variable (deviator : Player) (deviation : (reactiveApplication timeouts leaks).Policy)
+variable (deviator : Player) (deviation : (reactiveApplication deadlines leaks).Policy)
   (began : HonestPrefix inputs horizon builder bound (· ≠ deviator) start execution)
   {sourceOrigin : graph.sequentialize.Config}
   (same : runKey execution.application.config = runKey (graph.fromSequentialConfig sourceOrigin))
@@ -179,7 +179,7 @@ include relaxed submits commits began same clear
 graph. The policy that takes the place of the deviating client there does not matter. -/
 private theorem ledger_binding_unilateral_source_mixture :
     let players := fun reference => Function.update
-      (turnPolicy timeouts leaks bound turns firstTurnTiming reference) deviator deviation
+      (turnPolicy deadlines leaks bound turns firstTurnTiming reference) deviator deviation
     let placeholder := Function.update profile deviator
       (submittedFailurePolicy (graph := graph.sequentialize) deviator)
     (app).runUntilHorizon builder (players (graph.prefixProfile profile)) stop horizon execution =
@@ -191,7 +191,7 @@ private theorem ledger_binding_unilateral_source_mixture :
                 horizon execution := by
   classical
   intro players placeholder
-  let clients := turnPolicy timeouts leaks bound turns firstTurnTiming
+  let clients := turnPolicy deadlines leaks bound turns firstTurnTiming
   have ordered : sourceOrigin.cut.IsPrefix start := by
     have cut : execution.application.config.cut = (graph.fromSequentialConfig sourceOrigin).cut :=
       congrArg Prod.fst same
@@ -243,7 +243,7 @@ private theorem ledger_binding_unilateral_source_mixture :
     · subst owner
       simp only [players, Function.update_self]
     · simp only [players, Function.update_of_ne own]
-      exact turnPolicy_eq_of_owner (timeouts := timeouts) (leaks := leaks) bound turns
+      exact turnPolicy_eq_of_owner (deadlines := deadlines) (leaks := leaks) bound turns
         firstTurnTiming
         left right owner (policies owner own)
   have within : start + (finish - start) = finish := Nat.add_sub_of_le commits.nonempty.le
@@ -268,7 +268,7 @@ private theorem ledger_binding_unilateral_source_mixture :
 /-- **The commitments of the other clients can be drawn first**, in the program at the point where
 the run starts, when these clients play the effective openings of a profile. -/
 theorem ledger_binding_unilateral_effective_source_mixture :
-    let players := fun raw => Function.update (turnPolicy timeouts leaks bound turns
+    let players := fun raw => Function.update (turnPolicy deadlines leaks bound turns
       firstTurnTiming (effectiveOpening (graph.prefixProfile raw))) deviator deviation
     let placeholder := Function.update profile deviator
       (submittedFailurePolicy (graph := graph.sequentialize) deviator)

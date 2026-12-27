@@ -19,7 +19,7 @@ owner still prepares a fresh candidate.
 Samples and resolutions are decided as by `clientAction`.
 
 The inclusion window `PublicView.InclusionFitsDeadline` is the public condition
-under which a fresh call, included within `bound event` slots, is included
+under which a fresh packet, included within `bound event` slots, is included
 strictly before the event's deadline.
 -/
 
@@ -68,11 +68,11 @@ theorem canonicalFreshSlot_isSome (who : Player) (view : PlayerView graph)
   · exact ⟨serial, selected⟩
 
 /-- `clientAction` with a binding submitted at `canonicalFreshSlot`. -/
-def canonicalAction (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+def canonicalAction (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
     (who : Player) (event : graph.EventId)
     (action : graph.Action event) (view : PlayerView graph) :
-    (reactiveApplication timeouts leaks).Action where
+    (reactiveApplication deadlines leaks).Action where
   transmission := if who ∈ view.publicView.observation.disqualified then none else
     match nodeView graph event with
     | .sample .. => none
@@ -83,28 +83,28 @@ def canonicalAction (timeouts : EventTimeouts graph)
             bindingSubmission who event payload result serial
     | .resolve _owner payload binding checks outputEq _codeEq =>
         (reactiveResolutionPacket who event payload binding checks outputEq action view).map
-          fun packet => (disclosureSubmission packet).normalizeReactive who view []
+          fun packet => (attemptSubmission packet).normalizeReactive who view []
 
 /-- `clientResponse` over `canonicalAction`: withheld publications
 stay silent until expiry and private response aliases are normalized. -/
-def canonicalResponse (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (who : Player) (past : List (reactiveApplication timeouts leaks).PlayerEntry)
-    (view : (reactiveApplication timeouts leaks).PlayerView)
+def canonicalResponse (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (who : Player) (past : List (reactiveApplication deadlines leaks).PlayerEntry)
+    (view : (reactiveApplication deadlines leaks).PlayerView)
     (event : graph.EventId) (choice : graph.Action event) :
-    (reactiveApplication timeouts leaks).Action :=
-  (reactiveNormalization timeouts leaks).action who past view
-    (canonicalAction timeouts leaks who event choice view.application)
+    (reactiveApplication deadlines leaks).Action :=
+  (reactiveNormalization deadlines leaks).action who past view
+    (canonicalAction deadlines leaks who event choice view.application)
 
 /-- Away from bindings the canonical decision agrees with the uncounted decision. -/
-theorem canonicalAction_eq_of_not_bind (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+theorem canonicalAction_eq_of_not_bind (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
     (who : Player) (event : graph.EventId) (action : graph.Action event)
     (view : PlayerView graph)
     (notBind : ∀ owner payload outputEq codeEq,
       nodeView graph event ≠ .bind owner payload outputEq codeEq) :
-    canonicalAction timeouts leaks who event action view =
-      clientAction timeouts leaks who event action view := by
+    canonicalAction deadlines leaks who event action view =
+      clientAction deadlines leaks who event action view := by
   unfold canonicalAction clientAction
   congr 1
   cases node : nodeView graph event with
@@ -113,49 +113,49 @@ theorem canonicalAction_eq_of_not_bind (timeouts : EventTimeouts graph)
   | resolve => rfl
 
 /-- A canonical client sends no traffic after its disqualification. -/
-theorem canonicalResponse_disqualified (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (who : Player) (past : List (reactiveApplication timeouts leaks).PlayerEntry)
-    (view : (reactiveApplication timeouts leaks).PlayerView)
+theorem canonicalResponse_disqualified (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (who : Player) (past : List (reactiveApplication deadlines leaks).PlayerEntry)
+    (view : (reactiveApplication deadlines leaks).PlayerView)
     (event : graph.EventId) (choice : graph.Action event)
     (inactive : who ∈ view.application.publicView.observation.disqualified) :
-    canonicalResponse timeouts leaks who past view event choice = ⟨none⟩ := by
+    canonicalResponse deadlines leaks who past view event choice = ⟨none⟩ := by
   simp only [canonicalResponse, canonicalAction, ite_eq_left inactive]
   rfl
 
 /-- A transmitted canonical decision belongs to an owner who has not disqualified. -/
-theorem canonicalResponse_active (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (who : Player) (past : List (reactiveApplication timeouts leaks).PlayerEntry)
-    (view : (reactiveApplication timeouts leaks).PlayerView)
+theorem canonicalResponse_active (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (who : Player) (past : List (reactiveApplication deadlines leaks).PlayerEntry)
+    (view : (reactiveApplication deadlines leaks).PlayerView)
     (event : graph.EventId) (choice : graph.Action event)
-    (material : (reactiveApplication timeouts leaks).Submission)
-    (submits : (canonicalResponse timeouts leaks who past view event choice).transmission =
+    (material : (reactiveApplication deadlines leaks).Submission)
+    (submits : (canonicalResponse deadlines leaks who past view event choice).transmission =
       some material) :
     who ∉ view.application.publicView.observation.disqualified := by
   intro inactive
-  rw [canonicalResponse_disqualified timeouts leaks who past view event choice inactive]
+  rw [canonicalResponse_disqualified deadlines leaks who past view event choice inactive]
     at submits
   cases submits
 
-theorem canonicalResponse_eq_of_not_bind (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (who : Player) (past : List (reactiveApplication timeouts leaks).PlayerEntry)
-    (view : (reactiveApplication timeouts leaks).PlayerView)
+theorem canonicalResponse_eq_of_not_bind (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (who : Player) (past : List (reactiveApplication deadlines leaks).PlayerEntry)
+    (view : (reactiveApplication deadlines leaks).PlayerView)
     (event : graph.EventId) (choice : graph.Action event)
     (notBind : ∀ owner payload outputEq codeEq,
       nodeView graph event ≠ .bind owner payload outputEq codeEq) :
-    canonicalResponse timeouts leaks who past view event choice =
-      clientResponse timeouts leaks who past view event choice := by
+    canonicalResponse deadlines leaks who past view event choice =
+      clientResponse deadlines leaks who past view event choice := by
   unfold canonicalResponse clientResponse
-  rw [canonicalAction_eq_of_not_bind timeouts leaks who event choice view.application
+  rw [canonicalAction_eq_of_not_bind deadlines leaks who event choice view.application
     notBind]
 
 /-- An admitted binding submits the canonical binding at the selected slot. -/
-theorem canonicalResponse_binding (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (who : Player) (past : List (reactiveApplication timeouts leaks).PlayerEntry)
-    (view : (reactiveApplication timeouts leaks).PlayerView)
+theorem canonicalResponse_binding (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (who : Player) (past : List (reactiveApplication deadlines leaks).PlayerEntry)
+    (view : (reactiveApplication deadlines leaks).PlayerView)
     (event : graph.EventId) (payload : L.Ty)
     (outputEq : graph.outputLayout event = .binding who payload)
     (codeEq : cast (congrArg (EventCode graph.layout) outputEq)
@@ -164,32 +164,32 @@ theorem canonicalResponse_binding (timeouts : EventTimeouts graph)
     (active : who ∉ view.application.publicView.observation.disqualified)
     (serial : Nat) (selected : canonicalFreshSlot who view.application = some serial)
     (result : PublicationResult (L.Val payload)) :
-    canonicalResponse timeouts leaks who past view event
+    canonicalResponse deadlines leaks who past view event
       (cast (congrArg EventField.Action outputEq.symm) (some result)) =
-      reactiveBinding timeouts leaks who event payload result serial := by
+      reactiveBinding deadlines leaks who event payload result serial := by
   have fresh := canonicalFreshSlot_spec who view.application serial selected
-  have normalized : canonicalResponse timeouts leaks who past view event
+  have normalized : canonicalResponse deadlines leaks who past view event
       (cast (congrArg EventField.Action outputEq.symm) (some result)) =
-      (reactiveNormalization timeouts leaks).action who past view
-        (reactiveBinding timeouts leaks who event payload result serial) := by
+      (reactiveNormalization deadlines leaks).action who past view
+        (reactiveBinding deadlines leaks who event payload result serial) := by
     simp only [canonicalResponse, canonicalAction, ite_eq_right active,
       node, selected, Option.map_some, cast_cast, cast_eq, Option.bind_some]
     rfl
   rw [normalized]
-  exact reactiveBinding_normal_of_fresh timeouts leaks who past view event payload result serial
+  exact reactiveBinding_normal_of_fresh deadlines leaks who past view event payload result serial
     fresh
 
 /-- A selected binding omission stays silent, including when candidate slots are available. -/
-theorem canonicalResponse_binding_none (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (who : Player) (past : List (reactiveApplication timeouts leaks).PlayerEntry)
-    (view : (reactiveApplication timeouts leaks).PlayerView)
+theorem canonicalResponse_binding_none (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (who : Player) (past : List (reactiveApplication deadlines leaks).PlayerEntry)
+    (view : (reactiveApplication deadlines leaks).PlayerView)
     (event : graph.EventId) (owner : Player) (payload : L.Ty)
     (outputEq : graph.outputLayout event = .binding owner payload)
     (codeEq : cast (congrArg (EventCode graph.layout) outputEq) (graph.nodes event) =
       .bind owner payload)
     (node : nodeView graph event = .bind owner payload outputEq codeEq) :
-    canonicalResponse timeouts leaks who past view event
+    canonicalResponse deadlines leaks who past view event
       (cast (congrArg EventField.Action outputEq.symm)
         (none : Option (PublicationResult (L.Val payload)))) = ⟨none⟩ := by
   simp only [canonicalResponse, canonicalAction, node, cast_cast, cast_eq,
@@ -197,10 +197,10 @@ theorem canonicalResponse_binding_none (timeouts : EventTimeouts graph)
   rfl
 
 /-- An authentic opening transmits without predicting its public guard result. -/
-theorem canonicalResponse_openable (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (who : Player) (past : List (reactiveApplication timeouts leaks).PlayerEntry)
-    (view : (reactiveApplication timeouts leaks).PlayerView)
+theorem canonicalResponse_openable (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (who : Player) (past : List (reactiveApplication deadlines leaks).PlayerEntry)
+    (view : (reactiveApplication deadlines leaks).PlayerView)
     (event : graph.EventId) (owner : Player) (payload : L.Ty)
     (binding : FieldRef graph.layout (.binding owner payload))
     (checks : List (GuardCheck graph.layout payload))
@@ -214,7 +214,7 @@ theorem canonicalResponse_openable (timeouts : EventTimeouts graph)
     (candidate : Handle graph)
     (accepted : view.application.publicView.accepted binding.field = some candidate)
     (owned : candidate.1 = who) :
-    (canonicalResponse timeouts leaks who past view event
+    (canonicalResponse deadlines leaks who past view event
       (cast (congrArg EventField.Action outputEq.symm) true)).transmission ≠ none := by
   simp only [canonicalResponse, canonicalAction, ite_eq_right active, node,
     reactiveResolutionPacket_openable who event payload binding checks outputEq view.application
@@ -223,32 +223,32 @@ theorem canonicalResponse_openable (timeouts : EventTimeouts graph)
     reduceCtorEq, not_false_eq_true]
 
 /-- The public deadline still admits inclusion of a packet for `event`. -/
-def PublicView.WithinDeadline (timeouts : EventTimeouts graph) (view : PublicView graph)
+def PublicView.WithinDeadline (deadlines : EventDeadlines graph) (view : PublicView graph)
     (event : graph.EventId) : Prop :=
   match view.readySince event with
   | none => False
-  | some entered => view.clock - entered < timeouts.duration event
+  | some entered => view.clock - entered < deadlines.duration event
 
-/-- A fresh call emitted now and included within `bound event` slots is
+/-- A fresh packet emitted now and included within `bound event` slots is
 included strictly before `event`'s deadline. -/
-def PublicView.InclusionFitsDeadline (timeouts : EventTimeouts graph)
+def PublicView.InclusionFitsDeadline (deadlines : EventDeadlines graph)
     (bound : graph.EventId → Nat) (view : PublicView graph) (event : graph.EventId) : Prop :=
   match view.readySince event with
   | none => False
-  | some entered => view.clock - entered + bound event < timeouts.duration event
+  | some entered => view.clock - entered + bound event < deadlines.duration event
 
-instance (timeouts : EventTimeouts graph) (bound : graph.EventId → Nat)
+instance (deadlines : EventDeadlines graph) (bound : graph.EventId → Nat)
     (view : PublicView graph) (event : graph.EventId) :
-    Decidable (view.InclusionFitsDeadline timeouts bound event) := by
+    Decidable (view.InclusionFitsDeadline deadlines bound event) := by
   unfold PublicView.InclusionFitsDeadline
   split <;> infer_instance
 
 omit [DecidableEq Player] in
-theorem PublicView.InclusionFitsDeadline.exists {timeouts : EventTimeouts graph}
+theorem PublicView.InclusionFitsDeadline.exists {deadlines : EventDeadlines graph}
     {bound : graph.EventId → Nat} {view : PublicView graph} {event : graph.EventId}
-    (fits : view.InclusionFitsDeadline timeouts bound event) :
+    (fits : view.InclusionFitsDeadline deadlines bound event) :
     ∃ entered, view.readySince event = some entered ∧
-      view.clock - entered + bound event < timeouts.duration event := by
+      view.clock - entered + bound event < deadlines.duration event := by
   unfold PublicView.InclusionFitsDeadline at fits
   cases activated : view.readySince event with
   | none => rw [activated] at fits; exact fits.elim
@@ -257,17 +257,17 @@ theorem PublicView.InclusionFitsDeadline.exists {timeouts : EventTimeouts graph}
       exact ⟨entered, rfl, fits⟩
 
 omit [DecidableEq Player] in
-theorem PublicView.InclusionFitsDeadline.withinDeadline {timeouts : EventTimeouts graph}
+theorem PublicView.InclusionFitsDeadline.withinDeadline {deadlines : EventDeadlines graph}
     {bound : graph.EventId → Nat} {view : PublicView graph} {event : graph.EventId}
-    (fits : view.InclusionFitsDeadline timeouts bound event) :
-    view.WithinDeadline timeouts event := by
+    (fits : view.InclusionFitsDeadline deadlines bound event) :
+    view.WithinDeadline deadlines event := by
   unfold PublicView.InclusionFitsDeadline at fits
   unfold PublicView.WithinDeadline
   cases activated : view.readySince event with
   | none => rw [activated] at fits; exact fits
   | some entered =>
       rw [activated] at fits
-      change view.clock - entered < timeouts.duration event
+      change view.clock - entered < deadlines.duration event
       omega
 
 end Vegas.Ledger

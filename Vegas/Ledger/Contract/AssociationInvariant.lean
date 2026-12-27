@@ -208,7 +208,7 @@ theorem privateStep_associationInvariant (state : State graph) (who : Player)
     (fun field value stored => by rw [(privateStep_facts state who command).1]; exact stored)
 
 theorem submitStep_associationInvariant (state : State graph) (who : Player)
-    (packet : Payload graph) (valid : state.AssociationInvariant) :
+    (packet : Packet graph) (valid : state.AssociationInvariant) :
     (submitStep state who packet).AssociationInvariant :=
   valid.transport (congrArg PublicView.accepted (submitStep_publicView state who packet))
     (fun candidate fixed => submitStep_lookup_of_not_fresh state who packet candidate fixed)

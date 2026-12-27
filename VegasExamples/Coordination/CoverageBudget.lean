@@ -16,7 +16,7 @@ namespace Vegas.Examples.CoordinationLedger
 open SourceProgram Interaction Ledger GameTheory GameTheory.Enforcement
 open OddsEvens OddsEvensLedger
 
-local notation "rt" => OddsEvensLedger.timeouts
+local notation "rt" => OddsEvensLedger.deadlines
 
 /-- The venue ledger with a specified batch capture rate, reliable report delivery,
 and the deposit certified by the twenty-unit spread. -/

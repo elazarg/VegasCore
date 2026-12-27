@@ -108,7 +108,7 @@ The proof makes late play a vanishing copy of timely play. A player first draws 
 the program and then, separately, a time to send. So sending late says nothing about the choice,
 and an omission is a choice for which no time comes. A player that finds itself late waits for
 the best of the remaining chances. Sending late is a lottery between the value of the choice and
-the exit payoff, so it is never better than sending at once.
+the disqualification utility, so it is never better than sending at once.
 
 After a failure the others may believe something new about the player that failed. This does not
 change their decisions. The inputs are independent, so what they believe about anyone else stays the
@@ -123,7 +123,7 @@ The theorem is one case of a theorem about [games that deliver other
 games](../GameTheoryExtensions/Analysis/Protocol/Delivery.lean). The other case is the program in
 which nobody may omit an action. There a failure ends the comparison, so nothing has to be
 independent, and the initial law is arbitrary
-(`Vegas.intended_onePacket_sequentialEquilibrium_preserved`). One proof shows that the one-packet
+(`Vegas.abstract_onePacket_sequentialEquilibrium_preserved`). One proof shows that the one-packet
 game delivers both programs (`Vegas.delivery_laws`).
 
 With the audit, the same holds on the raw ledger, where players can send any packet

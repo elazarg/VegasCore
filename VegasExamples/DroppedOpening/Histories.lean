@@ -45,7 +45,7 @@ private theorem opening_eq : opening b =
   have packet := reactiveResolutionPacket_openable alice aliceEvent .bool aliceBinding [] rfl
     (Sees).application active b rfl aliceCandidate rfl rfl
   have known : ReactiveApplication.ResponseMenu.knownPackets Logs Sees = [] := rfl
-  have normal := disclosureSubmission_normalize_opening alice (Sees).application aliceEvent
+  have normal := attemptSubmission_normalize_opening alice (Sees).application aliceEvent
     aliceCandidate ⟨.bool, b⟩ rfl rfl
   unfold canonicalResponse canonicalAction
   rw [ite_eq_right active, node]
@@ -54,7 +54,7 @@ private theorem opening_eq : opening b =
     ⟨(reactiveResolutionPacket alice aliceEvent .bool aliceBinding [] rfl
       (cast (congrArg EventField.Action rfl) true) (Sees).application).map _⟩
   rw [packet, Option.map_some, normal]
-  change _ = (⟨some ((disclosureSubmission _).normalizeReactive alice (Sees).application
+  change _ = (⟨some ((attemptSubmission _).normalizeReactive alice (Sees).application
     (ReactiveApplication.ResponseMenu.knownPackets Logs Sees))⟩ : app.Action)
   rw [known, normal]
   rfl
@@ -69,18 +69,18 @@ theorem opening_offered (ends : Ends h ⟨n, some alice, firstLateDecision b l�
     opening b ∈ bounds.onePacketActions deadlines leaks alice Logs Sees ∧
       ∀ response ∈ bounds.onePacketActions deadlines leaks alice Logs Sees,
         ∀ material, response.transmission = some material →
-          material.call.packet.event? ledgerGraph = some aliceEvent → response = opening b := by
+          material.prepared.packet.event? ledgerGraph = some aliceEvent → response = opening b := by
   have trace : (ledger q).Trace (some ⟨n, some alice, firstLateDecision b l⟩) :=
     ends.current ▸ h.trace
   have node := nodeView_eq_resolve (graph := ledgerGraph) (event := aliceEvent) (owner := alice)
     (payload := .bool) (binding := aliceBinding) (checks := []) rfl rfl
   constructor
   · rw [opening_eq (l := l)]
-    exact onePacket_disclosure_offered bounds_cover trace alice aliceEvent alice_turn rfl node _
+    exact onePacket_attempt_offered bounds_cover trace alice aliceEvent alice_turn rfl node _
       (congrArg ReactiveApplication.Action.transmission opening_eq).symm
   · intro response member material sends named
     rw [opening_eq (l := l)]
-    exact onePacket_opening_eq_disclosure trace alice aliceEvent node _
+    exact onePacket_opening_eq_attempt trace alice aliceEvent node _
       (congrArg ReactiveApplication.Action.transmission opening_eq).symm response member material
       sends named
 
@@ -215,8 +215,8 @@ private theorem seen_first {bit : Bool} {rep : Fin 3} (ends : Ends h ⟨21, none
       refine List.singleton_inj.mp (Eq.trans ?_ learned)
       rw [same3]
       rfl
-    have call : material.call.packet = .opening aliceEvent aliceCandidate ⟨.bool, bit⟩ :=
-      congrArg (fun message : Message Player app.Payload => message.payload.call) packet
+    have call : material.prepared.packet = .opening aliceEvent aliceCandidate ⟨.bool, bit⟩ :=
+      congrArg (fun message : Message Player app.Payload => message.payload.packet) packet
     have only := (opening_offered ends3).2 _ member3 material rfl (by rw [call]; rfl)
     obtain rfl := Option.some.inj (congrArg ReactiveApplication.Action.transmission only)
     obtain rfl : b = bit := by

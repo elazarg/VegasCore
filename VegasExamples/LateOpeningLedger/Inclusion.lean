@@ -6,7 +6,7 @@ public import VegasExamples.LateOpeningLedger.Paths
 
 @[expose] public section
 
-/-! # Ledger late inclusion, expiry and remembered disclosure -/
+/-! # Ledger late inclusion, expiry and remembered opening -/
 
 noncomputable section
 namespace Vegas.Examples.LateOpeningLedger
@@ -42,7 +42,7 @@ theorem handle_late_opening (bit : Bool) (label : Fin 3) (slot : Fin 2) (seen : 
     app.handle (beforeLottery bit label slot seen).application (openingMessage bit) =
       some (openedLedger bit label) := by
   rw [beforeLottery_ledger,
-    reactiveApplication_handle_of_tokenValid deadlines leaks
+    reactiveApplication_handle_of_credentialValid deadlines leaks
       _ _ (by rfl)]
   change (handle deadlines _ ⟨(alice, 0), .opening aliceEvent aliceCandidate ⟨.bool, bit⟩⟩).map
     State.drain = _

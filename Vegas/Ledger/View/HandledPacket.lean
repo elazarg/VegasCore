@@ -21,7 +21,7 @@ namespace Vegas
 open EventGraph Ledger Interaction
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
+  {graph : Vegas.EventGraph Player L} {deadlines : EventDeadlines graph}
 
 /-- An authentic opening of the same stored value has the same public and
 private effect for the viewer, including who is disqualified. -/
@@ -42,9 +42,9 @@ theorem handle_opening_playerView_congr
     (leftStored : binding.get? left.config.store = some (.success value))
     (rightStored : binding.get? right.config.store = some (.success value))
     (id : MessageId Player) (candidate : Handle graph) (raw : Raw L) :
-    (handle timeouts left ⟨id, .opening event candidate raw⟩).map
+    (handle deadlines left ⟨id, .opening event candidate raw⟩).map
         (fun state => state.playerView viewer) =
-      (handle timeouts right ⟨id, .opening event candidate raw⟩).map
+      (handle deadlines right ⟨id, .opening event candidate raw⟩).map
         (fun state => state.playerView viewer) := by
   classical
   have publics := congrArg PlayerView.publicView views
@@ -56,8 +56,8 @@ theorem handle_opening_playerView_congr
   by_cases inactive : id.1 ∈ left.config.disqualified
   · simp only [handle, Message.sender, inactive, ← status, ite_true, Option.map_none]
   have rightActive : id.1 ∉ right.config.disqualified := by rwa [← status]
-  by_cases meets : left.WithinDeadline timeouts event
-  · have rightTimely : right.WithinDeadline timeouts event := by
+  by_cases meets : left.WithinDeadline deadlines event
+  · have rightTimely : right.WithinDeadline deadlines event := by
       unfold State.WithinDeadline at meets ⊢
       rw [← activations, ← clocks]
       exact meets
@@ -98,10 +98,10 @@ theorem handle_opening_playerView_congr
                 (graph.nodes event), codeEq]
               exact read
             obtain ⟨result, evaluated⟩ := Option.isSome_iff_exists.mp available
-            rw [handle_opening_eq timeouts left id event candidate
+            rw [handle_opening_eq deadlines left id event candidate
                 owner payload binding checks outputEq codeEq node leftReady meets inactive
                 sender handleOwner associated value leftLookup leftStored result evaluated,
-              handle_opening_eq timeouts right id event candidate
+              handle_opening_eq deadlines right id event candidate
                 owner payload binding checks outputEq codeEq node rightReady rightTimely
                 rightActive sender handleOwner rightAssociated value rightLookup rightStored
                 result (resolved ▸ evaluated)]
@@ -137,7 +137,7 @@ theorem handle_opening_playerView_congr
           sender, handleOwner]
     · simp [handle, Message.sender, inactive, rightActive, leftReady, rightReady,
         meets, rightTimely, node, sender]
-  · have rightLate : ¬ right.WithinDeadline timeouts event := by
+  · have rightLate : ¬ right.WithinDeadline deadlines event := by
       unfold State.WithinDeadline at meets ⊢
       rw [← activations, ← clocks]
       exact meets
@@ -154,7 +154,7 @@ theorem handle_opening_eq_none_of_not_success
       .resolve owner payload binding checks}
     (node : nodeView graph event = .resolve owner payload binding checks outputEq codeEq)
     (failed : ∀ value, binding.get? state.config.store ≠ some (.success value)) :
-    handle timeouts state ⟨id, .opening event candidate raw⟩ = none := by
+    handle deadlines state ⟨id, .opening event candidate raw⟩ = none := by
   simp only [handle, node, failed, dite_false]
   split_ifs <;> first | rfl | (split <;> rfl)
 
@@ -168,8 +168,8 @@ theorem handle_opening_eq_none_of_sender_ne
     {codeEq : cast (congrArg (EventCode graph.layout) outputEq) (graph.nodes event) =
       .resolve owner payload binding checks}
     (node : nodeView graph event = .resolve owner payload binding checks outputEq codeEq)
-    (other : (⟨id, .opening event candidate raw⟩ : Message Player (Payload graph)).sender ≠ owner) :
-    handle timeouts state ⟨id, .opening event candidate raw⟩ = none := by
+    (other : (⟨id, .opening event candidate raw⟩ : Message Player (Packet graph)).sender ≠ owner) :
+    handle deadlines state ⟨id, .opening event candidate raw⟩ = none := by
   simp only [handle, node, other, dite_false]
   split_ifs <;> rfl
 
@@ -177,7 +177,7 @@ theorem handle_opening_eq_none_of_sender_ne
 theorem handle_opening_eq_none_of_not_ready
     (state : State graph) (id : MessageId Player) (event : graph.EventId)
     (candidate : Handle graph) (raw : Raw L) (pending : ¬ state.config.cut.Ready event) :
-    handle timeouts state ⟨id, .opening event candidate raw⟩ = none := by
+    handle deadlines state ⟨id, .opening event candidate raw⟩ = none := by
   simp [handle, pending]
 
 /-- Two states that look the same to `who` still do after handling the same packet, if they show
@@ -185,13 +185,13 @@ the same whenever a player other than `who` opens its commitment at a ready reve
 theorem handle_playerView_congr (left right : State graph) (who : Player)
     (views : left.playerView who = right.playerView who)
     (leftInvariant : left.BindingInvariant) (rightInvariant : right.BindingInvariant)
-    (message : Message Player (Payload graph))
+    (message : Message Player (Packet graph))
     (opened : ∀ event candidate raw, message.payload = .opening event candidate raw →
       graph.actor? event = some message.sender → message.sender ≠ who →
       left.config.cut.Ready event → ∀ action, shownAction left.config.store event action =
         shownAction right.config.store event action) :
-    (handle timeouts left message).map (fun state => state.playerView who) =
-      (handle timeouts right message).map (fun state => state.playerView who) := by
+    (handle deadlines left message).map (fun state => state.playerView who) =
+      (handle deadlines right message).map (fun state => state.playerView who) := by
   classical
   obtain ⟨id, packet⟩ := message
   have cuts := cut_eq_of_publicView_eq (congrArg PlayerView.publicView views)
@@ -210,7 +210,7 @@ theorem handle_playerView_congr (left right : State graph) (who : Player)
       | sample payload law outputEq codeEq => simp [handle, node]
       | resolve owner payload binding checks outputEq codeEq =>
           by_cases sent : (⟨id, .opening named candidate raw⟩ :
-              Message Player (Payload graph)).sender = owner
+              Message Player (Packet graph)).sender = owner
           swap
           · rw [handle_opening_eq_none_of_sender_ne left id named candidate raw node sent,
               handle_opening_eq_none_of_sender_ne right id named candidate raw node sent]

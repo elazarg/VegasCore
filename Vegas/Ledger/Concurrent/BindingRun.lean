@@ -29,25 +29,25 @@ namespace Vegas
 open GameTheory.Math.Probability Interaction Ledger EventGraph
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {graph : Vegas.EventGraph Player L} {timeouts : EventTimeouts graph}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+  {graph : Vegas.EventGraph Player L} {deadlines : EventDeadlines graph}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)}
   {inputs : PMF graph.Inputs}
 
-local notation "app" => reactiveApplication timeouts leaks
+local notation "app" => reactiveApplication deadlines leaks
 
 variable {horizon turns start finish : Nat}
-  {builder : (reactiveApplication timeouts leaks).Builder} {delay bound : graph.EventId → Nat}
+  {builder : (reactiveApplication deadlines leaks).Builder} {delay bound : graph.EventId → Nat}
   (relaxed : graph.RevealRelaxedOrdered)
-  (timely : TimelyBuilder timeouts leaks (inputs.map State.initial) horizon builder delay bound)
-  (meets : MeetsDeadlines timeouts delay bound) (commits : CommitRun graph start finish)
+  (timely : TimelyBuilder deadlines leaks (inputs.map State.initial) horizon builder delay bound)
+  (meets : MeetsDeadlines deadlines delay bound) (commits : CommitRun graph start finish)
 
 section Fixed
 
-variable {honest : Player → Prop} {players : Player → (reactiveApplication timeouts leaks).Policy}
+variable {honest : Player → Prop} {players : Player → (reactiveApplication deadlines leaks).Policy}
   {reference : graph.BehavioralProfile} {table : graph.Config}
-  {anchor current final : (reactiveApplication timeouts leaks).Execution}
+  {anchor current final : (reactiveApplication deadlines leaks).Execution}
   (follows : ∀ owner, honest owner →
-    players owner = turnPolicy timeouts leaks bound turns firstTurnTiming reference owner)
+    players owner = turnPolicy deadlines leaks bound turns firstTurnTiming reference owner)
   (began : HonestPrefix inputs horizon builder bound honest start anchor)
   (fixed : CommitsFrom reference honest start finish table)
 
@@ -59,7 +59,7 @@ private theorem fixed_commitment_withinDeadline
     (lower : start ≤ event.val) (upper : event.val < finish) {owner : Player}
     (owned : graph.actor? event = some owner) (member : honest owner)
     (ready : current.application.config.cut.Ready event) :
-    current.application.WithinDeadline timeouts event := by
+    current.application.WithinDeadline deadlines event := by
   obtain ⟨within, count, reached⟩ := advanced
   have length := (app).runRounds_environmentRecall_length builder players count anchor current
     reached
@@ -74,7 +74,7 @@ private theorem fixed_commitment_withinDeadline
     event (relaxed.actorSerial event) (follows actor member) anchor current
     (by rwa [show horizon - current.environmentRecall.length + count =
       horizon - anchor.environmentRecall.length by omega]) submissions.atTurn began.answered
-    submissions.calls submissions.once owned ?_ ?_ reached ready
+    submissions.packets submissions.once owned ?_ ?_ reached ready
   · rintro ⟨entry, remembered, turn⟩
     exact (began.untouched event lower actor entry remembered
       (entry.beforeView.application.publicView.ownTurn?_spec actor event turn).1).elim
@@ -119,15 +119,15 @@ theorem fixed_commitments_clear (stop : (app).Execution → Prop) [DecidablePred
             next.application.config.cut.Within start finish)))
     (fun next valid within running later moved => by
       obtain ⟨leads, path, safe⟩ := valid
-      have step := reactive_round_graph_steps timeouts leaks builder players next later moved
+      have step := reactive_round_graph_steps deadlines leaks builder players next later moved
       refine ⟨leads.round within moved, path.trans step, ?_⟩
       rcases safe with ⟨event, owner, lower, upper, owned, foreign, missing, failed⟩ |
         ⟨clearNext, withinNext⟩
       · exact .inl ⟨event, owner, lower, upper, owned, foreign, missing,
           Config.Step.path_disqualified_mono step failed⟩
       have block := shaped _ withinNext fun done => running (stops next done)
-      rcases reactive_round_bindings_clear_or_disqualified timeouts leaks builder players next later
-        honest clearNext (fun event ready => commits.bindings event (block event ready).1
+      rcases reactive_round_bindings_clear_or_disqualified deadlines leaks builder players next
+        later honest clearNext (fun event ready => commits.bindings event (block event ready).1
           (block event ready).2)
         (fun event owner ready owned member => fixed_commitment_withinDeadline relaxed timely meets
           commits follows began fixed leads (block event ready).1 (block event ready).2 owned member
@@ -177,12 +177,12 @@ theorem fixed_commitments_runKey
         exact recorded event upper))
   have ordered : final.application.config.cut.IsPrefix finish :=
     withinFinal.isPrefix commits.bounded done
-  have onLedger := reactive_runRounds_graph_steps timeouts leaks builder players count anchor final
+  have onLedger := reactive_runRounds_graph_steps deadlines leaks builder players count anchor final
     rounds
   have tail := (app).runUntilHorizon_induction (holds := fun next =>
       Relation.ReflTransGen Config.Step current.application.config next.application.config)
     (fun next before _ _ later moved => before.trans
-      (reactive_round_graph_steps timeouts leaks builder players next later moved)) .refl reached
+      (reactive_round_graph_steps deadlines leaks builder players next later moved)) .refl reached
   have records : completionOf final.application.config = completionOf table := by
     funext event
     by_cases early : event.val < start
@@ -228,7 +228,7 @@ end Fixed
 section Honest
 
 variable (profile : graph.BehavioralProfile) (submits : graph.SubmitsBindings profile)
-  {origin : (reactiveApplication timeouts leaks).Execution}
+  {origin : (reactiveApplication deadlines leaks).Execution}
   (began : HonestPrefix inputs horizon builder bound (fun _ => True) start origin)
   (clear : origin.application.config.disqualified = ∅)
 
@@ -239,7 +239,7 @@ the ledger ends the run with the same distribution of the cut, the store and the
 graph. -/
 theorem ledger_commitRun_runKey_distribution :
     ((app).runUntilHorizon builder
-      (turnPolicy timeouts leaks bound turns firstTurnTiming (graph.prefixProfile profile))
+      (turnPolicy deadlines leaks bound turns firstTurnTiming (graph.prefixProfile profile))
       (fun current => BlockDone finish current.application.config) horizon origin).map
         (fun final => runKey final.application.config) =
       (graph.runPlan (graph.policyPlan (graph.prefixProfile profile) graph.canonicalScheduler)
@@ -270,7 +270,7 @@ theorem ledger_commitRun_outcomeDistribution
     {Outcome : Type} (read : graph.Config → Outcome)
     (keyed : ∀ left right : graph.Config, runKey left = runKey right → read left = read right) :
     ((app).runUntilHorizon builder
-      (turnPolicy timeouts leaks bound turns firstTurnTiming (graph.prefixProfile profile))
+      (turnPolicy deadlines leaks bound turns firstTurnTiming (graph.prefixProfile profile))
       (fun current => BlockDone finish current.application.config) horizon origin).bind
         (fun final => outcomeDistribution (graph.prefixProfile profile) read
           final.application.config) =

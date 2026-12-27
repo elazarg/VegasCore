@@ -1,16 +1,16 @@
 # Uniform semantic compilation of equilibrium clients
 
 The [semantic compiler](../Vegas/Game/Client/Compiler.lean) accepts a
-source setup, a certified ledger specification, and a supplied intended
+source setup, a certified ledger specification, and a supplied abstract
 equilibrium. It returns an assessment of the **bounded raw response-menu game**
 and ledger clients realizing that assessment. What a client is, and what the
-compiler has to choose for it, is explained in [clients with holes](client-language.md). The SE certificate quantifies
+compiler has to choose for it, is explained in [clients with a filling](client-language.md). The SE certificate quantifies
 over behavioral deviations within that finite menu. Arbitrary ledger
 `app.Policy` deviations that leave the menu are outside this result.
 
 The [implementation theorem](../Vegas/Game/Client/Implementation.lean)
 `ClientSpec.preserves` supplies a faithful witness in `LedgerSpec.game` for every
-intended SE. To ask whether one can also implement it with a particular
+abstract SE. To ask whether one can also implement it with a particular
 representation of client rows, use `ClientSpec.implements_with_iff`. The
 [implementation guide](strategic-implementation.md) distinguishes the
 restrictions on a witness from the hypotheses for compiling one.
@@ -23,9 +23,9 @@ An [executable finite-table compiler](finite-client-compilation.md) accepts inde
 
 ## Reading Theorem 5.3 in Lean
 
-Start with the designer's chosen intended sequential equilibrium. In the
+Start with the designer's chosen abstract sequential equilibrium. In the
 one-packet game, each player can send one permitted packet for an event or
-remain silent. Under the source, builder and exit assumptions, the selected
+remain silent. Under the source, builder and disqualification assumptions, the selected
 equilibrium extends to this game with its typed outcome and payoff law. The
 assessment consists of clients of the selected strategies. They and the
 clients of the Nash theorem give the same distribution on complete
@@ -39,7 +39,7 @@ alternative packet representations, those histories have the same law as under t
 clients of the Nash theorem for the selected equilibrium. At unreached decisions Lean
 supplies a sequentially rational continuation and consistent beliefs.
 
-The exact statements are `Vegas.Paper.intended_onePacket_preservation`,
+The exact statements are `Vegas.Paper.abstract_onePacket_preservation`,
 `Vegas.Paper.funded_onePacket_lift`, and `Vegas.Paper.firstTurn_history_laws`.
 [Guarded theorem statements](../Paper.lean).
 
@@ -53,7 +53,7 @@ also supply the ledger's initial law, builder and round horizon. Callers
 provide no evaluator fuel. The execution layer derives its step budget and
 proves agreement with the well-founded terminal law for every profile and
 legal history. The builder-round horizon remains part of the ledger model;
-completion of the source game still requires a timely builder.
+completion of the game with disqualification still requires a timely builder.
 
 `Vegas.ClientSpec` packages the source and ledger premises:
 
@@ -62,7 +62,7 @@ completion of the source game still requires a timely builder.
 * finite support for the ledger initial law, builder decisions, application
   environment steps and pending-observation kernels;
 * a finite response catalogue and candidate capacity;
-* all-history opportunity, protected inclusion, completion and deadline margins;
+* the reaction and inclusion bounds on every history, completion and deadline margins;
 * a floor for the payoff of a disqualified player and evidence coverage that funds each player's terminal
   raw payoff gain over any terminal one-packet payoff.
 
@@ -78,26 +78,26 @@ Those value types must therefore be finite. The initial-input premise
 `Vegas.Ledger.MessageBounds.CoversInputValues` similarly covers
 every value of each initial binding input type. A finitely supported strategy
 over an unbounded integer bid type does not satisfy these premises. Terminal
-payment values are distinct from binding and publication payload types. A
+payout values are distinct from binding and publication payload types. A
 finite guard on an integer bid does not make its value carrier finite either.
 
 The ledger operates on the source's compiled sequential graph. Its
 specification is fixed before selecting the source equilibrium.
-`Setup.IntendedSequentialEquilibrium` names the intended-game hypothesis in
-[the source preservation layer](../Vegas/Game/Program/IntendedPreservation.lean).
+`Setup.AbstractSequentialEquilibrium` names the abstract-game hypothesis in
+[the source preservation layer](../Vegas/Game/Program/AbstractPreservation.lean).
 
 `Vegas.ClientSpec.compile` returns a `ClientCompilation` with:
 
 * a bounded raw-menu assessment with consistent beliefs;
 * sequential equilibrium of the same retained one-packet assessment;
-* one common intended-assessment refinement, covering every intended decision
+* one common abstract-assessment refinement, covering every abstract decision
   history and retaining its source decision laws and actual replay posteriors;
 * whole-continuation sequential rationality against that menu's behavioral
   policies, including off-path decisions;
 * no disqualifications or audit charges on its supported paths;
 * the exact joint full source configuration, record of disqualifications and settled-payoff law;
 * actual settled continuation laws at every represented legal history, with
-  source correctness and clean play from represented intended boundaries.
+  source correctness and clean play from represented regular boundaries.
 
 `ClientCompilation.equilibrium` is the full terminal-play sequential-equilibrium
 predicate, including the same belief-consistency requirement. The complete
@@ -109,26 +109,26 @@ bound or sufficiency proof.
 `ClientCompilation.refinement` records one ledger one-packet assessment and
 its exact extension to the selected raw assessment. Its
 [`OnePacketAssessmentFidelity`](../Vegas/Game/OnePacket/AssessmentFidelity.lean)
-certificate says that the ledger strategies are clients of the supplied intended
+certificate says that the ledger strategies are clients of the supplied abstract
 strategies. It compares the beliefs at the turns for a source decision
 (`Vegas.ProgramTurn`): the player is asked to act, has not yet submitted for the open
 event, and its projected view is the source view.
 
 At every turn for a source decision the actual partial replay law of the ledger
-posterior equals the supplied intended posterior on complete source histories. This
+posterior equals the supplied abstract posterior on complete source histories. This
 includes later activations. Replay failure has
-zero posterior mass. Every intended information site has a ledger realization.
-At each such corresponding ledger site, every legal history in its intended
+zero posterior mass. Every abstract information site has a ledger realization.
+At each such corresponding ledger site, every legal history in its abstract
 source information set has a ledger history that replays to it exactly,
 including histories of zero probability under the preserved equilibrium.
 Every retained ledger site also has a corresponding raw site.
 
-From any legal clean builder boundary decoding to an intended source state,
-the ledger continuation has the intended full configuration law. The
+From any legal clean builder boundary decoding to a regular source state,
+the ledger continuation has the abstract full configuration law. The
 [settled continuation contract](../Vegas/Game/Client/Continuation.lean)
 retains the complete normalized terminal history jointly with the actual
 settled payoff vector, with zero audit charges, from every matching legal
-one-packet/raw history pair. At clean intended source boundaries it retains the
+one-packet/raw history pair. At clean regular source boundaries it retains the
 joint full source configuration and ordinary utility vector, with no disqualifications
 or failed reveals. The artifact stores this as `ClientCompilation.continuation`,
 in addition to the initialized guarantees in `ClientCompilation.outcomeDistribution_eq`
@@ -197,13 +197,13 @@ premise: arbitrary finitely branching pending-observation kernels satisfying the
 remain allowed.
 
 For valuation plus the setup's executable receipts, the
-[monetary capstone](../Vegas/Game/Client/Payments.lean) applies to **every
+[monetary capstone](../Vegas/Game/Client/Payouts.lean) applies to **every
 supplied `ClientCompilation`**. Its cash law uses the same assessment and the
 same audit, not a separately selected completion. The companion
-`ClientCompilation.clients_programPayments_preserved` identifies actual ledger
+`ClientCompilation.clients_programPayouts_preserved` identifies actual ledger
 client receipts jointly with the fixed initial-state, terminal-state and public
 readers. In particular, it applies to the exact clients returned by
-`spec.compile intended equilibrium`. Once the artifact is supplied, the cash
+`spec.compile abstract equilibrium`. Once the artifact is supplied, the cash
 proof needs no additional source-equilibrium premise.
 
 For interfaces delivering no pending observations:
@@ -234,11 +234,11 @@ no game-specific client policy is an input.
 [Observable closure](../Vegas/Game/Client/Observables.lean) exports
 `ClientCompilation.clients_postprocessDistribution` and its ledger counterpart.
 Any common stochastic observation of the certified full-configuration/payoff pair
-has exactly the intended law. Deterministic readers are the pure-kernel case;
+has exactly the abstract law. Deterministic readers are the pure-kernel case;
 the observation kernel itself needs no finite-support premise.
 
-`Vegas.ClientSpec.intended_outcomeDistributions_subset` states the coverage
-conclusion as set inclusion: every intended SE joint law belongs to the clean
+`Vegas.ClientSpec.abstract_outcomeDistributions_subset` states the coverage
+conclusion as set inclusion: every abstract SE joint law belongs to the clean
 bounded-ledger SE laws. Additional ledger equilibria and their outcome laws
 are not characterized by this inclusion.
 
@@ -247,7 +247,7 @@ are not characterized by this inclusion.
 another certified specification for the same source, ledger and evidence
 collector. It normalizes the declared observation-rate lower bound to be
 nonnegative, without adding a hypothesis or changing the actual observations.
-Recompilation preserves the intended law; its off-path completion can change.
+Recompilation preserves the abstract law; its off-path completion can change.
 
 [Utility linearity](../GameTheoryExtensions/Analysis/Protocol/Transfer/UtilityLinearity.lean)
 applies to one fixed assessment and continuation runner: nonnegative playerwise
@@ -276,7 +276,7 @@ audit probability rules out exact implementation by that profile. The result
 allows source utility to depend on the initial draw and uses both audit
 probabilities even when equilibrium traffic is charged. For the compiled
 clients the incumbent probability is zero, so the deviator’s own expected
-audit payment covers its entire gross gain.
+audit charge covers its entire gross gain.
 [Ledger deviation comparison](../Vegas/Game/Client/DeviationFunding.lean).
 
 For a uniform guarantee, let $B(D)$ cap a player's actual deposit whenever its
@@ -292,7 +292,7 @@ and $20t$ if he publishes the other venue, provided she publishes successfully.
 Bob retains his original venue preferences. The selected source equilibrium
 is fully mixed. Alice's mixture makes Bob indifferent, and Bob chooses opera
 with probability $t$, giving Alice $20t(2-t)$ in expectation.
-[Source games and funding certificates](../VegasExamples/Coordination/RareOpera.lean).
+[Games with disqualification and funding certificates](../VegasExamples/Coordination/RareOpera.lean).
 
 After a certified opera disclosure, Alice strictly prefers opening to disqualification
 even at the lowest surviving payoff $20t$. Bob observes the certificate and
@@ -308,7 +308,7 @@ for each member of the family.
 
 ## Ledger observation scope
 
-`Interaction.MessageNetwork.ObservationRule.DeliversNothing` states that every
+`Interaction.MessageNetwork.LeakRule.DeliversNothing` states that every
 player and pending pool receives the empty selected-identifier set with
 probability one. The same predicate applies directly to `leaks` and to
 `app.observePending`.
@@ -356,7 +356,7 @@ a selected assessment. Its premise identifies the behavioral profile represented
 by the rows with the assessment's strategy, including at unreached decisions.
 Its conclusions give the exact ordinary and ledger-only policy laws.
 
-A fixed two-player source game shows why these rows cannot be synthesized for
+A fixed two-player game with disqualification shows why these rows cannot be synthesized for
 every selected equilibrium. Give both players zero utility on the existing
 two-binding periodic ledger. Each may mix freely at its commitment and open
 its bit. Every fully supported Boolean law then occurs as the distribution of
@@ -386,7 +386,7 @@ that deterministic source. [Exact statements and effective-input scope](rational
 
 [The compiler regression](../VegasTests/ClientCompiler.lean) supplies
 Odds–Evens ledger, audit and source certificates to the generic compiler for
-every supplied intended equilibrium. It also checks ordinary-client clean
+every supplied abstract equilibrium. It also checks ordinary-client clean
 runs and the fair assessment's exact joint outcome law. The
 [scenario fixtures](ledger-client-correctness.md#client-decisions-after-irregular-traffic) are operational diagnostics;
 their manually prescribed candidate is distinct from the certified strategy.

@@ -8,7 +8,7 @@ public import Vegas.Game.Program.Continuation
 public import Vegas.Game.Ledger.TurnPolicy
 public import Vegas.Ledger.Menu.BoundedValues
 public import Vegas.Ledger.Menu.Compiled
-public import Vegas.Source.Choice.DisclosureBehavioral
+public import Vegas.Source.Choice.AttemptBehavioral
 public import Vegas.Ledger.Builder.Timely
 
 @[expose] public section
@@ -18,7 +18,7 @@ public import Vegas.Ledger.Builder.Timely
 A `Vegas.LedgerSetup` fixes everything about the ledger game of a program except the utilities
 and the audit: the program with its initial law, a deadline for every event, the rule for what
 leaks from the pool, bounds on messages, and a builder with a horizon. The builder keeps the
-timeliness contract of `Vegas.Ledger.Builder.Timely`, with reaction bounds `delay` and inclusion
+timeliness conditions of `Vegas.Ledger.Builder.Timely`, with reaction bounds `delay` and inclusion
 bounds `bound` that leave room before every deadline.
 
 Concrete builders, with the proof that they are timely on every history, belong to the instances.
@@ -33,8 +33,8 @@ open SourceProgram
 open GameTheory GameTheory.Protocol Interaction Ledger
 
 /-- The ledger of a program: the
-program setup, the configured deadlines of its source information graph,
-passive observation rule and message bounds, with the compiler's side
+program setup, the configured deadlines of its program-order graph,
+passive leak rule and message bounds, with the compiler's side
 conditions on them, and a timely builder up to
 a fixed horizon, with bounds that fit every configured deadline. -/
 structure LedgerSetup (Player : Type) [DecidableEq Player] (L : IExpr)
@@ -42,24 +42,24 @@ structure LedgerSetup (Player : Type) [DecidableEq Player] (L : IExpr)
   setup : Setup (Player := Player) (L := L)
   /-- The configured deadline duration of each event, counted by the ledger
   from the clock at which the event became ready. -/
-  duration : setup.informationGraph.EventId → Nat
-  leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)
-  bounds : MessageBounds setup.informationGraph
+  duration : setup.programOrderGraph.EventId → Nat
+  leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph)
+  bounds : MessageBounds setup.programOrderGraph
   /-- Every binding value the source can choose has a ledger message form. -/
   values : bounds.CoversBindingValues
   /-- Every supported initial binding table fits the candidate catalogue. -/
   initialValues : ∀ state ∈ (initialDistribution setup).support,
     bounds.CandidateValues state
   /-- The candidate catalogue has a slot for every event. -/
-  capacity : setup.informationGraph.order.eventCount ≤ bounds.candidateCount
+  capacity : setup.programOrderGraph.order.eventCount ≤ bounds.candidateCount
   /-- The number of builder rounds. -/
   horizon : Nat
   /-- The public scheduler: activations, inclusions, clock, sampling and expiry. -/
   builder : (application setup ⟨duration⟩ leaks).Builder
   /-- Per-event reaction bound: slots before the owner's first activation. -/
-  delay : setup.informationGraph.EventId → Nat
+  delay : setup.programOrderGraph.EventId → Nat
   /-- Per-event inclusion bound for an owner's sole packet. -/
-  bound : setup.informationGraph.EventId → Nat
+  bound : setup.programOrderGraph.EventId → Nat
   timely : TimelyBuilder ⟨duration⟩ leaks
     (initialDistribution setup)
     horizon builder delay bound
@@ -89,7 +89,7 @@ the builder. -/
 instance finiteNature :
     ledger.app.FiniteNature (initialDistribution ledger.setup) ledger.builder where
   initial_finite := ledgerInitialDistribution_support_finite ledger.setup
-    ledger.setup.informationDependencies
+    ledger.setup.programOrderDependencies
   builder_finite := ledger.schedulerFinite
 
 /-- The bounded raw response menu: every ledger response within the ledger's
@@ -134,55 +134,54 @@ theorem run_restrict [Finite Player] (menu : ledger.app.ResponseMenu)
       ledger.unrestrictedGame.play players :=
   menu.run_restrict_eq_roundsFrom _ _ _ _ covered
 
-variable (admission : CommitmentInterface ledger.setup.program)
+variable (admission : AdmissionRules ledger.setup.program)
 
-/-- The source information model of the ledger's program, at its supplied commitment
-admission interface. -/
-abbrev sourceModel := ledger.setup.informationModel admission
+/-- The game with disqualification of the ledger's program, under the supplied admission rule. -/
+abbrev disqualificationModel := ledger.setup.disqualificationModel admission
 
 /-- **The turn-counted clients** of a source profile: each player follows the turn-counted
-policy of its disclosure-normalized source policy (`Vegas.compiledClient`). -/
-abbrev clients {turns : Nat} (timing : TurnTiming ledger.setup.informationGraph turns)
-    (source : Profile (ledger.sourceModel admission).behavioralSignature) :
+policy of its attempt-normalized source policy (`Vegas.compiledClient`). -/
+abbrev clients {turns : Nat} (timing : TurnTiming ledger.setup.programOrderGraph turns)
+    (source : Profile (ledger.disqualificationModel admission).behavioralSignature) :
     Profile ledger.unrestrictedGame.sig :=
-  compiledClient ledger.setup ledger.setup.informationDependencies ledger.duration
+  compiledClient ledger.setup ledger.setup.programOrderDependencies ledger.duration
     ledger.leaks ledger.bound turns timing
-    (normalizeDisclosureProfile ledger.setup.program
+    (normalizeAttemptProfile ledger.setup.program
       (ledger.setup.decodeBehavioralProfile admission source))
 
 /-- The clients that act at their first turn. -/
 def unrestrictedClients (turns : Nat)
-    (source : Profile (ledger.sourceModel admission).behavioralSignature) :
+    (source : Profile (ledger.disqualificationModel admission).behavioralSignature) :
     Profile ledger.unrestrictedGame.sig :=
   ledger.clients admission (firstTurnTiming (turns := turns)) source
 
 /-- The clients as strategies of a response menu. -/
 def clientProfile (menu : ledger.app.ResponseMenu)
-    {turns : Nat} (timing : TurnTiming ledger.setup.informationGraph turns)
-    (source : Profile (ledger.sourceModel admission).behavioralSignature) :
+    {turns : Nat} (timing : TurnTiming ledger.setup.programOrderGraph turns)
+    (source : Profile (ledger.disqualificationModel admission).behavioralSignature) :
     Profile (menu.information (initialDistribution ledger.setup) ledger.horizon
       ledger.builder).behavioralSignature :=
   ledger.restrict menu (ledger.clients admission timing source)
 
 /-- The menu admits what the clients send, for every source profile. -/
 abbrev AdmitsClients (menu : ledger.app.ResponseMenu) {turns : Nat}
-    (timing : TurnTiming ledger.setup.informationGraph turns) : Prop :=
+    (timing : TurnTiming ledger.setup.programOrderGraph turns) : Prop :=
   ∀ source, ledger.Admits menu (ledger.clients admission timing source)
 
 /-- Each player's client depends only on its own source policy. -/
-theorem clients_congr {turns : Nat} (timing : TurnTiming ledger.setup.informationGraph turns)
-    {source other : Profile (ledger.sourceModel admission).behavioralSignature} {who : Player}
-    (same : source who = other who) :
+theorem clients_congr {turns : Nat} (timing : TurnTiming ledger.setup.programOrderGraph turns)
+    {source other : Profile (ledger.disqualificationModel admission).behavioralSignature}
+    {who : Player} (same : source who = other who) :
     ledger.clients admission timing source who = ledger.clients admission timing other who := by
   unfold clients compiledClient Ledger.turnPolicy Ledger.turnFamily
-    Ledger.referenceOpportunity Ledger.referencePolicy compileEventProfile
-  simp only [normalizeDisclosureProfile, normalizeDisclosureProfileFrom,
+    Ledger.referenceTurn Ledger.referencePolicy compileEventProfile
+  simp only [normalizeAttemptProfile, normalizeAttemptProfileFrom,
     Setup.decodeBehavioralProfile, same]
 
 /-- The clients of a unilateral source deviation are a unilateral deviation of the clients. -/
-theorem clients_update {turns : Nat} (timing : TurnTiming ledger.setup.informationGraph turns)
-    (source : Profile (ledger.sourceModel admission).behavioralSignature) (who : Player)
-    (alternative : (ledger.sourceModel admission).BehavioralPolicy who) :
+theorem clients_update {turns : Nat} (timing : TurnTiming ledger.setup.programOrderGraph turns)
+    (source : Profile (ledger.disqualificationModel admission).behavioralSignature) (who : Player)
+    (alternative : (ledger.disqualificationModel admission).BehavioralPolicy who) :
     Profile.update (ledger.clients admission timing source) who
         (ledger.clients admission timing (Profile.update source who alternative) who) =
       ledger.clients admission timing (Profile.update source who alternative) := by
@@ -195,9 +194,9 @@ theorem clients_update {turns : Nat} (timing : TurnTiming ledger.setup.informati
 
 /-- The same for the clients as strategies of a menu. -/
 theorem clientProfile_update (menu : ledger.app.ResponseMenu)
-    {turns : Nat} (timing : TurnTiming ledger.setup.informationGraph turns)
-    (source : Profile (ledger.sourceModel admission).behavioralSignature) (who : Player)
-    (alternative : (ledger.sourceModel admission).BehavioralPolicy who) :
+    {turns : Nat} (timing : TurnTiming ledger.setup.programOrderGraph turns)
+    (source : Profile (ledger.disqualificationModel admission).behavioralSignature) (who : Player)
+    (alternative : (ledger.disqualificationModel admission).BehavioralPolicy who) :
     Profile.update (ledger.clientProfile admission menu timing source) who
         (ledger.clientProfile admission menu timing (Profile.update source who alternative) who) =
       ledger.clientProfile admission menu timing (Profile.update source who alternative) := by

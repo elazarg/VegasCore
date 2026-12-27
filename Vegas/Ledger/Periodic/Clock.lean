@@ -22,22 +22,22 @@ open Ledger Interaction GameTheory GameTheory.Protocol
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 variable {graph : EventGraph Player L} {roster : Bool ≃ Player}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)}
   {inputLaw : PMF graph.Inputs}
 
-local notation "app" => reactiveApplication (timeouts graph) leaks
-local notation "deadlines" => timeouts graph
+local notation "app" => reactiveApplication (deadlines graph) leaks
+local notation "dl" => deadlines graph
 local notation "startLaw" => initial graph leaks inputLaw
 local notation "schedule" => builder graph roster leaks
 local notation "selectedCommand" => command graph roster leaks
 
 private theorem pending_head_ticks (view : (app).EnvironmentView) :
-    (reactiveTicks deadlines) leaks ((app).pendingHeadCommand view) = 0 := by
+    (reactiveTicks dl) leaks ((app).pendingHeadCommand view) = 0 := by
   unfold ReactiveApplication.pendingHeadCommand
   split <;> rfl
 
 theorem command_ticks (cursor : Nat) (view : (app).EnvironmentView) :
-    (reactiveTicks deadlines) leaks (selectedCommand cursor view) =
+    (reactiveTicks dl) leaks (selectedCommand cursor view) =
       if cursor % width = width - 1 then 1 else 0 := by
   have bounded : cursor % width < width := Nat.mod_lt _ (by decide)
   dsimp only [command, calendarCommand, width, packetBudget, cycles] at *
@@ -60,18 +60,18 @@ structure ClockAligned (inputs : graph.Inputs) (origin : Nat) (execution : (app)
 theorem clock_aligned_invariant (inputs : graph.Inputs) (origin : Nat) :
     (app).RunInvariant schedule (ClockAligned inputs origin) where
   respond execution owner response aligned := by
-    refine ⟨(reactiveStateInvariant deadlines leaks inputs).respond execution owner response
+    refine ⟨(reactiveStateInvariant dl leaks inputs).respond execution owner response
       aligned.valid, ?_⟩
-    have progress := reactive_respond_progress deadlines leaks inputs execution owner response
+    have progress := reactive_respond_progress dl leaks inputs execution owner response
       aligned.valid
     rw [progress.clock, Nat.add_zero, (app).respond_environmentRecall]
     exact aligned.clock
   environment execution next selected aligned supported moved := by
-    refine ⟨(reactiveStateInvariant deadlines leaks inputs).environmentStep execution next
+    refine ⟨(reactiveStateInvariant dl leaks inputs).environmentStep execution next
       selected aligned.valid moved, ?_⟩
     have chosen : selected = selectedCommand execution.environmentRecall.length
         (execution.observeEnvironment app) := (PMF.mem_support_pure_iff _ _).mp supported
-    have progress := reactive_environment_progress deadlines leaks inputs execution next
+    have progress := reactive_environment_progress dl leaks inputs execution next
       selected aligned.valid moved
     rw [progress.clock, chosen, command_ticks, aligned.clock,
       (app).environmentStep_environmentRecall execution next selected moved,

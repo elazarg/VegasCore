@@ -23,9 +23,9 @@ open ReactiveApplication
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : EventGraph Player L} {roster : Bool ≃ Player}
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)}
 
-local notation "app" => reactiveApplication (timeouts graph) leaks
+local notation "app" => reactiveApplication (deadlines graph) leaks
 local notation "schedule" => builder graph roster leaks
 
 /-- The remaining packets delivered at the start of this block. Cycle zero has
@@ -45,8 +45,8 @@ def includeDelivered (delivered : List (Message Player (app).Payload)) : (app).C
 /-- The block builder uses only delivered packets. The client and application
 calendar runs independently of the builder queue. -/
 def delayedBuilder (graph : EventGraph Player L) (roster : Bool ≃ Player)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)) :
-    (reactiveApplication (timeouts graph) leaks).Builder :=
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)) :
+    (reactiveApplication (deadlines graph) leaks).Builder :=
   fun past _ => PMF.pure <|
     if past.length % width < packetBudget then
       includeDelivered (graph := graph) (leaks := leaks) (deliveredQueue past)
@@ -216,10 +216,10 @@ private def delayedTrace (initial : PMF (app).State) (steps : Nat) :
 periodic calendar on arbitrary raw histories. -/
 theorem delayed_timely (inputLaw : PMF graph.Inputs) (small : graph.order.eventCount ≤ 4)
     (owned : ∀ event : graph.EventId, (graph.actor? event).isSome = true) :
-    TimelyBuilder (timeouts graph) leaks (initial graph leaks inputLaw) horizon delayed
+    TimelyBuilder (deadlines graph) leaks (initial graph leaks inputLaw) horizon delayed
       (fun _ => 3) (fun _ => 2) := by
   have kept := timely (roster := roster) (leaks := leaks) (inputLaw := inputLaw) small owned
-  exact ⟨fun control trace => kept.opportunity control (delayedTrace _ _ trace),
+  exact ⟨fun control trace => kept.reaction control (delayedTrace _ _ trace),
     fun control trace => kept.inclusion control (delayedTrace _ _ trace),
     fun control trace => kept.completes control (delayedTrace _ _ trace)⟩
 

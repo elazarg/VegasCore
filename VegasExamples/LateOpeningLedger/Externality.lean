@@ -59,7 +59,7 @@ theorem omitted_inputs (bit : Bool) (label : Fin 3) (slot : Fin 2) :
     rw [beforeBob_first_network]
     rfl
   · change [(⟨(alice, 0), app.packet (secondLateDecision bit label 1 false).application alice []
-      (disclosureSubmission (.opening aliceEvent aliceCandidate ⟨.bool, bit⟩))⟩ :
+      (attemptSubmission (.opening aliceEvent aliceCandidate ⟨.bool, bit⟩))⟩ :
         Message Player app.Payload)] = _
     rw [secondLate_opening_packet]
     rfl
@@ -119,15 +119,15 @@ Their terminal Alice payoffs differ by the reward for every forfeit and audit de
 theorem no_constant_disqualification_payoff (q : Chance) (canDrop : q.1 < 1)
     (reward forfeit : ℝ) (positive : 0 < reward) (deposit : Player → ℝ)
     (bit : Bool) (slot : Fin 2) :
-    ¬ ∃ exit : ℝ, ∀ (index : Fin 6) (final : app.Execution),
+    ¬ ∃ disqualifiedPayoff : ℝ, ∀ (index : Fin 6) (final : app.Execution),
       final ∈ (app.runRounds (builder q) (replyPlayers (answerValue index)) 15
         (afterExpiry bit 0 slot false)).support →
-      payoff reward forfeit deposit (app.finished final) alice = exit := by
-  rintro ⟨exit, constant⟩
+      payoff reward forfeit deposit (app.finished final) alice = disqualifiedPayoff := by
+  rintro ⟨disqualifiedPayoff, constant⟩
   have value (index : Fin 6) (final : app.Execution)
       (reached : final ∈ (app.runRounds (builder q) (replyPlayers (answerValue index)) 15
         (afterExpiry bit 0 slot false)).support) :
-      payoff reward forfeit (fun _ => 0) (app.finished final) alice = exit := by
+      payoff reward forfeit (fun _ => 0) (app.finished final) alice = disqualifiedPayoff := by
     have equal := constant index final reached
     have clean := no_sender_charge q canDrop bit 0 slot index final reached
     simpa only [payoff, TerminalAudit.utility, clean, zero_mul, sub_zero] using equal

@@ -9,7 +9,7 @@ public import Vegas.Game.Ledger.DisqualificationPayoff
 
 /-! # Results and payoffs from a clean boundary
 
-From a clean ledger boundary, an assessment that realizes an intended one gives the source readout
+From a clean ledger boundary, an assessment that realizes an abstract one gives the source readout
 and the payoff with disqualification the joint law that the program gives them
 (`Vegas.OnePacketAssessmentFidelity.continuation_jointDistribution`).
 -/
@@ -24,14 +24,14 @@ open SourceProgram GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionP
 variable {Player : Type} [DecidableEq Player] [Fintype Player]
   {L : IExpr} [IExpr.ResultTypes L]
   (setup : Setup (Player := Player) (L := L))
-  (timeouts : EventTimeouts setup.informationGraph)
-  (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph))
-  (bounds : MessageBounds setup.informationGraph) (initial : PMF (application setup timeouts
+  (deadlines : EventDeadlines setup.programOrderGraph)
+  (leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph))
+  (bounds : MessageBounds setup.programOrderGraph) (initial : PMF (application setup deadlines
     leaks).State)
-  (horizon : Nat) (builder : (application setup timeouts leaks).Builder)
+  (horizon : Nat) (builder : (application setup deadlines leaks).Builder)
 
 local notation "E" => ReactiveApplication.ResponseMenu.protocol
-  (bounds.onePacketMenu timeouts leaks) initial horizon builder
+  (bounds.onePacketMenu deadlines leaks) initial horizon builder
 
 /-- A full typed source readout law determines the joint ledger readout and base payoff law. -/
 theorem readoutDisqualification_distribution_of_full_readout
@@ -39,9 +39,9 @@ theorem readoutDisqualification_distribution_of_full_readout
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
     (disqualifiedPayoff : Player → ℝ)
     (onePacket : PMF (E).History) (source : PMF (Config Player L setup.program.terminalCtx))
-    (law : onePacket.map (fun final => sourceReadout setup timeouts leaks final.state) =
+    (law : onePacket.map (fun final => sourceReadout setup deadlines leaks final.state) =
       source.map some) :
-    onePacket.map (readoutDisqualification setup timeouts leaks bounds initial horizon builder
+    onePacket.map (readoutDisqualification setup deadlines leaks bounds initial horizon builder
       parameter utility disqualifiedPayoff) =
       source.map (fun terminal => (some terminal,
         disqualificationTerminalUtility setup parameter utility disqualifiedPayoff terminal)) := by
@@ -51,46 +51,46 @@ theorem readoutDisqualification_distribution_of_full_readout
   rw [← PMF.map_comp, ← law, PMF.map_comp]
   apply map_congr_on_support
   intro final supported
-  have observed : sourceReadout setup timeouts leaks final.state ∈
-      (onePacket.map (fun last => sourceReadout setup timeouts leaks last.state)).support :=
+  have observed : sourceReadout setup deadlines leaks final.state ∈
+      (onePacket.map (fun last => sourceReadout setup deadlines leaks last.state)).support :=
     (PMF.mem_support_map_iff _ _ _).mpr ⟨final, supported, rfl⟩
   rw [law] at observed
   obtain ⟨terminal, _reached, same⟩ := (PMF.mem_support_map_iff _ _ _).mp observed
   apply Prod.ext
   · rfl
   · funext who
-    exact disqualificationBase_eq_readout_of_readout setup timeouts parameter utility
+    exact disqualificationBase_eq_readout_of_readout setup deadlines parameter utility
       disqualifiedPayoff leaks
       final.state terminal same.symm who
 
-variable {setup timeouts leaks bounds horizon builder}
+variable {setup deadlines leaks bounds horizon builder}
 
 /-- Clean-boundary fidelity retains the complete typed source configuration
 jointly with the actual ledger disqualification payoff vector. -/
 theorem OnePacketAssessmentFidelity.continuation_jointDistribution
-    {intended : setup.intendedModel.BehavioralAssessment}
-    {onePacket : (onePacketModel setup timeouts leaks bounds (initialDistribution setup) horizon
+    {abstract : setup.abstractModel.BehavioralAssessment}
+    {onePacket : (onePacketModel setup deadlines leaks bounds (initialDistribution setup) horizon
       builder).BehavioralAssessment}
-    (fidelity : OnePacketAssessmentFidelity setup timeouts leaks bounds horizon builder
-      intended onePacket)
+    (fidelity : OnePacketAssessmentFidelity setup deadlines leaks bounds horizon builder
+      abstract onePacket)
     {Parameter : Type} (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
     (disqualifiedPayoff : Player → ℝ)
     (rank : Nat)
-    (start : ((bounds.onePacketMenu timeouts leaks).protocol (initialDistribution setup) horizon
+    (start : ((bounds.onePacketMenu deadlines leaks).protocol (initialDistribution setup) horizon
       builder).History)
-    (anchor : (application setup timeouts leaks).Execution)
+    (anchor : (application setup deadlines leaks).Execution)
     (state : start.state = some ⟨horizon - anchor.environmentRecall.length, none, anchor⟩)
-    (boundary : ReachedBoundary setup timeouts leaks horizon builder rank anchor)
+    (boundary : ReachedBoundary setup deadlines leaks horizon builder rank anchor)
     (point : ProtocolState setup.program)
     (decoded : orderedPrefix? setup rank anchor.application.config = some point)
-    (valid : ProtocolState.Intended setup.program point) :
-    ((bounds.onePacketMenu timeouts leaks).runFrom (initialDistribution setup) horizon builder
+    (valid : ProtocolState.Regular setup.program point) :
+    ((bounds.onePacketMenu deadlines leaks).runFrom (initialDistribution setup) horizon builder
         onePacket.strategy start).map
-        (readoutDisqualification setup timeouts leaks bounds (initialDistribution setup) horizon
+        (readoutDisqualification setup deadlines leaks bounds (initialDistribution setup) horizon
           builder
           parameter utility disqualifiedPayoff) =
-      (setup.continuationDistribution (setup.intendedOpeningProfile intended.strategy)
+      (setup.continuationDistribution (setup.abstractOpeningProfile abstract.strategy)
         (some point)).map
         (fun terminal => (some terminal,
           disqualificationTerminalUtility setup parameter utility disqualifiedPayoff terminal)) :=

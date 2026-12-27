@@ -14,13 +14,13 @@ namespace Vegas.Examples.CoordinationLedger
 open SourceProgram Ledger Interaction GameTheory.Math.Probability
   OddsEvens OddsEvensLedger
 
-local notation "rt" => OddsEvensLedger.timeouts
+local notation "rt" => OddsEvensLedger.deadlines
 local notation "raw" => OddsEvens.bounds.rawMenu rt leaks
 local notation "base" => disqualificationBase setup rt (fun _ => ()) utility (fun _ => 0) leaks
 
 def fixedVenueClients (bit : Bool) : Player → app.Policy :=
-  compiledClient setup setup.informationDependencies (rt).duration leaks (fun _ => 2)
-    horizon firstTurnTiming (normalizeDisclosureProfile program
+  compiledClient setup setup.programOrderDependencies (rt).duration leaks (fun _ => 2)
+    horizon firstTurnTiming (normalizeAttemptProfile program
       (sourceBitProfile (PMF.pure bit) (PMF.pure bit)))
 
 theorem fixedVenue_admitted (bit who : Bool) :
@@ -29,7 +29,7 @@ theorem fixedVenue_admitted (bit who : Bool) :
     intro e
     have all := outputValues e
     cases layout : compiled.outputLayout e <;> first | trivial | simpa only [layout] using all
-  exact rawMenu_admits_compiledClient_of_bindingCount (timeouts := (rt)) (leaks := leaks)
+  exact rawMenu_admits_compiledClient_of_bindingCount (deadlines := (rt)) (leaks := leaks)
     (bound := fun _ => 2) covered (candidateValues_initial (setup := setup) inputValues)
     candidateCapacity firstTurnTiming _ who
 

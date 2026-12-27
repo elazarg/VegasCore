@@ -4,7 +4,7 @@ The [source compiler](../Vegas/Compile/Lowering/Basic.lean) lowers typed
 instructions to an event graph. The graph is instantiated as an Interaction
 application, and ledger clients use the translated policies. Results about
 outcomes concern every admitted source profile and do not assume equilibrium.
-Results about equilibria restrict the source game to intended play and extend an
+Results about equilibria restrict the game with disqualification to abstract play and extend an
 equilibrium under stated penalty hypotheses.
 
 ## Capstones
@@ -15,7 +15,7 @@ equilibrium under stated penalty hypotheses.
 | Raw ledger to graph | `Vegas.Ledger.reactive_protocol_graph_refinement` | Every transition between initialized controls follows a finite supported graph path, including automatic completion. Every initialized raw history has a graph-reachable configuration; service completion makes all terminal fields available. |
 | Ledger event to graph event | `Vegas.Ledger.firstTurn_event_config_distribution` | Starting at each reached first-turn boundary, the ledger configuration at the next completion has the law of one graph event followed by automatic completion of ready events belonging to disqualified players. |
 | Ledger run to graph run | `Vegas.Ledger.firstTurn_config_distribution` | The clients implement the full terminal configuration distribution of canonical execution on a sequentialized graph. The interface takes a graph input law, a realizable graph profile, and asynchronous ledger and timing hypotheses. |
-| Source profile to graph client | `Vegas.compileEventProfile_realizable` | A source profile with authentic disclosures supplies graph-realizable actions at every reachable, ready event. Disclosure normalization supplies authenticity for arbitrary source profiles. |
+| Source profile to graph client | `Vegas.compileEventProfile_realizable` | A source profile with authentic attempts supplies graph-realizable actions at every reachable, ready event. Attempt normalization supplies authenticity for arbitrary source profiles. |
 | Source to ledger | `Vegas.compiledClient_source_observation_distribution_eq` | The same clients preserve the joint typed-state/default source law for every source profile, without a finite wire catalogue, equilibrium, audit, utility-bound or independent-prior premise. |
 | Original compiled profile to ledger | `Vegas.compiledClient_graph_observation_distribution_eq` | The clients and canonical execution of the original profile's compiled policy have the same law through every total reader of typed state and disqualifications. |
 | Raw unilateral deviation to source | `Vegas.asyncClientDeviation_prefix_and_readout_distributions_eq` | One source deviation against the original opponents matches the typed cells and the record of disqualifications at every event boundary and at completion. The terminal-only form `Vegas.asyncClientDeviation_readout_distribution` also covers infinite player types. |
@@ -24,15 +24,15 @@ The owners are [graph compilation](../Vegas/Compile/Correctness/Scheduling.lean)
 [operational refinement](../Vegas/Ledger/Execution/Refinement.lean) and
 [ledger compiler correctness](../Vegas/Game/Ledger/FirstTurnCompletion.lean).
 [Client/Correctness](../Vegas/Game/Client/Correctness.lean) realizes the laws in
-bounded menus under their value-coverage and capacity interfaces.
+bounded menus under their value-coverage and capacity conditions.
 [Paper.lean](../Paper.lean) pins exactly the results stated in the manuscript;
 helpers stay in their owning modules.
 
 ## Source to graph
 
 [Lowering/Assembly](../Vegas/Compile/Lowering/Assembly.lean) constructs the
-declared-read dataflow graph and the source information graph. The full-source
-laws use the information graph's total source order. Public omission is
+declared-read dataflow graph and the program-order graph. The full-source
+laws use the program-order graph's total program order. Public omission is
 observable: a later player can condition on an earlier player's disqualification, so
 moving a decision before that public cause can change the game. Dependency
 choices and relaxations that expose other orders are described in the
@@ -99,38 +99,38 @@ the normalized profile because normalization can change a player's recorded acti
 Against fixed compiled opponents, the
 [unilateral readout theorem](../Vegas/Game/Nash/DeviationReadout.lean)
 `Vegas.asyncClientDeviation_readout_range_eq` gives equality of the sets of
-terminal typed-cell and disqualification laws attainable by one full-interface
+terminal typed-cell and disqualification laws attainable under the full rule by one
 source replacement or one unrestricted ledger policy. A readout that includes
 traffic fees or the audit verdict requires its own payoff comparison.
 
 ## Equilibria
 
 [Client/SequentialEquilibrium](../Vegas/Game/Client/SequentialEquilibrium.lean) preserves
-each intended sequential equilibrium in the bounded raw-menu game. It uses one
+each abstract sequential equilibrium in the bounded raw-menu game. It uses one
 consistent limit assessment and the stated builder, utility, coverage and deposit
 hypotheses. The law of the initial draw is arbitrary. The implementing path has no
 disqualifications or audit charges and preserves the joint full source
-law of configuration, disqualifications and payoffs. This covers every intended
+law of configuration, disqualifications and payoffs. This covers every abstract
 equilibrium law; it does not characterize all target equilibria or assert
 uniqueness. The [semantic compiler](semantic-client-compiler.md) packages the
 assessment and its ledger clients uniformly.
 
-[Client/Payments](../Vegas/Game/Client/Payments.lean) applies to every
+[Client/Payouts](../Vegas/Game/Client/Payouts.lean) applies to every
 supplied compilation. Its assessment and ledger clients preserve the joint
 initial cells, typed terminal state, disqualifications, public result and executable
-cash law, with the declared exit transfer and the separately supplied exit
+cash law, with the declared disqualification transfer and the separately supplied disqualification
 valuation. The count audit charges protocol violations. Permitted source omission
 and authentic guard rejection retain their declared game payoffs without an extra
 audit charge.
 
 The [source-prefix theorem](../Vegas/Game/Concurrent/Correspondence.lean)
-preserves intended Nash equilibrium under the independent binding and reveal
+preserves abstract Nash equilibrium under the independent binding and reveal
 relaxations.
 
 ## Hypotheses
 
 The graph backend takes a sequentialized graph, a ledger with relative deadlines,
-and first-opportunity timing. Its simulation theorems work for any player type with
+and first-turn timing. Its simulation theorems work for any player type with
 decidable equality. A realizable graph profile requests an opening only when the
 binding has a value at that reached configuration. A deferred guard may still
 reject the opening.
@@ -139,7 +139,7 @@ The theorem on a [deviating client](../Vegas/Ledger/ProgramOrder/Deviation.lean)
 of the other players: they open only values that will be accepted. This is proved for the
 compiled clients and is not a premise of the Nash theorems. An owner can evaluate the guard
 from its own view, so the compiler replaces an opening that would be rejected by
-[silence](../Vegas/Source/Choice/DisclosureBehavioral.lean). Both disqualify the owner, and
+[silence](../Vegas/Source/Choice/AttemptBehavioral.lean). Both disqualify the owner, and
 the final state and the disqualifications keep their joint law. The condition is needed
 because a rejected opening still shows the value to those who see pending packets, while
 the program only shows that the reveal failed. The deviating client may send such an
@@ -202,13 +202,13 @@ uses the owner's observation. Its verdict persists as the store grows.
 
 ## Commitments and authentication
 
-The ledger uses ideal immutable candidate meanings and authentic opening evidence.
+The ledger uses ideal immutable candidate meanings and authentic certificates.
 An opaque binding handle carries no observable candidate value; an opening must
 match the accepted owned handle and the relevant guards. Persistent private inputs
 are distinct from fresh commitment handles. These are semantic interfaces, not
 implementations of signatures, cryptographic hiding or binding. A concrete
 refinement must preserve authentication, opaque observations, session/event binding
-and the modeled readiness evidence. A sender-written identifier alone is not a proof
+and the modeled readiness credential. A sender-written identifier alone is not a proof
 of historical readiness.
 
 Parsing, extraction, cryptographic refinement and machine execution are outside the

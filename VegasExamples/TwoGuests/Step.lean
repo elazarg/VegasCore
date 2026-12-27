@@ -73,11 +73,11 @@ theorem runFrom_reveal_pure {Open : Finset VarId} {fresh : published ∉ Γ.map 
     {next : SourceProgram Player simpleExpr ((published, .publication payload) :: Γ)
       (Open.erase name)}
     {profile : BehavioralProfile (.reveal published owner name fresh source unresolved next)}
-    (disclose : Bool)
-    (chosen : ∀ active, revealKernel profile (config.view owner) active = PMF.pure disclose) :
+    (attempt : Bool)
+    (chosen : ∀ active, revealKernel profile (config.view owner) active = PMF.pure attempt) :
     runFrom (.reveal published owner name fresh source unresolved next) profile config =
       runFrom next (afterReveal profile)
-        (revealSuccessor published source config disclose) := by
+        (revealSuccessor published source config attempt) := by
   rw [runFrom_reveal]
   split_ifs with disqualified
   · rw [PMF.pure_bind]

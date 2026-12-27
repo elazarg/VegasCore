@@ -15,11 +15,11 @@ A network opportunity can activate any player, include a packet, or wait.
 Activation samples private observations using a separate rule. Those samples
 are absent from builder state and recall.
 Application sampling, clock ticks, and expiry remain controlled by the
-timeliness contract. Each strategic visit reserves one owner activation followed
+timeliness conditions. Each strategic visit reserves one owner activation followed
 by network opportunities and event-addressed inclusion. There is no reaction
 roster and no private preparation phase.
-Each envelope can be included at most once, including when its call is rejected.
-Retrying a call requires a fresh envelope.
+Each envelope can be included at most once, including when its packet is rejected.
+Retrying a packet requires a fresh envelope.
 -/
 
 noncomputable section
@@ -36,40 +36,40 @@ inductive NetworkChoice (Player : Type) where
   | include (id : MessageId Player)
   | wait
 
-def NetworkChoice.command (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)) :
-    NetworkChoice Player → (reactiveApplication timeouts leaks).Command
+def NetworkChoice.command (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)) :
+    NetworkChoice Player → (reactiveApplication deadlines leaks).Command
   | .activate who => .activate who
   | .include id => .include id
   | .wait => .wait
 
-abbrev NetworkPolicy (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)) :=
-  List (reactiveApplication timeouts leaks).EnvironmentEntry →
-    (reactiveApplication timeouts leaks).EnvironmentView → PMF (NetworkChoice Player)
+abbrev NetworkPolicy (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)) :=
+  List (reactiveApplication deadlines leaks).EnvironmentEntry →
+    (reactiveApplication deadlines leaks).EnvironmentView → PMF (NetworkChoice Player)
 
 /-- Selection is by event and authenticated author, excluding spent identifiers. -/
-def reactiveLatest (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
+def reactiveLatest (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
     (event : graph.EventId) (owner : Player)
-    (view : (reactiveApplication timeouts leaks).EnvironmentView) :
-      (reactiveApplication timeouts leaks).Command :=
+    (view : (reactiveApplication deadlines leaks).EnvironmentView) :
+      (reactiveApplication deadlines leaks).Command :=
   match view.network.pending.reverse.find? (fun message =>
-      message.sender = owner ∧ message.payload.call.event? graph = some event ∧
-        view.Unpublished (reactiveApplication timeouts leaks) message.id) with
+      message.sender = owner ∧ message.payload.packet.event? graph = some event ∧
+        view.Unpublished (reactiveApplication deadlines leaks) message.id) with
   | none => .wait
   | some message => .include message.id
 
-def interactionInstruction (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph))
-    (network : NetworkPolicy timeouts leaks)
-    (history : List (reactiveApplication timeouts leaks).EnvironmentEntry)
-    (view : (reactiveApplication timeouts leaks).EnvironmentView) :
-    BuilderInstruction graph → PMF (reactiveApplication timeouts leaks).Command
+def interactionInstruction (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
+    (network : NetworkPolicy deadlines leaks)
+    (history : List (reactiveApplication deadlines leaks).EnvironmentEntry)
+    (view : (reactiveApplication deadlines leaks).EnvironmentView) :
+    BuilderInstruction graph → PMF (reactiveApplication deadlines leaks).Command
   | .player who => PMF.pure (.activate who)
   | .wire => (network history view).map (fun choice =>
-      (reactiveApplication timeouts leaks).atMostOnceCommand view (choice.command timeouts leaks))
-  | .includeLatest event owner => PMF.pure (reactiveLatest timeouts leaks event owner view)
+      (reactiveApplication deadlines leaks).atMostOnceCommand view (choice.command deadlines leaks))
+  | .includeLatest event owner => PMF.pure (reactiveLatest deadlines leaks event owner view)
   | .sample event => PMF.pure (.application (.executeSample event))
   | .tick => PMF.pure (.application .advanceClock)
   | .expire event => PMF.pure (.application (.expire event))
@@ -85,8 +85,8 @@ ready the handler rejects every differently addressed packet.
 -/
 
 /-- A network slot in which nothing is included. -/
-def idleNetwork (timeouts : EventTimeouts graph)
-    (leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)) :
-    NetworkPolicy timeouts leaks := fun _ _ => PMF.pure .wait
+def idleNetwork (deadlines : EventDeadlines graph)
+    (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)) :
+    NetworkPolicy deadlines leaks := fun _ _ => PMF.pure .wait
 
 end Vegas.Ledger

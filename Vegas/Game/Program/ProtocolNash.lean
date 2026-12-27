@@ -26,12 +26,12 @@ open GameTheory.Math.Probability
 variable {Player : Type} [DecidableEq Player] [Finite Player]
   {L : IExpr} [IExpr.ResultTypes L]
   (setup : Setup (Player := Player) (L := L))
-  (admission : CommitmentInterface setup.program)
+  (admission : AdmissionRules setup.program)
 
 /-- Encode admitted source policies without changing their observation-local laws. -/
 def encodeBehavioralProfile (profile : BehavioralProfile setup.program)
     (permitted : ∀ who, (profile who).Admitted setup.program admission) :
-    Profile (setup.informationModel admission).behavioralSignature :=
+    Profile (setup.disqualificationModel admission).behavioralSignature :=
   fun who => setup.toProtocolBehavioralPolicy admission who (profile who) (permitted who)
 
 omit [Finite Player] in
@@ -48,20 +48,20 @@ omit [Finite Player] in
 profile reads out as the source profile it decodes to, and every admitted source
 profile, played through the protocol, reads out as itself. -/
 theorem protocol_readout_distribution_eq :
-    (∀ profile : Profile (setup.informationModel admission).behavioralSignature,
-      ((setup.informationModel admission).runBehavioral profile
+    (∀ profile : Profile (setup.disqualificationModel admission).behavioralSignature,
+      ((setup.disqualificationModel admission).runBehavioral profile
           (instructionCount setup.program + 1)).map
           (fun final => setup.protocolReadout final.state) =
         (setup.run (setup.decodeBehavioralProfile admission profile)).map some) ∧
     (∀ (profile : BehavioralProfile setup.program)
       (permitted : ∀ who, (profile who).Admitted setup.program admission),
-      ((setup.informationModel admission).runBehavioral
+      ((setup.disqualificationModel admission).runBehavioral
           (setup.encodeBehavioralProfile admission profile permitted)
           (instructionCount setup.program + 1)).map
           (fun final => setup.protocolReadout final.state) =
         (setup.run profile).map some) := by
-  have decoded (profile : Profile (setup.informationModel admission).behavioralSignature) :
-      ((setup.informationModel admission).runBehavioral profile
+  have decoded (profile : Profile (setup.disqualificationModel admission).behavioralSignature) :
+      ((setup.disqualificationModel admission).runBehavioral profile
           (instructionCount setup.program + 1)).map
           (fun final => setup.protocolReadout final.state) =
         (setup.run (setup.decodeBehavioralProfile admission profile)).map some :=
@@ -72,8 +72,8 @@ theorem protocol_readout_distribution_eq :
 omit [Finite Player] in
 /-- Arbitrary legal protocol deviations change exactly the corresponding source policy. -/
 theorem decodeBehavioralProfile_protocol_update
-    (profile : Profile (setup.informationModel admission).behavioralSignature)
-    (who : Player) (replacement : (setup.informationModel admission).BehavioralPolicy who) :
+    (profile : Profile (setup.disqualificationModel admission).behavioralSignature)
+    (who : Player) (replacement : (setup.disqualificationModel admission).BehavioralPolicy who) :
     setup.decodeBehavioralProfile admission (Profile.update profile who replacement) =
       Function.update (setup.decodeBehavioralProfile admission profile) who
         (((setup.behavioralPolicyEquiv admission who).symm replacement).1) := by
@@ -98,15 +98,15 @@ variable {Observation : Type}
 encoded equilibria. Undefined and infinite expectations are therefore preserved. -/
 theorem protocol_payoff_distribution
     (utility : Observation → Player → ℝ)
-    (profile : Profile (setup.informationModel admission).behavioralSignature) :
-    ((setup.informationModel admission).runBehavioral profile
+    (profile : Profile (setup.disqualificationModel admission).behavioralSignature) :
+    ((setup.disqualificationModel admission).runBehavioral profile
       (instructionCount setup.program + 1)).map
       (fun final who => (setup.protocolReadout final.state).elim 0
         (fun terminal => utility (readout terminal) who)) =
     ((setup.observedGameForm readout).play
       (setup.decodeBehavioralProfile admission profile)).map utility := by
   have law :
-      ((setup.informationModel admission).runBehavioral profile
+      ((setup.disqualificationModel admission).runBehavioral profile
         (instructionCount setup.program + 1)).map
         (fun final => setup.protocolReadout final.state) =
       (setup.run (setup.decodeBehavioralProfile admission profile)).map some :=
@@ -121,25 +121,25 @@ theorem protocol_payoff_distribution
 preference, including its expectation-existence guards and additive Nash error. -/
 theorem protocol_euPreferenceWithin_iff
     (utility : Observation → Player → ℝ) (ε : ℝ) (who : Player)
-    (first second : Profile (setup.informationModel admission).behavioralSignature) :
+    (first second : Profile (setup.disqualificationModel admission).behavioralSignature) :
     euPreferenceWithin ε
       (fun final owner => (setup.protocolReadout final.state).elim 0
         (fun terminal => utility (readout terminal) owner)) who
-      ((setup.informationModel admission).runBehavioral first
+      ((setup.disqualificationModel admission).runBehavioral first
         (instructionCount setup.program + 1))
-      ((setup.informationModel admission).runBehavioral second
+      ((setup.disqualificationModel admission).runBehavioral second
         (instructionCount setup.program + 1)) ↔
     euPreferenceWithin ε utility who
       ((setup.observedGameForm readout).play (setup.decodeBehavioralProfile admission first))
       ((setup.observedGameForm readout).play (setup.decodeBehavioralProfile admission second)) := by
-  have has (profile : Profile (setup.informationModel admission).behavioralSignature) :=
+  have has (profile : Profile (setup.disqualificationModel admission).behavioralSignature) :=
     hasExpectation_observed_law_iff _ _ _ _ (fun values : Player → ℝ => values who)
       (setup.protocol_payoff_distribution admission readout utility profile)
-  have value (profile : Profile (setup.informationModel admission).behavioralSignature) :
+  have value (profile : Profile (setup.disqualificationModel admission).behavioralSignature) :
       extendedExpectedUtility
         (fun final owner => (setup.protocolReadout final.state).elim 0
           (fun terminal => utility (readout terminal) owner)) who
-        ((setup.informationModel admission).runBehavioral profile
+        ((setup.disqualificationModel admission).runBehavioral profile
           (instructionCount setup.program + 1)) =
       extendedExpectedUtility utility who
         ((setup.observedGameForm readout).play (setup.decodeBehavioralProfile admission profile)) :=
@@ -151,10 +151,10 @@ theorem protocol_euPreferenceWithin_iff
 an equilibrium of the protocol whenever its own policies are admitted. -/
 theorem protocol_isεNash_of_decoded
     (utility : Observation → Player → ℝ) (ε : ℝ)
-    (profile : Profile (setup.informationModel admission).behavioralSignature)
+    (profile : Profile (setup.disqualificationModel admission).behavioralSignature)
     (equilibrium : IsεNash (setup.observedGameForm readout) utility ε
       (setup.decodeBehavioralProfile admission profile)) :
-    IsεNash ((setup.informationModel admission).toBehavioralGameForm
+    IsεNash ((setup.disqualificationModel admission).toBehavioralGameForm
         (instructionCount setup.program + 1))
       (fun final who => (setup.protocolReadout final.state).elim 0
         (fun terminal => utility (readout terminal) who)) ε profile := by
@@ -171,8 +171,8 @@ theorem protocol_isεNash_iff
     (allAdmitted : ∀ who (policy : BehavioralPolicy who setup.program),
       policy.Admitted setup.program admission)
     (utility : Observation → Player → ℝ) (ε : ℝ)
-    (profile : Profile (setup.informationModel admission).behavioralSignature) :
-    IsεNash ((setup.informationModel admission).toBehavioralGameForm
+    (profile : Profile (setup.disqualificationModel admission).behavioralSignature) :
+    IsεNash ((setup.disqualificationModel admission).toBehavioralGameForm
         (instructionCount setup.program + 1))
       (fun final who => (setup.protocolReadout final.state).elim 0
         (fun terminal => utility (readout terminal) who)) ε profile ↔

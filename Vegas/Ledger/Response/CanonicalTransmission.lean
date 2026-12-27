@@ -19,16 +19,16 @@ namespace Vegas.Ledger
 open Interaction
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {graph : Vegas.EventGraph Player L} (timeouts : EventTimeouts graph)
-  {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket graph)}
+  {graph : Vegas.EventGraph Player L} (deadlines : EventDeadlines graph)
+  {leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph)}
   {inputs : PMF graph.Inputs}
 
 /-- An effective non-silent graph action produces a concrete transmission at
 an actual initialized turn, including an authentic opening whose guards reject. -/
 theorem canonicalResponse_transmits_of_effective {horizon : Nat}
-    {builder : (reactiveApplication timeouts leaks).Builder}
-    (control : (reactiveApplication timeouts leaks).Control)
-    (trace : ((reactiveApplication timeouts leaks).protocol
+    {builder : (reactiveApplication deadlines leaks).Builder}
+    (control : (reactiveApplication deadlines leaks).Control)
+    (trace : ((reactiveApplication deadlines leaks).protocol
       (inputs.map State.initial) horizon builder).Trace
       (some control))
     (owner : Player) (event : graph.EventId)
@@ -36,13 +36,13 @@ theorem canonicalResponse_transmits_of_effective {horizon : Nat}
     (action : graph.Action event)
     (effective : EffectiveAction control.execution.application.config event action)
     (loud : ¬ SilentAction event action) :
-    ∃ material, (canonicalResponse timeouts leaks owner (control.execution.logs owner)
-      (control.execution.observe (reactiveApplication timeouts leaks) owner) event
+    ∃ material, (canonicalResponse deadlines leaks owner (control.execution.logs owner)
+      (control.execution.observe (reactiveApplication deadlines leaks) owner) event
         action).transmission =
         some material := by
-  let app := reactiveApplication timeouts leaks
-  have quiescent := reactive_history_quiescent timeouts leaks inputs horizon builder trace
-  have bindingInvariant := reactiveBindingInvariant_history timeouts leaks inputs horizon builder
+  let app := reactiveApplication deadlines leaks
+  have quiescent := reactive_history_quiescent deadlines leaks inputs horizon builder trace
+  have bindingInvariant := reactiveBindingInvariant_history deadlines leaks inputs horizon builder
     trace
   obtain ⟨readyView, owned⟩ :=
     control.execution.application.publicView.ownTurn?_spec owner event turn
@@ -68,12 +68,12 @@ theorem canonicalResponse_transmits_of_effective {horizon : Nat}
             have back := congrArg
               (cast (congrArg EventGraph.EventField.Action outputEq.symm)) choice
             simpa only [cast_cast, cast_eq] using back
-      have candidates := candidateRecall_history timeouts leaks inputs horizon builder trace
-      obtain ⟨serial, _, selected⟩ := reactiveFreshSlot_le_recall timeouts leaks control.execution
+      have candidates := candidateRecall_history deadlines leaks inputs horizon builder trace
+      obtain ⟨serial, _, selected⟩ := reactiveFreshSlot_le_recall deadlines leaks control.execution
         owner candidates
       obtain ⟨chosen, chosenEq⟩ := canonicalFreshSlot_isSome owner
         (control.execution.observe app owner).application serial selected
-      rw [actionEq, canonicalResponse_binding timeouts leaks owner
+      rw [actionEq, canonicalResponse_binding deadlines leaks owner
         (control.execution.logs owner) (control.execution.observe app owner) event payload
         outputEq
         codeEq node active chosen chosenEq result]
@@ -82,7 +82,7 @@ theorem canonicalResponse_transmits_of_effective {horizon : Nat}
       have sameActor : actor = owner :=
         Option.some.inj ((nodeView_resolve_actor outputEq codeEq).symm.trans owned)
       subst actor
-      have disclose : cast (congrArg EventGraph.EventField.Action outputEq) action = true := by
+      have attempt : cast (congrArg EventGraph.EventField.Action outputEq) action = true := by
         have notFalse : cast (congrArg EventGraph.EventField.Action outputEq) action ≠ false := by
           simpa only [SilentAction, node] using loud
         exact Bool.eq_true_of_not_eq_false notFalse
@@ -92,7 +92,7 @@ theorem canonicalResponse_transmits_of_effective {horizon : Nat}
             ∃ value, binding.get? control.execution.application.config.store =
               some (.success value) := by
           simpa only [EffectiveAction, node] using effective
-        exact possible disclose
+        exact possible attempt
       obtain ⟨value, stored⟩ := successful
       obtain ⟨candidate, accepted, candidateOwner, _⟩ :=
         bindingInvariant.success_provenance binding value stored
@@ -102,14 +102,14 @@ theorem canonicalResponse_transmits_of_effective {horizon : Nat}
         change binding.get? (graph.playerStore owner
           control.execution.application.config.store) = _
         rw [binding.get?_playerStore owner _ rfl, stored]
-      have transmits := canonicalResponse_openable timeouts leaks owner
+      have transmits := canonicalResponse_openable deadlines leaks owner
         (control.execution.logs owner) (control.execution.observe app owner) event owner payload
         binding checks outputEq codeEq node active value observedStored candidate accepted
         candidateOwner
-      have back := congrArg (cast (congrArg EventGraph.EventField.Action outputEq.symm)) disclose
+      have back := congrArg (cast (congrArg EventGraph.EventField.Action outputEq.symm)) attempt
       simp only [cast_cast, cast_eq] at back
       rw [back]
-      cases sent : (canonicalResponse timeouts leaks owner (control.execution.logs owner)
+      cases sent : (canonicalResponse deadlines leaks owner (control.execution.logs owner)
           (control.execution.observe app owner) event
           (cast (congrArg EventGraph.EventField.Action outputEq.symm) true)).transmission with
       | none => exact (transmits sent).elim
