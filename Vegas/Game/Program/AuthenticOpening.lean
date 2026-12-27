@@ -31,6 +31,22 @@ open GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   (setup : Setup (Player := Player) (L := L))
 
+/-- The normalized source policy of a strategy plays the strategy, as long as its player can open
+what it committed. -/
+theorem protocolAction_normalizeDisclosureProfile (admission : CommitmentInterface setup.program)
+    (source : Profile (setup.informationModel admission).behavioralSignature) {who : Player}
+    {point : SourceProgram.ProtocolState setup.program}
+    (static : SourceProgram.ProtocolState.StaticAt setup.program []
+      (Revelations.initial setup.context) point)
+    (intended : SourceProgram.ProtocolState.IntendedFor who setup.program point) :
+    (normalizeDisclosureProfile setup.program (setup.decodeBehavioralProfile admission source)
+        who).protocolAction setup.program
+          (SourceProgram.ProtocolState.observe who setup.program point) =
+      (source who (setup.protocolObserve who (some point))).map Subtype.val :=
+  (BehavioralPolicy.protocolAction_normalizeDisclosures setup.program _ point static
+    intended).trans (BehavioralPolicy.protocolAction_fromProtocol setup.program admission
+      (fun view => source who (some view)) _)
+
 /-- **The intended authentic opening.** The intended profile's source policies,
 opening exactly their effective disclosures. -/
 def intendedOpeningProfile (intended : ∀ who, setup.intendedModel.BehavioralPolicy who) :

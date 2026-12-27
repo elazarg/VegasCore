@@ -13,8 +13,8 @@ public import Vegas.Game.Replay.View
 A strategy of the intended game is defined at every view of the program, also after the player has
 bound a bad value. Read at the projected view of a ledger information state, it gives the
 *as-if-honest* law of a source action there (`Vegas.asIfHonestProfile`). The ledger response is
-the canonical packet of the encoded action, or silence if there is no turn or the action does not
-encode (`Vegas.honestResponse`). As a choice of the one-packet game it is `Vegas.honestChoice`,
+the canonical packet of the choice (`Vegas.choiceResponse`), or silence if there is no turn
+(`Vegas.honestResponse`). As a choice of the one-packet game it is `Vegas.honestChoice`,
 and `Vegas.honestProfile` plays it everywhere.
 
 `Vegas.operationalView` is the part of a player's view that shows no private value: the contract's
@@ -46,22 +46,40 @@ def asIfHonestProfile (assessment : setup.intendedModel.BehavioralAssessment) (w
     (info : (application setup timeouts leaks).Info) : PMF (Option (OwnAction Player L)) :=
   (assessment.strategy who (projectView setup timeouts leaks who info)).map Subtype.val
 
+/-- **The canonical packet of a choice** of the program at an event. The response is silence if the
+choice omits the action or does not encode at the event. -/
+def choiceResponse (who : Player) (past : List (application setup timeouts leaks).PlayerEntry)
+    (view : (application setup timeouts leaks).PlayerView)
+    (event : setup.informationGraph.EventId) (choice : Option (OwnAction Player L)) :
+    (application setup timeouts leaks).Action :=
+  match choice.bind (encodeEventAction? setup.program event) with
+  | none => ⟨none⟩
+  | some action => canonicalResponse timeouts leaks who past view event action
+
 /-- The ledger realization of as-if-honest play at a player view: at the
-owner's turn, the canonical decision of the encoded source action, and silence
-where the law chooses no action or the action does not encode at the event;
-silence when it is not the player's turn. -/
+owner's turn, the canonical packet of the source choice; silence when it is not
+the player's turn. -/
 def honestResponse (assessment : setup.intendedModel.BehavioralAssessment) (who : Player)
     (past : List (application setup timeouts leaks).PlayerEntry)
     (view : (application setup timeouts leaks).PlayerView) : PMF (application setup timeouts
       leaks).Action :=
   match view.application.publicView.ownTurn? who with
   | none => PMF.pure ⟨none⟩
-  | some event =>
-      (asIfHonestProfile setup timeouts leaks assessment who (some (past, view))).map fun choice =>
-        match choice.bind (encodeEventAction? setup.program event) with
-        | none => ⟨none⟩
-        | some action =>
-            canonicalResponse timeouts leaks who past view event action
+  | some event => (asIfHonestProfile setup timeouts leaks assessment who (some (past, view))).map
+      (choiceResponse setup timeouts leaks who past view event)
+
+variable {setup timeouts leaks} in
+/-- At its turn an as-if-honest player sends the canonical packet of its choice. -/
+theorem honestResponse_of_turn {assessment : setup.intendedModel.BehavioralAssessment}
+    {who : Player} {past : List (application setup timeouts leaks).PlayerEntry}
+    {view : (application setup timeouts leaks).PlayerView}
+    {event : setup.informationGraph.EventId}
+    (own : view.application.publicView.ownTurn? who = some event) :
+    honestResponse setup timeouts leaks assessment who past view =
+      (asIfHonestProfile setup timeouts leaks assessment who (some (past, view))).map
+        (choiceResponse setup timeouts leaks who past view event) := by
+  unfold honestResponse
+  rw [own]
 
 end AsIfHonest
 

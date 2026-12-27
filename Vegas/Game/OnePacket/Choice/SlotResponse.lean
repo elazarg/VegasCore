@@ -12,8 +12,8 @@ A commitment names a prepared slot. `Vegas.slotResponse` is the response that co
 value at a given slot, and the canonical decision at any other event. The packet shows the slot
 and not the value (`Vegas.slotEnvelope`). So whether the one-packet menu offers the response does
 not depend on the value (`Vegas.slotResponse_mem_onePacket_iff`). An offered commitment is within
-capacity (`Vegas.offered_commitment_capacity`). At the canonical slot this is the as-if-honest
-response (`Vegas.honestResponse_eq_slotResponse`).
+capacity (`Vegas.offered_commitment_capacity`). At the canonical slot this is the canonical packet
+of the choice (`Vegas.choiceResponse_eq_slotResponse`).
 -/
 
 noncomputable section
@@ -180,28 +180,23 @@ variable (setup : Setup (Player := Player) (L := L))
   [Fintype Player] (bounds : MessageBounds setup.informationGraph)
 
 omit [Fintype Player] in
-/-- At an active player's binding turn whose canonical slot is fresh, the
-as-if-honest response is the response at that slot. -/
-theorem honestResponse_eq_slotResponse (assessment : setup.intendedModel.BehavioralAssessment)
-    (who : Player) (past : List (application setup timeouts leaks).PlayerEntry)
+/-- At a binding event of an active player whose canonical slot is fresh, the
+canonical packet of a choice is the response at that slot. -/
+theorem choiceResponse_eq_slotResponse (who : Player)
+    (past : List (application setup timeouts leaks).PlayerEntry)
     (view : (application setup timeouts leaks).PlayerView) (event : setup.informationGraph.EventId)
-    (turn : view.application.publicView.ownTurn? who = some event) {payload : L.Ty}
-    {outputEq : setup.informationGraph.outputLayout event = .binding who payload}
+    {payload : L.Ty} {outputEq : setup.informationGraph.outputLayout event = .binding who payload}
     {codeEq : cast (congrArg (EventGraph.EventCode setup.informationGraph.layout) outputEq)
       (setup.informationGraph.nodes event) = .bind who payload}
     (node : nodeView setup.informationGraph event = .bind who payload outputEq codeEq) (serial :
       Nat)
     (active : who ∉ view.application.publicView.observation.disqualified)
     (selected : canonicalFreshSlot who view.application = some serial) :
-    honestResponse setup timeouts leaks assessment who past view =
-      (asIfHonestProfile setup timeouts leaks assessment who (some (past, view))).map
-        (slotResponse setup timeouts leaks who past view event serial) := by
+    choiceResponse setup timeouts leaks who past view event =
+      slotResponse setup timeouts leaks who past view event serial := by
   have fresh := canonicalFreshSlot_spec who view.application serial selected
-  unfold honestResponse
-  rw [turn]
-  refine congrArg (fun response =>
-    (asIfHonestProfile setup timeouts leaks assessment who (some (past, view))).map response)
-    (funext fun choice => ?_)
+  funext choice
+  unfold choiceResponse
   cases encoded : choice.bind (encodeEventAction? setup.program event) with
   | none =>
       unfold slotResponse
@@ -223,6 +218,21 @@ theorem honestResponse_eq_slotResponse (assessment : setup.intendedModel.Behavio
             serial fresh]
           exact canonicalResponse_binding timeouts leaks who past view event payload
             outputEq codeEq node active serial selected value
+
+omit [Fintype Player] in
+/-- At an opening, the canonical packet of a choice is the response at every slot. -/
+theorem choiceResponse_eq_slotResponse_of_resolve (who : Player)
+    (past : List (application setup timeouts leaks).PlayerEntry)
+    (view : (application setup timeouts leaks).PlayerView) (event : setup.informationGraph.EventId)
+    {owner : Player} {payload binding checks outputEq codeEq}
+    (node : nodeView setup.informationGraph event =
+      .resolve owner payload binding checks outputEq codeEq) (serial : Nat) :
+    choiceResponse setup timeouts leaks who past view event =
+      slotResponse setup timeouts leaks who past view event serial := by
+  funext choice
+  unfold choiceResponse slotResponse
+  rw [node]
+  cases choice.bind (encodeEventAction? setup.program event) <;> rfl
 
 variable (initial : PMF (application setup timeouts leaks).State) (horizon : Nat)
   (builder : (application setup timeouts leaks).Builder)

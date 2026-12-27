@@ -8,6 +8,7 @@ public import Interaction.Menu.FiniteAssessment
 public import Vegas.Game.OnePacket.AssessmentFidelity
 public import Vegas.Game.OnePacket.Delivery.Laws
 public import Vegas.Game.OnePacket.Raw.Coverage
+public import Vegas.Ledger.Response.SilentAction
 
 @[expose] public section
 
@@ -80,6 +81,69 @@ theorem not_again (first : FirstActivation setup timeouts leaks who (some (Past,
   exact fun again =>
     let ⟨entry, member, activated⟩ := turn.again_iff.mp again
     never entry member activated
+
+/-- **To send the choice of the program on time is to send its canonical packet.** -/
+theorem choiceResponse_eq : choiceResponse setup timeouts leaks who Past View event =
+    (TurnAct.send : TurnAct bounds.candidateCount).response timeouts leaks who Past View := by
+  have slot : ∀ {serial}, canonicalFreshSlot who (View).application = some serial →
+      (turnKey setup timeouts leaks who Past View).slot
+        (turnKey setup timeouts leaks who Past View).canonicalSlot = serial := by
+    intro serial selected
+    unfold TurnKey.slot
+    rw [turn.canonicalSlot_eq selected]
+    exact ite_self _
+  have carries : (TurnAct.send : TurnAct bounds.candidateCount).response timeouts leaks who Past
+      View = slotResponse setup timeouts leaks who Past View event
+        ((turnKey setup timeouts leaks who Past View).slot
+          (turnKey setup timeouts leaks who Past View).canonicalSlot) := by
+    funext choice
+    change carrying setup timeouts leaks who Past View _ choice = _
+    unfold carrying
+    rw [show (View).application.publicView.ownTurn? who = some event from turn.own]
+    rfl
+  rw [carries]
+  cases node : nodeView setup.informationGraph event with
+  | bind owner payload outputEq codeEq =>
+      obtain rfl : owner = who := Option.some.inj
+        ((nodeView_bind_actor outputEq codeEq).symm.trans turn.owned)
+      obtain ⟨serial, selected⟩ := onePacket_canonicalFreshSlot_exists turn.trace owner
+      rw [slot selected]
+      exact choiceResponse_eq_slotResponse setup timeouts leaks owner _ _ event node serial
+        (turn.active turn.ready turn.owned) selected
+  | resolve owner payload binding checks outputEq codeEq =>
+      exact choiceResponse_eq_slotResponse_of_resolve setup timeouts leaks who _ _ event node _
+  | sample payload law outputEq codeEq =>
+      cases (nodeView_sample_actor outputEq codeEq).symm.trans turn.owned
+
+omit [Fintype Player] turn in
+/-- To omit an action is to keep silent. -/
+theorem choiceResponse_of_omits {past : List (application setup timeouts leaks).PlayerEntry}
+    {view : (application setup timeouts leaks).PlayerView} {action : OwnAction Player L}
+    (owned : setup.informationGraph.actor? event = some who) (fails : action.sent = none) :
+    choiceResponse setup timeouts leaks who past view event (some action) = ⟨none⟩ := by
+  unfold choiceResponse
+  cases encoded : (some action).bind (encodeEventAction? setup.program event) with
+  | none => rfl
+  | some graphAction =>
+      have empty := encodeEventAction?_omits fails setup.program event graphAction encoded
+      have silent : SilentAction event graphAction := by
+        cases node : nodeView setup.informationGraph event with
+        | sample payload law outputEq codeEq =>
+            cases (nodeView_sample_actor outputEq codeEq).symm.trans owned
+        | bind owner payload outputEq codeEq =>
+            simp only [SilentAction, node]
+            exact empty.1 owner payload outputEq
+        | resolve owner payload binding checks outputEq codeEq =>
+            simp only [SilentAction, node]
+            exact empty.2 payload outputEq
+      have quiet := canonicalResponse_silent (timeouts := timeouts) (leaks := leaks) who past view
+        event graphAction silent
+      change canonicalResponse timeouts leaks who past view event graphAction = ⟨none⟩
+      generalize canonicalResponse timeouts leaks who past view event graphAction = response
+        at quiet ⊢
+      cases response
+      cases quiet
+      rfl
 
 /-- **Whatever way a player picks, it says the choice that it sends.** -/
 theorem spoken_play (covers : bounds.CoversOutputValues)
@@ -266,34 +330,6 @@ variable {O : ProgramOutline setup false} {x y : setup.intendedProtocol.History}
 
 local notation "W" => delivery O timeouts leaks bounds horizon builder
 
-variable {past : List (application setup timeouts leaks).PlayerEntry}
-  {view : (application setup timeouts leaks).PlayerView}
-  {event : setup.informationGraph.EventId}
-
-omit [Fintype Player] in
-private theorem carrying_eq (own : view.application.publicView.ownTurn? who = some event)
-    (number : Nat) : carrying setup timeouts leaks who past view number =
-      slotResponse setup timeouts leaks who past view event
-        ((turnKey setup timeouts leaks who past view).slot number) := by
-  funext choice
-  unfold carrying
-  rw [own]
-
-omit [Fintype Player] in
-private theorem honestResponse_opens (assessment : setup.intendedModel.BehavioralAssessment)
-    (own : view.application.publicView.ownTurn? who = some event) {payload binding checks}
-    {outputEq codeEq} (node : nodeView setup.informationGraph event =
-      .resolve who payload binding checks outputEq codeEq) (serial : Nat) :
-    honestResponse setup timeouts leaks assessment who past view =
-      (asIfHonestProfile setup timeouts leaks assessment who (some (past, view))).map
-        (slotResponse setup timeouts leaks who past view event serial) := by
-  unfold honestResponse
-  rw [own]
-  refine congrArg (PMF.map · _) (funext fun choice => ?_)
-  unfold slotResponse
-  rw [node]
-  cases choice.bind (encodeEventAction? setup.program event) <;> rfl
-
 namespace AtTurn
 
 variable {event : setup.informationGraph.EventId}
@@ -306,34 +342,7 @@ theorem honestResponse_eq (assessment : setup.intendedModel.BehavioralAssessment
       (asIfHonestProfile setup timeouts leaks assessment who (some (Past, View))).map
         ((TurnAct.send : TurnAct bounds.candidateCount).response timeouts leaks who
           Past View) := by
-  have slot : ∀ {serial}, canonicalFreshSlot who (View).application = some serial →
-      (turnKey setup timeouts leaks who Past View).slot
-        (turnKey setup timeouts leaks who Past View).canonicalSlot = serial := by
-    intro serial selected
-    unfold TurnKey.slot
-    rw [turn.canonicalSlot_eq selected]
-    exact ite_self _
-  change _ = (asIfHonestProfile setup timeouts leaks assessment who (some (Past, View))).map
-    (carrying setup timeouts leaks who Past View
-      (turnKey setup timeouts leaks who Past View).canonicalSlot)
-  rw [carrying_eq turn.own]
-  cases node : nodeView setup.informationGraph event with
-  | bind owner payload outputEq codeEq =>
-      obtain rfl : owner = who := Option.some.inj
-        ((nodeView_bind_actor outputEq codeEq).symm.trans turn.owned)
-      obtain ⟨serial, selected⟩ := onePacket_canonicalFreshSlot_exists turn.trace owner
-      rw [slot selected]
-      refine honestResponse_eq_slotResponse setup timeouts leaks assessment owner _ _ event
-        turn.own node serial ?_ selected
-      change owner ∉ control.execution.application.config.disqualified
-      rw [turn.toReplayed.clear (O := O) rfl]
-      exact Finset.notMem_empty _
-  | resolve owner payload binding checks outputEq codeEq =>
-      obtain rfl : owner = who := Option.some.inj
-        ((nodeView_resolve_actor outputEq codeEq).symm.trans turn.owned)
-      exact honestResponse_opens assessment turn.own node _
-  | sample payload law outputEq codeEq =>
-      cases (nodeView_sample_actor outputEq codeEq).symm.trans turn.owned
+  rw [honestResponse_of_turn turn.own, turn.choiceResponse_eq (bounds := bounds)]
 
 /-- An honest player always sends. -/
 theorem honestChoice_eq (assessment : setup.intendedModel.BehavioralAssessment) :

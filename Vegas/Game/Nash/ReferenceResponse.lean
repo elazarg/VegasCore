@@ -76,6 +76,41 @@ theorem actionDistribution_map_decode_of_prefix
   rw [EventGraph.actionDistribution_of_actor _ _ owned, dite_eq_right active]
   exact law
 
+/-- **At a first turn the first-turn policy sends the canonical packet** for the choice of the
+source policy at the player's view of the program. -/
+theorem compiledTurnPolicy_of_first (profile : BehavioralProfile setup.program)
+    (bound : setup.informationGraph.EventId → Nat) (turns : Nat)
+    (current : (application setup timeouts leaks).Execution) {who : Player}
+    {event : setup.informationGraph.EventId} {point : ProtocolState setup.program}
+    (decoded : decodedPoint setup current.application.config = some point)
+    (active : who ∉ current.application.config.disqualified)
+    (first : turnIndex timeouts leaks who event (current.logs who)
+      (current.observe (application setup timeouts leaks) who) = some 0)
+    (fresh : eventRecorded timeouts leaks (current.logs who) event = false)
+    (fits : current.application.publicView.InclusionFitsDeadline timeouts bound event) :
+    compiledTurnPolicy setup setup.informationDependencies timeouts.duration leaks bound turns
+        firstTurnTiming profile who (current.logs who)
+          (current.observe (application setup timeouts leaks) who) =
+      ((profile who).protocolAction setup.program
+        (ProtocolState.observe who setup.program point)).map
+          (choiceResponse setup timeouts leaks who (current.logs who)
+            (current.observe (application setup timeouts leaks) who) event) := by
+  obtain ⟨rank, ordered, read⟩ := decodedPoint_isPrefix decoded
+  obtain ⟨ready, owned⟩ := PublicView.ownTurn?_spec _ who event (turnIndex_eq_zero_iff.mp first).1
+  rw [← actionDistribution_map_decode_of_prefix profile ordered point read event
+    ((current.application.publicView_eventReady event).mp ready) who owned active, PMF.map_comp]
+  refine (turnPolicy_first_actionDistribution timeouts leaks
+    (compileEventProfile setup.program profile) bound turns who current event first owned fresh
+      fits).trans (map_congr_on_support _ fun action _ => ?_)
+  cases read : decodeEventAction setup.program event action with
+  | none =>
+      have owner := decodeEventAction_owner setup.program event action
+      rw [read, Option.map_none, eventOwner?_eq_actor, owned] at owner
+      cases owner
+  | some sourceAction =>
+      simp only [Function.comp_def, choiceResponse, read, Option.bind_some,
+        encodeEventAction?_decodeEventAction_eq_some setup.program event action sourceAction read]
+
 /-- The same response law is used by the first-turn client and the
 assessment's canonical prescription at a timely, fresh intended activation.
 The client is recovered against its own past responses. -/
@@ -106,64 +141,27 @@ theorem firstTurn_client_eq_honestResponse
       honestResponse setup timeouts leaks intended who (current.logs who)
         (current.observe (application setup timeouts leaks) who) := by
   intro admission source timing consistent
-  let view := current.observe (application setup timeouts leaks) who
-  have ⟨turn, ready, owned, fresh⟩ := pendingEvent_spec pending
-  have normalized : source = setup.intendedOpeningProfile intended.strategy := by
-    funext player
-    dsimp only [source, Setup.intendedOpeningProfile, BehavioralPolicy.authenticOpening,
-      normalizeDisclosureProfile, normalizeDisclosureProfileFrom,
-      BehavioralPolicy.normalizeDisclosures]
-    rw [BehavioralPolicy.forceDisclose_eq_of_disclosing _ _
-      (setup.intendedSourceProfile_disclosing admission intended.strategy player)]
+  have ⟨turn, _, _, fresh⟩ := pendingEvent_spec pending
+  have here := (decodedPoint_eq_of_isPrefix ordered).trans decoded
   have active : who ∉ current.application.config.disqualified := by
-    rw [disqualified_eq_empty_of_decodedIntended
-      ((decodedPoint_eq_of_isPrefix ordered).trans decoded) intendedPoint]
+    rw [disqualified_eq_empty_of_decodedIntended here intendedPoint]
     exact Finset.notMem_empty who
   have sourceLaw :
       (source who).protocolAction setup.program (ProtocolState.observe who setup.program point) =
-        asIfHonestProfile setup timeouts leaks intended who (some (current.logs who, view)) := by
-    rw [normalized, asIfHonestProfile_observe setup timeouts leaks intended who current rank
-      ordered point decoded]
-    unfold Setup.intendedOpeningProfile
-    rw [BehavioralPolicy.protocolAction_authenticOpening _ _
-      (setup.intendedSourceProfile_disclosing admission intended.strategy who) point
-      (decodedPoint_staticAt ((decodedPoint_eq_of_isPrefix ordered).trans decoded)) intendedPoint]
-    change BehavioralPolicy.protocolAction setup.program
-      (BehavioralPolicy.fromProtocol setup.program admission
-        (fun v => setup.intendedSourceProfile admission intended.strategy who (some v)))
-      (ProtocolState.observe who setup.program point) = _
-    rw [BehavioralPolicy.protocolAction_fromProtocol]
+        asIfHonestProfile setup timeouts leaks intended who (some (current.logs who,
+          current.observe (application setup timeouts leaks) who)) := by
+    rw [asIfHonestProfile_observe setup timeouts leaks intended who current rank ordered point
+      decoded]
+    refine (setup.protocolAction_normalizeDisclosureProfile admission _
+      (decodedPoint_staticAt here)
+      (ProtocolState.intendedFor_of_intended who _ _ intendedPoint)).trans ?_
     simp only [Setup.intendedSourceProfile, PMF.map_comp]
     rfl
-  let graphLaw := EventGraph.actionDistribution (compileEventProfile setup.program source)
-    current.application.config event
-  let realize := canonicalResponse timeouts leaks who (current.logs who) view event
-  have graphDecode : graphLaw.map (decodeEventAction setup.program event) =
-      asIfHonestProfile setup timeouts leaks intended who (some (current.logs who, view)) :=
-    (actionDistribution_map_decode_of_prefix source ordered point decoded event
-      ((current.application.publicView_eventReady event).mp ready) who owned active).trans sourceLaw
-  have referenceLaw := turnPolicy_first_actionDistribution timeouts leaks
-    (compileEventProfile setup.program source) bound turns who current event
-    (first.turnIndex_eq_zero pending) owned fresh fits
-  trans graphLaw.map realize
-  · unfold compiledTurnPolicy at consistent
-    rw [compiledClient, Ledger.clientPolicy,
-      ReactiveApplication.Policy.recover_eq _ _ _ _ consistent]
-    exact referenceLaw
-  unfold honestResponse
-  rw [turn, ← graphDecode]
-  simp only [PMF.map_comp]
-  apply map_congr_on_support
-  intro action _
-  cases read : decodeEventAction setup.program event action with
-  | none =>
-    have owner := decodeEventAction_owner setup.program event action
-    rw [read, Option.map_none, eventOwner?_eq_actor, owned] at owner
-    cases owner
-  | some sourceAction =>
-    simp only [Function.comp_def, read, Option.bind_some,
-      encodeEventAction?_decodeEventAction_eq_some setup.program event action sourceAction read,
-      realize, view]
+  unfold compiledTurnPolicy at consistent
+  rw [compiledClient, Ledger.clientPolicy, ReactiveApplication.Policy.recover_eq _ _ _ _ consistent]
+  refine (compiledTurnPolicy_of_first source bound turns current here active
+    (first.turnIndex_eq_zero pending) fresh fits).trans ?_
+  rw [honestResponse_of_turn turn, sourceLaw]
 
 variable [Fintype Player] {bounds : MessageBounds setup.informationGraph} {horizon : Nat}
   {builder : (application setup timeouts leaks).Builder}

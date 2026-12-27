@@ -14,7 +14,8 @@ public import Vegas.Source.Intended.Omission
 At a decoded view, every offered action encodes at the event whose turn it is, and the player owns
 that event (`Vegas.decodeViewPrefix?_offered`). An offered action that omits nothing commits a value
 or opens (`Vegas.commitsValue_of_offered`). Such a commitment encodes to a successful binding
-(`Vegas.encodeEventAction?_commitsValue`).
+(`Vegas.encodeEventAction?_commitsValue`), and an omission to the empty action
+(`Vegas.encodeEventAction?_omits`).
 -/
 
 noncomputable section
@@ -72,6 +73,52 @@ theorem encodeEventAction?_commitsValue :
           cases binding
       | succ tail =>
           exact encodeEventAction?_commitsValue next tail action commits encoded encodes
+
+/-- An action that sends nothing encodes to the empty commitment, or to keeping the value closed. -/
+theorem encodeEventAction?_omits {action : OwnAction Player L} (fails : action.sent = none) :
+    {Γ : SourceCtx Player L} → {O : Finset VarId} →
+    (program : SourceProgram Player L Γ O) → (event : Fin (eventCount program)) →
+    ∀ encoded, encodeEventAction? program event action = some encoded →
+      (∀ owner payload (binding : outputLayout program event = .binding owner payload),
+        cast (congrArg EventGraph.EventField.Action binding) encoded = none) ∧
+      ∀ payload (publication : outputLayout program event = .publication payload),
+        cast (congrArg EventGraph.EventField.Action publication) encoded = false
+  | _, _, .ret _, event, _, _ => nomatch event
+  | _, _, .sample name fresh law next, event, encoded, encodes => by
+      cases event using Fin.cases with
+      | zero => cases encodes
+      | succ tail => exact encodeEventAction?_omits fails next tail encoded encodes
+  | _, _, .commit name owner fresh guard next, event, encoded, encodes => by
+      cases event using Fin.cases with
+      | zero =>
+          refine ⟨fun _ _ binding => ?_, fun _ publication => (by cases publication)⟩
+          cases binding
+          cases action with
+          | reveal => cases encodes
+          | commit actionOwner actionName actionPayload choice =>
+              cases choice with
+              | some => cases fails
+              | none =>
+                  simp only [encodeEventAction?, Fin.cases_zero] at encodes
+                  split_ifs at encodes with ownerEq nameEq payloadEq
+                  subst payloadEq
+                  exact (Option.some.inj encodes).symm
+      | succ tail => exact encodeEventAction?_omits fails next tail encoded encodes
+  | _, _, .reveal published owner name fresh selected unresolved next, event, encoded, encodes => by
+      cases event using Fin.cases with
+      | zero =>
+          refine ⟨fun _ _ binding => (by cases binding), fun _ publication => ?_⟩
+          cases publication
+          cases action with
+          | commit => cases encodes
+          | reveal actionOwner actionName disclose =>
+              cases disclose with
+              | true => cases fails
+              | false =>
+                  simp only [encodeEventAction?, Fin.cases_zero] at encodes
+                  split_ifs at encodes with ownerEq nameEq
+                  exact (Option.some.inj encodes).symm
+      | succ tail => exact encodeEventAction?_omits fails next tail encoded encodes
 
 section View
 

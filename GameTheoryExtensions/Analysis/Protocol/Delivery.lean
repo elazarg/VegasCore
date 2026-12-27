@@ -4,6 +4,7 @@ module
 
 public import GameTheoryExtensions.Analysis.Protocol.Delivery.Basic
 public import GameTheoryExtensions.Analysis.Protocol.Delivery.Beliefs
+public import GameTheoryExtensions.Analysis.Protocol.Delivery.Client
 public import GameTheoryExtensions.Analysis.Protocol.Delivery.Consistency
 public import GameTheoryExtensions.Analysis.Protocol.Delivery.Decision
 public import GameTheoryExtensions.Analysis.Protocol.Delivery.Equilibrium
@@ -27,4 +28,5 @@ public import GameTheoryExtensions.Analysis.Protocol.Delivery.Values
 * `Delivery.Preservation`: sequential equilibria survive delivery
 * `Delivery.Results`: the results are those of the program
 * `Delivery.Reach`: every history of the program is played
+* `Delivery.Client`: the profiles that follow the rules, as clients with holes
 -/

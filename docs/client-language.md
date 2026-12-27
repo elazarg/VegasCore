@@ -1,7 +1,9 @@
 # A language of clients with holes
 
-This is a design. Nothing in it is formalized unless a theorem is named. "By hand" marks an
-argument that is not checked in Lean, and "guess" marks a claim without a complete argument.
+The client of the one-packet game is defined in Lean
+(`GameTheory.Protocol.InformationModel.Delivery.client`). The rest is a design, and nothing in it is formalized
+unless a theorem is named. "By hand" marks an argument that is not checked in Lean, and "guess" marks a
+claim without a complete argument.
 
 A client is the strategy that a player runs on the ledger. The design describes one kind of client
 for the whole [tower](tower-roadmap.md). It says what each action of the program becomes at each
@@ -108,11 +110,24 @@ The three kinds of client in the paper are this client with different fillings.
 To go on with the program means to apply its rules, with any answers to failures, wherever it is the player's
 turn. This client does not have to know in which row of the first table its input is.
 
+For two of them this is checked, in program order and at every input of the first row:
+
+* **For sequential equilibrium.** Every profile that keeps the rules is this client, with some filling
+  (`GameTheory.Protocol.InformationModel.Delivery.Follows.eq_client`). The equilibrium that the proof
+  constructs keeps them.
+* **Prompt.** The policy that decides at its first turn for an event is this client, with silence for
+  `?late` (`Vegas.compiledTurnPolicy_eq_client`). This holds whether or not players may omit actions. The
+  input need not be reached by the given strategies, so it also holds after another player has deviated.
+
+Neither theorem says anything about the other rows. There the client is whatever fills the hole.
+
 The present definition (`Vegas.Ledger.clientPolicy`) has two more clauses.
 
-* The client is silent after it has itself done something that it would not do. The results are the
-  same without this clause (`Vegas.Ledger.clientPolicy_roundsFrom`), also if another
-  player deviates (`Vegas.compiledClient_deviation_roundsFrom`).
+* The client is silent after it has itself done something that it would not do. Until then it sends what this
+  client sends (`Vegas.compiledClient_eq_client`). After that the two differ: this client goes on with the
+  program at its next action. The results are the same without the clause
+  (`Vegas.Ledger.clientPolicy_roundsFrom`), also if another player deviates
+  (`Vegas.compiledClient_deviation_roundsFrom`).
 * The client is silent if its packet could miss the deadline. At a first turn under a timely builder
   this never happens (`Vegas.Ledger.inclusionFitsDeadline_of_unrecalled_turn`). For a deferring client it
   can happen, so there the clause has to stay.
@@ -177,10 +192,11 @@ share has to be the behaviour at a turn, and not the table.
 
 ## Order of work
 
-1. Define the client for the one-packet game: the rule where it applies, and a hole for everything else. Show that
-   the equilibrium that the present proof constructs is an instance.
-2. Show that the prompt Nash client is an instance as well. Equal play is not enough: it has to agree for
-   every deviation of one player. If this fails, stop: the language would then be one more layer.
+1. *Done.* Define the client for the one-packet game: the rule where it applies, and a hole for everything else.
+   Show that the equilibrium that the present proof constructs is an instance.
+2. *Done.* Show that the prompt Nash client is an instance as well. Equal play is not enough: it has to agree for
+   every deviation of one player. It does, wherever the rules apply. The present definition also falls silent
+   after the player's own mistake, but this never changes what happens when another player deviates.
 3. Restate the two theorems about sequential equilibrium with it, and prove theorem 3.
 4. Delete the old definitions. Until then they stay as they are.
 5. Change the paper.

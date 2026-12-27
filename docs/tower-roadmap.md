@@ -348,8 +348,12 @@ equilibrium of the one-packet game keeps (`Vegas.Examples.DroppedOpening.not_pre
 that is compiled decision by decision needs the second condition of item 3.
 
 *Next for clients:* [a language of clients with holes](client-language.md). It says what each action of
-the program becomes at each step, and it names the choices that the compiler cannot compute. This is a
-design, and nothing of it is formalized.
+the program becomes at each step, and it names the choices that the compiler cannot compute. The client of the
+one-packet game is defined (`GameTheory.Protocol.InformationModel.Delivery.client`). The profiles that the
+delivery theorem constructs are such clients
+(`GameTheory.Protocol.InformationModel.Delivery.Follows.eq_client`), and so is the policy of the Nash
+theorems in program order (`Vegas.compiledTurnPolicy_eq_client`). The theorems are not yet stated with it, and
+the old definitions are still in use.
 
 ## Beside the route
 
