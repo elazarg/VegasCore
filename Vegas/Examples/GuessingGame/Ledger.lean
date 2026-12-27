@@ -117,20 +117,20 @@ abbrev menu := bounds.rawMenu deadlines leaks
 abbrev model := (menu leaks).information (initial leaks) horizon (builder risk leaks)
 
 /-- The payoffs of the ledger are those that the program gives to the published results. -/
-def payoff (state : (app leaks).ProtocolState) (who : Player) : ℝ :=
-  state.elim 0 fun control => setup.graphConfigPayoff dependencies secret utility
+def payoff (loss : ℝ) (state : (app leaks).ProtocolState) (who : Player) : ℝ :=
+  state.elim 0 fun control => setup.graphConfigPayoff dependencies secret (utility loss)
     control.execution.application.config who
 
 /-- The assessments of the ledger that are sequential equilibria. -/
-def IsEquilibrium [leaks.FiniteSupport] (assessment : (model risk leaks).BehavioralAssessment) :
-    Prop :=
+def IsEquilibrium [leaks.FiniteSupport] (loss : ℝ)
+    (assessment : (model risk leaks).BehavioralAssessment) : Prop :=
   assessment.IsSequentialEquilibrium
     ((menu leaks).decisionInformationAntichain (initial leaks) horizon (builder risk leaks))
     ((menu leaks).bounded (initial leaks) horizon (builder risk leaks)).wellFoundedHistories
-    fun who h => payoff leaks h.state who
+    fun who h => payoff leaks loss h.state who
 
-theorem equilibrium_exists [leaks.FiniteSupport] :
-    ∃ assessment, IsEquilibrium risk leaks assessment :=
+theorem equilibrium_exists [leaks.FiniteSupport] (loss : ℝ) :
+    ∃ assessment, IsEquilibrium risk leaks loss assessment :=
   (model risk leaks).exists_sequentialEquilibrium
     ((menu leaks).decisionRecall (initial leaks) horizon (builder risk leaks))
     (fun _ _ => Classical.arbitrary _) _

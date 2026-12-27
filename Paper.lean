@@ -38,10 +38,11 @@ public import Vegas.Examples.OddsEvens.RawEquilibrium
 public import Vegas.Examples.OddsEvens.ConcurrentLedger
 public import Vegas.Examples.Auction.BoundedAuctionLedger
 public import Vegas.Examples.OddsEvens.FullSource
-public import Vegas.Examples.Auction.CommitRevealAuction
+public import Vegas.Examples.Auction.CommitRevealAuctionLedger
 public import Vegas.Examples.ConcurrentRevealOrderDistribution
 public import Vegas.Examples.DroppedOpening.LostDecisions
 public import Vegas.Examples.GuessingGame.Separation
+public import Vegas.Examples.WaitingGame.LargeLoss
 public import Vegas.Examples.LateDrop.Equilibria
 public import Vegas.Examples.LateLeak
 public import Vegas.Examples.LateOpeningLedger.Receipt
@@ -2606,8 +2607,9 @@ open Vegas.Examples.WaitingGame
 
 /-- Two players open their commitments concurrently. A player that fails to do so loses `loss`, and
 the other one then receives `reward`. The builder is timely, and the compiled clients are a Nash
-equilibrium in which nobody is disqualified. With any deposits, a sequential equilibrium exists, and
-every sequential equilibrium disqualifies a player with probability one. -/
+equilibrium in which nobody is disqualified. With any deposits, a sequential equilibrium exists. If
+`loss < reward`, then every subgame-perfect equilibrium, and so every sequential one, disqualifies a
+player with probability one. -/
 theorem Vegas.Paper.waitingGame_results_lost (leaks : Leaks) [leaks.FiniteSupport]
     {loss reward : ℝ} (positive : 0 < loss) (ordered : loss < reward) {deposit : Player → ℝ}
     (fair : ∀ who, 0 ≤ deposit who) :
@@ -2619,17 +2621,37 @@ theorem Vegas.Paper.waitingGame_results_lost (leaks : Leaks) [leaks.FiniteSuppor
         ∀ final ∈ ((app leaks).roundsFrom (initial leaks) (builder leaks) (clients leaks profile)
           horizon).support, final.application.config.disqualified = ∅) ∧
     (∃ assessment, IsEquilibrium leaks loss reward deposit assessment) ∧
-    ∀ assessment, IsEquilibrium leaks loss reward deposit assessment →
-      ∀ final ∈ (execution assessment.strategy).support,
-        final.application.config.disqualified.Nonempty :=
+    (∀ assessment, IsEquilibrium leaks loss reward deposit assessment →
+      IsPerfect leaks loss reward deposit assessment.strategy) ∧
+    ∀ profile, IsPerfect leaks loss reward deposit profile →
+      ∀ final ∈ (execution profile).support, final.application.config.disqualified.Nonempty :=
   ⟨⟨timely, meets⟩, fun profile => ⟨clients_nash positive.le profile,
     clients_disqualify_nobody profile⟩, equilibrium_exists leaks loss reward deposit,
-    fun _ equilibrium => equilibrium_disqualifies positive ordered fair equilibrium⟩
+    fun _ equilibrium => equilibrium.perfect,
+    fun _ perfect => perfect_disqualifies positive ordered fair perfect⟩
 
 /-- info: 'Vegas.Paper.waitingGame_results_lost' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms Vegas.Paper.waitingGame_results_lost
+
+/-- If the loss exceeds the reward in the same ledger game, then every subgame-perfect equilibrium
+disqualifies nobody, and so does every sequential one. A sequential equilibrium exists. -/
+theorem Vegas.Paper.waitingGame_results_kept (leaks : Leaks) [leaks.FiniteSupport]
+    {loss reward : ℝ} (worthwhile : 0 ≤ reward) (larger : reward < loss) {deposit : Player → ℝ}
+    (fair : ∀ who, 0 ≤ deposit who) :
+    (∃ assessment, IsEquilibrium leaks loss reward deposit assessment) ∧
+    (∀ assessment, IsEquilibrium leaks loss reward deposit assessment →
+      IsPerfect leaks loss reward deposit assessment.strategy) ∧
+    ∀ profile, IsPerfect leaks loss reward deposit profile →
+      ∀ final ∈ (execution profile).support, final.application.config.disqualified = ∅ :=
+  ⟨equilibrium_exists leaks loss reward deposit, fun _ equilibrium => equilibrium.perfect,
+    fun _ perfect => perfect_disqualifies_nobody worthwhile larger fair perfect⟩
+
+/-- info: 'Vegas.Paper.waitingGame_results_kept' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.waitingGame_results_kept
 
 end WaitingGame
 
@@ -2637,15 +2659,16 @@ section GuessingGame
 
 open Vegas.Examples.GuessingGame
 
-/-- Alice commits to a guess of a fair bit that Bob knows, and Bob commits concurrently. The builder
-is timely, but it leaves out a late packet of Alice with probability `risk` while Bob has not
-committed. For fixed clients this moves the law of the executions by at most `risk`. The compiled
-clients are a Nash equilibrium and keep the joint law of the bit and the published guess, in which
-the guess is wrong with probability one half. If `risk` is positive and less than one half, then a
-sequential equilibrium exists, every sequential equilibrium publishes only right guesses, and its
-joint law is at least one half away from that of every play of the program. -/
+/-- Alice commits to a guess of a fair bit that Bob knows, and Bob commits concurrently. If Alice is
+disqualified, it loses `loss`. The builder is timely, but it leaves out a late packet of Alice with
+probability `risk` while Bob has not committed. For fixed clients this moves the law of the
+executions by at most `risk`. The compiled clients are a Nash equilibrium and keep the joint law of
+the bit and the published guess, in which the guess is wrong with probability one half. If `risk` is
+positive and `risk * (1 + loss) < 1`, then a sequential equilibrium exists, every sequential
+equilibrium publishes only right guesses, and its joint law is at least one half away from that of
+every play of the program. -/
 theorem Vegas.Paper.guessingGame_results_apart (leaks : Leaks) [leaks.FiniteSupport]
-    (risk : Set.Icc (0 : ℝ) 1) :
+    (risk : Set.Icc (0 : ℝ) 1) {loss : ℝ} (loses : 0 < loss) :
     (TimelyBuilder deadlines leaks (initial leaks) horizon (builder risk leaks) delay allowance ∧
       MeetsDeadlines deadlines delay allowance) ∧
     (∀ players : Player → (app leaks).Policy, PMF.WithinTV risk.1
@@ -2653,23 +2676,24 @@ theorem Vegas.Paper.guessingGame_results_apart (leaks : Leaks) [leaks.FiniteSupp
       ((app leaks).roundsFrom (initial leaks) (builder safe leaks) players horizon)) ∧
     (∀ profile : Profile setup.intendedModel.behavioralSignature,
       IsεNash (game risk leaks) (setup.graphConfigPayoff dependencies secret
-          Vegas.Examples.GuessingGame.utility) 0 (clients leaks profile) ∧
+          (Vegas.Examples.GuessingGame.utility loss)) 0 (clients leaks profile) ∧
         ((app leaks).roundsFrom (initial leaks) (builder risk leaks) (clients leaks profile)
           horizon).map ledgerReport = (programRun profile).map programReport ∧
         expect ((programRun profile).map programReport) missed = 1 / 2) ∧
-    (0 < risk.1 → risk.1 < 1 / 2 → (∃ assessment, IsEquilibrium risk leaks assessment) ∧
-      ∀ assessment, IsEquilibrium risk leaks assessment →
+    (0 < risk.1 → risk.1 * (1 + loss) < 1 →
+      (∃ assessment, IsEquilibrium risk leaks loss assessment) ∧
+      ∀ assessment, IsEquilibrium risk leaks loss assessment →
         (∀ final ∈ (execution assessment.strategy).support, ∀ value,
           Vegas.Examples.GuessingGame.shown final alice = some (.success value) →
             value = bitOf final.application.config) ∧
         ∀ (profile : Profile setup.intendedModel.behavioralSignature) (error : ℝ),
           PMF.WithinTV error ((execution assessment.strategy).map ledgerReport)
             ((programRun profile).map programReport) → 1 / 2 ≤ error) :=
-  ⟨⟨timely, meets⟩, lottery_close, fun profile => ⟨clients_nash profile,
-    clients_report profile, program_missed profile⟩, fun positive half =>
-      ⟨equilibrium_exists risk leaks, fun _ equilibrium =>
-        ⟨equilibrium_right positive half equilibrium, fun profile _ close =>
-          equilibrium_apart positive half equilibrium profile close⟩⟩⟩
+  ⟨⟨timely, meets⟩, lottery_close, fun profile => ⟨clients_nash loses.le profile,
+    clients_report profile, program_missed profile⟩, fun positive small =>
+      ⟨equilibrium_exists risk leaks loss, fun _ equilibrium =>
+        ⟨equilibrium_right positive loses small equilibrium, fun profile _ close =>
+          equilibrium_apart positive loses small equilibrium profile close⟩⟩⟩
 
 /-- info: 'Vegas.Paper.guessingGame_results_apart' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
@@ -2703,6 +2727,29 @@ theorem Vegas.Paper.commitRevealAuction_truthful_not_dominant :
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms Vegas.Paper.commitRevealAuction_truthful_not_dominant
+
+/-- On the ledger, with any timely builder that meets the deadlines and any leaks, Bob runs the same
+client in both cases, and Alice gets one if her client bids five and five if it bids six. The client
+that bids truthfully is not dominant. -/
+theorem Vegas.Paper.ledgerAuction_truthful_not_dominant
+    {timeouts : EventTimeouts setup.informationGraph}
+    {leaks : MessageNetwork.ObservationRule Player (WitnessedPacket setup.informationGraph)}
+    {horizon : ℕ} {builder : (application setup timeouts leaks).Builder}
+    {delay bound : setup.informationGraph.EventId → ℕ} {turns : ℕ}
+    (timely : TimelyBuilder timeouts leaks (initialDistribution setup) horizon builder delay bound)
+    (meets : MeetsDeadlines timeouts delay bound) :
+    let game := Vegas.Examples.CommitRevealAuction.ledger timeouts leaks horizon builder
+    let client := Vegas.Examples.CommitRevealAuction.clients timeouts leaks bound turns
+    let worth := Vegas.Examples.CommitRevealAuction.ledgerUtility timeouts leaks values forfeiture
+    let payoff := fun bid => expectedUtility worth .alice (game.play (client bid))
+    client 5 .bob = client 6 .bob ∧ payoff 5 = 1 ∧ payoff 6 = 5 ∧
+      ¬ IsDominant game (euPreference worth) .alice (client 5 .alice) :=
+  ledger_truthful_not_dominant timely meets values forfeiture valuation
+
+/-- info: 'Vegas.Paper.ledgerAuction_truthful_not_dominant' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Vegas.Paper.ledgerAuction_truthful_not_dominant
 
 /-- A utility-preserving translation retains the same dominance obstruction. -/
 theorem Vegas.Paper.translated_truthful_not_dominant

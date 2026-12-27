@@ -10,6 +10,7 @@ public import Vegas.Examples.Auction.BoundedPrivateValueAuction
 public import Vegas.Examples.Auction.BoundedPrivateValueAuctionEconomic
 public import Vegas.Examples.Auction.BoundedPrivateValueAuctionSequential
 public import Vegas.Examples.Auction.CommitRevealAuction
+public import Vegas.Examples.Auction.CommitRevealAuctionLedger
 public import Vegas.Examples.Auction.PrivateValueAuction
 
 /-! # An auction

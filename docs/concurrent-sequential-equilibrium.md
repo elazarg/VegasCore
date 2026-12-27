@@ -4,7 +4,8 @@ Everything here is argued by hand, except where a checked theorem is named. The 
 games below were also solved in exact arithmetic as small game trees. The first two are also
 programs on the formal ledger, and their conclusions are checked there
 ([first](#the-same-game-on-the-ledger), [second](#the-guessing-game-on-the-ledger)) and stated in the paper
-(`Vegas.Paper.waitingGame_results_lost`, `Vegas.Paper.guessingGame_results_apart`). The third is
+(`Vegas.Paper.waitingGame_results_lost`, `Vegas.Paper.waitingGame_results_kept`,
+`Vegas.Paper.guessingGame_results_apart`). The third is
 not yet; a [later section](#from-the-small-games-to-the-ledger) says what is missing. The other
 checked results are for Nash equilibrium
 ([concurrent commitments](concurrent-commitment-preservation.md)) and for sequential
@@ -80,7 +81,12 @@ opening at a chosen turn, and it compares them with whatever the equilibrium doe
 ### When a larger loss helps
 
 A larger loss repairs this game: waiting pays only while the reward for the other's
-disqualification exceeds the loss from one's own. More generally, suppose that a player that is not
+disqualification exceeds the loss from one's own. If the loss exceeds the reward, then on the same ledger no
+subgame-perfect equilibrium disqualifies anybody
+(`Vegas.Examples.WaitingGame.perfect_disqualifies_nobody`), and so no sequential equilibrium does
+(`Vegas.Examples.WaitingGame.equilibrium_disqualifies_nobody`). The payoffs then add up to at most 0, and
+they add up to less if somebody is disqualified, while each player secures 0 by opening at its first turn.
+More generally, suppose that a player that is not
 disqualified gets at most $R_i$ for each other player that is, that a disqualified player loses
 more than $(n-1)R_i$, and that every player can secure 0. Then no equilibrium
 disqualifies anyone. The payoff comparison is checked in the
@@ -128,11 +134,11 @@ remain when $e>0$.
 
 ### The guessing game on the ledger
 
-The [formal version](../Vegas/Examples/GuessingGame.lean) has the payoffs above, no deposits, and any
-rule for who sees which pending packets. Both players may send any packet at each of their turns. The
+The [formal version](../Vegas/Examples/GuessingGame.lean) has the payoffs above, except that Alice loses any
+positive amount $C$ when she is disqualified. It has no deposits, and any rule for who sees which pending packets. Both players may send any packet at each of their turns. The
 builder leaves out the packet of Alice's second turn with probability $e$ if Bob's commitment is not
-complete by then; every other packet gets into the next block. For every $0<e<\tfrac12$ the following is
-checked.
+complete by then; every other packet gets into the next block. For every $e>0$ with $e(1+C)<1$, which is
+$e<\tfrac12$ for $C=1$, the following is checked.
 
 * A sequential equilibrium exists, and in every one of them each guess that Alice publishes is right
   (`Vegas.Examples.GuessingGame.equilibrium_right`). In the program the guess is independent of the bit
@@ -152,13 +158,13 @@ $\delta(e)$, that is, that the distance $\tfrac12$ is attained and that it is 0 
 
 The proof compares the equilibrium with a few deviations. Alice does better by opening what she has
 committed to, and by committing once she sees that Bob has. Then Bob's two types strictly prefer
-different times, as above. So Alice can earn $1-e$ by waiting and reading the bit, and a wrong guess with positive
-probability would leave her with less.
+different times, as above. So Alice can earn $1-\tfrac12e(1+C)$ by waiting and reading the bit, and a wrong
+guess with positive probability would leave her with less.
 
 ### A larger loss does not help
 
-No fixed loss repairs this. If Alice loses $C$ when she is disqualified, waiting still pays
-whenever $e(1+C)<1$, and the builder can be chosen after $C$.
+No fixed loss repairs this. If Alice loses $C$ when she is disqualified, the conclusion holds
+whenever $0<e<1/(1+C)$, and the builder can be chosen after $C$. This is part of the checked result.
 
 ## Learning about the network
 

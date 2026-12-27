@@ -127,7 +127,10 @@ modules and inspect signatures with `python lean-defs.py` before adding machiner
 
 The [research archive](docs/archives.md) preserves the broader concurrent work,
 proof experiments and earlier design documents at fixed revisions, with a
-restart guide. Concurrent sequential-equilibrium preservation remains open.
+restart guide. With concurrent events, sequential equilibria need not survive
+compilation: in two example programs a timely builder leaves the ledger no
+sequential equilibrium with the results of the program. Which further
+conditions on late packets, leaks and payoffs suffice is open.
 The [concurrent-commitment guide](docs/concurrent-commitment-preservation.md)
 describes the checked graph and ledger Nash results and their observation scope.
 
@@ -135,8 +138,8 @@ describes the checked graph and ledger Nash results and their observation scope.
 
 The GameTheory foundation is a separately managed Lake package. The pinned
 toolchain and manifest determine dependencies, and Lake fetches them into
-`.lake/packages`. The pinned foundation revision is anchored by the annotated tag
-[`v4.36.0`](https://github.com/elazarg/GameTheory/tree/v4.36.0).
+`.lake/packages`. The pinned foundation revision is the tag
+[`v4.37.1`](https://github.com/elazarg/GameTheory/tree/v4.37.1).
 Run:
 
 ```powershell

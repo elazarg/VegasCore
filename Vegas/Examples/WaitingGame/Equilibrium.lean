@@ -323,40 +323,64 @@ def execution (profile : ∀ who, ((menu leaks).information (initial leaks) hori
   (app leaks).roundsFrom (initial leaks) (builder leaks)
     ((menu leaks).decodeProfile (initial leaks) horizon (builder leaks) profile) horizon
 
+/-- The profiles of the ledger that are subgame-perfect equilibria. -/
+abbrev IsPerfect (leaks : Leaks) [leaks.FiniteSupport] (loss reward : ℝ) (deposit : Player → ℝ)
+    (profile : ∀ who, ((menu leaks).information (initial leaks) horizon
+      (builder leaks)).BehavioralPolicy who) : Prop :=
+  ((menu leaks).information (initial leaks) horizon (builder leaks)).IsBehavioralSubgamePerfect
+    ((menu leaks).bounded (initial leaks) horizon (builder leaks)) profile
+    fun h who => payoff leaks loss reward deposit h.state who
+
+/-- The strategies of a sequential equilibrium are a subgame-perfect equilibrium. -/
+theorem IsEquilibrium.perfect [leaks.FiniteSupport]
+    {assessment : ((menu leaks).information (initial leaks) horizon
+      (builder leaks)).BehavioralAssessment}
+    (equilibrium : IsEquilibrium leaks loss reward deposit assessment) :
+    IsPerfect leaks loss reward deposit assessment.strategy :=
+  assessment.isBehavioralSubgamePerfect
+    ((menu leaks).decisionRecall (initial leaks) horizon (builder leaks))
+    ((menu leaks).bounded (initial leaks) horizon (builder leaks)) _ equilibrium
+    ((menu leaks).informationSite_allNonterminal (initial leaks) horizon (builder leaks))
+
+section
+variable [leaks.FiniteSupport] {profile : ∀ who, ((menu leaks).information (initial leaks) horizon
+    (builder leaks)).BehavioralPolicy who}
+
+/-- No player gains by a deviation from the start on. -/
+theorem IsPerfect.best (perfect : IsPerfect leaks loss reward deposit profile) :
+    Best loss reward deposit ((menu leaks).decodeProfile (initial leaks) horizon
+      (builder leaks) profile) 11 (begin_ leaks) := fun who policy new => by
+  have here := (menu leaks).finish_le_of_subgamePerfect (initial leaks) horizon
+    (builder leaks) profile (payoff leaks loss reward deposit) perfect _
+    (InformationModel.initHistory_isSubgameRoot _) who policy new
+  change expect ((app leaks).finish _ _ _ _ none) _ ≤
+    expect ((app leaks).finish _ _ _ _ none) _ at here
+  rw [finish_begin, finish_begin, expect_map, expect_map] at here
+  exact here
+
 /-- **In every subgame-perfect equilibrium the contract disqualifies a player, with probability
 one.** -/
-theorem perfect_disqualifies [leaks.FiniteSupport] (positive : 0 < loss) (ordered : loss < reward)
-    (fair : ∀ who, 0 ≤ deposit who)
-    (profile : ∀ who, ((menu leaks).information (initial leaks) horizon
-      (builder leaks)).BehavioralPolicy who)
-    (perfect : ((menu leaks).information (initial leaks) horizon
-      (builder leaks)).IsBehavioralSubgamePerfect
-        ((menu leaks).bounded (initial leaks) horizon (builder leaks)) profile
-        fun h who => payoff leaks loss reward deposit h.state who) :
+theorem perfect_disqualifies (positive : 0 < loss) (ordered : loss < reward)
+    (fair : ∀ who, 0 ≤ deposit who) (perfect : IsPerfect leaks loss reward deposit profile) :
     ∀ e ∈ (execution profile).support, e.application.config.disqualified.Nonempty := by
-  have optimal := (menu leaks).finish_le_of_subgamePerfect (initial leaks) horizon
-    (builder leaks) profile (payoff leaks loss reward deposit) perfect
   have admitted := (menu leaks).decodeProfile_admissible (initial leaks) horizon
     (builder leaks) profile
-  have best : Best loss reward deposit ((menu leaks).decodeProfile (initial leaks) horizon
-      (builder leaks) profile) 11 (begin_ leaks) := fun who policy new => by
-    have here := optimal _ (InformationModel.initHistory_isSubgameRoot _) who policy new
-    change expect ((app leaks).finish _ _ _ _ none) _ ≤
-      expect ((app leaks).finish _ _ _ _ none) _ at here
-    rw [finish_begin, finish_begin, expect_map, expect_map] at here
-    exact here
   have later : Best loss reward deposit ((menu leaks).decodeProfile (initial leaks) horizon
       (builder leaks) profile) 10 (silence leaks) := fun who policy new => by
-    have here := optimal _ silence_subgame who policy new
+    have here := (menu leaks).finish_le_of_subgamePerfect (initial leaks) horizon
+      (builder leaks) profile (payoff leaks loss reward deposit) perfect _ silence_subgame who
+      policy new
     change expect ((app leaks).finish _ _ _ _ (some ⟨10, none, silence leaks⟩)) _ ≤
       expect ((app leaks).finish _ _ _ _ (some ⟨10, none, silence leaks⟩)) _ at here
     rw [finish_silence, finish_silence, expect_map, expect_map] at here
     exact here
   intro e reached
   rw [execution, roundsFrom_begin] at reached
-  obtain ⟨who, failed⟩ := somebody_fails admitted positive ordered fair best later e reached
+  obtain ⟨who, failed⟩ := somebody_fails admitted positive ordered fair perfect.best later e reached
   have schedule : OnSchedule ⟨0, none, e⟩ := support_position onSchedule_start reached
   exact ⟨who, (schedule.kept.disqualified who).mpr failed⟩
+
+end
 
 /-- **In every sequential equilibrium the contract disqualifies a player, with probability one.** -/
 theorem equilibrium_disqualifies [leaks.FiniteSupport] (positive : 0 < loss)
@@ -365,10 +389,6 @@ theorem equilibrium_disqualifies [leaks.FiniteSupport] (positive : 0 < loss)
       (builder leaks)).BehavioralAssessment}
     (equilibrium : IsEquilibrium leaks loss reward deposit assessment) :
     ∀ e ∈ (execution assessment.strategy).support, e.application.config.disqualified.Nonempty :=
-  perfect_disqualifies positive ordered fair _
-    (assessment.isBehavioralSubgamePerfect
-      ((menu leaks).decisionRecall (initial leaks) horizon (builder leaks))
-      ((menu leaks).bounded (initial leaks) horizon (builder leaks)) _ equilibrium
-      ((menu leaks).informationSite_allNonterminal (initial leaks) horizon (builder leaks)))
+  perfect_disqualifies positive ordered fair equilibrium.perfect
 
 end Vegas.Examples.WaitingGame

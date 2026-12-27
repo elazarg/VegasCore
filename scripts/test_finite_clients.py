@@ -12,6 +12,7 @@ from pathlib import Path
 from finite_clients.cuts import below, read
 
 QEP = os.environ.get("VEGAS_QEPCAD") or shutil.which("qepcad")
+SOLVER = bool(QEP and importlib.util.find_spec("sympy"))
 ROOT = {"coefficients": [-1, 0, 2], "lower": "1/2", "upper": "3/4"}
 
 
@@ -30,7 +31,13 @@ class CutRuntimeTests(unittest.TestCase):
         self.assertEqual(read(["0", "1"], []), 1)
 
 
-@unittest.skipUnless(QEP and importlib.util.find_spec("sympy"), "requires QEPCAD B and SymPy")
+class SolverTests(unittest.TestCase):
+    def test_required_solver_is_present(self):
+        if os.environ.get("VEGAS_REQUIRE_SOLVER"):
+            self.assertTrue(SOLVER, "QEPCAD B or SymPy is missing")
+
+
+@unittest.skipUnless(SOLVER, "requires QEPCAD B and SymPy")
 class ExactCompilerTests(unittest.TestCase):
     def compile(self, data, **options):
         from finite_clients.compiler import compile_tables
@@ -55,6 +62,26 @@ class ExactCompilerTests(unittest.TestCase):
             q = Fraction(k, 32)
             self.assertEqual(below(q, first[0]), 2*q*q < 1)
             self.assertEqual(below(q, second[0]), 2*(1-q)*(1-q) > 1)
+
+    def test_missing_continuation_is_rejected(self):
+        game = self.binary()
+        game["payoffs"] = [[0, 0, 1]]
+        data = {"constants": [], "games": [game], "clients": [[0, 0]]}
+        self.assertEqual(self.compile(data), [["0"]])
+        game["runs"][0].pop()
+        with self.assertRaisesRegex(ValueError, "history 0 do not have mass one"):
+            self.compile(data)
+
+    def test_algebraic_chance_must_have_mass_one(self):
+        game = {"rows": [], "reach": [[], [["c", 0]], [["c", 1]]],
+                "runs": [[[1, [["c", 0]]], [2, [["c", 1]]]], [[1, []]], [[2, []]]],
+                "payoffs": [], "equilibrium": True}
+        other = {"coefficients": [1, -4, 2], "lower": "1/4", "upper": "1/2"}
+        data = {"constants": [ROOT, other], "games": [game], "clients": []}
+        self.assertEqual(self.compile(data), [])
+        data["constants"][1] = "1/4"
+        with self.assertRaisesRegex(ValueError, "no solution"):
+            self.compile(data)
 
     def test_off_path_posterior(self):
         # Entering is strictly dominated. Conditional on entry, nature chooses

@@ -110,6 +110,24 @@ def Game.score (g : Game) (s : Site) (action : Action → ℚ) : ℚ :=
     s.input.belief[j] * (edges.toList.map fun (h, p) =>
       evalFactors id action p * (payoff[h]?.getD 0)).sum
 
+/-- The submitted action masses, changed to choose `choice` for sure at the row `site`. -/
+def oneShot (site choice : Nat) (action : Action) : ℚ :=
+  if action.site = site then (if action.choice = choice then 1 else 0) else action.probability
+
+/-- The total mass of the continuations that the table lists for a history. -/
+def Game.continuationMass (g : Game) (start : Nat) (action : Action → ℚ) : ℚ :=
+  ((g.runs[start]?.getD #[]).toList.map fun (_, p) => evalFactors id action p).sum
+
+/-- The listed continuations of each history have mass one under the submitted actions, and at each
+decision also after every pure change of the action that is taken there. A table that leaves out a
+continuation of positive probability fails this test. -/
+def Game.complete (g : Game) : Bool :=
+  (List.range g.runs.size).all (g.continuationMass · Action.probability == 1) &&
+    (List.range g.sites.size).all fun r => match g.sites[r]? with
+      | none => true
+      | some s => s.histories.all fun h => (List.range s.input.action.size).all fun a =>
+          g.continuationMass h (oneShot r a) == 1
+
 /-- Use the same finite predicate as the ledger checker, with the exported ordering. -/
 def Game.row (g : Game) (r : Fin g.sites.size) :
     AssessmentRow (Fin g.sites[r].input.action.size) (Fin g.sites[r].input.belief.size) :=
@@ -123,8 +141,7 @@ def Game.row (g : Game) (r : Fin g.sites.size) :
     historyOrder := fun h => trembleOrder Action.order (p h)
     coefficient := fun h => evalFactors id Action.weight (p h)
     score := g.score s Action.probability
-    pureScore := fun a => g.score s fun v =>
-      if v.site = r.val then (if v.choice = a.val then 1 else 0) else v.probability }
+    pureScore := fun a => g.score s (oneShot r a) }
 
 /-- At a decision site, the owner recalls the same earlier own sites and choices
 on every history of its fiber. The trace factors are in chronological order. -/

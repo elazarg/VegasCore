@@ -60,19 +60,23 @@ theorem published_of_clean {outcome : PublicOutcome program}
       rw [known] at none_
       cases none_
 
-theorem failures_unprofitable : setup.FailuresUnprofitable secret utility := by
-  intro failing completing _ who _ failed _
+/-- A failure never pays, for any loss that is not negative. -/
+theorem failures_unprofitable {loss : ℝ} (fair : 0 ≤ loss) :
+    setup.FailuresUnprofitable secret (utility loss) := by
+  intro failing completing _ who _ failed clean
   change 1 ≤ failedReveals program who (publicOutcome program failing) at failed
   rw [failedReveals_eq] at failed
   have mine : (published (publicOutcome program failing) who).isFailure = true := by
     by_contra kept
     rw [ite_eq_right kept] at failed
     cases failed
-  exact (worth_of_failure _ mine).trans_le (abs_le.mp (worth_bounded _ _ _)).1
+  refine le_trans (b := 0) ((worth_of_failure loss _ mine).trans_le ?_)
+    (worth_nonneg loss _ (published_of_clean clean) who)
+  split <;> linarith
 
-theorem utility_bounded (who : Player) :
-    ∃ bound, ∀ outcome, |utility outcome who| ≤ bound :=
-  ⟨1, fun _ => worth_bounded _ _ _⟩
+theorem utility_bounded (loss : ℝ) (who : Player) :
+    ∃ bound, ∀ outcome, |utility loss outcome who| ≤ bound :=
+  ⟨1 + |loss|, fun _ => worth_bounded _ _ _ _⟩
 
 /-! ## The guess and the bit -/
 
@@ -235,14 +239,15 @@ theorem program_missed (profile : Profile setup.intendedModel.behavioralSignatur
 /-! ## The payoffs of the program -/
 
 /-- What a history of the program is worth. -/
-def programPayoff (final : setup.intendedProtocol.History) (who : Player) : ℝ :=
+def programPayoff (loss : ℝ) (final : setup.intendedProtocol.History) (who : Player) : ℝ :=
   (setup.protocolReadout final.state).elim 0 fun terminal =>
-    utility (setup.parameterOutcome secret terminal) who
+    utility loss (setup.parameterOutcome secret terminal) who
 
 /-- Alice's payoff can be read from the report, and Bob gets nothing. -/
-theorem programPayoff_eq (final : setup.intendedProtocol.History) (who : Player) :
-    programPayoff final who = if who = alice then
-      (programReport final).elim 0 fun told => worth told.1 (fun _ => told.2) alice else 0 := by
+theorem programPayoff_eq (loss : ℝ) (final : setup.intendedProtocol.History) (who : Player) :
+    programPayoff loss final who = if who = alice then
+      (programReport final).elim 0 fun told => worth loss told.1 (fun _ => told.2) alice
+        else 0 := by
   unfold programPayoff programReport
   cases read : setup.protocolReadout final.state with
   | none => cases who <;> rfl
@@ -250,35 +255,36 @@ theorem programPayoff_eq (final : setup.intendedProtocol.History) (who : Player)
       cases who with
       | false => rfl
       | true =>
-          exact worth_of_success _
+          exact worth_of_success loss _
             (published_of_clean (setup.intended_no_failed_reveals wellFormed final read))
 
 /-- What a player gets in the program does not depend on what the players do. -/
-theorem program_value (profile : Profile setup.intendedModel.behavioralSignature) (who : Player) :
-    expect (programRun profile) (programPayoff · who) = if who = alice then 1 / 2 else 0 := by
-  rw [show (programPayoff · who) = _ from funext fun final => programPayoff_eq final who]
+theorem program_value (loss : ℝ) (profile : Profile setup.intendedModel.behavioralSignature)
+    (who : Player) : expect (programRun profile) (programPayoff loss · who) =
+      if who = alice then 1 / 2 else 0 := by
+  rw [show (programPayoff loss · who) = _ from funext fun final => programPayoff_eq loss final who]
   split
   · obtain ⟨guess, law⟩ := program_report profile
     let score (told : Option Report) : ℝ :=
-      told.elim 0 fun told => worth told.1 (fun _ => told.2) alice
+      told.elim 0 fun told => worth loss told.1 (fun _ => told.2) alice
     refine (expect_map programReport (programRun profile) score).symm.trans ?_
     rw [law]
     exact blind_value guess _ _ fun fixed => by cases fixed <;> norm_num [score, worth]
   · exact expect_constant _ _
 
 /-- **Every profile of the program is a Nash equilibrium.** -/
-theorem program_nash (profile : Profile setup.intendedModel.behavioralSignature) :
+theorem program_nash (loss : ℝ) (profile : Profile setup.intendedModel.behavioralSignature) :
     IsεNash (setup.intendedModel.toBehavioralGameForm (instructionCount setup.program + 1))
-      programPayoff 0 profile := by
+      (programPayoff loss) 0 profile := by
   have bounded (final : setup.intendedProtocol.History) (who : Player) :
-      |programPayoff final who| ≤ 1 := by
+      |programPayoff loss final who| ≤ 1 + |loss| := by
     unfold programPayoff
     cases setup.protocolReadout final.state with
-    | none => exact abs_zero.trans_le zero_le_one
-    | some terminal => exact worth_bounded _ _ _
+    | none => exact abs_zero.trans_le (by positivity)
+    | some terminal => exact worth_bounded _ _ _ _
   refine (isεNash_iff_expect_le_of_integrable _ fun who _ =>
     payoffIntegrable_of_bounded _ _ (bounded · who)).mpr fun who replacement => ?_
   rw [add_zero]
-  exact ((program_value _ who).trans (program_value profile who).symm).le
+  exact ((program_value loss _ who).trans (program_value loss profile who).symm).le
 
 end Vegas.Examples.GuessingGame

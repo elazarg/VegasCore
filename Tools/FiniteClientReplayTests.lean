@@ -51,4 +51,18 @@ private def weighted := r#"{"clients":[],"games":[[
 #guard !accepts (unreached.replace "\"player\":1" "\"player\":0") weighted
 #guard accepts unreached ((weighted.replace "[0,1,1]" "[0,1,2]").replace "\"1/4\",\"3/4\"" "1,0")
 
+-- The best action must not disappear from the table: without its continuation it scores nothing.
+private def choice := r#"{"constants":[],"clients":[[0,0]],"games":[{"equilibrium":true,
+  "rows":[{"player":0,"choices":2,"histories":[0]}],
+  "reach":[[],[["a",0,0]],[["a",0,1]]],
+  "runs":[[[1,[["a",0,0]]],[2,[["a",0,1]]]],[[1,[]]],[[2,[]]]],"payoffs":[[0,0,1]]}]}"#
+
+private def first := r#"{"clients":[[1]],"games":[[
+  {"action":[1,0],"order":[0,1],"weight":[1,1],"minimum":0,"belief":[1]}]]}"#
+
+#guard !accepts choice first
+#guard accepts (choice.replace "[0,0,1]" "[0,0,0]") first
+#guard !accepts (choice.replace ",[2,[[\"a\",0,1]]]" "") first
+#guard !accepts ((choice.replace "[0,0,1]" "[0,0,0]").replace ",[2,[[\"a\",0,1]]]" "") first
+
 end Tools.FiniteClientReplayTests

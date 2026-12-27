@@ -24,14 +24,14 @@ namespace Vegas.Examples.GuessingGame
 open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability
 
-variable {risk : Set.Icc (0 : ℝ) 1} {leaks : Leaks}
+variable {risk : Set.Icc (0 : ℝ) 1} {leaks : Leaks} {loss : ℝ}
 
 /-- What a completed execution is worth to a player. -/
-abbrev reward (who : Player) (f : (app leaks).Execution) : ℝ :=
-  payoff leaks ((app leaks).finished f) who
+abbrev reward (loss : ℝ) (who : Player) (f : (app leaks).Execution) : ℝ :=
+  payoff leaks loss ((app leaks).finished f) who
 
 theorem reward_integrable (law : PMF (app leaks).Execution) (who : Player) :
-    PayoffIntegrable law (reward who) :=
+    PayoffIntegrable law (reward loss who) :=
   payoffIntegrable_of_bounded _ _ fun _ => payoff_bounded _ who
 
 variable (risk) in
@@ -47,8 +47,8 @@ theorem decoded_admitted (profile : ∀ who, (model risk leaks).BehavioralPolicy
 theorem finish_none (players : Player → (app leaks).Policy) (count : ℕ)
     (e : (app leaks).Execution) (who : Player) :
     expect ((app leaks).finish (initial leaks) horizon (builder risk leaks) players
-      (some ⟨count, none, e⟩)) (payoff leaks · who) =
-        expect (run risk players count e) (reward who) := by
+      (some ⟨count, none, e⟩)) (payoff leaks loss · who) =
+        expect (run risk players count e) (reward loss who) := by
   change expect (((PMF.pure e).bind _).map _) _ = _
   rw [PMF.pure_bind, expect_map]
   rfl
@@ -56,9 +56,10 @@ theorem finish_none (players : Player → (app leaks).Policy) (count : ℕ)
 theorem finish_some (players : Player → (app leaks).Policy) (count : ℕ)
     (e : (app leaks).Execution) (actor who : Player) :
     expect ((app leaks).finish (initial leaks) horizon (builder risk leaks) players
-      (some ⟨count, some actor, e⟩)) (payoff leaks · who) =
+      (some ⟨count, some actor, e⟩)) (payoff leaks loss · who) =
         expect (players actor (e.logs actor) (e.observe (app leaks) actor)) fun action =>
-          expect (run risk players count (e.respond (app leaks) actor action)) (reward who) := by
+          expect (run risk players count (e.respond (app leaks) actor action))
+            (reward loss who) := by
   change expect (((PMF.map _ _).bind _).map _) _ = _
   rw [expect_map, PMF.bind_map]
   exact expect_bind_tower_bounded _ _ _ fun f => payoff_bounded ((app leaks).finished f) who
@@ -72,21 +73,21 @@ structure Alike (who : Player) (e f : (app leaks).Execution) : Prop where
 
 /-- **A used response is worth at least as much as any client**, if each is compared in every
 execution that the player cannot tell from the current one. -/
-theorem used_response (equilibrium : IsEquilibrium risk leaks assessment) {count : ℕ}
+theorem used_response (equilibrium : IsEquilibrium risk leaks loss assessment) {count : ℕ}
     {who : Player} {e : (app leaks).Execution} (legal : Legal risk ⟨count, some who, e⟩)
     {action : (app leaks).Action} (used : action ∈
       (decoded risk assessment.strategy who (e.logs who) (e.observe (app leaks) who)).support)
     {policy : (app leaks).Policy} (new : Admitted risk who policy) {lower upper : ℝ}
     (above : ∀ f, Legal risk ⟨count, some who, f⟩ → Alike who e f →
       expect (run risk (decoded risk assessment.strategy) count
-        (f.respond (app leaks) who action)) (reward who) ≤ upper)
+        (f.respond (app leaks) who action)) (reward loss who) ≤ upper)
     (below : ∀ f, Legal risk ⟨count, some who, f⟩ → Alike who e f →
       ∀ other ∈ (policy (f.logs who) (f.observe (app leaks) who)).support,
         lower ≤ expect (run risk (Function.update (decoded risk assessment.strategy) who policy)
-          count (f.respond (app leaks) who other)) (reward who)) : lower ≤ upper := by
+          count (f.respond (app leaks) who other)) (reward loss who)) : lower ≤ upper := by
   obtain ⟨trace⟩ := legal
   refine (menu leaks).lower_le_upper_of_supported (initial leaks) horizon (builder risk leaks)
-    (utility := fun who state => payoff leaks state who) equilibrium.1 trace used policy new
+    (utility := fun who state => payoff leaks loss state who) equilibrium.1 trace used policy new
     (fun state => payoff_bounded state who) (fun m f there logs view => ?_)
     fun m f there logs view => ?_
   · obtain rfl : m = count :=
@@ -98,7 +99,7 @@ theorem used_response (equilibrium : IsEquilibrium risk leaks assessment) {count
     rw [Function.update_self]
     refine (expect_constant _ lower).symm.le.trans (expect_mono
       (fun other member => below f ⟨there⟩ ⟨logs, view⟩ other member)
-      (payoffIntegrable_constant _ _) (payoffIntegrable_of_bounded (C := 1) _ _ fun other =>
+      (payoffIntegrable_constant _ _) (payoffIntegrable_of_bounded _ _ fun other =>
         expect_abs_le_of_bounded_on_support fun g _ => payoff_bounded _ _))
 
 section
@@ -129,7 +130,7 @@ end
 
 omit [leaks.FiniteSupport] in
 theorem reward_failed {f : (app leaks).Execution} (done : OnSchedule ⟨0, none, f⟩)
-    (failed : shown f alice = some .failure) : reward alice f = -1 := by
+    (failed : shown f alice = some .failure) : reward loss alice f = -loss := by
   obtain ⟨results, known⟩ := done.results
   have mine : results alice = .failure := Option.some.inj ((known alice).symm.trans failed)
   rw [reward, payoff_eq done known]
@@ -139,7 +140,7 @@ theorem reward_failed {f : (app leaks).Execution} (done : OnSchedule ⟨0, none,
 omit [leaks.FiniteSupport] in
 theorem reward_published {f : (app leaks).Execution} (done : OnSchedule ⟨0, none, f⟩)
     {value : Bool} (known : shown f alice = some (.success value)) :
-    reward alice f = if value = bitOf f.application.config then 1 else 0 := by
+    reward loss alice f = if value = bitOf f.application.config then 1 else 0 := by
   obtain ⟨results, all⟩ := done.results
   have mine : results alice = .success value := Option.some.inj ((all alice).symm.trans known)
   rw [reward, payoff_eq done all]
@@ -147,11 +148,22 @@ theorem reward_published {f : (app leaks).Execution} (done : OnSchedule ⟨0, no
   rw [mine]
 
 omit [leaks.FiniteSupport] in
+/-- Failing is the worst that can happen to Alice. -/
+theorem reward_ge (loses : 0 < loss) {f : (app leaks).Execution}
+    (done : OnSchedule ⟨0, none, f⟩) : -loss ≤ reward loss alice f := by
+  obtain ⟨results, known⟩ := done.results
+  cases mine : results alice with
+  | failure => exact (reward_failed done ((known alice).trans (congrArg some mine))).ge
+  | success value =>
+      rw [reward_published done ((known alice).trans (congrArg some mine))]
+      split <;> linarith
+
+omit [leaks.FiniteSupport] in
 /-- Bob gains something only if Alice fails and Bob's bit is `false`. -/
 theorem reward_bob_le {f : (app leaks).Execution} (done : OnSchedule ⟨0, none, f⟩) :
-    ((∃ value, shown f alice = some (.success value)) → reward bob f ≤ 0) ∧
-      (bitOf f.application.config = true → reward bob f ≤ 0 ∧
-        (shown f alice = some .failure → reward bob f ≤ -1)) := by
+    ((∃ value, shown f alice = some (.success value)) → reward loss bob f ≤ 0) ∧
+      (bitOf f.application.config = true → reward loss bob f ≤ 0 ∧
+        (shown f alice = some .failure → reward loss bob f ≤ -1)) := by
   obtain ⟨results, known⟩ := done.results
   rw [reward, payoff_eq done known]
   unfold worth
@@ -176,9 +188,9 @@ omit [leaks.FiniteSupport] in
 /-- What Bob gets if it publishes. -/
 theorem reward_bob {f : (app leaks).Execution} (done : OnSchedule ⟨0, none, f⟩)
     (mine : ∃ value, shown f bob = some (.success value)) :
-    ((∃ value, shown f alice = some (.success value)) → reward bob f = 0) ∧
-      (bitOf f.application.config = false → 0 ≤ reward bob f ∧
-        (shown f alice = some .failure → reward bob f = 1)) := by
+    ((∃ value, shown f alice = some (.success value)) → reward loss bob f = 0) ∧
+      (bitOf f.application.config = false → 0 ≤ reward loss bob f ∧
+        (shown f alice = some .failure → reward loss bob f = 1)) := by
   obtain ⟨results, known⟩ := done.results
   obtain ⟨own, success⟩ := mine
   rw [reward, payoff_eq done known]
@@ -197,11 +209,12 @@ theorem reward_bob {f : (app leaks).Execution} (done : OnSchedule ⟨0, none, f�
 /-! ## Alice -/
 
 /-- **In a sequential equilibrium Alice opens every commitment that it still can open.** -/
-theorem equilibrium_opens (equilibrium : IsEquilibrium risk leaks assessment) :
+theorem equilibrium_opens (loses : 0 < loss)
+    (equilibrium : IsEquilibrium risk leaks loss assessment) :
     Opens risk alice (decoded risk assessment.strategy alice) := by
   intro e value action legal known open_ used
   by_contra never
-  have less : (0 : ℝ) ≤ -1 := by
+  have less : 0 ≤ -loss := by
     refine used_response equilibrium legal used (plan_admitted alice 1 fun _ => true)
       (fun f there alike => ?_) fun f there alike other member => ?_
     · refine expect_le_const _ _ (reward_integrable _ _) _ fun g reached => ?_
@@ -230,14 +243,15 @@ theorem equilibrium_opens (equilibrium : IsEquilibrium risk leaks assessment) :
         (stays (remaining := 0) (count := 7) (after.run (remaining := 7) (count := 1) block) rest
           success))]
       split <;> norm_num
-  norm_num at less
+  linarith
 
 /-- **In a sequential equilibrium Alice commits to a guess when it sees that Bob is done.** -/
-theorem equilibrium_commits (equilibrium : IsEquilibrium risk leaks assessment) :
+theorem equilibrium_commits (loses : 0 < loss)
+    (equilibrium : IsEquilibrium risk leaks loss assessment) :
     Commits risk (decoded risk assessment.strategy alice) := by
   intro e action legal open_ done used
   by_contra never
-  have less : (0 : ℝ) ≤ -1 := by
+  have less : 0 ≤ -loss := by
     refine used_response equilibrium legal used (plan_admitted alice 1 fun _ => true)
       (fun f there alike => ?_) fun f there alike other member => ?_
     · refine expect_le_const _ _ (reward_integrable _ _) _ fun g reached => ?_
@@ -261,7 +275,7 @@ theorem equilibrium_commits (equilibrium : IsEquilibrium risk leaks assessment) 
       rw [(reward_published ((there.onSchedule.respond other).run (remaining := 0) (count := 16)
         reached) success)]
       split <;> norm_num
-  norm_num at less
+  linarith
 
 /-! ## Bob -/
 
@@ -298,12 +312,12 @@ theorem late_le (positive : 0 < risk.1) (small : risk.1 < 1)
     (valid : OnSchedule ⟨19, some bob, e⟩) (open_ : bound e alice = none)
     {action : (app leaks).Action}
     (late : result (settled e bob action).config (commit bob) = none)
-    {score : (app leaks).Execution → ℝ} (bounded : ∀ f, |score f| ≤ 1)
+    {score : (app leaks).Execution → ℝ} {size : ℝ} (bounded : ∀ f, |score f| ≤ size)
     (least : ∀ f ∈ (run risk players 19 (e.respond (app leaks) bob action)).support,
       score f ≤ 0 ∧ (shown f alice = some .failure → score f ≤ -1)) :
     expect (run risk players 19 (e.respond (app leaks) bob action)) score ≤ -risk.1 := by
   rw [first_split, expect_bind_tower_bounded _ _ _ bounded]
-  refine expect_le_const _ _ (payoffIntegrable_of_bounded (C := 1) _ _ fun g =>
+  refine expect_le_const _ _ (payoffIntegrable_of_bounded (C := size) _ _ fun g =>
     expect_abs_le_of_bounded_on_support fun f _ => bounded f) _ fun middle block => ?_
   obtain ⟨there, mine, theirs⟩ := first_block valid open_ action block
   have onward {f : (app leaks).Execution} (rest : f ∈ (run risk players 18 middle).support) :=
@@ -344,12 +358,12 @@ def Signals (policy : (app leaks).Policy) : Prop :=
         bitOf e.application.config = true)
 
 /-- **In a sequential equilibrium Bob tells its bit.** -/
-theorem equilibrium_signals (positive : 0 < risk.1) (small : risk.1 < 1)
-    (equilibrium : IsEquilibrium risk leaks assessment) :
+theorem equilibrium_signals (positive : 0 < risk.1) (small : risk.1 < 1) (loses : 0 < loss)
+    (equilibrium : IsEquilibrium risk leaks loss assessment) :
     Signals risk (decoded risk assessment.strategy bob) := by
   intro e action legal open_ used
-  have opens := equilibrium_opens equilibrium
-  have commits := equilibrium_commits equilibrium
+  have opens := equilibrium_opens loses equilibrium
+  have commits := equilibrium_commits loses equilibrium
   have admitted := decoded_admitted (risk := risk) assessment.strategy
   have member {f : (app leaks).Execution} (there : Legal risk ⟨19, some bob, f⟩)
       (alike : Alike bob e f) :
@@ -394,14 +408,15 @@ theorem equilibrium_signals (positive : 0 < risk.1) (small : risk.1 < 1)
         rfl
       have less := late_le (risk := risk) (players := Function.update
         (decoded risk assessment.strategy) bob (plan bob 1 fun _ => true)) (action := silent)
-        (score := fun g => -reward bob g) positive small there.onSchedule (still alike)
+        (score := fun g => -reward loss bob g) positive small there.onSchedule (still alike)
         (by rw [quiet]; exact unborn there)
         (fun g => (abs_neg _).le.trans (payoff_bounded ((app leaks).finished g) bob))
         fun g reached => by
           obtain ⟨final, same⟩ := over there silent reached
-          have facts := (reward_bob final (plan_publishes (update_admitted admitted new) le_rfl
-            (Function.update_self ..) there (by rwa [Function.update_self]) reached)).2
-              (same.trans ((alike.facts.2.2.2 rfl).trans bit))
+          have mine := plan_publishes (update_admitted admitted new) le_rfl
+            (Function.update_self ..) there (by rwa [Function.update_self]) reached
+          have facts := (reward_bob (loss := loss) final mine).2
+            (same.trans ((alike.facts.2.2.2 rfl).trans bit))
           exact ⟨neg_nonpos.mpr facts.1, fun failed => (congrArg Neg.neg (facts.2 failed)).le⟩
       rw [expect_neg] at less
       exact neg_le_neg_iff.mp less

@@ -13,10 +13,10 @@ public import Vegas.Game.Ledger.Basic
 /-! # Two commitments that may happen at the same time
 
 Bob knows a fair bit. Alice commits to a guess of this bit, and Bob commits to a bit that matters to
-nobody. Then both open their commitments. A player that does not publish anything loses `1`. Alice
-gets `1` for a right guess and nothing for a wrong one. Bob cares about whether Alice publishes a
-guess, and what it wants depends on its bit: with the bit `true` it loses `1` if Alice does not
-publish one, and with the bit `false` it gains `1`.
+nobody. Then both open their commitments. Alice gets `1` for a right guess and nothing for a wrong
+one, and it loses `loss` if it publishes nothing. Bob loses `1` if it publishes nothing. Otherwise
+Bob cares about whether Alice publishes a guess, and what it wants depends on its bit: with the bit
+`true` it loses `1` if Alice does not publish one, and with the bit `false` it gains `1`.
 
 In the program nobody can fail, so Bob has nothing to gain, and Alice cannot do better than guess
 blindly. The two commitments do not depend on each other. In the graph that relaxes such
@@ -83,23 +83,29 @@ def published (outcome : PublicOutcome program) : Player → PublicationResult B
   | false => outcome.values.get (.there .here)
   | true => outcome.values.get .here
 
-/-- What the published results are worth to a player if Bob has the given bit. -/
-def worth (bit : Bool) (results : Player → PublicationResult Bool) : Player → ℝ
+/-- What the published results are worth to a player if Bob has the given bit. Alice loses `loss`
+if it publishes nothing. -/
+def worth (loss : ℝ) (bit : Bool) (results : Player → PublicationResult Bool) : Player → ℝ
   | false => match results alice with
     | .success guess => if guess = bit then 1 else 0
-    | .failure => -1
+    | .failure => -loss
   | true => if (results bob).isFailure then -1
     else if (results alice).isFailure then (if bit then -1 else 1) else 0
 
-theorem worth_bounded (bit : Bool) (results : Player → PublicationResult Bool) (who : Player) :
-    |worth bit results who| ≤ 1 := by
+theorem worth_bounded (loss : ℝ) (bit : Bool) (results : Player → PublicationResult Bool)
+    (who : Player) : |worth loss bit results who| ≤ 1 + |loss| := by
+  have some_ := abs_nonneg loss
+  have low := neg_abs_le loss
+  have high := le_abs_self loss
   unfold worth
+  rw [abs_le]
   cases who <;> dsimp only <;> repeat' split
-  all_goals norm_num
+  all_goals constructor <;> linarith
 
-/-- A player that publishes nothing loses `1`. -/
-theorem worth_of_failure (bit : Bool) {results : Player → PublicationResult Bool} {who : Player}
-    (failed : (results who).isFailure = true) : worth bit results who = -1 := by
+/-- A player that publishes nothing loses something. -/
+theorem worth_of_failure (loss : ℝ) (bit : Bool) {results : Player → PublicationResult Bool}
+    {who : Player} (failed : (results who).isFailure = true) :
+    worth loss bit results who = if who = alice then -loss else -1 := by
   unfold worth
   cases who with
   | false =>
@@ -111,8 +117,8 @@ theorem worth_of_failure (bit : Bool) {results : Player → PublicationResult Bo
   | true => exact ite_eq_left failed
 
 /-- Bob gets nothing if both players publish. -/
-theorem worth_of_success (bit : Bool) {results : Player → PublicationResult Bool}
-    (fine : ∀ who, ∃ value, results who = .success value) : worth bit results bob = 0 := by
+theorem worth_of_success (loss : ℝ) (bit : Bool) {results : Player → PublicationResult Bool}
+    (fine : ∀ who, ∃ value, results who = .success value) : worth loss bit results bob = 0 := by
   have kept (who : Player) : (results who).isFailure = false := by
     obtain ⟨value, known⟩ := fine who
     rw [known]
@@ -121,8 +127,21 @@ theorem worth_of_success (bit : Bool) {results : Player → PublicationResult Bo
   rw [kept alice, kept bob]
   rfl
 
-def utility (result : Bool × PublicOutcome program) (who : Player) : ℝ :=
-  worth result.1 (published result.2) who
+/-- Alice gets nothing negative if it publishes. -/
+theorem worth_nonneg (loss : ℝ) (bit : Bool) {results : Player → PublicationResult Bool}
+    (fine : ∀ who, ∃ value, results who = .success value) (who : Player) :
+    0 ≤ worth loss bit results who := by
+  cases who with
+  | true => exact (worth_of_success loss bit fine).ge
+  | false =>
+      obtain ⟨value, known⟩ := fine alice
+      unfold worth
+      rw [known]
+      change 0 ≤ ite _ (1 : ℝ) 0
+      split <;> norm_num
+
+def utility (loss : ℝ) (result : Bool × PublicOutcome program) (who : Player) : ℝ :=
+  worth loss result.1 (published result.2) who
 
 /-- Bob's bit in an initial state. -/
 def secret (initial : State simpleExpr initialCtx) : Bool := initial.get .here

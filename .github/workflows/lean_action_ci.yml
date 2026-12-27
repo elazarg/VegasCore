@@ -39,13 +39,26 @@ jobs:
         run: python scripts/check-lean-options.py
       - name: Check module boundaries and build reachability
         run: python scripts/check-module-boundaries.py
+      - name: Install the solver of the finite clients
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends python3-sympy qepcad
       - name: Test repository checks before the Lean build
-        run: python -m unittest discover -s scripts -p 'test_*.py'
+        env:
+          VEGAS_REQUIRE_SOLVER: "1"
+        run: /usr/bin/python3 -m unittest discover -s scripts -p 'test_*.py'
       - uses: leanprover/lean-action@24581d74d674803a25a81b10b059c5c0cdd344c6 # v1.6.2
         with:
           build-args: "--wfail"
       - name: Build with compiler and Lake warnings as errors
         run: lake --wfail build
+      - name: Synthesize finite clients and replay the witness with Lean
+        run: |
+          example=scripts/finite_clients/examples/retained-row.json
+          /usr/bin/python3 -m scripts.finite_clients "$example" --rational-witness \
+            > "$RUNNER_TEMP/witness.json"
+          lake env lean --run Tools.lean --check-finite-client-witness \
+            "$example" "$RUNNER_TEMP/witness.json"
       - name: Audit paper syntax, proof types and exact pins with Lean
         run: python scripts/check-paper-audit.py
       - name: Test native paper audits and mutations

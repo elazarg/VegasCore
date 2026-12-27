@@ -58,6 +58,7 @@ class Game:
                 self.beliefs.append(beliefs)
         for row in self.actions + self.beliefs:
             system.conditions.extend(relation(0, "<=", v) for v in row)
+        self.completeness(system)
         if self.equilibrium:
             self.consistency(system)
             self.rationality(system)
@@ -82,6 +83,17 @@ class Game:
             if end == final:
                 return self.monomial(factors, rows)
         return sp.S.Zero
+
+    def completeness(self, system):
+        """The continuations listed for a history have mass one, whatever the players do."""
+        cuts = [x for row in self.cuts for x in row]
+        for start, edges in enumerate(self.runs):
+            excess = sum(self.monomial(factors, self.actions) for _, factors in edges) - 1
+            for coefficient in sp.Poly(excess, *cuts).coeffs() if cuts else [sp.expand(excess)]:
+                balanced = relation(coefficient, "=", 0)
+                if balanced is sp.false:
+                    raise ValueError(f"the continuations of history {start} do not have mass one")
+                system.conditions.append(balanced)
 
     def consistency(self, system):
         fibers = [(row["histories"], y) for row, y in zip(self.rows, self.beliefs)

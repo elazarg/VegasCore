@@ -7,6 +7,7 @@ public import Vegas.Examples.WaitingGame.Clients
 public import Vegas.Examples.WaitingGame.Continuations
 public import Vegas.Examples.WaitingGame.Deviations
 public import Vegas.Examples.WaitingGame.Equilibrium
+public import Vegas.Examples.WaitingGame.LargeLoss
 public import Vegas.Examples.WaitingGame.Ledger
 public import Vegas.Examples.WaitingGame.Nash
 public import Vegas.Examples.WaitingGame.Phases

@@ -24,7 +24,7 @@ namespace Vegas.Examples.GuessingGame
 open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability
 
-variable {risk : Set.Icc (0 : ℝ) 1} {leaks : Leaks}
+variable {risk : Set.Icc (0 : ℝ) 1} {leaks : Leaks} {loss : ℝ}
 
 /-- The clients that the compiler produces for a profile of the program. -/
 abbrev clients (leaks : Leaks) (profile : Profile setup.intendedModel.behavioralSignature) :
@@ -37,13 +37,14 @@ abbrev game (risk : Set.Icc (0 : ℝ) 1) (leaks : Leaks) : GameForm Player :=
   ledgerGame setup dependencies patience leaks (builder risk leaks) horizon
 
 /-- **The compiled clients are a Nash equilibrium of the ledger.** -/
-theorem clients_nash (profile : Profile setup.intendedModel.behavioralSignature) :
-    IsεNash (game risk leaks) (setup.graphConfigPayoff dependencies secret utility) 0
+theorem clients_nash (fair : 0 ≤ loss)
+    (profile : Profile setup.intendedModel.behavioralSignature) :
+    IsεNash (game risk leaks) (setup.graphConfigPayoff dependencies secret (utility loss)) 0
       (clients leaks profile) :=
   (ledger_compileIntendedExtension_isεNash_iff setup dependencies patience leaks
-    (builder risk leaks) allowance timely relaxed wellFormed meets secret utility profile _
-    (setup.intendedSourceProfile_extends _ _) finiteBindingTypes utility_bounded
-    failures_unprofitable 0 0).mp (program_nash profile)
+    (builder risk leaks) allowance timely relaxed wellFormed meets secret (utility loss)
+    profile _ (setup.intendedSourceProfile_extends _ _) finiteBindingTypes (utility_bounded loss)
+    (failures_unprofitable fair) 0 0).mp (program_nash loss profile)
 
 /-- What an execution tells about the guess. -/
 def ledgerReport (e : (app leaks).Execution) : Option Report :=
@@ -56,7 +57,7 @@ theorem readout_report {e : (app leaks).Execution}
       ledgerReport e := by
   obtain ⟨bit, read⟩ := read_outcome ⟨e.application.config, terminal⟩
   have same := graphObservation_read_eq_rankedReadout setup dependencies patience leaks
-    secret utility (fun _ => 0) e
+    secret (utility 0) (fun _ => 0) e
   rw [← same]
   unfold Setup.graphObservation ledgerReport shown
   rw [read alice, ← bit]
@@ -69,7 +70,7 @@ theorem clients_report (profile : Profile setup.intendedModel.behavioralSignatur
       horizon).map ledgerReport = (programRun profile).map programReport := by
   obtain ⟨ended, law⟩ := ledger_compileIntendedExtension_payoff_distribution setup dependencies
     patience leaks (builder risk leaks) allowance timely relaxed wellFormed meets secret
-    utility profile _ (setup.intendedSourceProfile_extends _ _) 0
+    (utility 0) profile _ (setup.intendedSourceProfile_extends _ _) 0
   have reports := congrArg (PMF.map fun pair => pair.1.map report) law
   unfold Setup.intendedReadoutPayoffLaw at reports
   rw [PMF.map_comp, PMF.map_comp] at reports

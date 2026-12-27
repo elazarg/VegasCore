@@ -20,7 +20,7 @@ namespace Vegas.Examples.GuessingGame
 open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability
 
-variable {risk : Set.Icc (0 : ℝ) 1} {leaks : Leaks}
+variable {risk : Set.Icc (0 : ℝ) 1} {leaks : Leaks} {loss : ℝ}
 
 /-! ## Bob's bit -/
 
@@ -117,8 +117,8 @@ theorem OnSchedule.terminal {e : (app leaks).Execution} (valid : OnSchedule ⟨0
 /-- **The payoffs of the program, read from the ledger.** -/
 theorem payoff_eq {e : (app leaks).Execution} (valid : OnSchedule ⟨0, none, e⟩)
     {results : Player → PublicationResult Bool} (known : ∀ who, shown e who = some (results who))
-    (who : Player) : payoff leaks ((app leaks).finished e) who =
-      worth (bitOf e.application.config) results who := by
+    (who : Player) : payoff leaks loss ((app leaks).finished e) who =
+      worth loss (bitOf e.application.config) results who := by
   have terminal := valid.terminal
   obtain ⟨bit, read⟩ := read_outcome ⟨e.application.config, terminal⟩
   change setup.graphConfigPayoff dependencies _ _ e.application.config who = _
@@ -128,15 +128,15 @@ theorem payoff_eq {e : (app leaks).Execution} (valid : OnSchedule ⟨0, none, e�
   rfl
 
 theorem payoff_bounded (state : (app leaks).ProtocolState) (who : Player) :
-    |payoff leaks state who| ≤ 1 := by
+    |payoff leaks loss state who| ≤ 1 + |loss| := by
   cases state with
-  | none => simp [payoff]
+  | none => exact abs_zero.trans_le (by positivity)
   | some control =>
       change |setup.graphConfigPayoff dependencies _ _ control.execution.application.config who| ≤ _
       unfold Setup.graphConfigPayoff
       split
-      · exact worth_bounded _ _ _
-      · rw [abs_zero]; exact zero_le_one
+      · exact worth_bounded _ _ _ _
+      · rw [abs_zero]; positivity
 
 /-- At the end each player has a result. -/
 theorem OnSchedule.results {e : (app leaks).Execution} (valid : OnSchedule ⟨0, none, e⟩) :

@@ -27,7 +27,8 @@ namespace Vegas.Examples.GuessingGame
 open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Protocol
   GameTheory.Math.Probability
 
-variable {risk : Set.Icc (0 : ℝ) 1} {leaks : Leaks} {players : Player → (app leaks).Policy}
+variable {risk : Set.Icc (0 : ℝ) 1} {leaks : Leaks} {loss : ℝ}
+  {players : Player → (app leaks).Policy}
 
 /-! ## For fixed clients the lottery hardly matters -/
 
@@ -138,9 +139,10 @@ theorem lottery_close (players : Player → (app leaks).Policy) :
 
 /-- **Every sequential equilibrium is at least one half away from every play of the program**,
 however small the risk is. -/
-theorem equilibrium_apart [leaks.FiniteSupport] (positive : 0 < risk.1) (half : risk.1 < 1 / 2)
+theorem equilibrium_apart [leaks.FiniteSupport] (positive : 0 < risk.1) (loses : 0 < loss)
+    (small : risk.1 * (1 + loss) < 1)
     {assessment : (model risk leaks).BehavioralAssessment}
-    (equilibrium : IsEquilibrium risk leaks assessment)
+    (equilibrium : IsEquilibrium risk leaks loss assessment)
     (profile : Profile setup.intendedModel.behavioralSignature) {error : ℝ}
     (close : PMF.WithinTV error ((execution assessment.strategy).map ledgerReport)
       ((programRun profile).map programReport)) : 1 / 2 ≤ error := by
@@ -155,7 +157,8 @@ theorem equilibrium_apart [leaks.FiniteSupport] (positive : 0 < risk.1) (half : 
         cases told with
         | failure => rfl
         | success value =>
-            exact ite_eq_left (equilibrium_right positive half equilibrium e reached value known)
+            exact ite_eq_left
+              (equilibrium_right positive loses small equilibrium e reached value known)
   have gap := close.symm.expect_sub_le missed 0 1 fun told _ => by
     unfold missed
     split
@@ -167,18 +170,21 @@ theorem equilibrium_apart [leaks.FiniteSupport] (positive : 0 < risk.1) (half : 
 /-- **However small the risk is, concurrency preserves Nash equilibrium here, and it moves every
 sequential equilibrium far away.** The compiled clients of a profile of the program are a Nash
 equilibrium of the ledger, with the report of the program. There is a sequential equilibrium, and
-the report of every sequential equilibrium is at least one half away from that of the program. -/
-theorem small_risk [leaks.FiniteSupport] (positive : 0 < risk.1) (half : risk.1 < 1 / 2)
+the report of every sequential equilibrium is at least one half away from that of the program. This
+holds for every loss, if the risk is small enough. -/
+theorem small_risk [leaks.FiniteSupport] (positive : 0 < risk.1) (loses : 0 < loss)
+    (small : risk.1 * (1 + loss) < 1)
     (profile : Profile setup.intendedModel.behavioralSignature) :
-    (IsεNash (game risk leaks) (setup.graphConfigPayoff dependencies secret utility) 0
+    (IsεNash (game risk leaks) (setup.graphConfigPayoff dependencies secret (utility loss)) 0
         (clients leaks profile) ∧
       ((app leaks).roundsFrom (initial leaks) (builder risk leaks) (clients leaks profile)
         horizon).map ledgerReport = (programRun profile).map programReport) ∧
-    (∃ assessment, IsEquilibrium risk leaks assessment) ∧
-    ∀ assessment, IsEquilibrium risk leaks assessment → ∀ error,
+    (∃ assessment, IsEquilibrium risk leaks loss assessment) ∧
+    ∀ assessment, IsEquilibrium risk leaks loss assessment → ∀ error,
       PMF.WithinTV error ((execution assessment.strategy).map ledgerReport)
         ((programRun profile).map programReport) → 1 / 2 ≤ error :=
-  ⟨⟨clients_nash profile, clients_report profile⟩, equilibrium_exists risk leaks,
-    fun _ equilibrium _ close => equilibrium_apart positive half equilibrium profile close⟩
+  ⟨⟨clients_nash loses.le profile, clients_report profile⟩, equilibrium_exists risk leaks loss,
+    fun _ equilibrium _ close =>
+      equilibrium_apart positive loses small equilibrium profile close⟩
 
 end Vegas.Examples.GuessingGame

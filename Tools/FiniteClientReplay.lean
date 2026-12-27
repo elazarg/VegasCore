@@ -153,6 +153,7 @@ structure CheckedWitness (input witness : Json) where
   constants : Array ℚ
   games : Array Game
   parsed : parsePresentation input witness = .ok (constants, games)
+  complete : ∀ i : Fin games.size, games[i].complete = true
   valid : ∀ i : Fin games.size, games[i].Valid
   tests : Array (String × Comparison)
   extracted : comparisons input constants games = .ok tests
@@ -170,16 +171,18 @@ def checkedValue {A : Type} (x : Check A) : Check {a // x = .ok a} :=
 requested activation projection from the original indexed presentation. -/
 def check (input witness : Json) : Check (CheckedWitness input witness) := do
   let ⟨(constants, games), hp⟩ ← checkedValue (parsePresentation input witness)
-  if hg : ∀ i : Fin games.size, games[i].Valid then
-    let ⟨tests, hx⟩ ← checkedValue (comparisons input constants games)
-    if ht : ∀ i : Fin tests.size, tests[i].2.Holds then
-      let ⟨clients, hr⟩ ← checkedValue (requestedRows input games)
-      let ⟨claimed, hc⟩ ← checkedValue (claimedRows witness)
-      if same : claimed = clients then
-        return ⟨constants, games, hp, hg, tests, hx, ht, clients, hr, same ▸ hc⟩
-      throw "activation thresholds differ from the accepted action rows"
-    let failed := tests.findSome? fun (name, test) => if test.Holds then none else some name
-    throw s!"failed {failed.getD "finite comparison"}"
-  throw "failed normalization, decision recall, common tremble beliefs, or a pure deviation test"
+  if hm : ∀ i : Fin games.size, games[i].complete = true then
+    if hg : ∀ i : Fin games.size, games[i].Valid then
+      let ⟨tests, hx⟩ ← checkedValue (comparisons input constants games)
+      if ht : ∀ i : Fin tests.size, tests[i].2.Holds then
+        let ⟨clients, hr⟩ ← checkedValue (requestedRows input games)
+        let ⟨claimed, hc⟩ ← checkedValue (claimedRows witness)
+        if same : claimed = clients then
+          return ⟨constants, games, hp, hm, hg, tests, hx, ht, clients, hr, same ▸ hc⟩
+        throw "activation thresholds differ from the accepted action rows"
+      let failed := tests.findSome? fun (name, test) => if test.Holds then none else some name
+      throw s!"failed {failed.getD "finite comparison"}"
+    throw "failed normalization, decision recall, common tremble beliefs, or a pure deviation test"
+  throw "the listed continuations of a history do not have mass one"
 
 end Tools.IndexedClientWitness
