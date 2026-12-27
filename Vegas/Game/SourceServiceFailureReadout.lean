@@ -50,13 +50,14 @@ theorem decoded_terminal_readout
     intro event
     rw [complete]
     exact iff_of_true (Finset.mem_univ event) event.isLt
-  have full := residual.checkpoint.ordered.unique atEnd
+  have full := residual.reads.checkpoint.ordered.unique atEnd
   subst rank
   rw [sourceReadout, serviceSourceReadout_eq_decode] at readout
   have read := sourceServicePrefix?_terminal_readout setup control.execution.application.config
   have decoded : sourceServicePrefix? setup (eventCount setup.program)
       control.execution.application.config = some
-        (residual.lift (ProtocolState.entry residual.program residual.source)) := residual.decode
+        (residual.point.lift (ProtocolState.entry residual.program residual.source)) :=
+      residual.decode
   rw [decoded] at read
   exact ⟨_, atEnd, decoded, valid _ residual.decode, read.trans readout⟩
 

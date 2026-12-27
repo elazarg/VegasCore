@@ -251,10 +251,11 @@ theorem native_compileIntendedExtension_isεNash_of_charge
     simp only [expect_map, Function.comp_def] at values
     exact congrArg (fun value : ℝ => (value : EReal)) values
   · intro who replacement
-    obtain ⟨policy, compared⟩ := native_prefix_deviation_bound setup deps duration leaks
-      horizon scheduler bound turns wellFormed relaxed contract timely intended repaired
-      repairedAgrees repairedSubmits repairedDisclosing parameter utility charged excluded
-      charge who replacement
+    obtain ⟨policy, compared⟩ := ClientDeviation.bounded {
+      deps, duration, leaks, horizon, scheduler, bound, turns, wellFormed, relaxed, contract
+      timely, intended, target := repaired, agrees := repairedAgrees, submits := repairedSubmits
+      disclosing := repairedDisclosing, parameter, utility, charged, excluded, charge
+      focal := who, deviation := replacement }
     change expect (app.roundsFrom (serviceInitialDistribution setup deps) scheduler
       (Function.update repairedClients who replacement) horizon)
       (fun final => nativeUtility final.application.config who) ≤ _ at compared

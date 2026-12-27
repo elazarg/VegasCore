@@ -130,7 +130,6 @@ public import GameTheoryExtensions.Math.Probability.Support
 public import Vegas.Game.SourceReplayDebt
 public import Vegas.Game.BindingSourceObservation
 public import Vegas.Game.NativeBindingRecord
-public import Vegas.Game.SourceBindingFiber
 public import Vegas.Game.BindingBlockOpacity
 public import Vegas.Game.NativeSlotPolicies
 public import Vegas.Game.BindingPrefixSampling

@@ -32,44 +32,6 @@ def patchPolicy {who : Player} (event : graph.EventId) (head tail : graph.Behavi
     if current = event then head current actor observation active
     else tail current actor observation active
 
-/-- Away from the patched event, the patched deviation has the tail's action
-laws. -/
-theorem actionDistribution_update_patch_of_ne (profile : graph.BehavioralProfile) (who : Player)
-    (event : graph.EventId) (head tail : graph.BehavioralPolicy who) (config : graph.Config)
-    {other : graph.EventId} (different : other ≠ event) :
-    actionDistribution (Function.update profile who (patchPolicy event head tail)) config other =
-      actionDistribution (Function.update profile who tail) config other := by
-  cases ownerEq : (graph.nodes other).actor with
-  | none => rw [actionDistribution_of_ownerless _ _ ownerEq, actionDistribution_of_ownerless _ _
-    ownerEq]
-  | some owner =>
-      rw [actionDistribution_of_actor _ _ ownerEq, actionDistribution_of_actor _ _ ownerEq]
-      by_cases inactive : owner ∈ config.defaulted
-      · rw [dite_eq_left inactive, dite_eq_left inactive]
-      · rw [dite_eq_right inactive, dite_eq_right inactive]
-        by_cases same : owner = who
-        · subst owner
-          simp only [Function.update_self, patchPolicy, different, ↓reduceIte]
-        · simp only [Function.update_of_ne same]
-
-/-- At the patched event, the patched deviation has the head's action law. -/
-theorem actionDistribution_update_patch_self (profile : graph.BehavioralProfile) (who : Player)
-    (event : graph.EventId) (head tail : graph.BehavioralPolicy who) (config : graph.Config) :
-    actionDistribution (Function.update profile who (patchPolicy event head tail)) config event =
-      actionDistribution (Function.update profile who head) config event := by
-  cases ownerEq : (graph.nodes event).actor with
-  | none => rw [actionDistribution_of_ownerless _ _ ownerEq, actionDistribution_of_ownerless _ _
-    ownerEq]
-  | some owner =>
-      rw [actionDistribution_of_actor _ _ ownerEq, actionDistribution_of_actor _ _ ownerEq]
-      by_cases inactive : owner ∈ config.defaulted
-      · rw [dite_eq_left inactive, dite_eq_left inactive]
-      · rw [dite_eq_right inactive, dite_eq_right inactive]
-        by_cases same : owner = who
-        · subst owner
-          simp only [Function.update_self, patchPolicy, ↓reduceIte]
-        · simp only [Function.update_of_ne same]
-
 /-- **Only undecided events matter.** Two profiles with the same action laws at
 every event outside a set of completed events have the same runs. -/
 theorem runPlan_congr_of_actionDistribution (scheduler : graph.PublicScheduler)

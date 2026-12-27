@@ -33,118 +33,46 @@ private theorem SourceResidual.actionDistribution_effective {rank : Nat}
     (action : setup.informationGraph.Action event)
     (member : action ∈ (EventGraph.actionDistribution (compileEventProfile setup.program profile)
       config event).support) : EffectiveAction config event action := by
-  rcases residual with ⟨Γ, names, program, residualProfile, source, refs, embedding, refsBefore,
-    aligned, _, authentic, _, _, _, _, _, _, _, checkpoint⟩
-  have counted := aligned.graphSuffix.countEq
-  change rank + eventCount program = setup.informationGraph.order.eventCount at counted
+  obtain ⟨program, point, source, reads⟩ := residual
+  have counted := point.count_eq
   cases program with
   | ret payoffs =>
       have := event.isLt
       simp only [eventCount] at counted
       omega
-  | @sample Γ openNames name payload fresh distribution next =>
-      let index : Fin (eventCount (.sample name fresh distribution next)) :=
-        ⟨0, by simp [eventCount]⟩
-      have headRank : (embedding.event index).val = rank := by
-        simpa only [index, Nat.add_zero] using aligned.graphSuffix.rankEq index
-      have same : event = embedding.event index := Fin.ext (atRank.trans headRank.symm)
-      subst same
-      have outputEq : setup.informationGraph.outputLayout (embedding.event index) =
-          .publicData payload := by
-        change outputLayout setup.program (embedding.event index) = _
-        simpa [index, outputLayout, eventCount] using embedding.layout_eq index
-      have codeEq : cast (congrArg (EventGraph.EventCode setup.informationGraph.layout) outputEq)
-          (setup.informationGraph.nodes (embedding.event index)) =
-            .sample payload (compilePublicDist refs distribution) := by
-        change cast (congrArg (EventGraph.EventCode (graphLayout setup.program)) outputEq)
-          ((toInformationGraph setup.program).nodes (embedding.event index)) = _
-        simpa [index, compileRankedNodes] using aligned.graphSuffix.nodeEq index
+  | sample name fresh distribution next =>
+      obtain rfl := point.eq_event (by simp [eventCount]) atRank
       unfold EffectiveAction
-      rw [EventGraphRuntime.nodeView_eq_sample outputEq codeEq]
+      rw [EventGraphRuntime.nodeView_eq_sample point.sample_layout point.sample_code]
       trivial
-  | @commit Γ openNames name owner payload fresh guard next =>
-      let index : Fin (eventCount (.commit name owner fresh guard next)) :=
-        ⟨0, by simp [eventCount]⟩
-      have headRank : (embedding.event index).val = rank := by
-        simpa only [index, Nat.add_zero] using aligned.graphSuffix.rankEq index
-      have same : event = embedding.event index := Fin.ext (atRank.trans headRank.symm)
-      subst same
-      have outputEq : setup.informationGraph.outputLayout (embedding.event index) =
-          .binding owner payload := by
-        change outputLayout setup.program (embedding.event index) = _
-        simpa [index, outputLayout, eventCount] using embedding.layout_eq index
-      have codeEq : cast (congrArg (EventGraph.EventCode setup.informationGraph.layout) outputEq)
-          (setup.informationGraph.nodes (embedding.event index)) = .bind owner payload := by
-        change cast (congrArg (EventGraph.EventCode (graphLayout setup.program)) outputEq)
-          ((toInformationGraph setup.program).nodes (embedding.event index)) = _
-        simpa [index, compileRankedNodes] using aligned.graphSuffix.nodeEq index
+  | commit name owner fresh guard next =>
+      obtain rfl := point.eq_event (by simp [eventCount]) atRank
       unfold EffectiveAction
-      rw [EventGraphRuntime.nodeView_eq_bind outputEq codeEq]
+      rw [EventGraphRuntime.nodeView_eq_bind point.commit_layout point.commit_code]
       trivial
-  | @reveal Γ openNames published owner name payload fresh selected unresolved next =>
-      let index : Fin (eventCount
-          (.reveal published owner name fresh selected unresolved next)) :=
-        ⟨0, by simp [eventCount]⟩
-      have headRank : (embedding.event index).val = rank := by
-        simpa only [index, Nat.add_zero] using aligned.graphSuffix.rankEq index
-      have same : event = embedding.event index := Fin.ext (atRank.trans headRank.symm)
-      subst same
-      have outputEq : setup.informationGraph.outputLayout (embedding.event index) =
-          .publication payload := by
-        change outputLayout setup.program (embedding.event index) = _
-        simpa [index, outputLayout, eventCount] using embedding.layout_eq index
-      let checks := compileChecks (published := published) refs
-        source.registry source.revelations selected
-      have codeEq : cast (congrArg (EventGraph.EventCode setup.informationGraph.layout) outputEq)
-          (setup.informationGraph.nodes (embedding.event index)) =
-            .resolve owner payload (refs.get selected) checks := by
-        change cast (congrArg (EventGraph.EventCode (graphLayout setup.program)) outputEq)
-          ((toInformationGraph setup.program).nodes (embedding.event index)) = _
-        simpa [index, compileRankedNodes, checks] using aligned.graphSuffix.nodeEq index
-      have actor : setup.informationGraph.actor? (embedding.event index) = some owner := by
-        change (toInformationGraph setup.program).actor? (embedding.event index) = some owner
-        simpa [index, eventOwner?, eventCount] using aligned.actorEq index
-      let choiceLaw : PMF Bool := if inactive : owner ∈ source.defaulted then PMF.pure false
-        else revealKernel residualProfile (source.view owner) inactive
-      have status : config.defaulted = source.defaulted :=
-        congrArg DefaultHistory.defaulted checkpoint.defaults
-      have lawEq : EventGraph.actionDistribution (compileEventProfile setup.program profile) config
-          (embedding.event index) = choiceLaw.map (fun disclose =>
-            cast (congrArg EventGraph.EventField.Action outputEq.symm) disclose) := by
-        rw [EventGraph.actionDistribution_of_actor _ config actor]
-        by_cases inactive : owner ∈ source.defaulted
-        · have stopped : owner ∈ config.defaulted := status.symm ▸ inactive
-          simp only [choiceLaw, dite_eq_left inactive, dite_eq_left stopped, PMF.pure_map]
-          exact congrArg PMF.pure (EventGraph.EventCode.failureAction_eq_cast outputEq
-            _ _ codeEq owner actor rfl)
-        · have active : owner ∉ config.defaulted := status.symm ▸ inactive
-          simp only [choiceLaw, dite_eq_right inactive, dite_eq_right active]
-          exact eq_map_cast_of_cast_eq (congrArg EventGraph.EventField.Action outputEq) _ _
-            (reveal_head_policy_eq setup.program profile selected unresolved next residualProfile
-              refs source.revelations source.registry embedding refsBefore rank aligned config
-              source.state checkpoint.agrees source.history checkpoint.history source.defaults
-              checkpoint.defaults inactive actor)
-      rw [lawEq] at member
+  | reveal published owner name fresh selected unresolved next =>
+      obtain rfl := point.eq_event (by simp [eventCount]) atRank
       unfold EffectiveAction
-      rw [EventGraphRuntime.nodeView_eq_resolve outputEq codeEq]
-      obtain ⟨disclose, chosen, rfl⟩ := PMF.support_map .. ▸ member
-      intro requested
-      simp only [cast_cast, cast_eq] at requested
-      subst requested
+      rw [EventGraphRuntime.nodeView_eq_resolve point.reveal_layout point.reveal_code]
       by_cases inactive : owner ∈ source.defaulted
-      · simp only [choiceLaw, dite_eq_left inactive, PMF.mem_support_pure_iff] at chosen
-        cases chosen
-      · have selectedChoice : true ∈
-            (revealKernel residualProfile (source.view owner) inactive).support := by
-          simpa only [choiceLaw, dite_eq_right inactive] using chosen
-        have kept := (authentic authenticWhole owner).1 rfl (source.view owner) inactive true
-          selectedChoice
+      · rw [reads.reveal_distribution_of_defaulted inactive, PMF.mem_support_pure_iff] at member
+        subst member
+        intro requested
+        simp only [cast_cast, cast_eq] at requested
+        cases requested
+      · rw [reads.reveal_distribution inactive] at member
+        obtain ⟨disclose, chosen, rfl⟩ := PMF.support_map .. ▸ member
+        intro requested
+        simp only [cast_cast, cast_eq] at requested
+        subst requested
         have opens : (source.state.get selected).isSuccess = true := by
-          simpa [Config.view, sourceObserve, Env.get] using kept
+          simpa [Config.view, sourceObserve, Env.get] using
+            (point.authentic authenticWhole owner).1 rfl (source.view owner) inactive true chosen
         cases result : source.state.get selected with
         | failure => simp only [result, PublicationResult.isSuccess] at opens; cases opens
         | success value =>
-            exact ⟨value, by simpa only [result, cellValue] using checkpoint.agrees selected⟩
+            exact ⟨value, by simpa only [result, cellValue] using
+              reads.checkpoint.agrees selected⟩
 
 /-- Compiling a profile with authentic disclosures supplies the graph-level realizability
 certificate on every configuration reachable from the compiled input law. -/
@@ -167,7 +95,7 @@ theorem compileEventProfile_realizable
   have ordered : config.cut.IsPrefix event.val :=
     ⟨event.isLt.le, fun _ => setup.informationGraph.sequentialize_mem_completed_iff_lt_of_ready
       _ ready⟩
-  exact residual.actionDistribution_effective event (ordered.unique residual.checkpoint.ordered)
-    authentic action chosen
+  exact residual.actionDistribution_effective event
+    (ordered.unique residual.reads.checkpoint.ordered) authentic action chosen
 
 end Vegas

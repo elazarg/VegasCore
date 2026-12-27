@@ -238,14 +238,21 @@ the same ε-Nash error against arbitrary raw native policies, no supported
 defaults or failed reveals, and the intended joint law of the actual full
 runtime readout and payoff vector. No caller disclosure,
 independent-prior, audit or deposit premise is needed.
-[PrefixClientDeviation](../Vegas/Game/PrefixClientDeviation.lean) owns the
-native-deviation comparison with the existing information-graph game. Its
-[boundary](../Vegas/Game/PrefixDeviation/Boundary.lean) specifies the joint
-source checkpoint, observed traffic, and continuation comparison. The
-[binding](../Vegas/Game/PrefixDeviation/Binding.lean),
-[publication](../Vegas/Game/PrefixDeviation/Publication.lean), and
-[chance](../Vegas/Game/PrefixDeviation/Chance.lean) proofs establish separate
-cases of that comparison.
+[PrefixClientDeviation](../Vegas/Game/PrefixClientDeviation.lean) shows that a
+deviating client gains no more than a player of the program can. The proof goes
+backward through the program, from one
+[program point](../Vegas/Compile/ProgramPoint.lean) to the one before it.
+[Boundary](../Vegas/Game/PrefixDeviation/Boundary.lean) bundles the assumptions in
+`Vegas.ClientDeviation` and states the comparison at a point,
+`Vegas.ClientDeviation.BoundedAt`. One theorem carries it across a
+[random draw](../Vegas/Game/PrefixDeviation/Chance.lean), one across a
+[run of reveals](../Vegas/Game/PrefixDeviation/Publication.lean) and one across a
+[run of commitments](../Vegas/Game/PrefixDeviation/CommitmentRun.lean). In a run of
+commitments the ledger may order them differently from the program.
+[Commitments](../Vegas/Game/PrefixDeviation/Commitments.lean) therefore draws the
+other players' values in advance, and
+[CommitmentStep](../Vegas/Game/PrefixDeviation/CommitmentStep.lean) advances the
+comparison by one commitment.
 Both results use the existing dependency-parametric `Vegas.serviceGame` and
 native application.
 

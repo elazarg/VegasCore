@@ -26,7 +26,6 @@ public import Vegas.EventGraph.SchedulerErasure
 public import Vegas.EventGraph.RevealRelaxedScheduling
 public import Vegas.EventGraph.SolitaryEvent
 public import Vegas.EventGraph.PolicyPatch
-public import Vegas.EventGraph.DeviationContinuation
 public import Vegas.EventGraph.TrafficPolicy
 public import Vegas.EventGraph.NormalizedRestriction
 public import Vegas.EventGraph.RunKey

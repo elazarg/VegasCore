@@ -28,18 +28,18 @@ open SourceProgram EventGraphRuntime GameTheory.Math.Probability
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {setup : Setup (Player := Player) (L := L)} {profile : BehavioralProfile setup.program}
 
-/-- The whole-program terminal reader factors through the existing suffix
-configuration reader and the source-position embedding. -/
-theorem SourceResidual.terminal_readout {rank : Nat} {config : setup.informationGraph.Config}
-    (residual : SourceResidual setup profile rank config) (final : setup.informationGraph.Config) :
+/-- The result of the whole program can be read at any point: read the rest of the program,
+and take the result of the state of the whole. -/
+theorem ProgramPoint.terminal_readout {Γ : SourceCtx Player L} {names : Finset VarId}
+    {rest : SourceProgram Player L Γ names} {rank : Nat}
+    (point : ProgramPoint setup profile rest rank) (final : setup.informationGraph.Config) :
     setup.protocolReadout (sourceServicePrefix? setup (eventCount setup.program) final) =
-      (decodeConfig? setup.program residual.program residual.refs residual.source.revelations
-        residual.source.registry residual.embedding final.store final.history).bind fun terminal =>
+      (decodeConfig? setup.program rest point.refs point.revelations point.registry
+        point.embedding final.store final.history).bind fun terminal =>
           ProtocolState.readout setup.program
-            (residual.lift (ProtocolState.terminalState residual.program terminal)) := by
-  have count := residual.aligned.graphSuffix.countEq
-  change rank + eventCount residual.program = eventCount setup.program at count
-  have transport := residual.transport (eventCount residual.program) final.store
+            (point.lift (ProtocolState.terminalState rest terminal)) := by
+  have count := point.aligned.graphSuffix.countEq
+  have transport := point.transport (eventCount rest) final.store
     (decodeHistory setup.program final.history) final.defaults
   rw [count] at transport
   unfold Setup.protocolReadout sourceServicePrefix? serviceSourcePrefix?
@@ -69,48 +69,52 @@ theorem SourceResidual.runPlan_readout_distribution {rank : Nat}
     (ContextRefs.initial setup.context (outputLayout setup.program))
     (Revelations.initial setup.context) [] (outputEmbedding setup.program) final.store final.history
   let tailRead := fun final : setup.informationGraph.Config =>
-    decodeConfig? setup.program residual.program residual.refs residual.source.revelations
-      residual.source.registry residual.embedding final.store final.history
+    decodeConfig? setup.program residual.program residual.point.refs residual.source.revelations
+      residual.source.registry residual.point.embedding final.store final.history
   let law := fun point : ProtocolState residual.program =>
-    (ProtocolState.continuationDistribution setup.program profile (residual.lift point)).map some
+    (ProtocolState.continuationDistribution setup.program profile
+      (residual.point.lift point)).map some
   let terminalLaw := fun terminal => law (ProtocolState.terminalState residual.program terminal)
   have harmonic : ∀ point, (ProtocolState.behavioralStateStep residual.program
-      residual.residualProfile point).bind law = law point := by
+      residual.point.restProfile point).bind law = law point := by
     intro point
     have one := congrArg
       (fun distribution : PMF (ProtocolState setup.program) => distribution.bind
         (fun target => (ProtocolState.continuationDistribution setup.program profile target).map
           some))
-      (residual.commutes point)
+      (residual.point.commutes point)
     have stable := congrArg (fun distribution => distribution.map some)
-      (ProtocolState.behavioralStateStep_continuation setup.program profile (residual.lift point))
+      (ProtocolState.behavioralStateStep_continuation setup.program profile
+        (residual.point.lift point))
     simp only [PMF.bind_map, PMF.map_bind] at one stable
     exact one.symm.trans stable
-  have sourceDistribution : (SourceProgram.runFrom residual.program residual.residualProfile
+  have sourceDistribution : (SourceProgram.runFrom residual.program residual.point.restProfile
       residual.source).bind terminalLaw = sourceContinuation setup profile rank config := by
     have evaluated := ProtocolState.continuationDistribution_bind_terminal residual.program
-      residual.residualProfile law harmonic (ProtocolState.entry residual.program residual.source)
+      residual.point.restProfile law harmonic (ProtocolState.entry residual.program residual.source)
     rw [ProtocolState.continuationDistribution_entry] at evaluated
-    change (SourceProgram.runFrom residual.program residual.residualProfile
+    change (SourceProgram.runFrom residual.program residual.point.restProfile
       residual.source).bind terminalLaw =
         (setup.continuationDistribution profile (sourceServicePrefix? setup rank config)).map some
     rw [residual.decode]
     exact evaluated
-  have history := residual.checkpoint.history
+  have history := residual.reads.checkpoint.history
   have compiled := CompiledPolicySuffix.runFrom_remaining_distribution setup.program profile
-    residual.program residual.residualProfile residual.refs residual.source residual.embedding
-    residual.refsBefore rank residual.aligned config residual.checkpoint.ordered
-    residual.checkpoint.agrees history residual.checkpoint.defaults
+    residual.program residual.point.restProfile residual.point.refs residual.source
+    residual.point.embedding residual.point.refsBefore rank residual.reads.aligned config
+    residual.reads.checkpoint.ordered
+    residual.reads.checkpoint.agrees history residual.reads.checkpoint.defaults
   have terminalEq (terminal : SourceProgram.Config Player L residual.program.terminalCtx) :
       terminalLaw terminal = PMF.pure (ProtocolState.readout setup.program
-        (residual.lift (ProtocolState.terminalState residual.program terminal))) :=
+        (residual.point.lift (ProtocolState.terminalState residual.program terminal))) :=
     ProtocolState.continuationDistribution_terminal setup.program profile _
       (residual.lift_terminal _ (ProtocolState.terminal_terminalState _ terminal))
   have readEq (final : setup.informationGraph.Config) : read final = (tailRead final).bind fun
     terminal =>
       ProtocolState.readout setup.program
-        (residual.lift (ProtocolState.terminalState residual.program terminal)) := by
-    have decoded := residual.terminal_readout final
+        (residual.point.lift (ProtocolState.terminalState residual.program terminal)) := by
+    have decoded := residual.point.terminal_readout final
+    rw [← residual.reads.registry, ← residual.reads.revelations] at decoded
     rw [sourceServicePrefix?_terminal_readout] at decoded
     exact decoded
   change run.map read = _
@@ -126,11 +130,11 @@ theorem SourceResidual.runPlan_readout_distribution {rank : Nat}
     _ = (run.map tailRead).bind (fun result => result.elim (PMF.pure none) terminalLaw) := by
       rw [PMF.bind_map]
       rfl
-    _ = ((SourceProgram.runFrom residual.program residual.residualProfile residual.source).map
+    _ = ((SourceProgram.runFrom residual.program residual.point.restProfile residual.source).map
         some).bind (fun result => result.elim (PMF.pure none) terminalLaw) := by
       change run.map tailRead = _ at compiled
       rw [compiled]
-    _ = (SourceProgram.runFrom residual.program residual.residualProfile residual.source).bind
+    _ = (SourceProgram.runFrom residual.program residual.point.restProfile residual.source).bind
         terminalLaw := by rw [PMF.bind_map]; rfl
     _ = _ := sourceDistribution
 end Vegas
@@ -156,8 +160,8 @@ theorem SourceResidual.intendedHistory_of_step
     (historyAt : history.state = sourceServicePrefix? setup rank ghost)
     (after : ProtocolState residual.program)
     (selected : after ∈ (ProtocolState.behavioralStateStep residual.program
-      residual.residualProfile (ProtocolState.entry residual.program residual.source)).support) :
-    ∃ next : setup.intendedProtocol.History, next.state = some (residual.lift after) := by
+      residual.point.restProfile (ProtocolState.entry residual.program residual.source)).support) :
+    ∃ next : setup.intendedProtocol.History, next.state = some (residual.point.lift after) := by
   classical
   let admission := CommitmentInterface.forfeiture setup.program
   let profile := setup.decodeBehavioralProfile admission target
@@ -167,17 +171,17 @@ theorem SourceResidual.intendedHistory_of_step
       (permitted who)) = target :=
     funext fun who => (setup.behavioralPolicyEquiv admission who).apply_symm_apply (target who)
   have kernel := setup.behavioralStateStep_encoded_some admission profile permitted
-    (residual.lift (ProtocolState.entry residual.program residual.source))
+    (residual.point.lift (ProtocolState.entry residual.program residual.source))
   rw [encoded] at kernel
   have original : history.state =
-      some (residual.lift (ProtocolState.entry residual.program residual.source)) :=
+      some (residual.point.lift (ProtocolState.entry residual.program residual.source)) :=
     historyAt.trans residual.decode
-  have wholeSelected : some (residual.lift after) ∈
+  have wholeSelected : some (residual.point.lift after) ∈
       (setup.behavioralStateStep admission target history.state).support := by
-    rw [original, kernel, residual.commutes, PMF.map_comp]
+    rw [original, kernel, residual.point.commutes, PMF.map_comp]
     exact (PMF.mem_support_map_iff _ _ _).mpr ⟨after, selected, rfl⟩
   exact setup.intendedHistory_of_extending_step admission intended target agrees history
-    (some (residual.lift after)) wholeSelected
+    (some (residual.point.lift after)) wholeSelected
 
 /-- Any legal intended joint step retains a genuine history, including off-support choices. -/
 theorem SourceResidual.intendedHistory_of_legal_step
@@ -192,17 +196,17 @@ theorem SourceResidual.intendedHistory_of_legal_step
     (after : ProtocolState residual.program)
     (selected : after ∈ (ProtocolState.step residual.program
       (ProtocolState.entry residual.program residual.source) joint).support) :
-    ∃ next : setup.intendedProtocol.History, next.state = some (residual.lift after) := by
+    ∃ next : setup.intendedProtocol.History, next.state = some (residual.point.lift after) := by
   have original : history.state =
-      some (residual.lift (ProtocolState.entry residual.program residual.source)) :=
+      some (residual.point.lift (ProtocolState.entry residual.program residual.source)) :=
     historyAt.trans residual.decode
-  have wholeSelected : some (residual.lift after) ∈
+  have wholeSelected : some (residual.point.lift after) ∈
       (setup.protocolStep history.state joint).support := by
     rw [original]
-    change some (residual.lift after) ∈ ((ProtocolState.step setup.program
-      (residual.lift (ProtocolState.entry residual.program residual.source))
+    change some (residual.point.lift after) ∈ ((ProtocolState.step setup.program
+      (residual.point.lift (ProtocolState.entry residual.program residual.source))
       joint).map some).support
-    rw [residual.steps, PMF.map_comp]
+    rw [residual.point.steps, PMF.map_comp]
     exact (PMF.mem_support_map_iff _ _ _).mpr ⟨after, selected, rfl⟩
   exact ⟨history.extend legal wholeSelected, rfl⟩
 

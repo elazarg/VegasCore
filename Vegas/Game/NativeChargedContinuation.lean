@@ -151,7 +151,7 @@ theorem SourceResidual.expect_runToHorizon_charged_le_of_matching_binding_record
       start ≤ event.val → event.val < rank →
       ∃ owner payload, (serviceGraph setup deps).outputLayout event = .binding owner payload)
     (owed : ProtocolState.OwesFailure focal setup.program
-      (residual.lift (ProtocolState.entry residual.program residual.source)))
+      (residual.point.lift (ProtocolState.entry residual.program residual.source)))
     {horizon : Nat} (scheduler : (serviceApplication setup deps duration leaks).Scheduler)
     {delay bound : (serviceGraph setup deps).EventId → Nat}
     (contract : AsyncContract (serviceTimeouts setup deps duration) leaks
@@ -179,10 +179,10 @@ theorem SourceResidual.expect_runToHorizon_charged_le_of_matching_binding_record
   let value := fun final : app.Execution => setup.graphConfigPayoff deps parameter charged
     final.application.config focal
   have ghostOrdered : ghost.cut.IsPrefix rank := by
-    refine ⟨residual.checkpoint.ordered.1, ?_⟩
+    refine ⟨residual.reads.checkpoint.ordered.1, ?_⟩
     intro event
     have same := congrArg (fun key => event ∈ key.1.completed) ghostKey
-    exact same ▸ residual.checkpoint.ordered.2 event
+    exact same ▸ residual.reads.checkpoint.ordered.2 event
   have below (final : app.Execution) (reached : final ∈ law.support) :
       value final ≤ excluded focal := by
     obtain ⟨terminal, path, _inputs, reachable⟩ := runToHorizon_terminal_path scheduler contract

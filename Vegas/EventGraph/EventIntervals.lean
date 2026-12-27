@@ -6,7 +6,7 @@ public import Vegas.EventGraph.RevealRelaxation
 
 @[expose] public section
 
-/-! # Consecutive binding and publication events in source order -/
+/-! # Runs of commitments and runs of reveals -/
 
 namespace Vegas
 
@@ -31,25 +31,31 @@ private theorem exists_interval {n : ℕ} (p : Fin n → Prop) (start : Fin n) (
   by_contra absent
   exact Nat.find_min existsStop upper ⟨lower, fun other same => (Fin.ext same).symm ▸ absent⟩
 
-/-- A private output starts a binding interval ending at the next public barrier. -/
-theorem exists_binding_interval
-    (start : graph.EventId) (privateOutput : ¬ (graph.outputLayout start).IsPublic) :
-    ∃ finish, start.val < finish ∧ finish ≤ graph.order.eventCount ∧
-      (∀ event : graph.EventId, start.val ≤ event.val → event.val < finish →
-        ∃ owner payload, graph.outputLayout event = .binding owner payload) ∧
-      ∀ event : graph.EventId, event.val = finish → (graph.outputLayout event).IsPublic := by
+/-- A run of commitments from `start` to `finish`: every event in between binds a value, and
+the run ends at the last event or at an event with a public result. -/
+structure CommitRun (graph : Vegas.EventGraph Player L) (start finish : Nat) : Prop where
+  nonempty : start < finish
+  bounded : finish ≤ graph.order.eventCount
+  bindings : ∀ event : graph.EventId, start ≤ event.val → event.val < finish →
+    ∃ owner payload, graph.outputLayout event = .binding owner payload
+  closed : ∀ event : graph.EventId, event.val = finish → (graph.outputLayout event).IsPublic
+
+/-- A commitment starts a run of commitments. -/
+theorem exists_commitRun {start : graph.EventId}
+    (privateOutput : ¬ (graph.outputLayout start).IsPublic) :
+    ∃ finish, CommitRun graph start.val finish := by
   obtain ⟨finish, after, bounded, inside, closed⟩ :=
     exists_interval (fun e => ¬ (graph.outputLayout e).IsPublic) start privateOutput
   refine ⟨finish, after, bounded, ?_, fun e same => not_not.mp (closed e same)⟩
-  · intro event lower upper
-    have hidden := inside event lower upper
-    cases actor : graph.actor? event with
-    | none => exact (hidden (EventCode.output_public_of_actor_none (graph.nodes event) actor)).elim
-    | some owner =>
-        obtain ⟨payload, binding⟩ :=
-          (EventCode.output_public_or_binding_of_actor (graph.nodes event) owner actor).resolve_left
-            hidden
-        exact ⟨owner, payload, binding⟩
+  intro event lower upper
+  have hidden := inside event lower upper
+  cases actor : graph.actor? event with
+  | none => exact (hidden (EventCode.output_public_of_actor_none (graph.nodes event) actor)).elim
+  | some owner =>
+      obtain ⟨payload, binding⟩ :=
+        (EventCode.output_public_or_binding_of_actor (graph.nodes event) owner actor).resolve_left
+          hidden
+      exact ⟨owner, payload, binding⟩
 
 /-- A run of reveals from `start` to `finish`: every event in between is a
 reveal, and the run ends at the last event or at an event that is not a reveal. -/

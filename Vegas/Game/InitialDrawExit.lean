@@ -102,7 +102,7 @@ theorem initialState_fixed_at_decision [Finite Player]
     obtain ⟨rank, ⟨residual⟩, _⟩ := decodedState_history_of_stepClosed (profile := reference)
       (property := fun _ => True) (fun _ _ _ _ _ => trivial) (fun _ _ => trivial)
       menu horizon scheduler start.1.trace control current
-    let point := residual.lift (ProtocolState.entry residual.program residual.source)
+    let point := residual.point.lift (ProtocolState.entry residual.program residual.source)
     let draw := ProtocolState.base setup.program point
     let retains := fun next => ProtocolState.base setup.program next = draw
     have closed : StepClosed setup retains := fun before joint after known reached =>

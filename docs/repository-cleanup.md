@@ -37,10 +37,11 @@ completed event to the next, and in each case (a commitment, a reveal, a random
 draw) they show the same facts: which program point has been reached, what the
 deviating player has seen, and what the event does to both.
 
-Restructure the concurrent proof around one statement of this step, with its
-hypotheses in one structure. Its [binding case](../Vegas/Game/PrefixDeviation/BindingStep.lean)
-is the largest file of the repository. Then let the proof in program order use as
-much of that step as possible. How much is not known yet.
+The concurrent proof has one statement of this step,
+[`BoundedAt`](../Vegas/Game/PrefixDeviation/Boundary.lean), with its hypotheses in
+one structure, `Vegas.ClientDeviation`. A random draw, a run of reveals and a run of
+commitments are its three cases. What remains is to let the proof in program order
+use as much of that step as possible. How much is not known yet.
 
 **Done when** the three cases are instances of one statement, both chains use the
 shared part, and the duplicated passages between them are gone.

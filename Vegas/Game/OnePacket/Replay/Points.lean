@@ -134,11 +134,11 @@ residual's point. -/
 theorem decodedPoint_eq {profile : BehavioralProfile setup.program} {rank : Nat}
     {config : setup.informationGraph.Config} (residual : SourceResidual setup profile rank config) :
     decodedPoint setup config =
-      some (residual.lift (ProtocolState.entry residual.program residual.source)) := by
-  have ordered : ∃ rank, config.cut.IsPrefix rank := ⟨rank, residual.checkpoint.ordered⟩
+      some (residual.point.lift (ProtocolState.entry residual.program residual.source)) := by
+  have ordered : ∃ rank, config.cut.IsPrefix rank := ⟨rank, residual.reads.checkpoint.ordered⟩
   unfold decodedPoint
   rw [dite_eq_left_of_eq_true (eq_true ordered), show ordered.choose = rank from
-    EventOrder.Cut.IsPrefix.unique ordered.choose_spec residual.checkpoint.ordered]
+    EventOrder.Cut.IsPrefix.unique ordered.choose_spec residual.reads.checkpoint.ordered]
   exact residual.decode
 
 /-- **Completing the ready event moves the decoded point by one source step.**
@@ -243,7 +243,7 @@ theorem projectView_of_infoOf {who : Player} {past : List (application setup tim
         change _ = setup.protocolObserve who (decodedPoint setup _)
         rw [decodedPoint_eq residual, projectView_observe setup timeouts leaks who
           control.execution rank
-          residual.checkpoint.ordered _ residual.decode]
+          residual.reads.checkpoint.ordered _ residual.decode]
       · simp [ReactiveApplication.observe, active] at seen
 
 end Replay

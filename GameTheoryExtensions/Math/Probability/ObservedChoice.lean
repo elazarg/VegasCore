@@ -68,9 +68,10 @@ theorem exists_observed_choice_factorization
         out leftFinal = out rightFinal →
         nextView (advance (source left) leftChoice) =
           nextView (advance (source right) rightChoice))
-    (reflects : ∀ left leftChoice right rightChoice,
-      nextView (advance left leftChoice) = nextView (advance right rightChoice) →
-        view left = view right ∧ leftChoice = rightChoice)
+    (reflects : ∀ left ∈ prior.support, ∀ leftChoice, ∀ right ∈ prior.support, ∀ rightChoice,
+      nextView (advance (source left) leftChoice) =
+          nextView (advance (source right) rightChoice) →
+        view (source left) = view (source right) ∧ leftChoice = rightChoice)
     (fallback : View → PMF Choice) :
     ∃ kernel : View → PMF Choice,
       (∀ observed choice, choice ∈ (kernel observed).support →
@@ -102,7 +103,7 @@ theorem exists_observed_choice_factorization
     have views := determined _ present.choose_spec.1 _ present.choose_spec.2.choose_spec.1
       seed supported final reached _ choice witness same
       present.choose_spec.2.choose_spec.2
-    exact (reflects _ _ _ _ views).2
+    exact (reflects _ present.choose_spec.1 _ _ supported _ views).2
   -- The new readout depends on the state only through the old view.
   obtain ⟨readout, readoutLaw⟩ := exists_updated_observation_kernel_of_readout prior source read
     view noise factor (fun _ => PMF.pure Unit.unit) (fun config _ => config) view
@@ -122,16 +123,19 @@ theorem exists_observed_choice_factorization
     fiberPosterior (readout observed) readChoice choice
   let default : PMF NextReadout := prior.bind fun seed => (phase seed).map out
   let nextNoise := fun next : NextView =>
-    if present : ∃ config choice, nextView (advance config choice) = next then
-      posterior (view present.choose) present.choose_spec.choose
+    if present : ∃ seed ∈ prior.support, ∃ choice,
+        nextView (advance (source seed) choice) = next then
+      posterior (view (source present.choose)) present.choose_spec.2.choose
     else default
-  have nextNoise_eq (config : Source) (choice : Choice) :
-      nextNoise (nextView (advance config choice)) = posterior (view config) choice := by
-    have present : ∃ other otherChoice,
-        nextView (advance other otherChoice) = nextView (advance config choice) :=
-      ⟨config, choice, rfl⟩
+  have nextNoise_eq (seed : Seed) (supported : seed ∈ prior.support) (choice : Choice) :
+      nextNoise (nextView (advance (source seed) choice)) =
+        posterior (view (source seed)) choice := by
+    have present : ∃ other ∈ prior.support, ∃ otherChoice,
+        nextView (advance (source other) otherChoice) =
+          nextView (advance (source seed) choice) := ⟨seed, supported, choice, rfl⟩
     simp only [nextNoise, dite_eq_left present]
-    obtain ⟨views, choices⟩ := reflects _ _ _ _ present.choose_spec.choose_spec
+    obtain ⟨views, choices⟩ := reflects _ present.choose_spec.1 _ _ supported _
+      present.choose_spec.2.choose_spec
     rw [views, choices]
   refine ⟨kernel, ?_, nextNoise, ?_⟩
   · intro observed choice member
@@ -180,50 +184,13 @@ theorem exists_observed_choice_factorization
               (embed (advance config choice), extra) := by
         apply bind_congr_on_support _
         intro config supported
-        have realized : realizedView (view config) := by
-          obtain ⟨seed, seedSupport, rfl⟩ := PMF.support_map .. ▸ supported
-          exact ⟨seed, seedSupport, rfl⟩
-        simp only [kernel, ite_eq_left realized, nextNoise_eq]
-        exact map_readout_choice (readout (view config)) readChoice
-          (fun choice extra => (embed (advance config choice), extra))
+        obtain ⟨seed, seedSupport, rfl⟩ := PMF.support_map .. ▸ supported
+        have realized : realizedView (view (source seed)) := ⟨seed, seedSupport, rfl⟩
+        simp only [kernel, ite_eq_left realized, nextNoise_eq seed seedSupport]
+        exact map_readout_choice (readout (view (source seed))) readChoice
+          (fun choice extra => (embed (advance (source seed) choice), extra))
       _ = _ := by
         simp only [PMF.bind_bind, PMF.bind_map, Function.comp_def]
-
-
-/-- Sampling a latent state conditionally on the source preserves its view-noise factor. -/
-theorem factor_extend_hidden_kernel {Seed Source View Traffic Latent : Type}
-    (prior : PMF Seed) (source : Seed → Source) (read : Seed → Traffic)
-    (view : Source → View) (noise : View → PMF Traffic)
-    (factor : prior.map (fun seed => (source seed, read seed)) =
-      (prior.map source).bind fun hidden =>
-        (noise (view hidden)).map (fun extra => (hidden, extra)))
-    (draw : Source → PMF Latent) :
-    (prior.bind fun seed => (draw (source seed)).map fun latent =>
-      ((source seed, latent), read seed)) =
-    ((prior.map source).bind fun hidden => (draw hidden).map (fun latent => (hidden, latent))).bind
-      (fun hidden => (noise (view hidden.1)).map (fun extra => (hidden, extra))) := by
-  calc
-    _ = (prior.map (fun seed => (source seed, read seed))).bind fun observed =>
-        (draw observed.1).map (fun latent => ((observed.1, latent), observed.2)) := by
-      rw [PMF.bind_map]
-      rfl
-    _ = (prior.map source).bind fun hidden =>
-        (noise (view hidden)).bind fun extra =>
-          (draw hidden).map (fun latent => ((hidden, latent), extra)) := by
-      rw [factor, PMF.bind_bind]
-      apply bind_congr_on_support _
-      intro hidden _
-      rw [PMF.bind_map]
-      rfl
-    _ = _ := by
-      rw [PMF.bind_bind]
-      apply bind_congr_on_support _
-      intro hidden _
-      rw [PMF.bind_map]
-      simp only [PMF.map]
-      rw [PMF.bind_comm]
-      rfl
-
 
 theorem fiberPosterior_observation_channel
     {Source View Noise Flag : Type} (prior : PMF Source) (view : Source → View)
@@ -290,6 +257,29 @@ theorem fiberPosterior_observation_channel
   rw [marginal]
   exact posterior.trans rebind
 
+/-- Conditioning on a property of the hidden state does not change how the readout depends on
+the hidden state. -/
+theorem fiberPosterior_channel {Native Source Readout Flag : Type*} (law : PMF Native)
+    (source : Native → Source) (read : Native → Readout) (channel : Source → PMF Readout)
+    (flag : Source → Flag) (selected : Flag)
+    (joint : law.map (fun point => (source point, read point)) =
+      (law.map source).bind fun hidden => (channel hidden).map fun extra => (hidden, extra))
+    (present : selected ∈ (law.map (flag ∘ source)).support) :
+    let accepted := fiberPosterior law (flag ∘ source) selected
+    accepted.map (fun point => (source point, read point)) =
+      (accepted.map source).bind fun hidden =>
+        (channel hidden).map fun extra => (hidden, extra) := by
+  intro accepted
+  have paired := map_fiberPosterior_readout law (fun point => (source point, read point))
+    (flag ∘ Prod.fst) selected present
+  have projected := map_fiberPosterior_readout law source flag selected present
+  change accepted.map _ = _ at paired projected
+  rw [paired, joint, projected]
+  refine fiberPosterior_bind_of_observation (law.map source) _ flag (flag ∘ Prod.fst) ?_ selected
+    (by rwa [PMF.map_comp])
+  intro hidden _ outcome reached
+  obtain ⟨extra, _, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp reached
+  rfl
 
 /-- A surviving optional readout remains ancillary after conditioning on survival.
 The hidden source coordinate is retained jointly, including correlated latent data. -/
@@ -342,6 +332,5 @@ theorem surviving_channel_posterior
     simp only [Function.comp_def, read, chosen, ↓reduceIte, Option.getD_some]
   rw [actual] at erased
   simpa only [PMF.map_bind, PMF.map_comp, Function.comp_def] using erased
-
 
 end GameTheory.Math.Probability

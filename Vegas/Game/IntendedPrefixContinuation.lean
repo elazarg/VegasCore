@@ -34,7 +34,7 @@ theorem SourceResidual.clear_of_intended_history
     (residual : SourceResidual setup profile rank origin)
     (wellFormed : setup.WellFormed) (history : setup.intendedProtocol.History)
     (state : history.state = sourceServicePrefix? setup rank origin) : origin.defaulted = ∅ := by
-  let point := residual.lift (ProtocolState.entry residual.program residual.source)
+  let point := residual.point.lift (ProtocolState.entry residual.program residual.source)
   have decoded : sourceServicePrefix? setup rank origin = some point := residual.decode
   have historyState : history.state = some point := state.trans decoded
   have intended := setup.intendedState_trace wellFormed history.trace

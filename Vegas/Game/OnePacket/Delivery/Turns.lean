@@ -104,7 +104,8 @@ theorem encodes {choice : Option (OwnAction Player L)}
       have here := Option.some.inj ((decodedPoint_eq residual).symm.trans turn.decoded)
       obtain ⟨action, encoded⟩ := Option.isSome_iff_exists.mp
         (encodeEventAction?_isSome_of_offered (timeouts := timeouts) (leaks := leaks) who
-          control.execution rank residual.checkpoint.ordered point (here ▸ residual.decode) event
+          control.execution rank residual.reads.checkpoint.ordered point
+          (here ▸ residual.decode) event
           turn.own source offered)
       exact ⟨source, action, rfl, commits, discloses, encoded⟩
 

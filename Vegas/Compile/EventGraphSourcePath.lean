@@ -31,7 +31,7 @@ theorem SourceResidual.runPlan_path_distribution {Obs : Type*} {rank : Nat}
         read i (sourceServicePrefix? setup i (EventGraph.Config.rankPrefix i final))) =
       observedPath (fun _ => ProtocolState.behavioralStateStep setup.program profile)
         (fun i p => read i (some p)) rank count
-        (residual.lift (ProtocolState.entry residual.program residual.source)) := by
+        (residual.point.lift (ProtocolState.entry residual.program residual.source)) := by
   let graph := setup.informationGraph
   let policy := compileEventProfile setup.program profile
   let plan := graph.policyPlan policy graph.canonicalScheduler
@@ -39,18 +39,18 @@ theorem SourceResidual.runPlan_path_distribution {Obs : Type*} {rank : Nat}
   | zero =>
       simp only [List.range'_succ, List.range'_zero, List.map_cons, List.map_nil, observedPath]
       rw [map_congr_on_support _ (g := fun _ => [read rank
-          (some (residual.lift (ProtocolState.entry residual.program residual.source)))]) ?_,
+          (some (residual.point.lift (ProtocolState.entry residual.program residual.source)))]) ?_,
         pmf_map_fun_const]
       intro final reached
-      rw [EventGraph.Config.rankPrefix_of_path residual.checkpoint.ordered
+      rw [EventGraph.Config.rankPrefix_of_path residual.reads.checkpoint.ordered
         (runPlan_graph_steps plan _ before final reached), residual.decode]
   | succ count ih =>
-      let point := residual.lift (ProtocolState.entry residual.program residual.source)
+      let point := residual.point.lift (ProtocolState.entry residual.program residual.source)
       have inside : rank < graph.order.eventCount := by
         change rank < eventCount setup.program
         omega
       let event : graph.EventId := ⟨rank, inside⟩
-      have ordered := residual.checkpoint.ordered
+      have ordered := residual.reads.checkpoint.ordered
       have ready : before.cut.Ready event := ordered.ready inside
       let rest := observedPath (fun _ => ProtocolState.behavioralStateStep setup.program profile)
         (fun i p => read i (some p)) (rank + 1) count

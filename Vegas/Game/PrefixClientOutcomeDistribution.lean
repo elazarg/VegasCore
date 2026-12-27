@@ -321,8 +321,8 @@ private theorem honest_phase_outcomeDistribution
         scheduler delay bound contract timely reference independent read keyed clients event
         (fun _ _ => rfl) solitary leading publication origin ready boundary.supported
           (boundary.untouched event le_rfl) budget
-    · obtain ⟨finish, later, bounded, bindings, barrier⟩ :=
-        exists_binding_interval event publicOutput
+    · obtain ⟨finish, commits⟩ := exists_commitRun publicOutput
+      obtain ⟨later, bounded, bindings, barrier⟩ := commits
       change rank < finish at later
       change (∀ query : G.EventId, rank ≤ query.val → query.val < finish →
         ∃ owner payload, G.outputLayout query = .binding owner payload) at bindings

@@ -50,9 +50,10 @@ private theorem SourceResidual.terminal_owed_of_replay_prefix
     refine ⟨le_rfl, fun event => ?_⟩
     rw [terminal]
     exact iff_of_true (Finset.mem_univ _) event.isLt
-  have atEnd := lastResidual.checkpoint.ordered.unique full
+  have atEnd := lastResidual.reads.checkpoint.ordered.unique full
   subst lastRank
-  let finalPoint := lastResidual.lift (ProtocolState.entry lastResidual.program lastResidual.source)
+  let finalPoint := lastResidual.point.lift
+    (ProtocolState.entry lastResidual.program lastResidual.source)
   have finalOwed : ProtocolState.OwesFailure who setup.program finalPoint :=
     remains _ lastResidual.decode
   have read := sourceServicePrefix?_terminal_readout setup final
@@ -184,7 +185,7 @@ theorem SourceResidual.failedReveals_of_matching_binding_records
       (setup.dataflowGraph.withDependencies deps).actor? event = some focal →
       completionOf ghost event = completionOf final event)
     (owed : ProtocolState.OwesFailure focal setup.program
-      (residual.lift (ProtocolState.entry residual.program residual.source))) :
+      (residual.point.lift (ProtocolState.entry residual.program residual.source))) :
     1 ≤ failedReveals setup.program focal
       (publicOutcome setup.program (terminalConfig setup.program
         ⟨rankedConfig (graph := setup.dataflowGraph.withDependencies deps) final terminal,
@@ -215,7 +216,7 @@ theorem SourceResidual.failedReveals_of_matching_binding_records
     exact iff_of_true (Finset.mem_univ _) event.isLt
   obtain ⟨replay, replayOrdered, prefixPath, suffixPath⟩ :=
     Config.Step.path_prefix_at (graph := G) initialPath (EventOrder.Cut.empty_isPrefix _)
-      orderedTerminal (Nat.zero_le rank) residual.checkpoint.ordered.1
+      orderedTerminal (Nat.zero_le rank) residual.reads.checkpoint.ordered.1
   have restrictedInfo := Config.restrictionOf_path replayOrdered suffixPath
   let replayNative := G.fromSequentialConfig replay
   have restricted : replayNative.RestrictionOf (fun event => event.val < rank) final := by
@@ -228,10 +229,10 @@ theorem SourceResidual.failedReveals_of_matching_binding_records
       have store := restrictedInfo.store field
       cases field <;> exact store
   have ghostOrdered : ghost.cut.IsPrefix rank := by
-    refine ⟨residual.checkpoint.ordered.1, ?_⟩
+    refine ⟨residual.reads.checkpoint.ordered.1, ?_⟩
     intro event
     have same := congrArg (fun key => event ∈ key.1.completed) ghostKey
-    exact same ▸ residual.checkpoint.ordered.2 event
+    exact same ▸ residual.reads.checkpoint.ordered.2 event
   have masked := playerStore_eq_of_binding_replay_prefix focal origin ghost final replayNative
     start rank originReach before ghostOrdered ghostPath finalPath restricted bindings records
   have ghostStore : ghost.store = sourceGhost.store := by
@@ -247,7 +248,7 @@ theorem SourceResidual.failedReveals_of_matching_binding_records
     exact masked
   obtain ⟨nextRank, ⟨nextResidual⟩⟩ :=
     (SourceResidual.initial setup profile initial).path prefixPath
-  have sameRank : nextRank = rank := nextResidual.checkpoint.ordered.unique replayOrdered
+  have sameRank : nextRank = rank := nextResidual.reads.checkpoint.ordered.unique replayOrdered
   subst nextRank
   have replayOwed := owesFailure_of_decoded_playerStore_eq (graph := setup.informationGraph)
     focal setup.program

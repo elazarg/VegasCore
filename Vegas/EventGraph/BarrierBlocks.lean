@@ -2,6 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
+public import Vegas.EventGraph.EventIntervals
 public import Vegas.EventGraph.RevealRelaxation
 public import Vegas.EventGraph.CanonicalStep
 
@@ -224,6 +225,12 @@ theorem bindingInterval_shaped
     obtain ⟨owner, payload, outputEq⟩ := bindings other early late
     rw [outputEq]
     simp [EventField.IsPublication]) ready).resolve_right unfinished
+
+/-- A run of commitments is shaped: while it is unfinished, only its events are ready. -/
+theorem _root_.Vegas.CommitRun.shaped (relaxed : graph.RevealRelaxedOrdered)
+    {start finish : Nat} (run : CommitRun graph start finish) :
+    BlockShaped (graph := graph) start finish :=
+  bindingInterval_shaped relaxed start finish run.bindings run.closed
 
 omit [DecidableEq Player] in
 theorem exists_ready_binding_of_block_pending

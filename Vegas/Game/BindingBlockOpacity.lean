@@ -33,12 +33,7 @@ theorem bindingBlock_stopped_traffic_congr
     {horizon count leftRemaining rightRemaining turns : Nat}
     (scheduler : (serviceApplication setup deps duration leaks).Scheduler)
     (bound : (serviceGraph setup deps).EventId → Nat)
-    (start finish : Nat)
-    (bindings : ∀ event : (serviceGraph setup deps).EventId, start ≤ event.val →
-      event.val < finish → ∃ owner payload,
-        (serviceGraph setup deps).outputLayout event = .binding owner payload)
-    (barrier : ∀ event : (serviceGraph setup deps).EventId, event.val = finish →
-      ((serviceGraph setup deps).outputLayout event).IsPublic)
+    {start finish : Nat} (commits : CommitRun (serviceGraph setup deps) start finish)
     (focal : Player) (deviation : (serviceApplication setup deps duration leaks).Policy)
     (stop : (serviceApplication setup deps duration leaks).Execution → Prop)
     [DecidablePred stop]
@@ -80,7 +75,7 @@ theorem bindingBlock_stopped_traffic_congr
         ((bindingTraffic (serviceTimeouts setup deps duration)) leaks focal) := by
   classical
   intro app players
-  have shaped := bindingInterval_shaped relaxed start finish bindings barrier
+  have shaped := commits.shaped relaxed
   let invariant := fun (n : Nat) (current : app.Execution) =>
     (∃ remaining, Nonempty ((app.protocol (serviceInitialDistribution setup deps) horizon
       scheduler).Trace
@@ -144,7 +139,7 @@ theorem bindingBlock_stopped_traffic_congr
       simpa only [Nat.add_assoc] using rightCurrentTrace
     have unfinished : ¬ BlockDone finish left.application.config := running
     obtain ⟨anchor, owner, payload, anchorReady, outputEq⟩ :=
-      exists_ready_binding_of_block_pending start finish bindings left.application.config
+      exists_ready_binding_of_block_pending start finish commits.bindings left.application.config
         (currentLeftInside running) unfinished
     have rightReady : right.application.config.cut.Ready anchor := by
       rw [← cut_eq_of_publicView_eq publics]

@@ -35,7 +35,7 @@ theorem skips_iff_automaticReady {profile : BehavioralProfile setup.program} {ra
   constructor
   · rintro ⟨event, owner, place, owned, gone⟩
     have ready : native.config.cut.Ready event := by
-      have prefix_ := residual.checkpoint.ordered
+      have prefix_ := residual.reads.checkpoint.ordered
       have counts := decodeSourcePrefix?_remaining _ _ _ _ _ _ _ _ _ _
         ((decodedPoint_eq_of_isPrefix prefix_).symm.trans decoded)
       obtain rfl : event.val = rank := by omega

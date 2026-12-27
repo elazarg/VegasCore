@@ -219,7 +219,7 @@ theorem sample_law {event : setup.informationGraph.EventId}
     rw [stands.state]
     refine (map_congr_on_support _ fun config member => ?_).trans law
     obtain ⟨next, _⟩ := residual.step event ready action config member
-    exact decodedPoint_eq_of_isPrefix next.checkpoint.ordered
+    exact decodedPoint_eq_of_isPrefix next.reads.checkpoint.ordered
   rw [x.follow_map_some setup.offered_state_injective
     ((setup.offeredProtocol omits).noop_isLegal still.1 still.2)]
   exact (PMF.map_comp (decodedPoint setup) _ (setup.offeredProtocol omits).historyAt?).symm.trans

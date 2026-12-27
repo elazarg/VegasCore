@@ -369,7 +369,7 @@ theorem exists_intendedHistory_of_debtFree (wellFormed : setup.WellFormed) : ∀
               (failureProfile setup.program) (bounds.onePacketMenu timeouts leaks)
               horizon scheduler (prior.extend joint legal realized) control rfl
           have intendedAfter : ProtocolState.Intended setup.program
-              (afterResidual.lift (ProtocolState.entry afterResidual.program
+              (afterResidual.point.lift (ProtocolState.entry afterResidual.program
                 afterResidual.source)) := by
             rcases afterHolds _ afterResidual.decode with intended | ⟨player, owed⟩
             · exact intended

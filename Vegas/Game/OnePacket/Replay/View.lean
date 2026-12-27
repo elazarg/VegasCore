@@ -120,7 +120,7 @@ theorem publicationsDefaulted_of_decode
         ProtocolState.publicationsDefaulted_step setup.program before after joint holds reached)
       (fun initial _ => ProtocolState.publicationsDefaulted_entry setup.program
         (Config.initial initial)) menu horizon scheduler history.trace control current
-  have same := EventOrder.Cut.IsPrefix.unique ordered residual.checkpoint.ordered
+  have same := EventOrder.Cut.IsPrefix.unique ordered residual.reads.checkpoint.ordered
   subst same
   exact valid point decoded
 
