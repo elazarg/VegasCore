@@ -179,6 +179,20 @@ theorem HonestHistory.round (serial : graph.ActorSerial) {horizon : Nat}
       (follows ▸ turnPolicy_submitsAtTurn timeouts leaks bound turns firstTurnTiming reference
         owner) trace (history.honest owner other).1 (history.honest owner other).2 reached
 
+/-- A player that never had its turn for an event has not submitted for it. -/
+theorem HonestHistory.eventRecorded_eq_false {horizon : Nat} {scheduler : (app).Scheduler}
+    {who owner : Player} {execution : (app).Execution}
+    (history : HonestHistory inputs horizon scheduler who execution) (other : owner ≠ who)
+    {event : graph.EventId}
+    (untouched : ∀ entry ∈ execution.logs owner,
+      ¬ entry.beforeView.application.publicView.EventReady event) :
+    eventRecorded timeouts leaks (execution.logs owner) event = false := by
+  by_contra recorded
+  obtain ⟨entry, remembered, submitted⟩ := (eventRecorded_iff timeouts leaks _ event).mp
+    (Bool.eq_true_of_not_eq_false recorded)
+  exact untouched entry remembered (entry.beforeView.application.publicView.ownTurn?_spec owner
+    event ((history.honest owner other).1 entry remembered event submitted)).1
+
 /-- What the other players are about to show `who` is the same in two executions. At its ready
 event, a player shows the same with the same probabilities under both profiles. Once a player has
 submitted for an event, the two states also show the same for each of its actions. -/

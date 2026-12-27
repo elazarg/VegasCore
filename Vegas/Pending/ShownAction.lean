@@ -135,6 +135,36 @@ theorem shownAction_congr_of_binding
 
 end Shown
 
+omit [DecidableEq Player] in
+/-- Two stores in which some action opens the same value show the same for every action. -/
+theorem shownAction_congr_of_shown {left right : EventGraph.Store graph.layout}
+    {event : graph.EventId} {leftAction rightAction : graph.Action event}
+    (same : shownAction left event leftAction = shownAction right event rightAction)
+    (sends : shownAction left event leftAction ≠ none) (action : graph.Action event) :
+    shownAction left event action = shownAction right event action := by
+  cases node : nodeView graph event with
+  | sample payload law outputEq codeEq => simp only [shownAction, node]
+  | bind owner payload outputEq codeEq => simp only [shownAction, node]
+  | resolve owner payload binding checks outputEq codeEq =>
+      have opened (store : EventGraph.Store graph.layout) (chosen : graph.Action event)
+          (shows : shownAction store event chosen ≠ none) :
+          ∃ value, binding.get? store = some (.success value) ∧
+            shownAction store event chosen = some (some ⟨payload, value⟩) := by
+        simp only [shownAction, node] at shows ⊢
+        split at shows
+        · rename_i disclosed
+          rw [ite_eq_left disclosed]
+          split at shows
+          · rename_i value stored
+            exact ⟨value, stored, rfl⟩
+          · exact (shows rfl).elim
+        · exact (shows rfl).elim
+      obtain ⟨value, leftStored, leftShown⟩ := opened left leftAction sends
+      obtain ⟨other, rightStored, rightShown⟩ := opened right rightAction (same ▸ sends)
+      rw [leftShown, rightShown] at same
+      simp only [Option.some.injEq, Raw.mk.injEq, heq_eq_eq, true_and] at same
+      exact shownAction_congr_of_stored node (by rw [leftStored, rightStored, same]) action
+
 /-- A player that never omits a commitment shows one. -/
 theorem actionDistribution_map_shownAction_of_submits {reference : graph.BehavioralProfile}
     (submits : graph.SubmitsBindings reference) (config : graph.Config) {event : graph.EventId}

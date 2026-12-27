@@ -66,12 +66,18 @@ theorem sourceServiceClient_deviation_config_and_readout :
   let reference : setup.informationGraph.BehavioralProfile :=
     compileEventProfile setup.program profile
   have safe : SafeForeignPublications (g := setup.informationGraph) inputs reference who := by
-    intro event owner foreign payload binding checks outputEq codeEq node
-      input present config reachable ready _ action chosen disclose
-    obtain ⟨value, success⟩ :=
-      compileEventProfile_supported_opening_succeeds input present config reachable
-        event ready (effective owner foreign) (outputEq := outputEq) codeEq action chosen disclose
-    simp [openingAccepted, node, success]
+    intro event owner foreign owned input present config reachable ready _ action chosen
+    unfold AcceptedAction
+    cases node : nodeView setup.informationGraph event with
+    | sample => trivial
+    | bind => trivial
+    | resolve actor payload binding checks outputEq codeEq =>
+        obtain rfl := Option.some.inj ((nodeView_resolve_actor outputEq codeEq).symm.trans owned)
+        intro opens
+        obtain ⟨value, success⟩ :=
+          compileEventProfile_supported_opening_succeeds input present config reachable
+            event ready (effective actor foreign) (outputEq := outputEq) codeEq action chosen opens
+        simp [openingAccepted, node, success]
   have inputContract : AsyncContract timeouts leaks (inputs.map EventGraphRuntime.State.initial)
       horizon scheduler delay bound := by
     exact contract

@@ -21,10 +21,6 @@ local notation "limits" => OddsEvensService.timeouts
 local notation "startLaw" => OddsEvensService.initial
 local notation "horizon" => OddsEvensService.horizon
 
-private def fixedPlayers (bit : Bool) : Player → app.Policy :=
-  Function.update (focalPlayers limits leakRule odd app.silentPolicy) even
-    (decidedTurnPolicy limits leakRule (fun _ => 2) even (eventId 0) (some (.success bit)))
-
 private def callback (execution : app.Execution) (who : Player) : app.Execution :=
   { execution with environmentRecall := execution.environmentRecall ++
     [⟨execution.observeEnvironment app, .activate who⟩] }
@@ -93,9 +89,14 @@ private theorem even_fixed_response (before : app.Execution)
     rw [turnIndex, ite_eq_left turn, logs]
     rfl
   change fixedPlayers bit even (before.logs even) view = _
-  simp only [fixedPlayers, Function.update_self, decidedTurnPolicy,
-    ReactiveApplication.turnScheduledPolicy, turnZero, Fin.val_zero, ↓reduceIte, fixedOpportunity,
-    unrecorded, Bool.false_eq_true, fits, action, fixedResponse, reactiveBinding, reduceCtorEq]
+  have drawn : referencePolicy limits leakRule
+      (fixAction initialReference (eventId 0) (some (.success bit))) even (before.logs even) view =
+        PMF.pure (fixedResponse bit) :=
+    (referencePolicy_fixAction initialReference _ before turn).trans (congrArg PMF.pure action)
+  rw [fixedPlayers, Function.update_of_ne (show even ≠ odd by decide),
+    turnPolicy_first rfl turnZero]
+  simp only [referenceOpportunity, unrecorded, Bool.false_eq_true, ↓reduceIte, fits, drawn,
+    PMF.pure_bind, fixedResponse, reactiveBinding, reduceCtorEq]
 
 private theorem fixed_rounds137 (before : app.Execution)
     (prior : app.roundsFrom startLaw schedule policy 135 = PMF.pure before)
@@ -124,7 +125,7 @@ private theorem fixed_rounds137 (before : app.Execution)
     rfl
   have silent : fixedPlayers bit odd (evenSent.logs odd) (evenSent.observe app odd) =
       PMF.pure ⟨none⟩ := by
-    simp only [fixedPlayers, Function.update_of_ne (show odd ≠ even by decide)]
+    simp only [fixedPlayers, Function.update_self]
     rfl
   have oddLaw := selected_callback_round (fixedPlayers bit) evenSent odd selectedOdd ⟨none⟩ silent
   change app.roundsFrom startLaw schedule (fixedPlayers bit) (135 + 1 + 1) = _

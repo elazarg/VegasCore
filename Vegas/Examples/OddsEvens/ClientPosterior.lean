@@ -4,7 +4,7 @@ module
 
 public import Vegas.Examples.OddsEvens.FirstInclusion
 public import Vegas.Pending.ExecutionFacts
-public import Vegas.Pending.ForeignBindingTraffic
+public import Vegas.Pending.EventTraffic
 public import Vegas.Pending.CertifiedBindingReadout
 public import Vegas.Pending.FirstTurnAction
 public import Vegas.Pending.ConfigDrain
@@ -262,21 +262,24 @@ def initialInputs : compiled.Inputs :=
 def initialExecution : app.Execution :=
   ReactiveApplication.Execution.initial app (EventGraphRuntime.State.initial initialInputs)
 
-private def initialReference : compiled.BehavioralProfile := by
+/-- A profile in which both players omit every commitment and every opening. -/
+def initialReference : compiled.BehavioralProfile := by
   intro _ event _ _ _
   exact Fin.cases (motive := fun e : Fin 4 => PMF (compiled.Action e)) (PMF.pure none)
     (fun tail => Fin.cases (PMF.pure none)
       (fun last => Fin.cases (PMF.pure false)
         (fun final => Fin.cases (PMF.pure false) (fun i => nomatch i) final) last) tail) event
 
+/-- The client of Even that commits to `bit`. Odd stays silent. -/
+def fixedPlayers (bit : Bool) : Player → app.Policy :=
+  Function.update (turnPolicy timeouts OddsEvensService.leaks (fun _ => 2) 1 firstTurnTiming
+    (EventGraph.fixAction initialReference (eventId 0) (some (.success bit)))) odd
+      app.silentPolicy
+
 /-- Run the periodic service until Even's commitment, choosing its bit in
 advance. Until that stop Odd has no game action and responds silently. -/
 def fixedFirstCommitmentRun (bit : Bool) : PMF app.Execution :=
-  let players := Function.update
-    (focalPlayers timeouts OddsEvensService.leaks odd app.silentPolicy) even
-    (decidedTurnPolicy timeouts OddsEvensService.leaks (fun _ => 2) even (eventId 0)
-      (some (.success bit)))
-  app.runUntilHorizon OddsEvensService.scheduler players
+  app.runUntilHorizon OddsEvensService.scheduler (fixedPlayers bit)
     (fun execution => eventId 0 ∈ execution.application.config.cut.completed)
     OddsEvensService.horizon initialExecution
 
@@ -293,14 +296,20 @@ theorem fixedFirstCommitmentRun_traffic :
       PrefixBoundary (inputLaw.map EventGraphRuntime.State.initial)
         OddsEvensService.scheduler players 0 initialExecution :=
     PrefixBoundary.initial _ _ _ _ (by simp [inputLaw]) (EventOrder.Cut.empty_isPrefix _)
-  have same := foreign_binding_fixed_traffic_congr (inputs := inputLaw)
-    (horizon := OddsEvensService.horizon)
-    (turns := 1)
-    serial OddsEvensService.scheduler (fun _ => 2) initialReference odd even app.silentPolicy
-    (by decide) (eventId 0) (solitary _) (payload := .bool) rfl rfl rfl
-    (some (.success false)) (some (.success true)) rfl initialExecution initialExecution
-    (boundary _) (boundary _) (by decide) (by decide) rfl
-  exact same
+  have history : HonestHistory (timeouts := timeouts) (leaks := OddsEvensService.leaks) inputLaw
+      OddsEvensService.horizon OddsEvensService.scheduler odd initialExecution :=
+    .of_roundsFrom (bound := fun _ => 2) (turns := 1) (reference := initialReference) serial
+      (players := Function.update (turnPolicy timeouts OddsEvensService.leaks (fun _ => 2) 1
+        firstTurnTiming initialReference) odd app.silentPolicy)
+      (fun _ other => Function.update_of_ne other _ _) (boundary _).supported (by decide)
+  refine event_traffic_congr (inputs := inputLaw) serial OddsEvensService.scheduler (fun _ => 2) 1
+    _ _ odd app.silentPolicy (eventId 0) (solitary _) history history
+    (fun _ => (boundary fun _ => app.silentPolicy).ordered.ready (by decide)) ?_ rfl
+  intro owner owned _
+  obtain rfl : even = owner := Option.some.inj owned
+  exact ⟨rfl, some (.success false), some (.success true),
+    EventGraph.actionDistribution_fixAction _ _ _ owned (by decide),
+    EventGraph.actionDistribution_fixAction _ _ _ owned (by decide), rfl⟩
 
 /-- Both ordinary successful commitments induce the same Odd observation
 law at the first commitment's physical stop in the periodic service. -/
@@ -341,8 +350,9 @@ theorem fixedFirstCommitmentRun_config (bit : Bool) (execution : app.Execution)
     (boundary background).ordered.ready (by decide)
   have solitary : compiled.Solitary event := setup.dataflowGraph.sequentialize_solitary _
   let read := EventGraphRuntime.State.drainConfig (graph := compiled)
-  have fixed := firstTurn_fixedAction_continuation timeouts OddsEvensService.leaks
-    (turns := 1) OddsEvensService.scheduler (fun _ => 3) (fun _ => 2) initialReference
+  have fixed := firstTurn_fixedAction_continuation (timeouts := timeouts)
+    (leaks := OddsEvensService.leaks) (turns := 1) OddsEvensService.scheduler (fun _ => 3)
+    (fun _ => 2) initialReference
     (fun config => PMF.pure (read config))
     (fun state => congrArg PMF.pure (EventGraphRuntime.State.drainConfig_drain_eq state))
     contract (PeriodicService.timely (graph := compiled)) even event rfl solitary
@@ -350,9 +360,9 @@ theorem fixedFirstCommitmentRun_config (bit : Bool) (execution : app.Execution)
     (boundary background).supported ((boundary background).untouched _ le_rfl)
     (by decide) (by change True; trivial)
   dsimp only [background] at fixed
-  rw [foreign_firstTurn_fixedRun (horizon := OddsEvensService.horizon)
-    OddsEvensService.scheduler (fun _ => 2) 1 initialReference odd app.silentPolicy
-    even event rfl solitary action start ready] at fixed
+  rw [update_turnPolicy_fixAction (timeouts := timeouts) (leaks := OddsEvensService.leaks)
+    (fun _ => 2) 1 initialReference action (rfl : compiled.actor? event = some even)
+    (by decide : even ≠ odd) app.silentPolicy] at fixed
   change (fixedFirstCommitmentRun bit).bind
     (PMF.pure ∘ fun final => read final.application.config) =
       (start.application.config.step event ready action).bind (PMF.pure ∘ read) at fixed

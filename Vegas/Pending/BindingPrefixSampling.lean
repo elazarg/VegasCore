@@ -2,11 +2,10 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Pending.BindingRecords
-public import Interaction.ReactiveMixtureRounds
 public import Vegas.EventGraph.BindingPrefixObservation
-public import Vegas.Pending.TurnClient
+public import Vegas.Pending.BindingRecords
 public import Vegas.Pending.ExclusionCompletion
+public import Vegas.Pending.FirstTurnMixture
 
 @[expose] public section
 
@@ -75,7 +74,8 @@ theorem turnPolicy_callback_of_binding_paths
   rw [actionDistribution_of_actor _ _ owned, dite_eq_right currentActive] at law
   exact congrArg (PMF.map _) law
 
-/-- A later binding can be predrawn from the matching ghost prefix. -/
+/-- The action at a later commitment may be drawn at the matching point `ghost` of the program,
+before the run starts. -/
 theorem turnPolicy_binding_prefix_mixture
     {horizon count remaining turns : Nat}
     (scheduler : (app).Scheduler)
@@ -85,8 +85,8 @@ theorem turnPolicy_binding_prefix_mixture
     (owner : Player) (event : graph.EventId)
     (owned : graph.actor? event = some owner)
     (notPublication : ¬ (graph.outputLayout event).IsPublication)
-    (background : Player → (app).Policy)
-    (follows : background owner = turnPolicy timeouts leaks bound turns
+    (players : Player → (app).Policy)
+    (follows : players owner = turnPolicy timeouts leaks bound turns
       firstTurnTiming (graph.prefixProfile profile) owner)
     (stop : (app).Execution → Prop) [DecidablePred stop]
     (execution : (app).Execution)
@@ -119,62 +119,31 @@ theorem turnPolicy_binding_prefix_mixture
     (trace : ((app).protocol
       (inputs.map State.initial) horizon scheduler).Trace
         (some ⟨remaining + count, none, execution⟩)) :
-    let reference := graph.prefixProfile profile
-    let players := turnPolicy timeouts leaks bound turns
-      firstTurnTiming reference
-    (app).runUntil scheduler background stop count execution =
-      (actionDistribution reference ghost event).bind (fun action =>
+    (app).runUntil scheduler players stop count execution =
+      (actionDistribution (graph.prefixProfile profile) ghost event).bind fun action =>
         (app).runUntil scheduler
-          (Function.update background owner (fun past view =>
-            if turnIndex timeouts
-              leaks owner event past view = some 0 then
-              fixedOpportunity timeouts leaks
-                bound owner event action past view
-            else players owner past view)) stop count execution) := by
+          (Function.update players owner (turnPolicy timeouts leaks bound turns firstTurnTiming
+            (fixAction (graph.prefixProfile profile) event action) owner)) stop count
+          execution := by
   classical
-  intro reference players
-  let law := actionDistribution reference ghost event
-  let first := fun past view => turnIndex timeouts
-    leaks owner event past view = some 0
-  let member := fun (action : graph.Action event) past view =>
-    if first past view then fixedOpportunity timeouts leaks
-      bound owner event action past view
-    else players owner past view
-  let invariant := fun current : (app).Execution =>
-    (∃ used, current ∈ ((app).runRounds scheduler background used execution).support) ∧
-      Relation.ReflTransGen Config.Step execution.application.config current.application.config
-  have restored : Function.update background owner (players owner) = background := by
-    funext actor
-    by_cases same : actor = owner
-    · subst actor
-      exact (Function.update_self ..).trans follows.symm
-    · exact Function.update_of_ne same _ _
-  have once : ∀ past view, first past view → ∀ before entry, before ++ [entry] <+: past →
-      ¬ first before entry.beforeView := by
-    intro past view selected before entry prefixed earlier
-    have memberEntry : entry ∈ past := prefixed.subset (by simp)
-    exact (turnIndex_eq_zero_iff.mp selected).2 entry memberEntry
-      (turnIndex_eq_zero_iff.mp earlier).1
-  have atFirst : ∀ left current,
-      ((app).protocol (inputs.map State.initial) horizon scheduler).Trace
-        (some ⟨left + 1, none, current⟩) →
-      invariant current → ¬ stop current →
-      ∀ command ∈ (scheduler current.environmentRecall (current.observeEnvironment app)).support,
-      ∀ middle ∈ (current.environmentStep app command).support,
-        command.actor? app = some owner → first (middle.logs owner) (middle.observe app owner) →
-        players owner (middle.logs owner) (middle.observe app owner) =
-          law.bind (fun action => member action (middle.logs owner)
-            (middle.observe app owner)) := by
-    intro left current currentTrace valid _ command selected middle moved active firstNow
-    have commandEq : command = .activate owner := by
-      cases command <;> simp_all [ReactiveApplication.Command.actor?]
-    subst command
+  let reference := graph.prefixProfile profile
+  have startBefore : start ≤ event.val := by
+    by_contra earlier
+    have completed : event ∈ execution.application.config.cut.completed :=
+      (ordered.2 event).mpr (by omega)
+    exact ghostReady.1 (Config.Step.path_completed_mono ghostPath completed)
+  refine turnPolicy_mixture scheduler bound reference owner event players follows stop _
+    (fun current =>
+      (∃ used, current ∈ ((app).runRounds scheduler players used execution).support) ∧
+        Relation.ReflTransGen Config.Step execution.application.config current.application.config)
+    ?_ ?_ execution trace ⟨⟨0, by
+      simp only [ReactiveApplication.runRounds, PMF.mem_support_pure_iff]⟩, .refl⟩ ?_
+  · intro left current currentTrace valid _ selected middle moved turn
     have sameApplication := activation_application (timeouts := timeouts) leaks current middle owner
         moved
     have middleReady : middle.application.config.cut.Ready event :=
       (middle.application.publicView_eventReady event).mp
-        (middle.application.publicView.ownTurn?_spec owner event
-          (turnIndex_eq_zero_iff.mp firstNow).1).1
+        (middle.application.publicView.ownTurn?_spec owner event turn).1
     have currentReady : current.application.config.cut.Ready event := by
       rwa [sameApplication] at middleReady
     have currentActive : owner ∉ current.application.config.defaulted :=
@@ -207,74 +176,27 @@ theorem turnPolicy_binding_prefix_mixture
           intro completed
           exact old ((ordered.2 prior).mp completed)
         obtain ⟨used, reached⟩ := valid.1
-        have records := fixed_reference_binding_record_runRounds scheduler bound turns
-          reference
-          owner prior actor payload binding result fixed background follows execution trace truthful
+        have records := fixed_reference_binding_record_runRounds scheduler bound turns reference
+          owner prior actor payload binding result fixed players follows execution trace truthful
           (untouched prior lower earlier.le actor) pending used current reached priorCompleted
         have actualRecord := (records.resolve_left currentActive).1
         rw [sameApplication]
         exact actualRecord.trans recorded.symm
-    obtain ⟨middleTrace⟩ := (app).raw_trace_environment (inputs.map State.initial)
-      horizon
+    obtain ⟨middleTrace⟩ := (app).raw_trace_environment (inputs.map State.initial) horizon
       scheduler left current middle (.activate owner) currentTrace selected moved
-    have callback := turnPolicy_callback_of_binding_paths relaxed profile
-      execution.application.config ghost start initialReach ordered middle middlePath ghostPath
-      owner event owned notPublication middleReady ghostReady ghostActive bindings ownRecords
-      middleTrace
-    change turnPolicy timeouts leaks bound turns
-      firstTurnTiming reference owner (middle.logs owner)
-        (middle.observe app owner) = _
-    rw [turnPolicy_first owned firstNow]
-    simp only [member, first, firstNow, ite_true]
-    unfold referenceOpportunity fixedOpportunity
-    by_cases recorded : eventRecorded timeouts leaks
-        (middle.logs owner) event = true
-    · simp only [recorded, ite_true, PMF.bind_const]
-    · have notRecorded := Bool.eq_false_of_not_eq_true recorded
-      simp only [notRecorded, Bool.false_eq_true, ite_false]
-      by_cases fits : (middle.observe app owner).application.publicView.InclusionFitsDeadline
-          timeouts bound event
-      · simp only [fits, ite_true]
-        have compiled := congrArg (fun responseLaw : PMF (app).Action => responseLaw.bind
-          (fun response => if response.transmission = none then
-            (app).silentPolicy (middle.logs owner) (middle.observe app owner)
-          else PMF.pure response)) callback
-        exact compiled.trans (by rw [PMF.bind_map]; rfl)
-      · simp only [fits, ite_false, PMF.bind_const]
-  have preserved : ∀ left current,
-      ((app).protocol (inputs.map State.initial) horizon scheduler).Trace
-        (some ⟨left + 1, none, current⟩) →
-      invariant current → ¬ stop current →
-      ∀ next ∈ ((app).round scheduler (Function.update background owner (players owner))
-        current).support, invariant next := by
-    intro left current _ valid _ next reached
-    rw [restored] at reached
+    exact turnPolicy_callback_of_binding_paths relaxed profile execution.application.config ghost
+      start initialReach ordered middle middlePath ghostPath owner event owned notPublication
+      middleReady ghostReady ghostActive bindings ownRecords middleTrace
+  · intro left current _ valid _ next reached
     refine ⟨?_, valid.2.trans
-      (reactive_round_graph_steps timeouts leaks scheduler background current next reached)⟩
+      (reactive_round_graph_steps timeouts leaks scheduler players current next reached)⟩
     obtain ⟨used, before⟩ := valid.1
     refine ⟨used + 1, ?_⟩
-    rw [(app).runRounds_add scheduler background used 1, PMF.mem_support_bind_iff]
+    rw [(app).runRounds_add scheduler players used 1, PMF.mem_support_bind_iff]
     exact ⟨current, before, by
       simpa only [ReactiveApplication.runRounds, PMF.bind_pure] using reached⟩
-  have startBefore : start ≤ event.val := by
-    by_contra earlier
-    have completed : event ∈ execution.application.config.cut.completed :=
-      (ordered.2 event).mpr (by omega)
-    exact ghostReady.1 (Config.Step.path_completed_mono ghostPath completed)
-  have clean : ∀ before entry, before ++ [entry] <+: execution.logs owner →
-      ¬ first before entry.beforeView := by
-    intro before entry prefixed earlier
-    have memberEntry : entry ∈ execution.logs owner := prefixed.subset (by simp)
-    exact untouched event startBefore le_rfl owned owner entry memberEntry
-      (PublicView.ownTurn?_spec _ owner event (turnIndex_eq_zero_iff.mp earlier).1).1
-  have initial : invariant execution := by
-    refine ⟨⟨0, ?_⟩, .refl⟩
-    simp only [ReactiveApplication.runRounds, PMF.mem_support_pure_iff]
-  have mixed := (app).runUntil_mixture_at_first
-    (inputs.map State.initial) horizon scheduler background owner
-      (players owner) law member
-    first once (by intro action past view away; simp only [member, away, ite_false])
-    stop invariant atFirst preserved count remaining execution trace initial clean
-  simpa only [restored] using mixed
+  · intro entry member turn
+    exact untouched event startBefore le_rfl owned owner entry member
+      (entry.beforeView.application.publicView.ownTurn?_spec owner event turn).1
 
 end Vegas

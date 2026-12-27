@@ -447,18 +447,8 @@ theorem native_binding_block_key_distribution
       refine ⟨owner, payload, binding, result, ?_, record⟩
       intro view active
       change graph.freezeBindingsBefore profile start finish ghost owner event _ _ _ = _
-      apply freezeBindingsBefore_binding profile start finish ghost owner event _ _ _
-        ⟨lower, upper⟩ binding result
-      have castSome {α β : Type} (same : α = β) (item : α) :
-          cast (congrArg Option same) (some item) = some (cast same item) := by
-        cases same
-        rfl
-      rw [output]
-      change cast (congrArg Option (congrArg EventField.Value binding))
-        (some (cast (congrArg EventField.Value binding.symm) result)) = some result
-      rw [castSome (congrArg EventField.Value binding)
-        (cast (congrArg EventField.Value binding.symm) result)]
-      simp only [cast_cast, cast_eq]
+      exact freezeBindingsBefore_binding profile start finish ghost owner event _ _ _
+        ⟨lower, upper⟩ binding result output
     let frozen := graph.prefixProfile (graph.freezeBindingsBefore profile start finish ghost)
     have fixedOwned : ∀ event : graph.EventId, start ≤ event.val → event.val < finish → ∀ owner,
         (owned : graph.actor? event = some owner) → True →

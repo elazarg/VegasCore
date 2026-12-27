@@ -69,15 +69,10 @@ theorem firstTurn_event_config_distribution_of_owner_follows
         players execution.environmentRecall.length bounded execution boundary.supported
       obtain ⟨initial, supported, valid⟩ := reactive_history_invariant timeouts leaks
         inputs horizon scheduler trace
-      let law := EventGraph.actionDistribution reference execution.application.config event
-      have mixture := firstTurn_mixture timeouts leaks scheduler bound reference owner event owned
+      have mixture := firstTurn_mixture (horizon := horizon) scheduler bound reference owner event
         players (follows owner owned) execution (fun _ other =>
           graph.sequentialize_solitary event _ other ready)
-        boundary.supported (boundary.untouched event le_rfl owner) bounded law
-        (fun current same selected => by
-          simpa only [same] using referencePolicy_actionDistribution timeouts leaks reference owner
-            current
-            event selected owned)
+        boundary.supported (boundary.untouched event le_rfl owner) bounded
       let drain := fun config : graph.sequentialize.Config => PMF.pure (State.drainConfig config)
       calc
         _ = stopped.map (fun final => State.drainConfig final.application.config) := by
@@ -93,8 +88,7 @@ theorem firstTurn_event_config_distribution_of_owner_follows
           rw [mixture, EventGraph.eventStep, PMF.map_bind, PMF.map_bind]
           apply bind_congr_on_support _
           intro action member
-          have fixed := firstTurn_fixedAction_continuation timeouts leaks scheduler delay
-            bound reference drain
+          have fixed := firstTurn_fixedAction_continuation scheduler delay bound reference drain
             (fun state => congrArg PMF.pure (State.drainConfig_drain_eq state))
             contract timely owner event owned (graph.sequentialize_solitary event)
             players (follows owner owned) action execution ready boundary.supported

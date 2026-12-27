@@ -264,13 +264,14 @@ theorem turnPolicy_eq_of_owner
   funext past view
   simp only [turnPolicy, families]
 
-/-- First-turn clients agree whenever their ready graph kernels agree. -/
-theorem turnPolicy_eq_of_ready_kernels
+/-- The client of a player reads only what its profile says about the event at which it is the
+player's turn. -/
+theorem turnPolicy_eq_of_kernel_at_turn
     (bound : graph.EventId → Nat) (turns : Nat)
     (left right : graph.BehavioralProfile) (who : Player)
     (past : List (app).PlayerEntry)
     (view : (app).PlayerView)
-    (same : ∀ event, view.application.publicView.EventReady event →
+    (same : ∀ event, view.application.publicView.ownTurn? who = some event →
       ∀ actor observation active,
         left who event actor observation active = right who event actor observation active) :
     turnPolicy timeouts leaks bound turns
@@ -291,8 +292,7 @@ theorem turnPolicy_eq_of_ready_kernels
             split
             · rfl
             · rename_i active
-              rw [same event (view.application.publicView.ownTurn?_spec who event serving).1
-                actor _ active]
+              rw [same event serving actor _ active]
           · rfl
     · rfl
   cases serving : view.application.publicView.ownTurn? who with

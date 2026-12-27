@@ -43,15 +43,6 @@ private theorem completionOf_of_bindingObservers_eq {graph : EventGraph Player L
   exact (completionOf_eq_some_iff right event _).mpr
     ⟨((mem_ownCompletions owner right.history _).mp own).1, rfl⟩
 
-omit [DecidableEq Player] [IExpr.ResultTypes L] in
-private theorem optional_binding_value_cast {field : EventField Player L} {owner : Player}
-    {payload : L.Ty} (binding : field = .binding owner payload) (stored : Option field.Value)
-    (value : PublicationResult (L.Val payload))
-    (filled : stored = some (cast (congrArg EventField.Value binding.symm) value)) :
-    cast (congrArg (fun kind => Option kind.Value) binding) stored = some value := by
-  cases binding
-  exact filled
-
 namespace ClientDeviation
 
 variable {setup : Setup (Player := Player) (L := L)} {Parameter : Type}
@@ -248,7 +239,7 @@ private theorem Run.At.begin (at_ : run.At point) (commits : CommitRun D.graph s
       exact ⟨result, recorded, stored, fun observation active =>
         freezeBindingsBefore_binding (graph := setup.informationGraph) run.members start finish
           table _ node _ observation active ⟨first, last⟩ binding result
-          (optional_binding_value_cast binding _ result stored)⟩
+          stored⟩
     began := ⟨(at_.reached.of_untouched (fun node => start ≤ node.val ∧ node.val < finish)
       (fun owner node actor observation active outside =>
         (frozen owner node actor observation active outside).symm)

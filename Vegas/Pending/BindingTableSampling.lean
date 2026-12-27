@@ -5,9 +5,7 @@ module
 public import Vegas.EventGraph.StoredBindingProfile
 public import Vegas.Pending.EffectiveOpening
 public import Vegas.EventGraph.BindingChain
-public import Vegas.Pending.SlotPolicies
 public import Vegas.Pending.BindingPrefixSampling
-public import Interaction.ReactiveMixtureRounds
 
 @[expose] public section
 
@@ -19,38 +17,6 @@ graph run, while other clients and the stopping predicate stay unchanged.
 -/
 
 noncomputable section
-
-namespace Vegas.EventGraph
-
-variable {Player : Type} [DecidableEq Player]
-  {L : IExpr} [IExpr.ResultTypes L] {graph : Vegas.EventGraph Player L}
-
-private theorem prefixProfile_patch_native_table (profile : graph.BehavioralProfile)
-    (owner : Player) (event : graph.EventId) (head : graph.BehavioralPolicy owner) :
-    graph.prefixProfile (Function.update profile owner (patchPolicy event head (profile owner))) =
-      Function.update (graph.prefixProfile profile) owner
-        (patchPolicy event (graph.prefixPolicy owner head)
-          ((graph.prefixProfile profile) owner)) := by
-  funext who current actor observation active
-  by_cases sameOwner : who = owner
-  · subst who
-    by_cases sameEvent : current = event
-    · simp only [prefixProfile, prefixPolicy, Function.update_self, patchPolicy,
-        ite_eq_left sameEvent]
-    · simp only [prefixProfile, prefixPolicy, Function.update_self, patchPolicy,
-        ite_eq_right sameEvent]
-  · simp only [prefixProfile, prefixPolicy, Function.update_of_ne sameOwner]
-
-omit [DecidableEq Player] [IExpr.ResultTypes L] in
-private theorem optional_value_cast_native_table {field : EventField Player L}
-    {owner : Player} {payload : L.Ty} (binding : field = .binding owner payload)
-    (stored : Option field.Value) (value : PublicationResult (L.Val payload))
-    (filled : stored = some (cast (congrArg EventField.Value binding.symm) value)) :
-    cast (congrArg (fun kind => Option kind.Value) binding) stored = some value := by
-  cases binding
-  exact filled
-
-end Vegas.EventGraph
 
 namespace Vegas
 
@@ -105,19 +71,15 @@ theorem native_binding_subfamily_mixture
               (start + bindingCount) ghost))) stop nativeCount execution := by
   classical
   intro reference clients prescribed
-  change start + bindingCount ≤ graph.order.eventCount at bounded
   let sourceRun := graph.runPlan (graph.policyPlan reference graph.canonicalScheduler)
-  let frozen := fun rank ghost => graph.freezeBindingsBefore profile start rank ghost
-  let players := fun rank ghost => prescribed (graph.prefixProfile (frozen rank ghost))
-  let native := fun rank ghost => (app).runUntil scheduler (players rank ghost) stop nativeCount
+  let frozen := fun rank ghost =>
+    graph.prefixProfile (graph.freezeBindingsBefore profile start rank ghost)
+  let native := fun reference => (app).runUntil scheduler (prescribed reference) stop nativeCount
     execution
-  have sourceSubmits : graph.SubmitsBindings reference := by
-    intro owner event actor observation active action selected
-    exact submits owner event actor _ _ action selected
   have advance : ∀ rest past (ghost : graph.Config), past + rest ≤ bindingCount →
       ghost ∈ (sourceRun past execution.application.config).support →
-      native (start + past) ghost = (sourceRun rest ghost).bind
-        (native (start + past + rest)) := by
+      native (frozen (start + past) ghost) = (sourceRun rest ghost).bind
+        fun final => native (frozen (start + past + rest) final) := by
     intro rest
     induction rest with
     | zero =>
@@ -125,242 +87,104 @@ theorem native_binding_subfamily_mixture
         simp only [Nat.add_zero, sourceRun, runPlan, PMF.pure_bind]
     | succ rest ih =>
         intro past ghost below supported
-        have frame := runPlan_submitted_binding_frame reference past start
-          execution.application.config ordered clear (by omega)
-          (fun event _ _ owner actor observation active action member =>
-            sourceSubmits owner event actor observation active action member)
-          (fun event lower upper => bindings event lower (by omega)) ghost supported
-        obtain ⟨ghostOrdered, ghostPath, ghostClear, _ghostClean, ghostRecords⟩ := frame
-        let rank := start + past
-        have activeRank : rank < graph.order.eventCount := by dsimp only [rank]; omega
-        let event : graph.EventId := ⟨rank, activeRank⟩
-        have ready : ghost.cut.Ready event := ghostOrdered.ready activeRank
-        have least (other : graph.EventId) (pending : other ∉ ghost.cut.completed) :
-            event.val ≤ other.val := by
-          by_contra earlier
-          exact pending ((ghostOrdered.2 other).mpr (by dsimp only [event, rank] at *; omega))
-        obtain ⟨owner, payload, binding⟩ := bindings event
-          (by dsimp only [event, rank]; omega) (by dsimp only [event, rank]; omega)
+        obtain ⟨ghostOrdered, ghostPath, ghostClear, _, ghostRecords⟩ :=
+          runPlan_submitted_binding_frame reference past start execution.application.config ordered
+            clear (by omega) (fun event _ _ owner actor observation active action member =>
+              submits owner event actor _ _ action member)
+            (fun event lower upper => bindings event lower (by omega)) ghost supported
+        let event : graph.EventId := ⟨start + past, by omega⟩
+        have ready : ghost.cut.Ready event := ghostOrdered.ready event.isLt
+        obtain ⟨owner, payload, binding⟩ := bindings event (Nat.le_add_right _ _)
+          (by change start + past < _; omega)
         have owned : graph.actor? event = some owner :=
           EventCode.actor_eq_of_binding (graph.nodes event) binding
         have active : owner ∉ ghost.defaulted := by rw [ghostClear]; simp
-        let kernel := actionDistribution reference ghost event
-        have firstLaw (fuel : Nat) : sourceRun (fuel + 1) ghost = kernel.bind fun action =>
-            (ghost.step event ready action).bind (sourceRun fuel) := by
-          dsimp only [sourceRun, kernel]
-          rw [runPlan_canonical_actor reference fuel ghost event ready least owner owned active,
+        have firstLaw (fuel : Nat) : sourceRun (fuel + 1) ghost =
+            (actionDistribution reference ghost event).bind fun action =>
+              (ghost.step event ready action).bind (sourceRun fuel) := by
+          dsimp only [sourceRun]
+          rw [runPlan_canonical_actor reference fuel ghost event ready (fun other pending => by
+              by_contra earlier
+              exact pending ((ghostOrdered.2 other).mpr (not_le.mp earlier))) owner owned active,
             actionDistribution_of_actor reference ghost owned, dite_eq_right active]
-        have nextSupported (action : graph.Action event) (selected : action ∈ kernel.support)
-            (next : graph.Config) (moved : next ∈ (ghost.step event ready action).support) :
-            next ∈ (sourceRun (past + 1) execution.application.config).support := by
-          have combined := runPlan_add graph
-            (graph.policyPlan reference graph.canonicalScheduler) past 1
-              execution.application.config
-          change sourceRun (past + 1) execution.application.config =
-            (sourceRun past execution.application.config).bind (sourceRun 1) at combined
-          rw [combined, PMF.mem_support_bind_iff]
-          refine ⟨ghost, supported, ?_⟩
-          rw [firstLaw 0]
-          simpa only [sourceRun, runPlan, PMF.bind_pure] using
-            (PMF.mem_support_bind_iff _ _ _).mpr ⟨action, selected, moved⟩
-        have nextLaw (action : graph.Action event) (selected : action ∈ kernel.support)
-            (next : graph.Config) (moved : next ∈ (ghost.step event ready action).support) :
-            native (rank + 1) next = (sourceRun rest next).bind
-              (native (rank + (rest + 1))) := by
-          have atRank : start + (past + 1) = rank + 1 := by dsimp only [rank]; omega
-          have finalRank : (rank + 1) + rest = rank + (rest + 1) := by omega
-          simpa only [atRank, finalRank] using
-            ih (past + 1) next (by omega) (nextSupported action selected next moved)
-        have referencePatch (action : graph.Action event) (next : graph.Config)
-            (moved : next ∈ (ghost.step event ready action).support) :
-            Function.update (graph.prefixProfile (frozen rank ghost)) owner
-              (patchPolicy event (graph.prefixPolicy owner (frozen (rank + 1) next owner))
-                ((graph.prefixProfile (frozen rank ghost)) owner)) =
-              graph.prefixProfile (frozen (rank + 1) next) := by
-          have patched := freezeBindingsBefore_step_patch profile start ghost next event ready
-            action moved owner owned
-          have observed := congrArg graph.prefixProfile patched
-          rw [prefixProfile_patch_native_table] at observed
-          exact observed
-        have clientsPatch (action : graph.Action event) (next : graph.Config)
-            (moved : next ∈ (ghost.step event ready action).support) :
-            clients (graph.prefixProfile (frozen (rank + 1) next)) =
-              Function.update (clients (graph.prefixProfile (frozen rank ghost))) owner
-                (clients (graph.prefixProfile (frozen (rank + 1) next)) owner) := by
+        have fixes (action : graph.Action event) :
+            prescribed (fixAction (frozen (start + past) ghost) event action) =
+              if compiled owner then
+                Function.update (prescribed (frozen (start + past) ghost)) owner
+                (clients (fixAction (frozen (start + past) ghost) event action) owner)
+              else prescribed (frozen (start + past) ghost) := by
           funext actor
           by_cases same : actor = owner
           · subst actor
-            rw [Function.update_self]
-          · rw [Function.update_of_ne same]
-            have samePolicy := congrFun (referencePatch action next moved) actor
-            rw [Function.update_of_ne same] at samePolicy
-            exact turnPolicy_eq_of_owner bound turns
-              firstTurnTiming _ _ actor samePolicy.symm
-        by_cases notSelected : ¬ compiled owner
-        · have sameNative (action : graph.Action event) (next : graph.Config)
-              (moved : next ∈ (ghost.step event ready action).support) :
-              native (rank + 1) next = native rank ghost := by
-            have samePlayers : players (rank + 1) next = players rank ghost := by
-              funext actor
-              dsimp only [players, prescribed]
-              by_cases same : actor = owner
-              · subst actor
-                simp only [ite_eq_right notSelected]
-              · by_cases selectedActor : compiled actor
-                · simp only [ite_eq_left selectedActor]
-                  have sameClient := congrFun (clientsPatch action next moved) actor
-                  rw [Function.update_of_ne same] at sameClient
-                  exact sameClient
-                · simp only [ite_eq_right selectedActor]
-            exact congrArg (fun policies => (app).runUntil scheduler policies stop nativeCount
-              execution) samePlayers
-          symm
-          rw [firstLaw rest]
-          simp only [PMF.bind_bind]
-          calc
-            _ = kernel.bind (fun action => (ghost.step event ready action).bind
-                (fun next => native (rank + 1) next)) := by
-              apply bind_congr_on_support _
-              intro action selected
-              apply bind_congr_on_support _
-              intro next moved
-              exact (nextLaw action selected next moved).symm
-            _ = kernel.bind (fun _ => native rank ghost) := by
-              apply bind_congr_on_support _
-              intro action _
-              calc
-                _ = (ghost.step event ready action).bind (fun _ => native rank ghost) :=
-                  bind_congr_on_support _ fun next moved => sameNative action next moved
-                _ = _ := PMF.bind_const _ _
-            _ = _ := PMF.bind_const _ _
-        · have isSelected : compiled owner := Classical.not_not.mp notSelected
-          have notPublication : ¬ (graph.outputLayout event).IsPublication := by
-            rw [binding]
-            exact fun impossible => impossible
-          have follows : players rank ghost owner = turnPolicy timeouts
-              leaks bound turns firstTurnTiming
-              (graph.prefixProfile (frozen rank ghost)) owner :=
-            by simp only [players, prescribed, clients, ite_eq_left isSelected]
-          have frozenRecords : ∀ prior : graph.EventId, start ≤ prior.val → prior.val < event.val →
-              ∀ actor : graph.actor? prior = some owner,
-              ∃ (payload : L.Ty) (kind : graph.outputLayout prior = .binding owner payload)
-                (value : PublicationResult (L.Val payload)),
-                (∀ observation active, graph.prefixProfile (frozen rank ghost) owner prior actor
-                  observation active = PMF.pure
-                    (cast (congrArg EventField.Action kind.symm) (some value))) ∧
-                completionOf ghost prior = some (EventGraph.completion graph prior
-                  (some (cast (congrArg EventField.Action kind.symm) (some value)))
-                  (cast (congrArg EventField.Value kind.symm) value)) := by
+            by_cases selected : compiled owner
+            · simp only [prescribed, ite_eq_left selected, Function.update_self]
+            · simp only [prescribed, ite_eq_right selected]
+          · have unchanged := turnPolicy_fixAction_of_ne (timeouts := timeouts) (leaks := leaks)
+              bound turns (frozen (start + past) ghost) action owned same
+            split
+            · rw [Function.update_of_ne same]
+              simp only [prescribed, clients, unchanged]
+            · simp only [prescribed, clients, unchanged]
+        have drawn : native (frozen (start + past) ghost) =
+            (actionDistribution reference ghost event).bind fun action =>
+              native (fixAction (frozen (start + past) ghost) event action) := by
+          by_cases selected : compiled owner
+          · simp only [native, fixes, ite_eq_left selected]
+            have sameLaw : actionDistribution (frozen (start + past) ghost) ghost event =
+                actionDistribution reference ghost event := by
+              rw [actionDistribution_of_actor _ _ owned, actionDistribution_of_actor _ _ owned,
+                dite_eq_right active, dite_eq_right active]
+              exact freezeBindingsBefore_at_rank profile start _ ghost owner event owned _ _ rfl
+            rw [← sameLaw]
+            refine turnPolicy_binding_prefix_mixture scheduler bound relaxed _ owner event owned
+              (by rw [binding]; exact id) _ (by
+                simp only [prescribed, ite_eq_left selected, clients, frozen]) stop execution
+              initialReach start ordered ghost ghostPath ready active
+              (fun prior lower upper => bindings prior lower (by
+                have : prior.val < start + past := upper
+                omega)) ?_ (truthful owner selected)
+              (fun prior lower upper actor => untouched owner selected prior lower (by
+                have : prior.val ≤ start + past := upper
+                omega) actor) trace
             intro prior lower earlier actor
-            obtain ⟨actualOwner, ty, kind, value, recorded, output⟩ :=
-              ghostRecords prior lower earlier
-            have sameOwner : actualOwner = owner := Option.some.inj
+            obtain ⟨actual, ty, kind, value, recorded, output⟩ := ghostRecords prior lower earlier
+            obtain rfl : actual = owner := Option.some.inj
               ((EventCode.actor_eq_of_binding (graph.nodes prior) kind).symm.trans actor)
-            subst actualOwner
-            refine ⟨ty, kind, value, ?_, recorded⟩
-            intro observation active
-            change frozen rank ghost owner prior actor _ _ = _
-            exact freezeBindingsBefore_binding profile start rank ghost owner prior actor _ _
-              ⟨lower, earlier⟩ kind value (optional_value_cast_native_table kind _ value output)
-          have sourceKernel : actionDistribution (graph.prefixProfile (frozen rank ghost)) ghost
-              event =
-              kernel := by
-            change actionDistribution (graph.prefixProfile (frozen rank ghost)) ghost event =
-              actionDistribution reference ghost event
-            rw [actionDistribution_of_actor _ _ owned, actionDistribution_of_actor _ _ owned,
-              dite_eq_right active, dite_eq_right active]
-            change frozen rank ghost owner event owned _ _ = profile owner event owned _ _
-            exact freezeBindingsBefore_at_rank profile start rank ghost owner event owned _ _ rfl
-          let memberRun := fun action => (app).runUntil scheduler
-            (Function.update (players rank ghost) owner
-              (fixedTurnPolicy bound owner event action
-                (clients (graph.prefixProfile (frozen rank ghost)) owner))) stop nativeCount
-                  execution
-          have mixed : native rank ghost = kernel.bind memberRun := by
-            have mixed := turnPolicy_binding_prefix_mixture scheduler bound relaxed
-              (frozen rank ghost) owner event owned notPublication (players rank ghost) follows
-              stop execution initialReach start ordered ghost ghostPath ready active
-              (fun prior lower upper =>
-                bindings prior lower (by dsimp only [event, rank] at *; omega))
-              frozenRecords (truthful owner isSelected)
-              (fun prior lower upper actor => untouched owner isSelected prior lower
-                (by dsimp only [event, rank] at *; omega) actor) trace
-            change native rank ghost =
-              (actionDistribution (graph.prefixProfile (frozen rank ghost)) ghost event).bind
-                memberRun
-                at mixed
-            rwa [sourceKernel] at mixed
-          have memberLaw (action : graph.Action event) (selected : action ∈ kernel.support)
-              (next : graph.Config) (moved : next ∈ (ghost.step event ready action).support) :
-              memberRun action = native (rank + 1) next := by
-            obtain ⟨value, actionEq, _nextClear, _nextPath, _nextRecord, output⟩ :=
-              step_submitted_binding_frame ghost ghostClear event ready
-                owner payload binding action (by
-                  have played := selected
-                  change action ∈ (actionDistribution reference ghost event).support at played
-                  rw [actionDistribution_of_actor reference ghost owned, dite_eq_right active]
-                    at played
-                  exact sourceSubmits owner event owned (graph.playerObserve owner ghost) active
-                    action played) next moved
-            let head := graph.prefixPolicy owner (frozen (rank + 1) next owner)
-            have fixed : ∀ observation active, head event owned observation active =
-                PMF.pure action := by
-              intro observation active
-              rw [actionEq]
-              change frozen (rank + 1) next owner event owned _ _ = _
-              exact freezeBindingsBefore_binding profile start (rank + 1) next owner event owned _ _
-                ⟨by dsimp only [event, rank]; omega, by dsimp only [event]; omega⟩ binding value
-                (optional_value_cast_native_table binding _ value output)
-            have updated : Function.update (players rank ghost) owner
-                (clients (graph.prefixProfile (frozen (rank + 1) next)) owner) =
-                players (rank + 1) next := by
-              funext actor
-              by_cases sameOwner : actor = owner
-              · subst actor
-                simp only [Function.update_self, players, prescribed, ite_eq_left isSelected]
-              · rw [Function.update_of_ne sameOwner]
-                dsimp only [players, prescribed]
-                by_cases selectedActor : compiled actor
-                · simp only [ite_eq_left selectedActor]
-                  have sameClient := congrFun (clientsPatch action next moved) actor
-                  rw [Function.update_of_ne sameOwner] at sameClient
-                  exact sameClient.symm
-                · simp only [ite_eq_right selectedActor]
-            have law := turnPolicy_patch_runUntil
-              (count := nativeCount) (turns := turns) scheduler bound
-              (graph.prefixProfile (frozen rank ghost)) owner event owned action head fixed
-              (players rank ghost) stop execution
-            change (app).runUntil scheduler (Function.update (players rank ghost) owner
-              (clients (Function.update (graph.prefixProfile (frozen rank ghost)) owner
-                (patchPolicy event head ((graph.prefixProfile (frozen rank ghost)) owner))) owner))
-              stop nativeCount execution = memberRun action at law
-            rw [referencePatch action next moved, updated] at law
-            exact law.symm
-          calc
-            native rank ghost = kernel.bind memberRun := mixed
-            _ = kernel.bind (fun action => (ghost.step event ready action).bind
-                (fun next => native (rank + 1) next)) := by
-              apply bind_congr_on_support _
-              intro action selected
-              calc
-                _ = (ghost.step event ready action).bind (fun _ => memberRun action) :=
-                  (PMF.bind_const _ _).symm
-                _ = _ := bind_congr_on_support _ fun next moved =>
-                  memberLaw action selected next moved
-            _ = (sourceRun (rest + 1) ghost).bind (native (rank + (rest + 1))) := by
-              rw [firstLaw rest]
-              simp only [PMF.bind_bind]
-              apply bind_congr_on_support _
-              intro action selected
-              apply bind_congr_on_support _
-              intro next moved
-              exact nextLaw action selected next moved
-  have initial : execution.application.config ∈
-      (sourceRun 0 execution.application.config).support := by
-    simp only [sourceRun, runPlan, PMF.mem_support_pure_iff]
-  have result := advance bindingCount 0 execution.application.config (by omega) initial
-  simpa only [Nat.zero_add, Nat.add_zero, native, players, frozen, freezeBindingsBefore_at_start,
-    sourceRun] using result
+            exact ⟨ty, kind, value, fun observation active =>
+              freezeBindingsBefore_binding profile start _ ghost actual prior actor _ _
+                ⟨lower, earlier⟩ kind value output, recorded⟩
+          · simp only [native, fixes, ite_eq_right selected, PMF.bind_const]
+        rw [firstLaw rest, drawn]
+        simp only [PMF.bind_bind]
+        apply bind_congr_on_support _
+        intro action selected
+        have onward (next : graph.Config) (moved : next ∈ (ghost.step event ready action).support) :
+            native (fixAction (frozen (start + past) ghost) event action) =
+              (sourceRun rest next).bind
+              fun final => native (frozen (start + past + (rest + 1)) final) := by
+          obtain ⟨value, chosen, _, _, _, output⟩ := step_submitted_binding_frame ghost ghostClear
+            event ready owner payload binding action (by
+              rw [actionDistribution_of_actor reference ghost owned, dite_eq_right active]
+                at selected
+              exact submits owner event owned _ _ action selected) next moved
+          have step : frozen (start + (past + 1)) next =
+              fixAction (frozen (start + past) ghost) event action :=
+            congrArg graph.prefixProfile (freezeBindingsBefore_succ profile start event
+              (Nat.le_add_right _ _) ready action moved binding value chosen output)
+          rw [← step, ih (past + 1) next (by omega) ?_]
+          · rw [show start + (past + 1) + rest = start + past + (rest + 1) by omega]
+          · rw [show sourceRun (past + 1) = _ from
+              funext (graph.runPlan_add (graph.policyPlan reference graph.canonicalScheduler)
+                past 1),
+              PMF.mem_support_bind_iff]
+            refine ⟨ghost, supported, ?_⟩
+            change next ∈ (sourceRun (0 + 1) ghost).support
+            rw [firstLaw 0, PMF.mem_support_bind_iff]
+            exact ⟨action, selected, by simpa only [sourceRun, runPlan, PMF.bind_pure] using moved⟩
+        exact (PMF.bind_const _ _).symm.trans (bind_congr_on_support _ onward)
+  have result := advance bindingCount 0 execution.application.config (by omega) (by
+    simp only [sourceRun, runPlan, PMF.mem_support_pure_iff])
+  simpa only [Nat.add_zero, frozen, freezeBindingsBefore_at_start] using result
 
 /-- Sample the honest table from the source origin while preserving the full native law. -/
 theorem native_binding_unilateral_source_mixture

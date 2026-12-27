@@ -8,7 +8,6 @@ public import Vegas.Pending.CanonicalAcceptance
 public import Vegas.Pending.CanonicalSlots
 public import Vegas.Pending.OwnFreshCalls
 public import Vegas.Pending.TurnSubmissionDiscipline
-public import Vegas.Pending.ForeignBindingTraffic
 public import Vegas.Pending.CanonicalTransmission
 public import Vegas.Pending.TurnClientActionDistribution
 public import Vegas.Pending.ReactiveGraphSteps

@@ -7,12 +7,11 @@ public import Vegas.EventGraph.PolicyCongruence
 
 @[expose] public section
 
-/-! # Patching one event of a policy
+/-! # Changing a profile at one event
 
-A policy patched at one event follows a head policy at that event and a tail
-policy elsewhere. Once that event has completed, every run from the
-configuration is the tail policy's run: a profile matters only at the events
-still to be decided.
+A profile may be changed so that one given action is taken at one event. More generally, a profile
+matters only at the events that are still to be decided: two profiles that agree there have the
+same runs, so one policy can follow a first policy up to some event and a second one from there on.
 -/
 
 noncomputable section
@@ -25,12 +24,33 @@ variable {Player : Type} [DecidableEq Player]
 variable {L : IExpr} [IExpr.ResultTypes L]
 variable {graph : Vegas.EventGraph Player L}
 
-/-- Follow `head` at `event` and `tail` at every other event. -/
-def patchPolicy {who : Player} (event : graph.EventId) (head tail : graph.BehavioralPolicy who) :
-    graph.BehavioralPolicy who :=
-  fun current actor observation active =>
-    if current = event then head current actor observation active
-    else tail current actor observation active
+/-- Take `action` at `event`, and follow `profile` at every other event. -/
+def fixAction (profile : graph.BehavioralProfile) (event : graph.EventId)
+    (action : graph.Action event) : graph.BehavioralProfile :=
+  fun who current actor observation active =>
+    if same : current = event then PMF.pure (same ▸ action)
+    else profile who current actor observation active
+
+theorem fixAction_self (profile : graph.BehavioralProfile) {event : graph.EventId}
+    (action : graph.Action event) (who : Player) (actor : graph.actor? event = some who)
+    (observation : graph.PlayerObservation who) (active : who ∉ observation.defaulted) :
+    fixAction profile event action who event actor observation active = PMF.pure action := by
+  simp only [fixAction, dite_true]
+
+theorem fixAction_of_ne (profile : graph.BehavioralProfile) {event current : graph.EventId}
+    (action : graph.Action event) (different : current ≠ event) (who : Player)
+    (actor : graph.actor? current = some who) (observation : graph.PlayerObservation who)
+    (active : who ∉ observation.defaulted) :
+    fixAction profile event action who current actor observation active =
+      profile who current actor observation active := by
+  simp only [fixAction, dite_eq_right different]
+
+/-- While its owner is active, the event has the fixed action. -/
+theorem actionDistribution_fixAction (profile : graph.BehavioralProfile) {event : graph.EventId}
+    (action : graph.Action event) (config : graph.Config) {owner : Player}
+    (owned : graph.actor? event = some owner) (active : owner ∉ config.defaulted) :
+    actionDistribution (fixAction profile event action) config event = PMF.pure action := by
+  rw [actionDistribution_of_actor _ _ owned, dite_eq_right active, fixAction_self]
 
 /-- **Only undecided events matter.** Two profiles with the same action laws at
 every event outside a set of completed events have the same runs. -/

@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Pending.SingleOwnerSimulation
-public import Vegas.Pending.ForeignPublicationPhase
+public import Vegas.Pending.ForeignPhase
 
 @[expose] public section
 
@@ -23,22 +23,15 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 local notation "G" => graph.sequentialize
 local notation "app" => reactiveApplication timeouts leaks
 
-/-- On a supported initial input, a foreign owner can disclose only if the
-publication will succeed. Its policy may withhold at an accepted opening. -/
+/-- From a supported input, no player other than `focal` opens a value that will be rejected. It may
+still refuse to open a value that would be accepted. -/
 def SafeForeignPublications {g : Vegas.EventGraph Player L} (inputs : PMF g.Inputs)
     (reference : g.BehavioralProfile) (focal : Player) : Prop :=
-  ∀ (event : g.EventId) (owner : Player), owner ≠ focal → ∀ {payload : L.Ty}
-    (binding : FieldRef g.layout (.binding owner payload))
-    (checks : List (GuardCheck g.layout payload))
-    (outputEq : g.outputLayout event = .publication payload)
-    (codeEq : cast (congrArg (EventCode g.layout) outputEq) (g.nodes event) =
-      .resolve owner payload binding checks),
-    nodeView g event = .resolve owner payload binding checks outputEq codeEq →
+  ∀ (event : g.EventId) (owner : Player), owner ≠ focal → g.actor? event = some owner →
     ∀ initial ∈ inputs.support, ∀ config : g.Config, config.Reachable initial →
       config.cut.Ready event → owner ∉ config.defaulted →
       ∀ action ∈ (actionDistribution reference config event).support,
-        (cast (congrArg EventField.Action outputEq) action : Bool) = true →
-        openingAccepted event config.store = true
+        AcceptedAction config event action
 
 /-- If the other players disclose only accepted openings, every raw unilateral
 ledger deviation has one behavioral graph policy with the same configuration
@@ -73,22 +66,12 @@ theorem safePublication_deviation_config_distribution {horizon turns : Nat}
     physicalPrefix_policyStep_of_focal_or_chance timeouts leaks scheduler bound turns
       firstTurnTiming reference focal deviation inputs horizon
       contract.completes event controlled
-  cases node : nodeView (G) event with
-  | sample payload law outputEq codeEq =>
-    exact own (Or.inl (nodeView_sample_actor outputEq codeEq))
-  | bind owner payload outputEq codeEq =>
-    by_cases equal : owner = focal
-    · subst owner
-      exact own (Or.inr (nodeView_bind_actor outputEq codeEq))
-    · exact physicalPrefix_foreign_binding_policyStep scheduler delay bound inputs reference
-        contract timely focal owner deviation equal event outputEq codeEq node
-  | resolve owner payload binding checks outputEq codeEq =>
-    by_cases equal : owner = focal
-    · subst owner
-      exact own (Or.inr (nodeView_resolve_actor outputEq codeEq))
-    · exact physicalPrefix_foreign_safe_publication_policyStep scheduler delay bound inputs
-        reference
-        contract timely focal owner deviation equal event binding checks outputEq codeEq node
-        (safe event owner equal binding checks outputEq codeEq node)
+  cases owned : (G).actor? event with
+  | none => exact own (Or.inl owned)
+  | some owner =>
+      by_cases equal : owner = focal
+      · exact own (Or.inr (equal ▸ owned))
+      · exact physicalPrefix_foreign_policyStep scheduler delay bound inputs reference contract
+          timely focal owner deviation equal event owned (safe event owner equal owned)
 
 end Vegas.EventGraphRuntime

@@ -3,11 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Pending.CanonicalOutcomeHead
-public import Vegas.Pending.FirstCallback
-public import Vegas.Pending.TurnSubmissionDiscipline
-public import Vegas.Pending.CanonicalAcceptance
 public import Vegas.Pending.FirstTurnClientSimulation
-public import Interaction.ReactiveMixtureRounds
 public import Vegas.Pending.UntouchedEvents
 
 @[expose] public section
@@ -34,47 +30,6 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {inputs : PMF graph.Inputs}
 
 local notation "app" => reactiveApplication timeouts leaks
-
-/-- Fixing one owner's first source choice preserves its full canonical
-continuation against arbitrary other players, including automatic completion. -/
-theorem turnPolicy_fixedAction_continuation
-    {horizon turns : Nat} (scheduler : (app).Scheduler)
-    (delay bound : graph.EventId → Nat)
-    (client : graph.BehavioralProfile) {Result : Type*} (continuation : graph.Config → PMF Result)
-    (drained : ∀ state : State graph, continuation state.drain.config = continuation state.config)
-    (contract : AsyncContract timeouts leaks
-      (inputs.map State.initial) horizon scheduler delay bound)
-    (timely : AsyncTimely timeouts delay bound)
-    (owner : Player) (event : graph.EventId)
-    (owned : graph.actor? event = some owner) (solitary : graph.Solitary event)
-    (background : Player → (app).Policy)
-    (follows : background owner = turnPolicy timeouts leaks
-      bound turns firstTurnTiming client owner)
-    (action : graph.Action event)
-    (execution : (app).Execution)
-    (ready : execution.application.config.cut.Ready event)
-    (supported : execution ∈ ((app).roundsFrom
-      (inputs.map State.initial) scheduler background
-        execution.environmentRecall.length).support)
-    (untouched : Untouched event execution)
-    (bounded : execution.environmentRecall.length ≤ horizon)
-    (effective : EffectiveAction execution.application.config event action) :
-    let players := turnPolicy timeouts leaks bound turns
-      firstTurnTiming client
-    let member := fun past view =>
-      if turnIndex timeouts leaks owner event past view = some 0 then
-        fixedOpportunity timeouts leaks bound owner event action past view
-      else players owner past view
-    (((app).runUntilHorizon scheduler
-        (Function.update background owner member)
-        (fun final => event ∈ final.application.config.cut.completed) horizon execution).bind
-      fun stopped =>
-        continuation stopped.application.config) =
-      (execution.application.config.step event ready action).bind
-        fun after => continuation after := by
-  exact firstTurn_fixedAction_continuation timeouts leaks scheduler delay bound
-    client continuation drained contract timely owner event owned solitary background follows action
-    execution ready supported untouched bounded effective
 
 omit [DecidableEq Player] in
 /-- An event that is not a publication accepts every action. -/
@@ -144,37 +99,16 @@ theorem soleSegment_outcomeDistribution
       have facts := legalFacts timeouts leaks inputs horizon scheduler _ trace
       have active : owner ∉ execution.application.config.defaulted :=
         execution.application.active_of_ready_owned facts.quiescent ready owned
-      let law := client owner event owned
-        (graph.playerObserve owner execution.application.config) active
-      have callback (current : (app).Execution)
-          (same : current.application.config = execution.application.config) :
-          referencePolicy timeouts leaks client owner
-              (current.logs owner) (current.observe app owner) =
-            law.map (fun action => canonicalServiceDecision timeouts leaks owner
-              (current.logs owner) (current.observe app owner) event action) := by
-        have currentReady : current.application.config.cut.Ready event := same.symm ▸ ready
-        have turn := current.application.ownTurn?_of_ready solitary.ownerSolitary currentReady owned
-        have currentActive : owner ∉ current.application.config.defaulted := same.symm ▸ active
-        have kernel (left right : graph.Config) (sameConfig : left = right)
-            (leftActive : owner ∉ left.defaulted) (rightActive : owner ∉ right.defaulted) :
-            client owner event owned (graph.playerObserve owner left)
-                leftActive =
-              client owner event owned (graph.playerObserve owner right)
-                rightActive := by
-          subst sameConfig
-          rfl
-        rw [referencePolicy_at_turn client owner current event
-          turn owned, dite_eq_right currentActive]
-        exact congrArg (PMF.map _) (kernel _ _ same currentActive active)
-      have mixture := firstTurn_mixture timeouts leaks scheduler bound client owner event owned
+      have mixture := firstTurn_mixture (horizon := horizon) scheduler bound client owner event
         players (follows owner owned) execution (fun _ other => solitary _ other ready)
-        supported (untouched owner) bounded law (fun current same _ => callback current same)
+        supported (untouched owner) bounded
+      rw [actionDistribution_of_actor _ _ owned, dite_eq_right active] at mixture
       rw [mixture, PMF.bind_bind, outcomeDistribution_actor client read
         execution.application.config event
         ready least owner owned active]
       apply bind_congr_on_support _
       intro action _
-      exact turnPolicy_fixedAction_continuation scheduler delay bound client
+      exact firstTurn_fixedAction_continuation scheduler delay bound client
         (outcomeDistribution client read) drained contract timely owner event owned solitary players
         (follows owner owned) action execution ready supported untouched bounded
         (effectiveAction_of_not_publication _ event notPublication action)

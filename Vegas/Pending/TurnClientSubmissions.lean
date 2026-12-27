@@ -3,7 +3,6 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Pending.TurnSubmissionDiscipline
-public import Vegas.Pending.FixedOpportunity
 
 @[expose] public section
 
@@ -47,25 +46,5 @@ theorem turnPolicy_submission (bound : graph.EventId → Nat) (turns : Nat)
   simp only [turnFamily, ReactiveApplication.turnScheduledPolicy, referenceOpportunity, already,
     ↓reduceIte, ite_self] at branch
   exact silent branch
-
-/-- Fixing the action at its first turn also prevents a repeat submission of the event. -/
-theorem fixedAction_noRepeatedEvent (bound : graph.EventId → Nat) (turns : Nat)
-    (timing : EventGraphRuntime.TurnTiming graph turns) (client : graph.BehavioralProfile)
-    (owner : Player) (event : graph.EventId) (action : graph.Action event)
-    (past : List (app).PlayerEntry) (view : (app).PlayerView) (response : (app).Action)
-    (member : response ∈ (if turnIndex timeouts leaks owner event past view = some 0
-      then fixedOpportunity timeouts leaks bound owner event action past view
-      else turnPolicy timeouts leaks bound turns timing client owner past view).support)
-    (recorded : eventRecorded timeouts leaks past event = true) :
-    submittedEvent? timeouts leaks response ≠ some event := by
-  intro named
-  split at member
-  · simp only [fixedOpportunity, recorded, ↓reduceIte, ReactiveApplication.silentPolicy_apply,
-      PMF.mem_support_pure_iff] at member
-    subst response
-    cases named
-  · have fresh := (turnPolicy_submission timeouts leaks bound turns timing client owner past view
-      response member event named).2
-    simp [recorded] at fresh
 
 end Vegas.EventGraphRuntime

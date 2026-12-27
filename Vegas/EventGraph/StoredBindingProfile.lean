@@ -56,7 +56,7 @@ theorem storedBindingDistribution_eq_pure_of_binding {field : EventField Player 
     {owner : Player} {payload : L.Ty} (binding : field = .binding owner payload)
     (stored : Option field.Value) (original : PMF field.Action)
     (value : PublicationResult (L.Val payload))
-    (filled : cast (congrArg (fun field => Option field.Value) binding) stored = some value) :
+    (filled : stored = some (cast (congrArg Value binding.symm) value)) :
     field.storedBindingDistribution stored original =
       PMF.pure (cast (congrArg Action binding.symm) (some value)) := by
   cases binding
@@ -112,60 +112,37 @@ theorem freezeBindingsBefore_binding (profile : graph.BehavioralProfile) (start 
     {owner : Player} {payload : L.Ty}
     (binding : graph.outputLayout event = .binding owner payload)
     (value : PublicationResult (L.Val payload))
-    (filled : cast (congrArg (fun field => Option field.Value) binding) (ghost.outputs event) =
-      some value) :
+    (filled : ghost.outputs event = some (cast (congrArg EventField.Value binding.symm) value)) :
     graph.freezeBindingsBefore profile start rank ghost who event actor observation active =
       PMF.pure (cast (congrArg EventField.Action binding.symm) (some value)) := by
   rw [freezeBindingsBefore, ite_eq_left inside]
   exact EventField.storedBindingDistribution_eq_pure_of_binding binding _ _ value filled
 
-private theorem freezeBindingsBefore_step_other
-    (profile : graph.BehavioralProfile) (start : Nat) (before after : graph.Config)
-    (event : graph.EventId) (ready : before.cut.Ready event) (action : graph.Action event)
-    (supported : after ∈ (before.step event ready action).support)
-    (who : Player) (current : graph.EventId) (actor : graph.actor? current = some who)
-    (observation : graph.PlayerObservation who) (active : who ∉ observation.defaulted)
-    (different : current ≠ event) :
-    graph.freezeBindingsBefore profile start (event.val + 1) after
-        who current actor observation active =
-      graph.freezeBindingsBefore profile start event.val before
-        who current actor observation active := by
-  have differentValues : current.val ≠ event.val := fun same => different (Fin.ext same)
-  have window : (start ≤ current.val ∧ current.val < event.val + 1) ↔
-      (start ≤ current.val ∧ current.val < event.val) := by omega
-  have outputs : after.outputs current = before.outputs current := by
-    obtain ⟨value, _, rfl⟩ := PMF.support_map .. ▸ supported
-    exact before.complete_output_of_ne event current ready action value different
-  simp only [freezeBindingsBefore, window, outputs]
-
-/-- One supported head completion extends the frozen prefix by exactly one owned policy patch. -/
-theorem freezeBindingsBefore_step_patch
-    (profile : graph.BehavioralProfile) (start : Nat) (before after : graph.Config)
-    (event : graph.EventId) (ready : before.cut.Ready event) (action : graph.Action event)
-    (supported : after ∈ (before.step event ready action).support)
-    (owner : Player) (owned : graph.actor? event = some owner) :
-    Function.update (graph.freezeBindingsBefore profile start event.val before) owner
-      (patchPolicy event
-        (graph.freezeBindingsBefore profile start (event.val + 1) after owner)
-        (graph.freezeBindingsBefore profile start event.val before owner)) =
-      graph.freezeBindingsBefore profile start (event.val + 1) after := by
+/-- When a commitment is completed, freezing it fixes the action that was played. -/
+theorem freezeBindingsBefore_succ (profile : graph.BehavioralProfile) (start : Nat)
+    {before after : graph.Config} (event : graph.EventId) (later : start ≤ event.val)
+    (ready : before.cut.Ready event) (action : graph.Action event)
+    (moved : after ∈ (before.step event ready action).support) {owner : Player} {payload : L.Ty}
+    (binding : graph.outputLayout event = .binding owner payload)
+    (value : PublicationResult (L.Val payload))
+    (chosen : action = cast (congrArg EventField.Action binding.symm) (some value))
+    (filled : after.outputs event = some (cast (congrArg EventField.Value binding.symm) value)) :
+    graph.freezeBindingsBefore profile start (event.val + 1) after =
+      fixAction (graph.freezeBindingsBefore profile start event.val before) event action := by
   funext who current actor observation active
-  by_cases sameOwner : who = owner
-  · subst who
-    rw [Function.update_self]
-    by_cases sameEvent : current = event
-    · simp only [patchPolicy, sameEvent, ite_true]
-    · rw [patchPolicy, ite_eq_right sameEvent]
-      exact (freezeBindingsBefore_step_other profile start before after event ready action
-        supported owner current actor observation active sameEvent).symm
-  · rw [Function.update_of_ne sameOwner]
-    by_cases sameEvent : current = event
-    · subst current
-      have same : owner = who := Option.some.inj (owned.symm.trans actor)
-      exact (sameOwner same.symm).elim
-    · exact (freezeBindingsBefore_step_other profile start before after event ready action
-        supported who current actor observation active sameEvent).symm
-
+  by_cases same : current = event
+  · subst current
+    rw [fixAction_self, chosen]
+    exact freezeBindingsBefore_binding profile start (event.val + 1) after who event actor
+      observation active ⟨later, Nat.lt_succ_self _⟩ binding value filled
+  · rw [fixAction_of_ne _ _ same]
+    have different : current.val ≠ event.val := fun equal => same (Fin.ext equal)
+    have window : (start ≤ current.val ∧ current.val < event.val + 1) ↔
+        (start ≤ current.val ∧ current.val < event.val) := by omega
+    have outputs : after.outputs current = before.outputs current := by
+      obtain ⟨result, _, rfl⟩ := PMF.support_map .. ▸ moved
+      exact before.complete_output_of_ne event current ready action result same
+    simp only [freezeBindingsBefore, window, outputs]
 
 /-- Freezing reads only the stored binding outputs. -/
 theorem freezeBindingsBefore_eq_of_outputs_eq (profile : graph.BehavioralProfile)

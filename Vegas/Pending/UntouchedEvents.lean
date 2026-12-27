@@ -182,11 +182,12 @@ theorem roundsFrom_support_of_untouched
   · subst who
     simp only [Function.update_self]
   · simp only [Function.update_of_ne own]
-    apply turnPolicy_eq_of_ready_kernels bound turns
-    intro event ready actor observation active
+    apply turnPolicy_eq_of_kernel_at_turn bound turns
+    intro event turn actor observation active
     simp only [prefixProfile, prefixPolicy]
     apply same
     intro modified
-    exact unseen event modified who entry member ready
+    exact unseen event modified who entry member
+      (entry.beforeView.application.publicView.ownTurn?_spec who event turn).1
 
 end Vegas
