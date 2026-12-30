@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import GameTheoryExtensions.Analysis.Protocol.Finite.Equilibrium
+public import GameTheory.Analysis.Protocol.Finite.Equilibrium
 public import Mathlib.Data.FinEnum
 public import Lean.Data.Json.Basic
 public import Lean.Data.Json.FromToJson.Basic

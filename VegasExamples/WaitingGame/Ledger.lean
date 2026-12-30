@@ -9,7 +9,7 @@ public import Vegas.Ledger.Builder.Timely
 public import Vegas.Ledger.Audit.Count
 public import Vegas.Ledger.Menu.FiniteResponses
 public import GameTheory.Analysis.Protocol.SequentialExistence
-public import GameTheoryExtensions.Analysis.Protocol.Enforcement.TerminalAudit
+public import GameTheory.Analysis.Protocol.Enforcement.TerminalAudit
 public import Interaction.Menu.FiniteAssessment
 public import Interaction.Menu.OwnPlay
 

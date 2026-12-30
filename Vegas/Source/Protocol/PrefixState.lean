@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT License (see LICENSE). -/
 
 public import Vegas.Source.Protocol.StateKernel
-public import GameTheoryExtensions.Math.Probability.ObservedPath
+public import GameTheory.Math.Probability.ObservedPath
 public import Vegas.Source.Language.InitialState
 
 @[expose] public section

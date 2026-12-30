@@ -221,15 +221,26 @@ def check_axiom_prints(relative: Path, text: str) -> list[str]:
             for match in re.finditer(r"#print\s+axioms\b", clean)]
 
 
+def source_paths(root: Path, config: dict) -> set[Path]:
+    """Scan each local library including its root, examples, tests and tools."""
+    paths = set(root.glob("*.lean"))
+    paths.update((root / "VegasExperiments").rglob("*.lean"))
+    for library in config.get("lean_lib", []):
+        source = root / library.get("srcDir", ".")
+        for module in library.get("roots", [library["name"]]):
+            stem = source.joinpath(*module.split("."))
+            if stem.with_suffix(".lean").is_file():
+                paths.add(stem.with_suffix(".lean"))
+            paths.update(stem.rglob("*.lean"))
+    return paths
+
+
 def main() -> int:
     root = Path(__file__).resolve().parent.parent
     with (root / "lakefile.toml").open("rb") as config:
-        failures = check_lakefile(tomllib.load(config))
-    paths = list(root.glob("*.lean"))
-    for directory in ("GameTheoryExtensions", "GameTheoryExtensionsTests", "Interaction",
-                      "InteractionTests", "Vegas", "VegasTests", "VegasExperiments", "Paper", "Tools"):
-        paths.extend((root / directory).rglob("*.lean"))
-    for path in sorted(paths):
+        package = tomllib.load(config)
+    failures = check_lakefile(package)
+    for path in sorted(source_paths(root, package)):
         text = path.read_text(encoding="utf-8")
         relative = path.relative_to(root)
         failures.extend(check_forbidden_constructs(relative, text))

@@ -4,10 +4,9 @@ module
 
 public import Interaction.Commitment.Ideal
 public import Interaction.Network.Pool
-public import GameTheoryExtensions.Math.Probability.Support
+public import GameTheory.Math.Probability.Support
 public import GameTheory.Math.Probability.Mixture
 public import GameTheory.Math.Probability.Product
-public import GameTheoryExtensions.Math.Probability.Expectation
 
 @[expose] public section
 

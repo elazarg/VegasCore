@@ -6,7 +6,7 @@ public import Vegas.Ledger.Audit.CountVerdict
 public import Interaction.Audit.TrafficContinuation
 public import Interaction.Audit.InputOrder
 public import Interaction.Audit.ChallengeWindow
-public import GameTheoryExtensions.Analysis.Protocol.Enforcement.TerminalAudit
+public import GameTheory.Analysis.Protocol.Enforcement.TerminalAudit
 
 @[expose] public section
 

@@ -4,7 +4,7 @@ module
 
 public import Vegas.Game.Ledger.Settlement
 public import Vegas.Game.Nash.AdmittedOutcome
-public import GameTheoryExtensions.Analysis.UtilityComparison
+public import GameTheory.Core.UtilityComparison
 
 @[expose] public section
 

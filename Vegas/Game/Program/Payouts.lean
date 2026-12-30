@@ -4,7 +4,7 @@ module
 
 public import Vegas.Compile.Correctness.Canonical
 public import Vegas.Source.Language.InitialState
-public import GameTheoryExtensions.Analysis.QuasilinearSettlement
+public import GameTheory.Analysis.QuasilinearSettlement
 
 @[expose] public section
 

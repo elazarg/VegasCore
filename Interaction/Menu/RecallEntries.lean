@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Interaction.Menu.OwnPlay
-public import GameTheoryExtensions.Analysis.Protocol.Beliefs.OwnPlayReach
+public import GameTheory.Analysis.Protocol.Beliefs.OwnPlayReach
 
 @[expose] public section
 

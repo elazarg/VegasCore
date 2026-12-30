@@ -5,7 +5,7 @@ module
 public import Vegas.Foundation.Context
 public import Vegas.Foundation.Probability
 public import Vegas.Foundation.Result
-public import GameTheoryExtensions.Math.Probability.Support
+public import GameTheory.Math.Probability.Support
 
 @[expose] public section
 

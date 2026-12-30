@@ -2,9 +2,9 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import GameTheoryExtensions.Analysis.Protocol.Beliefs.ReachBounds
-public import GameTheoryExtensions.Math.Probability.Support
-public import GameTheoryExtensions.Protocol.SingleStep
+public import GameTheory.Analysis.Protocol.Beliefs.ReachBounds
+public import GameTheory.Math.Probability.Support
+public import GameTheory.Protocol.SingleStep
 public import Vegas.Game.RecordForm.Basic
 
 @[expose] public section

@@ -5,7 +5,7 @@ module
 public import VegasExamples.LateLeak.SettleLateOutcome
 public import VegasExamples.LateLeak.SettleLateListener
 public import VegasExamples.LateLeak.SettleLateTurns
-public import GameTheoryExtensions.Analysis.Protocol.Decisions.LastDecision
+public import GameTheory.Analysis.Protocol.Decisions.ReachInvariantConsistency
 public import GameTheory.Math.Probability.FiniteUniform
 
 @[expose] public section

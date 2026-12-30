@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import GameTheoryExtensions.Analysis.Protocol.Delivery.Deviation
+public import GameTheory.Analysis.Compilation.Delivery.Deviation
 public import Vegas.Game.Nash.PromptClient
 public import Vegas.Game.Nash.Abstract
 public import Vegas.Game.OnePacket.Delivery.Payoffs

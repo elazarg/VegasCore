@@ -3,6 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import VegasExamples.LateLeak.Play
+public import GameTheory.Math.Probability.ExpectationAtoms
 
 @[expose] public section
 

@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import GameTheoryExtensions.Math.Probability.Uniform
+public import GameTheory.Math.Probability.Uniform
 public import Vegas.Expr.Simple
 public import Vegas.Source.Language.InitialState
 public import Vegas.Game.Program.AbstractNash

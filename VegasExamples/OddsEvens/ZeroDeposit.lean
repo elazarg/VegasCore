@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import GameTheoryExtensions.Analysis.Protocol.Security.ProfileSelection
+public import GameTheory.Analysis.Protocol.Security.ProfileSelection
 public import VegasExamples.OddsEvens.LedgerValue
 
 @[expose] public section

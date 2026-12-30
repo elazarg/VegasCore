@@ -5,7 +5,8 @@ module
 public import Interaction.Menu.FiniteAssessment
 public import Interaction.Menu.Evaluation
 public import Interaction.Trace.RoundReachability
-public import GameTheoryExtensions.Analysis.Protocol.Transfer.ImplementationDistance
+public import GameTheory.Analysis.Compilation.ImplementationDistance
+public import GameTheory.Analysis.Protocol.ContinuationHorizon
 
 @[expose] public section
 
@@ -23,8 +24,9 @@ variable {Principal O : Type} [DecidableEq Principal] [Finite Principal]
 
 /-- Equilibrium against the menu, evaluated by the builder on decoded clients. -/
 def clientProblem :
-    ImplementationProblem (menu.information initial horizon builder).BehavioralAssessment O where
-  law a := (app.roundsFrom initial builder
+    ImplementationProblem (menu.information initial horizon builder).BehavioralAssessment
+      (PMF O) where
+  observe a := (app.roundsFrom initial builder
     (menu.decodeProfile initial horizon builder a.strategy) horizon).map
       (fun e => result (app.finished e))
   equilibrium a := a.IsSequentialEquilibrium

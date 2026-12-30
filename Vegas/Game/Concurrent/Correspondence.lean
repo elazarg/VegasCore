@@ -224,19 +224,19 @@ theorem isεNash_of_ledger_compileAbstractExtension (turns : Nat) (ε : ℝ)
     exact law
   intro who replacement
   let extension := (setup.abstractRestriction admission).extendProfile
-    (Function.update abstract who replacement) target who
-  have clientsEq : clients (Function.update target who extension) =
+    (abstract.update who replacement) target who
+  have clientsEq : clients (target.update who extension) =
       Function.update (clients target) who
-        (clients (Function.update target who extension) who) := by
+        (clients (target.update who extension) who) := by
     funext other
     by_cases same : other = who
     · subst other
       rw [Function.update_self]
     · rw [Function.update_of_ne same]
-      have kept : Function.update target who extension other = target other :=
-        Function.update_of_ne same _ _
+      have kept : target.update who extension other = target other :=
+        Profile.update_of_ne _ _ same
       exact prefixClients_congr setup deps duration leaks bound turns kept
-  have compared := equilibrium who (clients (Function.update target who extension) who)
+  have compared := equilibrium who (clients (target.update who extension) who)
   change expect (game.play (Function.update (clients target) who _)) _ ≤
     expect (game.play (clients target)) _ + ε at compared
   rw [← clientsEq, value _ _ (agrees.update_extendProfile who replacement), value _ _ agrees]

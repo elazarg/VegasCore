@@ -249,7 +249,7 @@ collector. It normalizes the declared observation-rate lower bound to be
 nonnegative, without adding a hypothesis or changing the actual observations.
 Recompilation preserves the abstract law; its off-path completion can change.
 
-[Utility linearity](../GameTheoryExtensions/Analysis/Protocol/Transfer/UtilityLinearity.lean)
+[Utility linearity](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Analysis/Protocol/UtilityLinearity.lean)
 applies to one fixed assessment and continuation runner: nonnegative playerwise
 linear combinations of utilities preserve sequential rationality when that
 assessment is rational for each component. The equilibrium theorem retains its

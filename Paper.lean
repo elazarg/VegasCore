@@ -56,11 +56,11 @@ public import Vegas.Game.Concurrent.Deferral
 public import VegasExamples.Coordination.CoverageBudget
 public import VegasExamples.CoalitionPrediction.Ledger
 public import VegasExamples.OffPathAudit.AdaptiveClients
-public import GameTheoryExtensions.Analysis.Protocol.Finite.Equilibrium
+public import GameTheory.Analysis.Protocol.Finite.Equilibrium
 public import Vegas.Foundation.AlgebraicRow
-public import GameTheoryExtensions.Analysis.ObservableEnforcement
-public import GameTheoryExtensions.Analysis.Protocol.Enforcement.ObservableSanctionBound
-public import GameTheoryExtensions.Analysis.Protocol.Transfer.DisclosureObstruction
+public import GameTheory.Analysis.ObservableEnforcement
+public import GameTheory.Analysis.Protocol.Enforcement.ObservableSanctionBound
+public import GameTheory.Analysis.Compilation.DisclosureObstruction
 public import VegasExamples.WaitingGame.Nash
 public import VegasExamples.TwoGuests
 public import VegasExamples.Auction.BoundedAuctionRoster
@@ -3587,10 +3587,14 @@ theorem Vegas.Paper.sound_alarm_iff {Outcome Observation : Type*}
     (∃ (alarm : Observation → PMF Bool) (penalty : ℝ), 0 ≤ penalty ∧
       (∀ observation ∈ admitted, ((alarm observation) true).toReal = 0) ∧
       (IncentiveComparison.mk prescribed deviating).Holds
-        (Enforcement.monitoredUtility base observe alarm penalty)) ↔
+        (monitoredPayoff base observe alarm penalty)) ↔
       0 < ((deviating.map observe).toOuterMeasure admittedᶜ).toReal :=
-  Enforcement.exists_sound_sanction_iff prescribed deviating base observe admitted
-    prescribedAdmitted prescribedIntegrable deviatingIntegrable profitable
+  Enforcement.exists_sound_deterrent_iff ⟨prescribed, deviating⟩ base observe admitted
+    (by
+      intro observation supported
+      obtain ⟨x, used, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp supported
+      exact prescribedAdmitted x used)
+    prescribedIntegrable deviatingIntegrable profitable
 
 /-- info: 'Vegas.Paper.sound_alarm_iff' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
@@ -3610,10 +3614,14 @@ theorem Vegas.Paper.uniform_sound_alarm_iff {Outcome Observation Index : Type*}
     (∃ alarm : Observation → PMF Bool,
       (∀ x ∈ admitted, ((alarm x) true).toReal = 0) ∧
       ∀ i, (IncentiveComparison.mk (prescribed i) (deviating i)).Holds
-        (Enforcement.monitoredUtility base observe alarm deposit)) ↔
+        (monitoredPayoff base observe alarm deposit)) ↔
     ∀ i, expect (deviating i) base - expect (prescribed i) base ≤
       (((deviating i).map observe).toOuterMeasure admittedᶜ).toReal * deposit :=
-  Enforcement.uniform_sound_alarm_iff prescribed deviating base observe admitted lawful
+  Enforcement.uniform_sound_alarm_iff (fun i => ⟨prescribed i, deviating i⟩) base observe admitted
+    (by
+      intro i observation supported
+      obtain ⟨x, used, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp supported
+      exact lawful i x used)
     integrableP integrableD deposit nonneg
 
 /-- info: 'Vegas.Paper.uniform_sound_alarm_iff' depends on axioms:
@@ -3630,7 +3638,7 @@ theorem Vegas.Paper.alarm_iff_gain_le_statisticalDistance {Outcome Observation :
     (prescribedIntegrable : PayoffIntegrable prescribed base)
     (deviatingIntegrable : PayoffIntegrable deviating base) :
     (∃ alarm : Observation → PMF Bool, (IncentiveComparison.mk prescribed deviating).Holds
-      (Enforcement.monitoredUtility base observe alarm deposit)) ↔
+      (monitoredPayoff base observe alarm deposit)) ↔
       expect deviating base - expect prescribed base ≤
         statisticalDistance (deviating.map observe) (prescribed.map observe) * deposit :=
   Enforcement.exists_alarm_iff_gain_le_statisticalDistance prescribed deviating base observe

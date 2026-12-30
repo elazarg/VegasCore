@@ -5,7 +5,7 @@ module
 public import Interaction.Game.Evaluation
 public import GameTheory.Math.Probability.ConditionalObservation
 public import GameTheory.Math.Probability.ExpectationConditioning
-public import GameTheoryExtensions.Math.Probability.Support
+public import GameTheory.Math.Probability.Support
 
 @[expose] public section
 

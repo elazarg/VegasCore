@@ -8,7 +8,7 @@ public import Vegas.Ledger.Response.ResponseOrigin
 public import Interaction.Equilibrium.CommittedRecall
 public import Interaction.Trace.AnchoredTrace
 public import Interaction.Menu.OwnPlay
-public import GameTheoryExtensions.Analysis.Protocol.Beliefs.ObservedFirstAction
+public import GameTheory.Analysis.Protocol.Beliefs.ObservedFirstAction
 
 @[expose] public section
 
@@ -145,11 +145,9 @@ theorem belief_support_after_certificate (bit : Bool) (a : (model).BehavioralAss
         ((a.strategy even).commit (some ([], firstSenderView)) (certifiedFirstChoice bit)))
       h.1).toReal) :
     h ∈ (a.belief odd site).support := by
-  apply (model).belief_support_of_observed_first_action _ a _ consistent odd site
+  apply (model).belief_support_of_observed_first_action a _ consistent odd site
     (some ([], firstSenderView)) (certifiedFirstChoice bit) ⟨some (certifiedBinding bit)⟩ rfl _
     h possible
-  · let : Finite ((raw).protocol initial horizon builder).History := (raw).finite_history ..
-    exact .of_finite_history
   · intro hidden
     obtain ⟨n, e, state, _, look⟩ := (raw).information_control initial horizon builder odd site
       past view seen hidden

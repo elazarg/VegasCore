@@ -5,7 +5,7 @@ module
 public import Interaction.Game.Rounds
 public import Interaction.Recall.Basic
 public import Interaction.Menu.Basic
-public import GameTheoryExtensions.Math.Probability.Uniform
+public import GameTheory.Math.Probability.Uniform
 
 @[expose] public section
 

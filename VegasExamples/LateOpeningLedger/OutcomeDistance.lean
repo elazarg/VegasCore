@@ -24,10 +24,10 @@ theorem no_uniform_forfeit_positive_distance (forfeit : ℝ) (nonnegative : 0 �
       let game := menu.clientProblem initial horizon (builder q) (payoff reward forfeit deposit)
         (sourceConfig? setup deadlines leaks)
       let abstract := prior.map fun d => some (finalConfig d.1 d.2 true safe true)
-      ∃ a, game.equilibrium a ∧ 0 < statisticalDistance (game.law a) abstract ∧
+      ∃ a, game.equilibrium a ∧ 0 < statisticalDistance (game.observe a) abstract ∧
         ∀ b, game.equilibrium b →
-          statisticalDistance (game.law a) abstract ≤
-            statisticalDistance (game.law b) abstract := by
+          statisticalDistance (game.observe a) abstract ≤
+            statisticalDistance (game.observe b) abstract := by
   obtain ⟨reward, q, prizes, offers, drops, defeats⟩ :=
     no_uniform_ledger_forfeit forfeit nonnegative
   refine ⟨reward, q, prizes, offers, drops, ?_⟩

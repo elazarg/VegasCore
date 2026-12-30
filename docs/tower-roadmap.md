@@ -14,7 +14,8 @@ one theorem per step, and each condition appears at the step that needs it.
 The paper has an end-to-end theorem for equilibria in which everyone follows the
 rules (`Vegas.Paper.abstract_raw_sequentialEquilibrium_preserved`). Its proof is
 a composition of two steps of the tower. The same two steps cover equilibria in which
-players withhold on purpose, for independent private inputs
+players withhold on purpose, for independent private inputs and payoffs
+that ignore the inputs of failed players
 (`Vegas.Paper.withholding_sequentialEquilibrium_preserved`). Both theorems keep decisions, beliefs
 and results.
 
@@ -22,27 +23,22 @@ and results.
 
 | From | To | Theorem |
 | --- | --- | --- |
-| the program | the one-packet game | [delivered games](../GameTheoryExtensions/Analysis/Protocol/Delivery.lean), applied to the [one-packet game](../Vegas/Game/OnePacket/Delivery.lean) |
+| the program | the one-packet game | [delivered games](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Analysis/Compilation/Delivery.lean), applied to the [one-packet game](../Vegas/Game/OnePacket/Delivery.lean) |
 | the one-packet game | the raw ledger | the [count audit](../Vegas/Game/OnePacket/Raw/Extension.lean) deters every other packet |
 
-The first row replaces a proof that treated the ledger directly. It bounded the
-influence of hidden deviations, exchanged hidden values between histories, and
-compared incentives site by site, all on ledger histories. That proof is deleted; the
-tag `paper-2026-12-24` has it.
+In the [composition proof](../Vegas/Game/Client/Implementation.lean),
+`Vegas.ClientSpec.preserves_to_onePacket` produces a particular one-packet
+equilibrium. `Vegas.LedgerSpec.preserves_of_onePacket` extends that very
+assessment. `Vegas.ClientSpec.preserves` keeps it as evidence for the
+decisions, beliefs and settled continuations of the resulting raw clients.
+The joint observation includes the complete terminal configuration and payoffs.
 
-| Lines of Lean | Direct proof | Delivery |
-| --- | --- | --- |
-| behind the paper's results, whole files | 282,000 | 205,000 |
-| about the one-packet game | 81,000 | 16,000 |
-| general theorem, which mentions no ledger | none | 5,600 |
-
-The statement about rule-following play differs from the tagged one in three places:
-
-* The theorem holds for every law of the initial draw, without a condition on private
-  information.
-* The first step does not assume that the message bounds cover the private inputs.
-* The statement about beliefs covers only turns at which the player has not yet sent a
-  packet for the open event. It used to cover later turns as well.
+For rule-following play the initial draw may correlate private information.
+The delivery step needs no message catalogue for the private inputs. The
+belief statement concerns the relevant turns before the player sends a packet
+for the open event. For intentional withholding,
+`Vegas.LedgerSpec.preserves_omissions_to_onePacket` supplies the first step.
+It allows disqualifications on supported play and uses the same audit step.
 
 ### What could limit it
 
@@ -151,9 +147,10 @@ argument has three parts:
 
 Then a ledger only has to be shown to be such a game, one step at a time.
 
-The theorem is
-`GameTheory.Protocol.InformationModel.Delivery.Laws.exists_sequentialEquilibrium`,
-with `GameTheory.Protocol.InformationModel.Delivery.Laws.terminal_map` for the results.
+[`GameTheory.Protocol.InformationModel.Delivery.Laws.preserves`](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Analysis/Compilation/Delivery/Implementation.lean)
+combines `Delivery.Laws.exists_sequentialEquilibrium` and `Delivery.Laws.terminal_map`
+using one target assessment. [The client proof](../Vegas/Game/Client/Implementation.lean)
+composes that implementation with the funded extension to the raw menu.
 It covers any finite number of late chances. The one-packet game of a program is a
 delivered game (`Vegas.delivery_laws`), and a failure costs what the theorem asks
 (`Vegas.delivery_stakes`). The preservation theorem follows

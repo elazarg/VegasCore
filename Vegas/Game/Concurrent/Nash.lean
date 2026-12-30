@@ -5,7 +5,7 @@ module
 public import Vegas.Game.Concurrent.Deviation
 public import Vegas.Game.Concurrent.OutcomeDistribution
 public import GameTheory.Core.UtilityTransfer
-public import GameTheoryExtensions.Analysis.Implementation
+public import GameTheory.Compilation.Implementation
 public import Vegas.Game.Graph.Charge
 public import Vegas.Game.Ledger.Payoffs
 public import Vegas.Source.Abstract.Game
@@ -54,8 +54,8 @@ def ledgerNashProblem (setup : Setup (Player := Player) (L := L))
     (builder : (ledgerApplication setup deps duration leaks).Builder) (horizon : Nat)
     (ε : ℝ) :
     ImplementationProblem (Profile (ledgerGame setup deps duration leaks builder horizon).sig)
-      (Option (Config Player L setup.program.terminalCtx) × (Player → ℝ)) where
-  law clients :=
+      (PMF (Option (Config Player L setup.program.terminalCtx) × (Player → ℝ))) where
+  observe clients :=
     let app := ledgerApplication setup deps duration leaks
     (app.roundsFrom (ledgerInitialDistribution setup deps) builder clients horizon).map
       fun final => (rankedSourceConfig? setup deps duration leaks (app.finished final),

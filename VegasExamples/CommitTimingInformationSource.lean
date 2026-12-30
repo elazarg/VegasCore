@@ -10,7 +10,8 @@ public import Vegas.Source.Language.InitialState
 public import Vegas.Source.Protocol.SetupBehavioral
 public import Vegas.Expr.Simple
 public import GameTheory.Protocol.BehavioralTerminal
-public import GameTheoryExtensions.Math.Probability.Expectation
+public import GameTheory.Math.Probability.ExpectationCommutation
+public import GameTheory.Math.Probability.ExpectationMixture
 
 @[expose] public section
 

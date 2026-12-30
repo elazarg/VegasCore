@@ -55,7 +55,7 @@ two conditional laws $p$ and $q$, choose an event $E$ attaining their total vari
 distance. Compare the option paying $1_E$ with a constant paying $(p(E)+q(E))/2$. The
 advantage under either belief is $TV(p,q)/2$, with opposite choices favored when the
 laws differ. A fair lottery minimizes the worst regret, at exactly $TV(p,q)/4$
-([exists_binary_reward_pooled_regret](../GameTheoryExtensions/Analysis/SignalRefinement.lean)).
+([exists_binary_reward_pooled_regret](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Analysis/SignalRefinement.lean)).
 The [pooled decision criterion](archives.md#results-that-nothing-used), in an archived module,
 covers any finite family of sites and shared options. A lottery over pairs of sites
 and legal pure alternatives refutes pooling if every shared option loses too much on

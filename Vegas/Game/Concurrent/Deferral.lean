@@ -4,6 +4,7 @@ module
 
 public import Vegas.Game.Concurrent.Correspondence
 public import Vegas.Ledger.Client.TimingCoupling
+public import GameTheory.Compilation.NashComparison
 
 @[expose] public section
 
@@ -13,7 +14,7 @@ noncomputable section
 
 namespace Vegas
 
-open SourceProgram EventGraph Ledger Interaction GameTheory
+open SourceProgram EventGraph Ledger Interaction GameTheory GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   (setup : Setup (Player := Player) (L := L))

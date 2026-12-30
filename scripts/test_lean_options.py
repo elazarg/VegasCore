@@ -1,5 +1,6 @@
 import importlib.util
 from pathlib import Path
+import tempfile
 import unittest
 
 
@@ -13,6 +14,20 @@ STRICT = {"autoImplicit": False, "relaxedAutoImplicit": False, "warningAsError":
 
 
 class LeanOptionTests(unittest.TestCase):
+    def test_source_policy_follows_libraries_and_skips_fetched_dependencies(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            sources = {"Paper.lean", "VegasExamples.lean", "VegasExamples/Play.lean",
+                       "lib/Nested/Tests.lean", "lib/Nested/Tests/Case.lean"}
+            for name in sources | {".lake/packages/GameTheory/GameTheory.lean",
+                                   "lib/Nested/Other.lean", "ephemeral/Scratch.lean"}:
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.touch()
+            package = {"lean_lib": [{"name": "VegasExamples"},
+                                    {"name": "Tests", "roots": ["Nested.Tests"], "srcDir": "lib"}]}
+            self.assertEqual(CHECKER.source_paths(root, package), {root / p for p in sources})
+
     def test_strict_central_options_pass(self):
         self.assertEqual(CHECKER.check_central_options(STRICT), [])
         self.assertEqual(CHECKER.check_central_options({**STRICT, "warn": {"sorry": True}}), [])

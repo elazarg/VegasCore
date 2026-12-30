@@ -9,7 +9,7 @@ public import Vegas.Game.Ledger.Setup
 public import Vegas.Game.Ledger.FirstTurnCompletion
 public import Vegas.Ledger.Audit.CollectedCharges
 public import Interaction.Audit.Collection
-public import GameTheoryExtensions.Math.Probability.TotalVariation
+public import GameTheory.Math.Probability.TotalVariation
 
 @[expose] public section
 

@@ -211,8 +211,8 @@ ceiling force the sum of squared probability differences to vanish. Factoring
 history probabilities by player gives the joint law of the two specified
 strategies. As the perturbation vanishes, a limit assessment retains that law
 and is sequentially rational for the original payoffs.
-[Security strategy selection](../GameTheoryExtensions/Analysis/Protocol/Security/ProfileSelection.lean)
-and [equilibrium with profile-dependent rewards](../GameTheoryExtensions/Analysis/Protocol/Transfer/ProfileDependentEquilibrium.lean).
+[Security strategy selection](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Analysis/Protocol/Security/ProfileSelection.lean)
+and [equilibrium with profile-dependent rewards](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Analysis/Protocol/ProfileDependentEquilibrium.lean).
 
 The successful
 payoffs 74 and 126 already force an expected charge of at least 52 in the
@@ -247,10 +247,8 @@ builder deadlines, inclusion delays and block times require parameters of the bu
 [concrete depths](../VegasExamples/OddsEvens/Rounds.lean)
 
 To measure the proof development, run `scripts/proof-inventory.py` and follow
-the transitive imports of `Paper` in the generated module inventory. In the `Vegas.*` modules
-this reaches 919 modules and 5,736 lexically recognized proof bodies. Of these,
-477 modules are in `Vegas.Game` and 64 are worked examples. The supporting
-`Interaction.*` and `GameTheoryExtensions.*` layers contribute 102 and 77
-modules. These counts include reusable results in imported modules. They
-measure module-level proof scope, not the minimal kernel dependencies of
-individual theorems.
+the transitive imports of `Paper` in the generated module inventory. Count
+`Vegas`, `VegasExamples` and `Interaction` separately. Each imported module
+can contain results beyond those used by the paper. The pinned GameTheory
+package has its own build and axiom audit. The inventory measures the local
+development at module granularity.

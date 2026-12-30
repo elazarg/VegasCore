@@ -5,7 +5,7 @@ module
 public import Interaction.Alias.Strategy
 public import GameTheory.Protocol.Randomized
 public import GameTheory.Protocol.Information
-public import GameTheoryExtensions.Protocol.JointDistribution
+public import GameTheory.Protocol.JointDistribution
 
 @[expose] public section
 

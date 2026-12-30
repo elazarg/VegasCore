@@ -30,8 +30,9 @@ A layer may import only the layers above it.
 
 | Layer | What it owns |
 | --- | --- |
-| GameTheory | Protocols, information, probability and equilibria. A separate package. |
-| [GameTheoryExtensions](../GameTheoryExtensions.lean) | General facts about games and probability that Vegas needs: beliefs, delivery, comparisons of payoffs. No ledger and no program. |
+| GameTheory | Probability, game forms, protocols, local deviations, belief consistency and equilibria. A separate package. |
+| [GameTheory.Compilation](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Compilation.lean) | The implementation relation, profile translation, Nash preservation, approximation and composition. |
+| [GameTheory.Analysis.Compilation](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Analysis/Compilation.lean) | Sequential implementation, delivery, observable charges, distance and disclosure obstructions. |
 | [Interaction](../Interaction.lean) | A message network with pending packets, a builder and players who react to what they see. No program. |
 | `Vegas.Foundation`, `Vegas.Expr` | Values, environments, disqualifications, and one concrete expression language. |
 | [Vegas.Source](../Vegas/Source.lean) | Programs, their execution and their game. |
@@ -44,7 +45,14 @@ A layer may import only the layers above it.
 | [Tools](../Tools.lean) | Executable checkers. No proof library imports them. |
 
 `Vegas.Compile` and `Vegas.Ledger` do not import each other. They meet in
-`Vegas.Game`.
+`Vegas.Game`. The source, event graph and compiler can import the static
+game theory foundations. They cannot import the analytic or compilation
+modules. Both compilation roots are opt-in. In particular,
+[realization plans](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Analysis/Protocol/Beliefs/RealizationPlan.lean),
+[shared lotteries](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Analysis/Protocol/Decisions/SharedLotteries.lean)
+and [finite certificates](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Analysis/Protocol/Finite.lean)
+are available independently. The [compilation guide](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/docs/StrategicCompilation.md)
+explains how to select the relation and its fidelity predicate.
 
 ## The program and its graph
 
@@ -174,18 +182,23 @@ Both paths use the same theorem on what a player
 
 ## Path of the sequential equilibrium theorem
 
-1. If the choices of a player can reach another player late or not at all, equilibria
-   still carry over, provided that nobody wants to be late. This is the theorem on
-   [delivered games](../GameTheoryExtensions/Analysis/Protocol/Delivery.lean). It knows
-   neither programs nor ledgers.
+1. [Delivery.Laws.preserves](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Analysis/Compilation/Delivery/Implementation.lean)
+   replaces an immediate choice by opportunities to transmit it. The
+   [delivery laws](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Analysis/Compilation/Delivery/Basic.lean), payoff
+   conditions and matching reports ensure that one target equilibrium preserves
+   the reported law and prescribed decisions and beliefs.
 2. The one-packet game [satisfies its laws](../Vegas/Game/OnePacket/Delivery/Laws.lean), and a
    failure [costs enough](../Vegas/Game/OnePacket/Delivery/Payoffs.lean). This covers the
    program as written and the one in which players may
    [omit their actions](../Vegas/Game/RecordForm/Withholding.lean).
 3. The audit makes every other packet unprofitable, so the equilibrium
    [extends to the raw ledger](../Vegas/Game/OnePacket/Raw/Extension.lean).
-4. [SequentialEquilibrium](../Vegas/Game/Client/SequentialEquilibrium.lean) puts the steps
-   together.
+4. [ClientSpec.preserves](../Vegas/Game/Client/Implementation.lean) composes
+   `preserves_to_onePacket` with `LedgerSpec.preserves_of_onePacket`. The same
+   one-packet assessment witnesses both passes. Its equilibrium proof and the
+   audit extension give settled continuation correctness. For the source with
+   omissions, [SequentialEquilibrium](../Vegas/Game/Client/SequentialEquilibrium.lean)
+   composes `LedgerSpec.preserves_omissions_to_onePacket` with the same audit pass.
 
 The result keeps more than the outcome. The strategies on the ledger are
 [clients](client-language.md) of those of the program. At each decision of the program a
@@ -204,9 +217,9 @@ a time.
 
 | You want to | Start with |
 | --- | --- |
-| state that a translation keeps equilibria, or that none can | [ImplementationProblem](../GameTheoryExtensions/Analysis/Implementation.lean) and [its guide](strategic-implementation.md) |
-| compare the payoffs of two games with different moves | [UtilityComparison](../GameTheoryExtensions/Analysis/UtilityComparison.lean), [CoupledContinuations](../GameTheoryExtensions/Analysis/Protocol/Decisions/CoupledContinuations.lean) |
-| carry a sequential equilibrium from one game to another | [Delivery](../GameTheoryExtensions/Analysis/Protocol/Delivery.lean), or [SequentialIncentiveTransfer](../GameTheoryExtensions/Analysis/Protocol/Transfer/SequentialIncentiveTransfer.lean) if both games have the same decisions |
+| state that a translation keeps equilibria, or that none can | [ImplementationProblem](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Compilation/Implementation.lean) and [its guide](strategic-implementation.md) |
+| compare the payoffs of two games with different moves | [UtilityComparison](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Core/UtilityComparison.lean), [CoupledContinuations](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Analysis/Protocol/Decisions/CoupledContinuations.lean) |
+| carry a sequential equilibrium from one game to another | [Delivery](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Analysis/Compilation/Delivery.lean), or [SequentialIncentiveTransfer](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Analysis/Compilation/SequentialIncentiveTransfer.lean) if both games have the same decisions |
 | prove a property of every state of a run | [Interaction/Invariant](../Interaction/Invariant.lean) |
 | say what a player sees | [Ledger/View](../Vegas/Ledger/View.lean) |
 | relate a state of the ledger to the program | [Game/Replay](../Vegas/Game/Replay.lean) |

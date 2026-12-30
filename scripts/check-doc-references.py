@@ -10,9 +10,9 @@ unique in the project index.
 The GameTheory foundation is read from its Lake package checkout. Links into
 its repository must name the revision the manifest pins and a file in that tree.
 
-Markdown links to external Lean sources pinned by full GitHub commit IDs are
-nonlocal citations: their labels are exempt from local resolution, not verified
-against the remote source.
+For repositories other than VegasCore and GameTheory, a full GitHub commit
+ID on a Lean source link exempts its label from local resolution. The checker
+does not fetch the remote source.
 """
 
 from __future__ import annotations
@@ -28,19 +28,12 @@ import sys
 
 
 FOUNDATION = Path(".lake/packages/GameTheory")
-ROOTS_DEFINING = (
-    "GameTheoryExtensions", "GameTheoryExtensionsTests", "Interaction",
-    "InteractionTests", "Vegas", "VegasExamples", "VegasTests", "VegasExperiments", "Paper", "Tools",
-    (FOUNDATION / "GameTheory").as_posix(),
-)
 ROOTS_CITING = (
-    "GameTheoryExtensions", "GameTheoryExtensionsTests", "Interaction",
-    "InteractionTests", "Vegas", "VegasExamples", "VegasTests", "VegasExperiments", "Paper", "Tools",
+    "Interaction", "InteractionTests", "Vegas", "VegasExamples", "VegasTests",
+    "VegasExperiments", "Paper", "Tools",
 )
-PROJECT_PREFIXES = {
-    "GameTheory", "GameTheoryExtensions", "GameTheoryExtensionsTests",
-    "Interaction", "InteractionTests", "Vegas", "VegasExamples", "VegasTests", "VegasExperiments", "Paper", "Tools", "PaperAudit",
-}
+ROOTS_DEFINING = (*ROOTS_CITING, (FOUNDATION / "GameTheory").as_posix())
+PROJECT_PREFIXES = {*ROOTS_CITING, "GameTheory", "PaperAudit"}
 
 # Tactics, options, tooling syntax, and trusted Lean core declarations with
 # declaration-like spelling. Keep this list exact and small: it is not a
@@ -73,11 +66,11 @@ CONSTRUCTOR = re.compile(
 CITED = re.compile(rf"`({QUALIFIED_NAME})`")
 DOC_COMMENT = re.compile(r"/-(?:!|-)[\s\S]*?-/")
 PROJECT_PATH = re.compile(
-    r"`((?:GameTheoryExtensions|GameTheoryExtensionsTests|Interaction|InteractionTests|Vegas|VegasTests|Paper|Tools)"
+    rf"`((?:{'|'.join(map(re.escape, ROOTS_CITING))})"
     r"(?:/[A-Za-z0-9_.-]+)*\.lean)(?::\d+)?`"
 )
 FOUNDATION_SOURCE = re.compile(
-    r"https://github\.com/elazarg/GameTheory/blob/(?P<rev>[^/]+)/(?P<path>.+)"
+    r"(?i:https://github\.com/elazarg/GameTheory)/blob/(?P<rev>[^/]+)/(?P<path>.+)"
 )
 MARKDOWN_LINK = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
 # Retired results stay at this tag. A citation inside the text of a link to it
@@ -96,7 +89,7 @@ def mask_nonlocal_citations(line: str) -> str:
     line = RETIRED_LINK.sub(lambda link: " " * len(link.group()), line)
     return PINNED_EXTERNAL_LEAN_LINK.sub(
         lambda link: link.group()
-        if link.group("repository").lower() == "elazarg/vegascore"
+        if link.group("repository").lower() in {"elazarg/vegascore", "elazarg/gametheory"}
         else " " * len(link.group()),
         line,
     )

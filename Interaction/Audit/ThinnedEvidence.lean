@@ -3,7 +3,8 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Interaction.Audit.ChallengeWindow
-public import GameTheoryExtensions.Math.Probability.Uniform
+public import GameTheory.Math.Probability.ExpectationMixture
+public import GameTheory.Math.Probability.Uniform
 
 @[expose] public section
 

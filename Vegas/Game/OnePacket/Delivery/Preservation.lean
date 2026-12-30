@@ -5,6 +5,7 @@ module
 public import Interaction.Menu.OwnPlay
 public import Vegas.Game.OnePacket.Delivery.Fidelity
 public import Vegas.Game.OnePacket.Delivery.Payoffs
+public import GameTheory.Analysis.Compilation.Delivery.Implementation
 
 @[expose] public section
 
@@ -12,7 +13,7 @@ public import Vegas.Game.OnePacket.Delivery.Payoffs
 
 The one-packet game delivers a program (`Vegas.delivery_laws`) for its stakes
 (`Vegas.delivery_stakes`), and delivery preserves sequential equilibria
-(`GameTheory.Protocol.InformationModel.Delivery.Laws.exists_sequentialEquilibrium`). So every
+(`GameTheory.Protocol.InformationModel.Delivery.Laws.preserves`). So every
 sequential equilibrium of a program is played by one of the one-packet game, with the same
 decisions, beliefs, results and payoffs. This holds for both kinds of program.
 
@@ -108,15 +109,23 @@ theorem delivery_sequentialEquilibrium [Finite (setup.offeredProtocol omits).His
   have : Finite ((Menu).protocol Initial horizon builder).History :=
     (Menu).finite_history Initial horizon builder
   have bounded := (Menu).bounded Initial horizon builder
-  obtain ⟨onLedger, lottery, hidden, follows, optimal⟩ := laws.exists_sequentialEquilibrium
+  obtain ⟨onLedger, ⟨lottery, hidden, follows⟩, same, optimal⟩ := laws.preserves
     (delivery_stakes parameter utility disqualifiedPayoff completes irrelevant below)
     (setup.offeredModel_decisionRecall omits) ((Menu).decisionRecall Initial horizon builder)
-    (setup.offered_bounded omits).wellFoundedHistories bounded.wellFoundedHistories equilibrium
+    (setup.offered_bounded omits).wellFoundedHistories bounded.wellFoundedHistories
+    (PMF.pure ∘ programConfigAndPayoffs setup parameter utility disqualifiedPayoff)
+    (PMF.pure ∘ ledgerConfigAndPayoffs setup deadlines leaks bounds Initial horizon builder
+      parameter utility disqualifiedPayoff)
+    (fun placed over => congrArg PMF.pure (Prod.ext (delivery_terminalConfig completes placed over)
+      (funext fun who => delivery_pays parameter utility disqualifiedPayoff completes placed over)))
+    assessment equilibrium
   refine ⟨onLedger, lottery, hidden, follows,
     (BehavioralAssessment.isSequentialEquilibrium_iff_truncated_of_bounded _ onLedger _
       bounded.wellFoundedHistories bounded _).mp optimal, ?_⟩
-  rw [follows.eq_client]
-  exact delivery_client_distribution parameter utility disqualifiedPayoff laws completes _ _ _
+  rw [← (N).runBehavioralTerminalFrom_initHistory bounded.wellFoundedHistories _ bounded,
+    ← (setup.offeredModel omits).runBehavioralTerminalFrom_initHistory
+      (setup.offered_bounded omits).wellFoundedHistories _ (setup.offered_bounded omits)]
+  exact same
 
 /-- **Sequential equilibria of a program in which players may omit actions are played with one
 packet per event**, by clients of the strategies and with the decisions and beliefs of the program.

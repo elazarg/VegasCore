@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import GameTheoryExtensions.Analysis.Protocol.Transfer.VanishingFees
+public import GameTheory.Analysis.Protocol.VanishingFees
 public import VegasExamples.GuessingGame.Unread
 
 @[expose] public section

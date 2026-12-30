@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import VegasExamples.LateOpeningLedger.TimingChoice
-public import GameTheoryExtensions.Analysis.Protocol.Beliefs.CrossSiteBeliefs
+public import GameTheory.Analysis.Protocol.Beliefs.CrossSiteBeliefs
 
 @[expose] public section
 
@@ -68,7 +68,7 @@ theorem preserving_crossed_continuation (q : Chance) (offers : 0 < q.1) (drops :
   by_contra bad
   have pathX := (model q).runBehavioralFrom_reachesWithin a.strategy _ x xf.1 possibleX
   have pathY := (model q).runBehavioralFrom_reachesWithin a.strategy _ y ys.1 possibleY
-  have either := (model q).cross_site_belief_zero (.of_finite_history) a
+  have either := (model q).cross_site_belief_zero a
     (menu.decisionInformationAntichain initial horizon (builder q)) equilibrium.2 bob
     first second x y xf yf xs ys ⟨_, pathX⟩ ayf axs ⟨_, pathY⟩ possibleX possibleY bad
   exact either.elim ((PMF.mem_support_iff ..).1 supportY) ((PMF.mem_support_iff ..).1 supportX)

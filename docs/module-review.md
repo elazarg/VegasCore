@@ -4,8 +4,7 @@ Use this guide to decide where a standalone result belongs and what would
 be lost by dropping it. Each linked Lean file has a role in at least one of
 two review queues.
 
-* The import walk starts at `Paper`, `VegasTests`, `InteractionTests` and
-  `GameTheoryExtensionsTests`. It finds modules those builds can omit, including
+* The import walk starts at `Paper`, `VegasTests` and `InteractionTests`. It finds modules those builds can omit, including
   examples, tools and library entry points.
 * The declaration walk also starts at examples and tools. It follows constants
   through types and proofs, including private helpers. It can identify a
@@ -24,7 +23,7 @@ and the [architecture guide](module-architecture.md) for the main proof paths.
 
 | Modules | What they establish |
 | --- | --- |
-| [Audited clients as an implementation](../Vegas/Game/Client/Implementation.lean) and [distance from the attained laws](../GameTheoryExtensions/Analysis/Protocol/Transfer/ImplementationDistance.lean) | State preservation as implementation of a target law, with a separate choice of what else a candidate has to satisfy. An implementation that is faithful to the assessment is the same as a compilation certificate, and a law that no equilibrium attains has a positive distance from those that are attained. |
+| [Distance from the attained laws](../Vegas/Game/Client/ImplementationDistance.lean) | The client game has compact equilibrium laws with finite nature and closed fidelity. Under outcome-only fidelity, any impossible law is separated by a positive distance. The general [distance theorem](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Analysis/Compilation/ImplementationDistance.lean) applies to both ledger and non-ledger protocols. |
 
 ## Ledger execution and observation
 
@@ -82,10 +81,10 @@ validators.
   [Replay tests](../Tools/FiniteClientReplayTests.lean) exercise the checker.
 * [Typed witnesses](../Tools/FiniteClientWitness.lean) and
   [indexed witnesses](../Tools/IndexedClientWitness.lean) connect replay to
-  [assessment rows](../GameTheoryExtensions/Analysis/Protocol/Finite/AssessmentRow.lean),
-  [common trembles](../GameTheoryExtensions/Analysis/Protocol/Finite/Trembles.lean)
-  and [finite assessment certificates](../GameTheoryExtensions/Analysis/Protocol/Finite/AssessmentCertificate.lean).
-  [Finite observation](../GameTheoryExtensions/Math/Probability/FiniteObservation.lean)
+  [assessment rows](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Finite/AssessmentRow.lean),
+  [common trembles](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Analysis/Protocol/Finite/Trembles.lean)
+  and [finite assessment certificates](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Analysis/Protocol/Finite/AssessmentCertificate.lean).
+  [Finite observation](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Math/Probability/FiniteObservation.lean)
   connects the sums over observation fibers to pushforward laws. The
   [finite client guide](finite-client-compilation.md) states the additional
   hypotheses for ledger equilibrium.

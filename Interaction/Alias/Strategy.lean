@@ -4,7 +4,7 @@ module
 
 public import Interaction.Alias.NormalHistory
 public import Interaction.Menu.FiniteAssessment
-public import GameTheoryExtensions.Math.Probability.ActionSplitting
+public import GameTheory.Math.Probability.ActionSplitting
 
 @[expose] public section
 

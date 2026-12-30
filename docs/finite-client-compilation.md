@@ -43,7 +43,37 @@ The source comparisons and forbidden endpoints must be exhaustive for the specif
 
 ## Verification boundary
 
-The finite equilibrium theorem is an equivalence for bounded information models with finite histories and decision coordinates and antichain decision fibers. It compares all unilateral behavioral continuations. One completely mixed perturbation must approximate all beliefs simultaneously, including beliefs at sites with zero equilibrium reach. Cross-multiplying a trial posterior uses the positive **perturbed** information mass. Prescribed continuation laws use products along the suffix from the given history, so their evaluation also works at zero reach. [Equilibrium characterization](../GameTheoryExtensions/Analysis/Protocol/Finite/Equilibrium.lean) · [Off-path consistency](../GameTheoryExtensions/Analysis/Protocol/Finite/Consistency.lean)
+The finite equilibrium theorem is an equivalence for bounded information models with finite histories and decision coordinates and antichain decision fibers. It compares all unilateral behavioral continuations. One completely mixed perturbation must approximate all beliefs simultaneously, including beliefs at sites with zero equilibrium reach. Cross-multiplying a trial posterior uses the positive **perturbed** information mass. Prescribed continuation laws use products along the suffix from the given history, so their evaluation also works at zero reach. [Equilibrium characterization](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Analysis/Protocol/Finite/Equilibrium.lean) · [Off-path consistency](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Analysis/Protocol/Finite/Consistency.lean)
+
+There is a second characterization for a **specified assessment**.
+[Monomial consistency](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Analysis/Protocol/Finite/MonomialConsistency.lean)
+is equivalent to simultaneous consistency of all action and belief rows
+for a representation of reach by products of chance and action factors.
+One set of natural orders and positive real weights is shared across every
+occurrence of an action. With decision recall, bounded play and a faithful
+chance table, [pure one-shot scores](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Analysis/Protocol/Finite/MonomialEquilibrium.lean)
+complete the equilibrium test. The [off-path example](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Analysis/Protocol/Finite/MonomialEquilibriumTest.lean)
+has two consistent assessments that agree on initialized play. One fails the
+score test at the unreached decision.
+
+`sequentialEquilibrium_iff_boundedCertificate` gives finite ranges for every
+order and every site minimum. Let `r` count action and belief coordinates,
+`c` count action and site coordinates, and `L` be the longest history factor
+list, increased to one if necessary. An inclusive [bound](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Math/BoundedOrders.lean)
+is `(c+r)! · ((r+1)(L+2)²)^(c+r)`. The reduction preserves the weights,
+including rational weights when available. The bound can be very large.
+It gives finitely many choices of exponents, with a real feasibility question
+remaining for each choice. The rational producer below checks a selected
+order pattern. It does not enumerate that range or decide real feasibility.
+
+For finite extensive games, [Dilmé, Proposition 4.2](https://link.springer.com/article/10.1007/s00182-023-00874-z)
+characterizes consistency by integer powers. [Reny, Remark 2.5 and appendix](https://link.springer.com/article/10.1007/s00182-026-00997-z)
+gives a finite bound and a proof using Farkas' lemma. The protocol formulation
+here uses a variable for each site minimum in addition to the action orders.
+The same orders and leading weights can then be checked against every history
+in each supplied row. For a symbolic computation of equilibria by polynomial
+constraints and cylindrical algebraic decomposition, see
+[Graf, Engesser and Nebel](https://arxiv.org/pdf/2402.04452).
 
 The Python front end writes the ordered-field conditions and invokes cylindrical algebraic decomposition. For each cumulative coordinate it projects the joint feasible set onto that coordinate, reads an exact sample and fixes that sample before projecting the next coordinate. It checks feasibility once more with every returned cut fixed. It reports infeasibility separately from a solver failure or a per-projection deadline. CAD cost can grow rapidly with the number of real variables. The regression tests exercise rational and irrational outputs, joint selection, reversed action labels and an impossible off-path posterior. [Solver](../scripts/finite_clients/cad.py) · [Regression tests](../scripts/test_finite_clients.py)
 
@@ -62,9 +92,9 @@ lake env lean --run Tools.lean --check-finite-client-witness \
   scripts/finite_clients/examples/retained-row.json /tmp/finite-client-witness.json
 ```
 
-The example accepts three game tables and returns the raw activation cut `2/3`. The checker recomputes each requested cut from the accepted actions. It checks the supplied source actions, belief and boundary pushforwards, inclusion and normalization maps, forbidden endpoints, root settlement law and extra equalities on that same assignment. It also checks that the listed continuations of every history have mass one, under the submitted actions and after every pure change of the action at a decision. A table that leaves out a continuation of positive probability is therefore rejected, both here and by the solver front end. Its receipt identifies both input files and records a proof of each finite test. These checks use exact rational arithmetic and run independently of the solver. [Replay checker](../Tools/FiniteClientReplay.lean) · [Pushforward theorem](../GameTheoryExtensions/Math/Probability/FiniteObservation.lean)
+The example accepts three game tables and returns the raw activation cut `2/3`. The checker recomputes each requested cut from the accepted actions. It checks the supplied source actions, belief and boundary pushforwards, inclusion and normalization maps, forbidden endpoints, root settlement law and extra equalities on that same assignment. It also checks that the listed continuations of every history have mass one, under the submitted actions and after every pure change of the action at a decision. A table that leaves out a continuation of positive probability is therefore rejected, both here and by the solver front end. Its receipt identifies both input files and records a proof of each finite test. These checks use exact rational arithmetic and run independently of the solver. [Replay checker](../Tools/FiniteClientReplay.lean) · [Pushforward theorem](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Math/Probability/FiniteObservation.lean)
 
-Each equilibrium game supplies a natural exponent and a positive rational weight for each action. For a positive real parameter `t`, multiply each weight by `t` to its exponent and normalize within the action row. The checker uses the same exponents and weights at every occurrence of an action throughout that game. At an unreached site, it computes the lowest order in the history fiber, adds the leading masses there, and compares their ratios with the submitted beliefs. Lean proves that this single family of fully mixed profiles approaches every accepted action and posterior simultaneously. The checker also compares the submitted continuation payoff with every pure one-shot change. Given a bounded ledger protocol with decision recall and faithful rational chance and payoff tables, these checks certify a sequential equilibrium with exactly the submitted coordinates. They also apply to a specified assessment, including a canonical raw normalization, when its coordinates match. [Tremble theorem](../GameTheoryExtensions/Analysis/Protocol/Finite/Trembles.lean) · [Ledger equilibrium theorem](../GameTheoryExtensions/Analysis/Protocol/Finite/AssessmentCertificate.lean)
+Each equilibrium game supplies a natural exponent and a positive rational weight for each action. For a positive real parameter `t`, multiply each weight by `t` to its exponent and normalize within the action row. The checker uses the same exponents and weights at every occurrence of an action throughout that game. At an unreached site, it computes the lowest order in the history fiber, adds the leading masses there, and compares their ratios with the submitted beliefs. Lean proves that this single family of fully mixed profiles approaches every accepted action and posterior simultaneously. The checker also compares the submitted continuation payoff with every pure one-shot change. Given a bounded ledger protocol with decision recall and faithful rational chance and payoff tables, these checks certify a sequential equilibrium with exactly the submitted coordinates. They also apply to a specified assessment, including a canonical raw normalization, when its coordinates match. [Tremble theorem](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Analysis/Protocol/Finite/Trembles.lean) · [Ledger equilibrium theorem](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Analysis/Protocol/Finite/AssessmentCertificate.lean)
 
 By default the producer gives positive actions order zero and unused actions order one. An optional JSON field `"trembleOrders"` on a game supplies a matrix of other natural orders, one per action. For example, two unseen actions of orders one and two give all limiting posterior mass to the first when their history factors otherwise agree. Failure to find rational coordinates or weights with the supplied orders is inconclusive. Algebraic joint witnesses and certificates of infeasibility remain open.
 

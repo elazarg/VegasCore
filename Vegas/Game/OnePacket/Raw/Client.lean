@@ -2,8 +2,8 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import GameTheoryExtensions.Analysis.Protocol.Decisions.RetainedDeviation
-public import GameTheoryExtensions.Analysis.Protocol.Delivery.Client
+public import GameTheory.Analysis.Protocol.Decisions.RetainedDeviation
+public import GameTheory.Analysis.Compilation.Delivery.Client
 public import Vegas.Game.OnePacket.Delivery.Preservation
 public import Vegas.Game.OnePacket.Raw.Extension
 

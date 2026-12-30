@@ -5,7 +5,7 @@ module
 public import Vegas.Game.Ledger.ClientPolicy
 public import Vegas.Game.Ledger.Settlement
 public import Vegas.Game.Ledger.TerminalObservation
-public import GameTheoryExtensions.Math.Probability.TotalVariation
+public import GameTheory.Math.Probability.TotalVariation
 
 @[expose] public section
 

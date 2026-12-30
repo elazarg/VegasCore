@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import GameTheoryExtensions.Analysis.Protocol.Transfer.UtilityLinearity
+public import GameTheory.Analysis.Protocol.UtilityLinearity
 public import Vegas.Game.Client.SequentialEquilibrium
 public import Vegas.Game.Replay.TerminalFailure
 

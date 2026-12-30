@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import GameTheoryExtensions.Math.Probability.ObservedChoice
+public import GameTheory.Math.Probability.ObservedChoice
 public import Vegas.EventGraph.Canonical.PolicyPatch
 public import Vegas.Game.Ledger.BindingObservation
 public import Vegas.Game.Program.AbstractPreservation

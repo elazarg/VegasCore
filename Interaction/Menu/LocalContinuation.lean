@@ -4,7 +4,7 @@ module
 
 public import Interaction.Menu.Evaluation
 public import Interaction.Menu.OwnPlay
-public import GameTheoryExtensions.Analysis.Protocol.Decisions.OneShotDeviation
+public import GameTheory.Analysis.Protocol.Decisions.OneShotDeviation
 
 @[expose] public section
 

@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import GameTheoryExtensions.Analysis.Protocol.Decisions.SequentialFromNash
+public import GameTheory.Analysis.Protocol.Decisions.SequentialFromNash
 public import VegasExamples.Coordination.ReceiverActivation
 public import VegasExamples.Coordination.ReceiverOptimality
 public import VegasExamples.Coordination.ForcedDisclosure

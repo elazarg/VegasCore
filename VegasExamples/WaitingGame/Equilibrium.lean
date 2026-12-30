@@ -4,7 +4,7 @@ module
 
 public import Interaction.Trace.RoundReachability
 public import Interaction.Equilibrium.Subgames
-public import GameTheoryExtensions.Analysis.Protocol.Decisions.SequentialSubgamePerfection
+public import GameTheory.Analysis.Protocol.Decisions.SequentialSubgamePerfection
 public import VegasExamples.WaitingGame.Deviations
 public import VegasExamples.WaitingGame.Subgame
 

@@ -29,13 +29,12 @@ VEGAS_LAYERS = {
                    "Vegas.Compile", "Vegas.Game"),
 }
 
-# Libraries outside Vegas that a layer may not import. The chain model enters at
-# Ledger and equilibrium analysis at Game, so expressions, the source language,
-# the event graph and the compiler stay independent of both.
+# The source language, event graph and compiler use only static foundations.
+# Ledger may use analytic audit results. Strategic preservation is in Game.
 CHAIN_MODEL = ("Interaction",)
-ANALYSIS = ("GameTheory.Analysis", "GameTheoryExtensions.Analysis")
+STRATEGIC_THEORY = ("GameTheory.Analysis", "GameTheory.Compilation")
 VEGAS_EXCLUDED_LIBRARIES = {
-    layer: CHAIN_MODEL + ANALYSIS
+    layer: CHAIN_MODEL + STRATEGIC_THEORY
     for layer in ("Vegas.Foundation", "Vegas.Expr", "Vegas.Source", "Vegas.EventGraph",
                   "Vegas.Compile")
 }
@@ -228,17 +227,14 @@ def check(root: Path) -> list[str]:
                 if any(under(dependency, prefix) for prefix in excluded):
                     failures.append(
                         f"{module}: {layer} imports outside its layer contract: {dependency}")
-            if under(module, "GameTheoryExtensions") and not any(
-                    under(dependency, prefix) for prefix in
-                    ("GameTheory", "GameTheoryExtensions", "Mathlib", "Batteries", "Init", "Std")):
-                failures.append(f"{module}: game-theory extension imports {dependency}")
+            if under(dependency, "GameTheory"):
+                parts = dependency.split(".")
+                if "Tests" in parts or parts[-1].endswith("Test"):
+                    failures.append(f"{module}: imports game-theory test {dependency}")
+                if under(dependency, "GameTheory.Experimental"):
+                    failures.append(f"{module}: imports game-theory experiment {dependency}")
             if any(under(dependency, prefix) for prefix in local_roots) and dependency not in modules:
                 failures.append(f"{module}: missing local import {dependency}")
-            if under(dependency, "GameTheoryExtensionsTests") and not under(module, "GameTheoryExtensionsTests"):
-                failures.append(f"{module}: production or audit module imports game-theory test {dependency}")
-            if under(module, "GameTheoryExtensionsTests") and not any(under(dependency, prefix) for prefix in
-                    ("GameTheory", "GameTheoryExtensions", "GameTheoryExtensionsTests", "Mathlib", "Batteries", "Init", "Std")):
-                failures.append(f"{module}: game-theory test imports downstream module {dependency}")
             if under(module, "Interaction") and any(under(dependency, prefix) for prefix in
                     ("Vegas", "VegasExamples", "VegasTests", "InteractionTests", "Paper")):
                 failures.append(f"{module}: interaction carrier imports downstream module {dependency}")

@@ -5,7 +5,8 @@ module
 public import Vegas.Compile.Correctness.Deviation
 public import Vegas.Game.Graph.Scheduling
 public import Vegas.Game.Program.ProtocolNash
-public import GameTheory.Core.MixtureSimulationComposition
+public import GameTheory.Compilation.MixtureSimulationComposition
+public import GameTheory.Compilation.Nash
 
 @[expose] public section
 
@@ -62,6 +63,36 @@ theorem eventGame_play_support_finite (setup : Setup (Player := Player) (L := L)
     (by rw [PMF.support_map]; exact setup.initialDistribution_support_finite.image _) scheduler _
     ((toProgramOrderGraph_finiteActions setup.program finite).profileFiniteSupport _)
 
+/-- A fixed profile translation covers the chosen public scheduler and
+reproduces any report of the final configuration. -/
+def observedEventSimulation {Observation : Type}
+    (setup : Setup (Player := Player) (L := L))
+    (scheduler : setup.programOrderGraph.PublicScheduler)
+    (read : Config Player L setup.program.terminalCtx → Observation) :
+    GameForm.MixtureSimulationOn (setup.observedGameForm read) (setup.eventGame scheduler) id
+      (read ∘ terminalConfig setup.program) (fun _ _ => True) :=
+  (setup.canonicalObservedEventSimulation read).trans
+    (setup.eventSchedulingSimulationOn scheduler (read ∘ terminalConfig setup.program))
+    (fun _ _ => trivial)
+
+/-- Every source ε-Nash equilibrium has the same observed law at the exact
+compiled profile, with unchanged incentive tolerance. -/
+theorem observedEventGame_preserves {Observation : Type}
+    (setup : Setup (Player := Player) (L := L))
+    (finite : setup.program.FiniteBindingTypes) [setup.FiniteInitialSupport]
+    (scheduler : setup.programOrderGraph.PublicScheduler)
+    (read : Config Player L setup.program.terminalCtx → Observation)
+    (utility : Observation → Player → ℝ) (ε : ℝ) :
+    ((setup.observedGameForm read).nashProblem utility ε PMF.pure).Preserves
+      ((setup.eventGame scheduler).nashProblem
+        (utility ∘ read ∘ terminalConfig setup.program) ε
+        (PMF.pure ∘ read ∘ terminalConfig setup.program))
+      (fun a b => b = compileEventProfile setup.program a) := by
+  exact ((setup.observedEventSimulation scheduler read).preserves_iff utility ε
+    (fun _ _ => trivial)).mpr fun _ _ _ _ => hasExpectation_of_payoffIntegrable
+      (payoffIntegrable_of_finite_support _ _ (setup.eventGame_play_support_finite finite
+        scheduler _))
+
 /-- Public scheduling preserves and reflects Nash even for payoff functions that read private
 components of the terminal configuration. The scheduler and strategies retain their own views. -/
 theorem observedEventGame_isεNash_iff {Observation : Type}
@@ -74,9 +105,7 @@ theorem observedEventGame_isεNash_iff {Observation : Type}
         (fun outcome who => utility (read (terminalConfig setup.program outcome)) who)
         ε (compileEventProfile setup.program profile) ↔
       IsεNash (setup.observedGameForm read) utility ε profile := by
-  let edge := (setup.canonicalObservedEventSimulation read).trans
-    (setup.eventSchedulingSimulationOn scheduler (read ∘ terminalConfig setup.program))
-    (fun _ _ => trivial)
+  let edge := setup.observedEventSimulation scheduler read
   exact (edge.isεNash_compileProfile_iff utility ε profile (fun _ _ => trivial)).trans
     (and_iff_left fun _ _ => hasExpectation_of_payoffIntegrable
       (payoffIntegrable_of_finite_support _ _ (setup.eventGame_play_support_finite finite

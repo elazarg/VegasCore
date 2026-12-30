@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import VegasExamples.LateLeak.Preservation
-public import GameTheoryExtensions.Math.Probability.TotalVariation
+public import GameTheory.Math.Probability.TotalVariation
 
 @[expose] public section
 

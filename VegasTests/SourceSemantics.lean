@@ -4,7 +4,7 @@ module
 
 public import Vegas.Source.Language.Setup
 public import Vegas.Expr.Simple
-public import GameTheoryExtensions.Math.Probability.Support
+public import GameTheory.Math.Probability.Support
 
 @[expose] public section
 

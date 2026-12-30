@@ -1,7 +1,7 @@
 # Adding ledger operations one at a time
 
 The compiler correctness proof goes from the program to the ledger in two steps. The
-ledger [delivers](../GameTheoryExtensions/Analysis/Protocol/Delivery.lean) the choices
+ledger [delivers](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Analysis/Compilation/Delivery.lean) the choices
 of the program in packets, and an [audit](../Vegas/Game/OnePacket/Raw/Extension.lean)
 deters all other packets. This note looks at the kinds of operations that these steps add, and
 at what each of them can cost. Every intermediate
@@ -120,7 +120,7 @@ So seeing pending messages costs nothing here. An opening may be seen early, but
 sent it either gets it included or is out of the game.
 
 The theorem is one case of a theorem about [games that deliver other
-games](../GameTheoryExtensions/Analysis/Protocol/Delivery.lean). The other case is the program in
+games](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Analysis/Compilation/Delivery.lean). The other case is the program in
 which nobody may omit an action. There a failure ends the comparison, so nothing has to be
 independent, and the initial law is arbitrary
 (`Vegas.abstract_onePacket_sequentialEquilibrium_preserved`). One proof shows that the one-packet

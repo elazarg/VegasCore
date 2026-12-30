@@ -5,7 +5,7 @@ module
 public import Vegas.Game.Graph.Compilation
 public import VegasTests.SourceSetup
 public import VegasTests.SourceSemantics
-public import GameTheoryExtensions.Math.Probability.Uniform
+public import GameTheory.Math.Probability.Uniform
 
 @[expose] public section
 

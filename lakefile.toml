@@ -3,7 +3,7 @@ version = "0.1.0"
 buildDir = ".lake/build-stable"
 keywords = ["math"]
 requiresModuleSystem = true
-defaultTargets = ["GameTheoryExtensions", "GameTheoryExtensionsTests", "Interaction", "InteractionTests", "Vegas", "VegasExamples", "VegasTests", "Paper", "Tools"]
+defaultTargets = ["Interaction", "InteractionTests", "Vegas", "VegasExamples", "VegasTests", "Paper", "Tools"]
 
 [leanOptions]
 pp.unicode.fun = true
@@ -34,16 +34,10 @@ rev = "v4.37.1"
 [[require]]
 name = "GameTheory"
 git = "https://github.com/elazarg/GameTheory"
-rev = "v4.37.1"
+rev = "c797e9bc296a7c7f7e8b956e8db07b4ad706d802"
 
 [[lean_lib]]
 name = "Vegas"
-
-[[lean_lib]]
-name = "GameTheoryExtensions"
-
-[[lean_lib]]
-name = "GameTheoryExtensionsTests"
 
 [[lean_lib]]
 name = "VegasExamples"

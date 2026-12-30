@@ -4,9 +4,9 @@ module
 
 public import Vegas.Source.Protocol.ObservationRecall
 public import Vegas.Source.Protocol.ChoiceFiniteness
-public import GameTheoryExtensions.Analysis.Protocol.Beliefs.Bayes
+public import GameTheory.Analysis.Protocol.Beliefs.Bayes
 public import GameTheory.Analysis.Protocol.CounterfactualDecomposition
-public import GameTheoryExtensions.Math.Probability.Uniform
+public import GameTheory.Math.Probability.Uniform
 public import GameTheory.Math.Probability.FiniteUniform
 
 @[expose] public section

@@ -4,7 +4,7 @@ module
 
 public import VegasExamples.LateOpeningLedger.ReceiverPrivacy
 public import VegasExamples.LateOpeningLedger.PosteriorBound
-public import GameTheoryExtensions.Math.Probability.PosteriorReward
+public import GameTheory.Math.Probability.PosteriorReward
 
 @[expose] public section
 

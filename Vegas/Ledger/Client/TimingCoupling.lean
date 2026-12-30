@@ -5,10 +5,9 @@ module
 public import Vegas.Ledger.Client.Turn
 public import Interaction.Trace.MixtureRounds
 public import Interaction.Policy.ScheduledOpening
-public import GameTheoryExtensions.Math.Probability.Expectation
+public import GameTheory.Math.Probability.Domination
 public import Mathlib.Algebra.BigOperators.Ring.Finset
-public import GameTheoryExtensions.Math.Probability.Domination
-public import GameTheoryExtensions.Math.Probability.TotalVariation
+public import GameTheory.Math.Probability.TotalVariation
 
 @[expose] public section
 

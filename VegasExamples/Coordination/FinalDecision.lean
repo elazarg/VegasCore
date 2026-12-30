@@ -5,7 +5,7 @@ module
 public import VegasExamples.Coordination.CertifiedBinding
 public import VegasExamples.Coordination.Settlement
 public import Interaction.Equilibrium.CommittedRecall
-public import GameTheoryExtensions.Analysis.Protocol.Decisions.SequentialSupportInvariant
+public import GameTheory.Analysis.Protocol.Decisions.SequentialSupportInvariant
 
 @[expose] public section
 

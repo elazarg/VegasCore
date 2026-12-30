@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import GameTheoryExtensions.Analysis.Protocol.Decisions.UnilateralMixture
+public import GameTheory.Analysis.Protocol.Decisions.UnilateralMixture
 public import Vegas.Game.Program.ProtocolNash
 public import Vegas.Source.Choice.BindingNormalization
 public import Vegas.Source.Choice.ValueBindingAdmission

@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Interaction.Alias.Strategy
-public import GameTheoryExtensions.Analysis.Protocol.Beliefs.ConsistencyCompletion
+public import GameTheory.Analysis.Protocol.Beliefs.ConsistencyCompletion
 
 @[expose] public section
 

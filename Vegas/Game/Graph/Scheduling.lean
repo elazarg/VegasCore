@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Compile.Correctness.Scheduling
-public import GameTheory.Core.MixtureSimulation
+public import GameTheory.Compilation.MixtureSimulation
 
 @[expose] public section
 

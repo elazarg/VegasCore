@@ -4,7 +4,7 @@ module
 
 public import Vegas.Compile.Point.Residual
 public import Vegas.EventGraph.Canonical.PrefixConfiguration
-public import GameTheoryExtensions.Math.Probability.ObservedPath
+public import GameTheory.Math.Probability.ObservedPath
 
 @[expose] public section
 

@@ -4,7 +4,7 @@ module
 
 public import Vegas.Source.Language.GuardPrediction
 public import Vegas.Source.Protocol.SetupRecall
-public import GameTheoryExtensions.Protocol.MenuRestriction
+public import GameTheory.Protocol.MenuRestriction
 
 @[expose] public section
 

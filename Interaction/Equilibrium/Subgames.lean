@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import GameTheory.Protocol.BehavioralContinuation
-public import GameTheoryExtensions.Analysis.UtilityComparison
+public import GameTheory.Core.UtilityComparison
 public import Interaction.Equilibrium.MenuRationality
 
 @[expose] public section

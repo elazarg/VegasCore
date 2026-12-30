@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import GameTheoryExtensions.Analysis.Protocol.Delivery.Decision
+public import GameTheory.Analysis.Compilation.Delivery.Decision
 public import Vegas.Game.RecordForm.ProgramOutline
 
 @[expose] public section

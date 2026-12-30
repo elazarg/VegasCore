@@ -4,7 +4,7 @@ module
 
 public import VegasExamples.Coordination.DisclosureIncentive
 public import VegasExamples.Coordination.SenderContinuation
-public import GameTheoryExtensions.Analysis.Protocol.Decisions.SequentialFromNash
+public import GameTheory.Analysis.Protocol.Decisions.SequentialFromNash
 
 @[expose] public section
 

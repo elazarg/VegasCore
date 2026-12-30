@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import GameTheoryExtensions.Protocol.StateHistory
+public import GameTheory.Protocol.StateHistory
 public import Vegas.Game.Program.AbstractPreservation
 public import Vegas.Game.Replay.View
 public import Vegas.Ledger.Audit.OnePacketMenu

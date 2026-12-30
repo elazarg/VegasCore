@@ -3,9 +3,9 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Source.Language.InitialState
-public import GameTheoryExtensions.Math.Probability.Expectation
+public import GameTheory.Math.Probability.ExpectationBind
 public import Vegas.Expr.Simple
-public import GameTheoryExtensions.Math.Probability.Uniform
+public import GameTheory.Math.Probability.Uniform
 
 @[expose] public section
 

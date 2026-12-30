@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import GameTheoryExtensions.Analysis.Protocol.Finite.AssessmentCertificate
+public import GameTheory.Analysis.Protocol.Finite.AssessmentCertificate
 public import Tools.FiniteClientRows
 
 @[expose] public section

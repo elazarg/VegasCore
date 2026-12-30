@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Interaction.Game.Rounds
-public import GameTheoryExtensions.Math.Probability.FiniteRational
+public import GameTheory.Math.Probability.FiniteRational
 
 @[expose] public section
 

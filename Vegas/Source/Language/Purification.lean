@@ -5,7 +5,7 @@ module
 public import Vegas.Source.Language.Setup
 public import GameTheory.Math.Probability.Mixture
 public import GameTheory.Math.Probability.Product
-public import GameTheoryExtensions.Math.Probability.SiteDraw
+public import GameTheory.Math.Probability.FiniteSampling
 
 @[expose] public section
 
@@ -23,7 +23,7 @@ once in every run — so a draw at a decision point may be coupled arbitrarily
 across the views reachable there, and only independence *between* decision
 points is needed. The draws at one point are independent draws at the finitely
 many reachable views, whose marginal at the view actually read is the law there
-(`GameTheory.Math.Probability.drawAtSites_bind_apply`).
+(`GameTheory.Math.Probability.FiniteAssignment.sampleOn_bind_eval_of_mem`).
 
 The induction runs over a list of configurations rather than one, so that a
 single mixture serves every branch created before the point reached. That list
@@ -118,10 +118,11 @@ private theorem realizesPureMixtures_commit {who : Player} {Γ : SourceCtx Playe
     have tailExists := ih (afterCommit (k := next) profile) policy.2
       (fun player => (profileFinite player).2) policyFinite.2 successors
     obtain ⟨tail, tailFinite, htail⟩ := tailExists
-    refine ⟨(drawAtSites choose (configs.map (Config.view owner)).toFinset
+    refine ⟨(FiniteAssignment.sampleOn choose (configs.map (Config.view owner)).toFinset
         (fun _ => none)).bind fun assigned =>
       tail.bind fun rest => PMF.pure (fun _ view _ => assigned view, rest),
-      bind_support_finite (drawAtSites_support_finite _ _ _ fun view _ => chooseFinite view)
+      bind_support_finite (FiniteAssignment.sampleOn_support_finite choose _ _
+          fun view _ => chooseFinite view)
         fun _ _ => bind_support_finite tailFinite fun _ _ => by simp,
       fun config hconfig => ?_⟩
     have hview : config.view owner ∈ configs.map (Config.view owner) :=
@@ -149,7 +150,8 @@ private theorem realizesPureMixtures_commit {who : Player} {Γ : SourceCtx Playe
       exact (PMF.bind_const _ _).symm
     · simp only [runFrom_commit, hkernel, hpure, hsnd, afterCommit_update, inactive,
         dite_false, PMF.bind_bind, PMF.pure_bind]
-      rw [drawAtSites_bind_apply choose (configs.map (Config.view owner)).toFinset
+      rw [FiniteAssignment.sampleOn_bind_eval_of_mem choose
+        (configs.map (Config.view owner)).toFinset
         (fun _ => none) (List.mem_toFinset.mpr hview)
         (fun choice => tail.bind fun rest =>
           runFrom next (Function.update (afterCommit (k := next) profile) owner
@@ -213,10 +215,11 @@ private theorem realizesPureMixtures_reveal {who : Player} {Γ : SourceCtx Playe
         (configs.flatMap fun config =>
           (supportList (choose (config.view owner)) (Set.toFinite _)).map
             (revealSuccessor published source config))
-    refine ⟨(drawAtSites choose (configs.map (Config.view owner)).toFinset
+    refine ⟨(FiniteAssignment.sampleOn choose (configs.map (Config.view owner)).toFinset
         (fun _ => false)).bind fun assigned =>
       tail.bind fun rest => PMF.pure (fun _ view _ => assigned view, rest),
-      bind_support_finite (drawAtSites_support_finite _ _ _ fun _ _ => Set.toFinite _)
+      bind_support_finite (FiniteAssignment.sampleOn_support_finite choose _ _
+          fun _ _ => Set.toFinite _)
         fun _ _ => bind_support_finite tailFinite fun _ _ => by simp,
       fun config hconfig => ?_⟩
     have hview : config.view owner ∈ configs.map (Config.view owner) :=
@@ -247,7 +250,8 @@ private theorem realizesPureMixtures_reveal {who : Player} {Γ : SourceCtx Playe
       exact (PMF.bind_const _ _).symm
     · simp only [runFrom_reveal, hkernel, hpure, hsnd, afterReveal_update, inactive,
         dite_false, PMF.bind_bind, PMF.pure_bind]
-      rw [drawAtSites_bind_apply choose (configs.map (Config.view owner)).toFinset
+      rw [FiniteAssignment.sampleOn_bind_eval_of_mem choose
+        (configs.map (Config.view owner)).toFinset
         (fun _ => false) (List.mem_toFinset.mpr hview)
         (fun attempt => tail.bind fun rest =>
           runFrom next (Function.update (afterReveal profile) owner

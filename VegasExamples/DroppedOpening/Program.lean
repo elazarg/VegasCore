@@ -5,8 +5,8 @@ module
 public import VegasExamples.LateOpeningLedger.Source
 public import Vegas.Source.Language.IndependentInputs
 public import Vegas.Game.Program.DisqualificationUtility
-public import GameTheoryExtensions.Analysis.Protocol.Decisions.SequentialSupportInvariant
-public import GameTheoryExtensions.Analysis.Protocol.Beliefs.CrossSiteBeliefs
+public import GameTheory.Analysis.Protocol.Decisions.SequentialSupportInvariant
+public import GameTheory.Analysis.Protocol.Beliefs.CrossSiteBeliefs
 public import GameTheory.Analysis.Protocol.BeliefTransport
 
 @[expose] public section

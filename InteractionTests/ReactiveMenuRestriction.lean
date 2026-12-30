@@ -5,7 +5,7 @@ module
 public import Interaction.Menu.Restriction
 public import Interaction.Menu.OwnPlay
 public import GameTheory.Protocol.RestrictionExecution
-public import GameTheoryExtensions.Math.Probability.Uniform
+public import GameTheory.Math.Probability.Uniform
 public import GameTheory.Math.Probability.FiniteUniform
 
 @[expose] public section

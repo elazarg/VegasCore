@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import GameTheoryExtensions.Protocol.ContinuationHorizon
+public import GameTheory.Analysis.Protocol.ContinuationHorizon
 public import Interaction.Audit.Continuation
 public import Interaction.Menu.LocalContinuation
 public import Vegas.Ledger.Menu.AliasEquilibrium

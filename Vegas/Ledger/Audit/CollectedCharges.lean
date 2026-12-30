@@ -4,7 +4,7 @@ module
 
 public import Vegas.Ledger.Audit.SettledVerdict
 public import Interaction.Audit.TrafficState
-public import GameTheoryExtensions.Analysis.Protocol.Enforcement.TerminalAudit
+public import GameTheory.Analysis.Protocol.Enforcement.TerminalAudit
 
 @[expose] public section
 

@@ -4,8 +4,8 @@ module
 
 public import Interaction.Audit.Traffic
 public import Interaction.Menu.Basic
-public import GameTheoryExtensions.Analysis.Protocol.Enforcement.TerminalAudit
-public import GameTheoryExtensions.Math.Probability.Support
+public import GameTheory.Analysis.Protocol.Enforcement.TerminalAudit
+public import GameTheory.Math.Probability.Support
 
 @[expose] public section
 

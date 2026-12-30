@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Interaction.Trace.RoundTrace
-public import GameTheoryExtensions.Math.Probability.Support
+public import GameTheory.Math.Probability.Support
 
 @[expose] public section
 

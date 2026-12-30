@@ -4,8 +4,8 @@ module
 
 public import Vegas.Game.Program.AbstractPreservation
 public import Vegas.Game.Program.AbstractProfile
-public import GameTheoryExtensions.Analysis.UtilityComparison
-public import GameTheoryExtensions.Analysis.Protocol.Decisions.RetainedDeviation
+public import GameTheory.Core.UtilityComparison
+public import GameTheory.Analysis.Protocol.Decisions.RetainedDeviation
 
 @[expose] public section
 

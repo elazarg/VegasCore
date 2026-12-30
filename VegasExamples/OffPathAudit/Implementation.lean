@@ -19,7 +19,7 @@ open Interaction GameTheory
 Rational menu rows cannot represent any faithful implementation of that law. -/
 theorem faithful_implementation_without_rational_rows :
     let law := (setup.abstractImplementationProblem (fun _ => ()) (fun _ _ => 0)
-      (fun _ => 0)).law assessment
+      (fun _ => 0)).observe assessment
     let problem := auditedSpec.game.implementationProblem
     let faithful := auditedSpec.game.AssessmentFaithful assessment
     problem.Implements law faithful ∧

@@ -28,12 +28,12 @@ import sys
 import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-ROOT_SOURCES = ["Paper.lean", "VegasTests", "InteractionTests", "GameTheoryExtensionsTests",
+ROOT_SOURCES = ["Paper.lean", "VegasTests", "InteractionTests",
                 "VegasExamples", "Tools.lean", "Tools"]
 IDENTIFIER = re.compile(
     r"(?:(?<![\w'.!?])|(?<=[)\]}]\.))[^\W\d][\w'!?]*(?:\.[^\W\d][\w'!?]*)*")
 
-IMPORT_ROOTS = ["Paper", "VegasTests", "InteractionTests", "GameTheoryExtensionsTests"]
+IMPORT_ROOTS = ["Paper", "VegasTests", "InteractionTests"]
 
 
 def load_script(filename):
@@ -53,19 +53,17 @@ import Tools
 import Vegas
 import VegasExamples
 import Interaction
-import GameTheoryExtensions
 import VegasTests
 import InteractionTests
-import GameTheoryExtensionsTests
 
 open Lean Elab Command
 
 def projectPrefixes : List Name :=
-  [`Vegas, `Interaction, `GameTheoryExtensions, `Paper, `Tools, `VegasExamples, `VegasTests,
-    `InteractionTests, `GameTheoryExtensionsTests]
+  [`Vegas, `Interaction, `Paper, `Tools, `VegasExamples, `VegasTests,
+    `InteractionTests]
 
 def rootPrefixes : List Name :=
-  [`Paper, `Tools, `VegasExamples, `VegasTests, `InteractionTests, `GameTheoryExtensionsTests]
+  [`Paper, `Tools, `VegasExamples, `VegasTests, `InteractionTests]
 
 def mentionsFile : System.FilePath := "MENTIONS_FILE"
 

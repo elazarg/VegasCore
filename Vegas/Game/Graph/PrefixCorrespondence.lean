@@ -4,7 +4,7 @@ module
 
 public import Vegas.Game.Graph.Forfeit
 public import Vegas.Game.Graph.PrefixNash
-public import GameTheoryExtensions.Analysis.UtilityComparison
+public import GameTheory.Core.UtilityComparison
 
 @[expose] public section
 
@@ -247,7 +247,7 @@ theorem isεNash_of_compileAbstractExtension (ε : ℝ)
       (Function.update abstract who replacement) changed :=
     agrees.update who replacement _ fun original => by
       have extended := forcedExtends who original
-      rwa [Function.update_self] at extended
+      rwa [Profile.update_same] at extended
   have changedOpens (other : Player) :
       Attempting setup.program (setup.decodeBehavioralProfile admission changed other) := by
     by_cases same : other = who

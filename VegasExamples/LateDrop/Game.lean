@@ -3,9 +3,10 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import GameTheory.Protocol.StateKernel
-public import GameTheoryExtensions.Analysis.Protocol.Beliefs.ConsistencyCompletion
-public import GameTheoryExtensions.Analysis.Protocol.Beliefs.ReachBounds
-public import GameTheoryExtensions.Math.Probability.Expectation
+public import GameTheory.Analysis.Protocol.Beliefs.ConsistencyCompletion
+public import GameTheory.Analysis.Protocol.Beliefs.ReachBounds
+public import GameTheory.Math.Probability.ExpectationAtoms
+public import GameTheory.Math.Probability.ExpectationBind
 public import GameTheory.Math.Probability.FiniteUniform
 
 @[expose] public section

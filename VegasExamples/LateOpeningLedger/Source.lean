@@ -5,12 +5,12 @@ module
 public import Vegas.Source.Abstract.Play
 public import Vegas.Source.Language.InitialState
 public import Vegas.Expr.Simple
-public import GameTheoryExtensions.Math.Probability.Uniform
+public import GameTheory.Math.Probability.Uniform
 public import Vegas.Game.Ledger.Basic
 public import Vegas.Game.Program.EquilibriumExistence
 public import Vegas.Game.Program.AbstractHistory
 public import Vegas.Game.Program.AuthenticOpening
-public import GameTheoryExtensions.Analysis.Protocol.Beliefs.ConsistencyCompletion
+public import GameTheory.Analysis.Protocol.Beliefs.ConsistencyCompletion
 public import GameTheory.Math.Probability.FiniteUniform
 
 @[expose] public section

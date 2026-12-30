@@ -6,7 +6,7 @@ public import Vegas.EventGraph.Canonical.PolicyPatch
 public import Vegas.Game.Concurrent.Deviation.Boundary
 public import Vegas.Ledger.Concurrent.PublicationSurvival
 public import Vegas.Game.Ledger.Observation
-public import GameTheoryExtensions.Math.Probability.ObservedChoice
+public import GameTheory.Math.Probability.ObservedChoice
 
 @[expose] public section
 

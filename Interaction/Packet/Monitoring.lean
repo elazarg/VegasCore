@@ -8,7 +8,6 @@ public import Interaction.Network.Basic
 public import Interaction.Packet.Receipts
 public import Interaction.Recall.MessageRecord
 public import GameTheory.Math.Probability.Bounds
-public import GameTheoryExtensions.Math.Probability.Expectation
 
 @[expose] public section
 

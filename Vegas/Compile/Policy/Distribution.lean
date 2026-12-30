@@ -11,7 +11,8 @@ public import Vegas.Compile.Lowering.Suffix
 
 The whole graph keeps one behavioral profile, while the canonical program-order
 proof recursively advances through source-policy tails. This module records
-only the dependent lookup equality connecting those two views.
+the dependent lookup equality connecting those two views and the law
+transport used when the two action layouts agree.
 -/
 
 noncomputable section
@@ -21,6 +22,20 @@ namespace Vegas
 open SourceProgram
 
 open GameTheory.Math.Probability
+
+/-- Transporting a law along a type equality maps it by the cast. -/
+theorem cast_eq_map_cast {A B : Type _} (same : A = B) (law : PMF A) :
+    cast (congrArg PMF same) law = law.map (cast same) := by
+  cases same
+  exact (PMF.map_id law).symm
+
+/-- A law whose transport is another law is that law mapped back by the cast. -/
+theorem eq_map_cast_of_cast_eq {A B : Type _} (same : A = B) (law : PMF A)
+    (transported : PMF B) (equal : cast (congrArg PMF same) law = transported) :
+    law = transported.map (cast same.symm) := by
+  cases same
+  cases equal
+  exact (PMF.map_id law).symm
 
 variable {Player : Type} [DecidableEq Player]
 variable {L : IExpr} [R : IExpr.ResultTypes L]

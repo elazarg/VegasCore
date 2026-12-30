@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import VegasExamples.LateLeak.Impossibility
-public import GameTheoryExtensions.Analysis.Protocol.Decisions.LastDecision
+public import GameTheory.Analysis.Protocol.Decisions.ReachInvariantConsistency
 public import GameTheory.Math.Probability.FiniteUniform
 
 @[expose] public section

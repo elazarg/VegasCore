@@ -141,8 +141,10 @@ describes the checked graph and ledger Nash results and their observation scope.
 
 The GameTheory foundation is a separately managed Lake package. The pinned
 toolchain and manifest determine dependencies, and Lake fetches them into
-`.lake/packages`. The pinned foundation revision is the tag
-[`v4.37.1`](https://github.com/elazarg/GameTheory/tree/v4.37.1).
+`.lake/packages`. The pinned foundation revision is
+[`c797e9bc296a7c7f7e8b956e8db07b4ad706d802`](https://github.com/elazarg/GameTheory/tree/c797e9bc296a7c7f7e8b956e8db07b4ad706d802).
+[Strategic compilation](docs/strategic-implementation.md) uses the opt-in
+GameTheory compilation modules for static and sequential games.
 Run:
 
 ```powershell

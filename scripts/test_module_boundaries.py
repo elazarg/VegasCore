@@ -108,44 +108,36 @@ class ModuleBoundaryTests(unittest.TestCase):
             self.assertTrue(any("imports interaction test InteractionTests" in error
                                 for error in errors))
 
-    def test_game_theory_extensions_cannot_import_runtime_or_language(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = self.fixture(directory, {
-                "Vegas": "import GameTheoryExtensions",
-                "GameTheoryExtensions": "import Vegas Interaction",
-                "Interaction": "",
-            }, '[[lean_lib]]\nname = "GameTheoryExtensions"\n'
-               '[[lean_lib]]\nname = "Interaction"\n')
-            errors = CHECKER.check(root)
-            for dependency in ("Vegas", "Interaction"):
-                self.assertTrue(any(f"game-theory extension imports {dependency}" in error
-                                    for error in errors))
-
     def test_production_cannot_import_game_theory_tests(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = self.fixture(directory, {
-                "Vegas": "import GameTheoryExtensionsTests",
-                "GameTheoryExtensionsTests": "",
-            }, '[[lean_lib]]\nname = "GameTheoryExtensionsTests"\n')
-            errors = CHECKER.check(root)
-            self.assertTrue(any("imports game-theory test" in error for error in errors))
+        for dependency in ("GameTheory.Tests.Implementation",
+                           "GameTheory.Analysis.Tests.InformationTiming",
+                           "GameTheory.Analysis.Compilation.SequentialIncentiveTransferTest"):
+            with self.subTest(dependency=dependency), tempfile.TemporaryDirectory() as directory:
+                root = self.fixture(directory, {"Vegas": f"import {dependency}"})
+                self.assertTrue(any("imports game-theory test" in error
+                                    for error in CHECKER.check(root)))
 
-    def test_game_theory_tests_cannot_import_runtime(self):
+    def test_paper_cannot_import_game_theory_experiments(self):
         with tempfile.TemporaryDirectory() as directory:
-            root = self.fixture(directory, {
-                "Vegas": "", "Interaction": "",
-                "GameTheoryExtensionsTests": "import Interaction",
-            }, '[[lean_lib]]\nname = "GameTheoryExtensionsTests"\n'
-               '[[lean_lib]]\nname = "Interaction"\n')
-            errors = CHECKER.check(root)
-            self.assertTrue(any("game-theory test imports downstream" in error for error in errors))
+            root = self.fixture(directory, {"Paper": "import GameTheory.Experimental.Beliefs"})
+            self.assertTrue(any("imports game-theory experiment" in error
+                                for error in CHECKER.check(root)))
 
-    def test_game_theory_extensions_can_use_upstream_probability_and_forms(self):
+    def test_compiler_can_use_upstream_probability_and_forms(self):
         with tempfile.TemporaryDirectory() as directory:
             root = self.fixture(directory, {
-                "Vegas": "import GameTheoryExtensions",
-                "GameTheoryExtensions": "import GameTheory.Core.Utility Mathlib.Data.Real.Basic",
-            }, '[[lean_lib]]\nname = "GameTheoryExtensions"\n')
+                "Vegas": "import Vegas.Compile.Kernel",
+                "Vegas.Compile.Kernel": "import GameTheory.Core.Utility GameTheory.Math.Probability",
+            })
+            self.assertEqual(CHECKER.check(root), [])
+
+    def test_strategic_proofs_can_import_both_compilation_roots(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = self.fixture(directory, {
+                "Vegas": "import Vegas.Game.Theorem",
+                "Vegas.Game.Theorem": ("import GameTheory.Compilation.Nash "
+                                       "GameTheory.Analysis.Compilation.Delivery"),
+            })
             self.assertEqual(CHECKER.check(root), [])
 
     def test_interaction_tests_remain_language_independent(self):
@@ -200,7 +192,7 @@ class ModuleBoundaryTests(unittest.TestCase):
     def test_lower_layers_reject_the_chain_model_and_analysis(self):
         for layer in CHECKER.VEGAS_EXCLUDED_LIBRARIES:
             for dependency in ("Interaction.Network", "GameTheory.Analysis.Limit",
-                               "GameTheoryExtensions.Analysis.Audit"):
+                               "GameTheory.Compilation.Nash", "GameTheory.Analysis.Compilation.Delivery"):
                 with self.subTest(layer=layer, dependency=dependency), \
                         tempfile.TemporaryDirectory() as directory:
                     root = self.fixture(directory, {
@@ -221,7 +213,7 @@ class ModuleBoundaryTests(unittest.TestCase):
 
     def test_source_module_names_do_not_exempt_them_from_the_layer_contract(self):
         for module in ("Vegas.Source.Adapter", "Vegas.Source.Invariant"):
-            for dependency in ("Interaction.Network", "GameTheoryExtensions.Analysis.Audit"):
+            for dependency in ("Interaction.Network", "GameTheory.Compilation.Nash", "GameTheory.Analysis.Compilation.Delivery"):
                 with self.subTest(module=module, dependency=dependency), \
                         tempfile.TemporaryDirectory() as directory:
                     root = self.fixture(directory, {

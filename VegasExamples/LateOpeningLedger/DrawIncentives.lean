@@ -5,7 +5,7 @@ module
 public import Interaction.Equilibrium.ConditionalNash
 public import VegasExamples.LateOpeningLedger.LabelGuess
 public import VegasExamples.LateOpeningLedger.Protected
-public import GameTheoryExtensions.Analysis.Protocol.Decisions.SequentialFromNash
+public import GameTheory.Analysis.Protocol.Decisions.SequentialFromNash
 
 @[expose] public section
 

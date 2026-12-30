@@ -4,7 +4,7 @@ module
 
 public import VegasExamples.OffPathAudit.History
 public import VegasExamples.OffPathAudit.DecisionLaw
-public import GameTheoryExtensions.Analysis.Protocol.Beliefs.PublicPrefixBelief
+public import GameTheory.Analysis.Protocol.Beliefs.PublicPrefixBelief
 
 @[expose] public section
 
@@ -57,7 +57,6 @@ theorem posterior_control (a : model.BehavioralAssessment)
     apply marked_ancestor
     exact ⟨i, _, _, (raw.info _ _ _ i k.1.trace).symm.trans k.2, leaked_at_activation i⟩
   have posterior := model.belief_map_eq_runFrom_public_prefix
-    (fun h _ draw => app.transition_support_finite _ _ _ h.state draw.1)
     a _ consistent i site markedHistory (fuel i) ancestry visits
   refine ⟨site, ?_⟩
   exact (PMF.map_comp Subtype.val (a.belief i site) History.state).symm.trans

@@ -7,8 +7,8 @@ public import Vegas.Source.Abstract.FailureChoice
 public import Vegas.Source.Protocol.SetupRecall
 public import Vegas.Game.Program.Information
 public import Vegas.Game.Program.Continuation
-public import GameTheoryExtensions.Protocol.ContinuationHorizon
-public import GameTheoryExtensions.Protocol.JointDistribution
+public import GameTheory.Analysis.Protocol.ContinuationHorizon
+public import GameTheory.Protocol.JointDistribution
 
 @[expose] public section
 
@@ -333,7 +333,6 @@ theorem abstract_forfeit_sequentialEquilibrium_preserved [Finite Player]
             fun who => (setup.terminalConfig? final.state).elim 0
               (fun state => utility (setup.parameterOutcome parameter state) who))) := by
   classical
-  let _ := Fintype.ofFinite Player
   let restriction := setup.abstractRestriction admission
   have : Finite (setup.disqualificationProtocol admission).History :=
     setup.finite_history finite _

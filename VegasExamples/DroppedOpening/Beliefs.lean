@@ -4,7 +4,7 @@ module
 
 public import VegasExamples.DroppedOpening.Histories
 public import VegasExamples.LateOpeningLedger.LabelGuess
-public import GameTheoryExtensions.Analysis.Protocol.Beliefs.CrossSiteBeliefs
+public import GameTheory.Analysis.Protocol.Beliefs.CrossSiteBeliefs
 
 @[expose] public section
 
@@ -112,7 +112,7 @@ theorem label_belief_eq (included : 0 < q.1) (dropped : q.1 < 1)
       (assessment.belief bob left).map fun h => stateLabel h.1.state := by
   have read {site : (ledgerInformation q).InformationSite bob} {label : Fin 3} {published : Bool}
       (here : site.1 = betInfo bit label published) :
-      site.sighting (ledgerInformation q) (fun h => stateLabel h.state) =
+      (ledgerInformation q).informationReadout bob site (fun h => stateLabel h.state) =
         shows bit published ∘ History.state := by
     funext h
     have info : (ledgerInformation q).infoOf bob h.trace = app.observe bob h.state :=

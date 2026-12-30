@@ -4,7 +4,7 @@ module
 
 public import GameTheory.Analysis.Protocol.BehavioralBayes
 public import GameTheory.Analysis.Protocol.SequentialOneShot
-public import GameTheoryExtensions.Analysis.Protocol.Delivery.Settling
+public import GameTheory.Analysis.Compilation.Delivery.Settling
 public import Vegas.Game.RecordForm.Weights
 
 @[expose] public section

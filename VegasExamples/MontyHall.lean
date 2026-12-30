@@ -2,9 +2,10 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
+public import GameTheory.Math.Probability.ExpectationBind
 public import GameTheory.Math.Probability.ExpectationCommutation
+public import GameTheory.Math.Probability.ExpectationMixture
 public import GameTheory.Math.Probability.FiniteUniform
-public import GameTheoryExtensions.Math.Probability.Expectation
 public import Mathlib.Tactic.FinCases
 
 @[expose] public section

@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Ledger.ProgramOrder.Prefix
-public import GameTheoryExtensions.Math.Probability.ObservedPath
+public import GameTheory.Math.Probability.ObservedPath
 
 @[expose] public section
 

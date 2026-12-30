@@ -5,7 +5,7 @@ module
 public import VegasExamples.Auction.BoundedPrivateValueAuctionEconomic
 public import Vegas.Game.Program.AbstractHistory
 public import Vegas.Source.Language.FiniteSupport
-public import GameTheoryExtensions.Analysis.Protocol.Beliefs.ConsistencyCompletion
+public import GameTheory.Analysis.Protocol.Beliefs.ConsistencyCompletion
 
 @[expose] public section
 

@@ -44,10 +44,10 @@ set_rev() {
 printf 'leanprover/lean4:%s\n' "$version" > lean-toolchain
 set_rev mathlib "$version"
 set_rev GameTheory "$foundation_tag"
-# Links into the foundation name the pinned tag; the documentation check enforces it.
+# The documentation check follows the same revision, which can be a tag or a commit.
 git grep -lzF "$foundation_url/" -- '*.md' |
-  xargs -0 sed -i -E "s#($foundation_url/(blob|tree)/)v[^/)]+#\1$foundation_tag#g"
-sed -i -E "/GameTheory\/tree\//s/\[\`v[^\`]+\`\]/[\`$foundation_tag\`]/" README.md
+  xargs -0 sed -i -E "s#($foundation_url/(blob|tree)/)(v[^/)]+|[[:xdigit:]]{40})#\1$foundation_tag#g"
+sed -i -E "/GameTheory\/tree\//s/\[\`(v[^\`]+|[[:xdigit:]]{40})\`\]/[\`$foundation_tag\`]/" README.md
 
 # `lake update` shells out to git over HTTPS for every dependency and
 # regularly hits transient "Failed to connect to github.com port 443"

@@ -3,8 +3,8 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Interaction.Menu.Basic
-public import GameTheoryExtensions.Analysis.Protocol.Beliefs.Perturbation
-public import GameTheoryExtensions.Math.Probability.Uniform
+public import GameTheory.Analysis.Protocol.Beliefs.Perturbation
+public import GameTheory.Math.Probability.Uniform
 public import GameTheory.Math.Probability.FiniteUniform
 
 @[expose] public section

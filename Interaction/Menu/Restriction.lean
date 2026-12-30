@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Interaction.Menu.Basic
-public import GameTheoryExtensions.Protocol.MenuRestriction
+public import GameTheory.Protocol.MenuRestriction
 
 @[expose] public section
 

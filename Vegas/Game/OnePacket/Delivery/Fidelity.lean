@@ -2,8 +2,8 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import GameTheoryExtensions.Analysis.Protocol.Delivery.Reach
-public import GameTheoryExtensions.Analysis.Protocol.Delivery.Results
+public import GameTheory.Analysis.Compilation.Delivery.Reach
+public import GameTheory.Analysis.Compilation.Delivery.Results
 public import Interaction.Menu.FiniteAssessment
 public import Vegas.Game.OnePacket.AssessmentFidelity
 public import Vegas.Game.OnePacket.Delivery.Laws

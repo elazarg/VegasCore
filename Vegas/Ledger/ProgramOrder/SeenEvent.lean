@@ -6,7 +6,7 @@ public import Vegas.EventGraph.Canonical.SeenCompletion
 public import Vegas.Ledger.Event.ChanceCompletion
 public import Vegas.Ledger.View.Event
 public import Vegas.Ledger.ProgramOrder.PrefixPolicy
-public import GameTheoryExtensions.Math.Probability.ObservedChoice
+public import GameTheory.Math.Probability.ObservedChoice
 
 @[expose] public section
 

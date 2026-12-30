@@ -183,7 +183,6 @@ theorem withholding_sequentialEquilibrium_preserved [Finite Player]
           (instructionCount setup.program + 1)).map
           (programConfigAndPayoffs setup parameter utility disqualifiedPayoff) := by
   classical
-  let _ := Fintype.ofFinite Player
   let restriction := setup.omissionRestriction
   have : Finite setup.omissionProtocol.History := setup.offered_finite_history true finite
   have : Finite setup.abstractProtocol.History := setup.abstract_finite_history finite

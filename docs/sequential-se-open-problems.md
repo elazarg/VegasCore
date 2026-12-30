@@ -209,7 +209,7 @@ Across the two rewards $2$ and $1/2$, every nonnegative $D$ fails for some rate,
 even if the deposits are chosen after the rate. [Ledger separation and quantifiers](../VegasExamples/LateOpeningLedger/Separation.lean).
 
 The two successful receipts each require positive posterior mass on both separating
-labels. The [cross-site Bayes identity](../GameTheoryExtensions/Analysis/Protocol/Beliefs/CrossSiteBeliefs.lean)
+labels. The [cross-site Bayes identity](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Analysis/Protocol/Beliefs/CrossSiteBeliefs.lean)
 factors their probabilities through the actual earlier sender histories, even
 when those histories have zero equilibrium reach. Every receipt history has a
 [first-late ancestor](../VegasExamples/LateOpeningLedger/ReceiptAncestry.lean) with
@@ -279,8 +279,8 @@ comparisons for the same player. A difference outside the cone gives a
 separating utility. Exact backtranslation of deviation laws is one way
 to certify inclusion. It is stronger than the cone condition.
 The criterion also has a projected version for a linear class of joint
-utilities. [Incentive cones](https://github.com/elazarg/GameTheory/blob/c20fa93ca3acdeb05fa75785788ce9a763544bcc/GameTheory/Analysis/IncentiveCone.lean)
-· [Sequential comparisons](https://github.com/elazarg/GameTheory/blob/c20fa93ca3acdeb05fa75785788ce9a763544bcc/GameTheory/Analysis/Protocol/Incentives.lean)
+utilities. [Incentive cones](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Analysis/IncentiveCone.lean)
+· [Sequential comparisons](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Analysis/Protocol/Incentives.lean)
 
 Sequential equilibrium additionally requires consistent beliefs for the same
 target assessment. Under Bayes beliefs and information closure below a site,
@@ -292,9 +292,9 @@ under a common consistent belief system. Exact equilibrium implementation
 also requires the abstract initialized outcome law. A witness against a
 fixed assessment rules out that assessment. To rule out outcome
 implementation, the witness must exclude every assessment realizing the
-law. [Information localization](https://github.com/elazarg/GameTheory/blob/c20fa93ca3acdeb05fa75785788ce9a763544bcc/GameTheory/Analysis/Protocol/InformationLocalization.lean)
+law. [Information localization](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Analysis/Protocol/InformationLocalization.lean)
 
-[Signal refinement](../GameTheoryExtensions/Analysis/SignalRefinement.lean)
+[Signal refinement](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Analysis/SignalRefinement.lean)
 checks one part of this interface. If a player can condition a decision on
 an extra signal, collapse the rest of the continuation into one outcome law
 per signal and available decision. Changing the prescribed action on just
@@ -305,7 +305,7 @@ each conditional comparison must lie in the cone of the comparisons
 against signal-independent decisions. For an unrestricted binary decision
 with state-dependent rewards, any change in the posterior can strictly
 reverse the prescribed action for some reward. With fixed utility the sign
-of the actual gain decides. [Checked timing example](../GameTheoryExtensionsTests/InformationTiming.lean)
+of the actual gain decides. [Checked timing example](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Analysis/Tests/InformationTiming.lean)
 
 A propagation model can be studied first on matched continuations. Exhibit
 the lawful signal-dependent alternatives and their outcome laws. At copied
@@ -333,26 +333,27 @@ semantic equality for the same compiled profile whose incentives are being
 certified. A proof about a different profile leaves an additional
 comparison to discharge.
 
-The [root and unreached comparison family](../GameTheoryExtensions/Analysis/Protocol/Transfer/SequentialIncentiveTransfer.lean)
+The [root and unreached comparison family](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Analysis/Compilation/SequentialIncentiveTransfer.lean)
 generates exactly the same incentive cone as the full conditional family
 under decision recall and Bayes beliefs at reached sites. Its inputs are
 separate source and target protocols, terminal runners, assessments and
 result functions. They share player identities and a finite type of results.
 Histories, menus, clocks and the lengths of executions can differ. Each
-protocol's legal play must be well founded; the comparison theorem has no
-uniform horizon requirement. The SE transfer theorem uses finite
-information fibers to derive the needed Bayes beliefs from consistency.
+protocol's legal play must be well founded. The comparison theorem works
+without a uniform horizon. [Pairwise Bayes equalities](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Analysis/Protocol/BeliefTransport.lean)
+pass to the limit before summation, so the SE transfer theorem also covers
+information sets with infinitely many histories.
 
 Each target comparison can use any source comparison of that player.
 For example, a target decision added by the implementation may be settled
 by a source root incentive. In a finite-history target, the
-[one-shot reduction](../GameTheoryExtensions/Analysis/Protocol/Decisions/SequentialFromNash.lean)
+[one-shot reduction](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Analysis/Protocol/Decisions/SequentialFromNash.lean)
 allows pure alternatives at its unreached sites. Exact law matching,
 mixtures of source comparisons and cone membership are ways to discharge
 these obligations. Target belief consistency needs its own proof about
 one assessment, using a common perturbation sequence for all sites.
 
-For a fixed utility, [expected gain coverage](../GameTheoryExtensions/Analysis/UtilityComparison.lean)
+For a fixed utility, [expected gain coverage](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Core/UtilityComparison.lean)
 can certify the target's root incentives. For each complete legal target
 replacement, give a complete legal source replacement of that player whose
 gain above the prescribed profile bounds the target gain. Choosing one
@@ -363,7 +364,7 @@ most the matched source values and target prescribed payoffs are at least
 the source values. Exact initialized terminal configuration preservation is a separate
 semantic claim.
 
-A [continuation comparison](../GameTheoryExtensions/Analysis/Protocol/Decisions/CoupledContinuations.lean)
+A [continuation comparison](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Analysis/Protocol/Decisions/CoupledContinuations.lean)
 can prove the deviation bound after the replacements have been fixed.
 Couple the two stopped laws and compare an upper bound on the target
 continuation value with a lower bound on the corresponding source value.
@@ -383,7 +384,7 @@ terminal randomization such as a final settlement draw. Information
 observed before a player acts changes the alternatives available to that
 player and needs a deviation proof.
 
-The [checked example](../GameTheoryExtensionsTests/SequentialIncentiveTransfer.lean)
+The [checked example](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Analysis/Compilation/SequentialIncentiveTransferTest.lean)
 uses Nash in a one-move normal-form source to certify SE in a two-stage
 implementation with an unreached decision. Their prescribed Boolean
 terminal configurations agree. A companion regression holds every root law fixed while
@@ -407,15 +408,17 @@ turns that distance into a bound on payoffs.
 
 A choice that takes effect at once in a program is delivered by the ledger: a player
 sends a packet, and a builder includes it. The theorem about
-[delivered games](../GameTheoryExtensions/Analysis/Protocol/Delivery.lean) states when
+[delivered games](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Analysis/Compilation/Delivery.lean) states when
 sequential equilibria survive this change, for any two games. The
 [one-packet instance](../Vegas/Game/OnePacket/Delivery.lean) shows that the one-packet
 game of a program is such a game, and the
 [preservation theorem](../Vegas/Game/OnePacket/Delivery/Preservation.lean) follows. The
 [road map](tower-roadmap.md) describes the argument and what is open.
+The [contingent order game](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Analysis/Compilation/ContingentOrder.lean)
+uses the same theorem to solve a buyer's two-deadline order problem.
 
 For finite bounded protocols with decision recall, there is also a
-[Nash characterization](../GameTheoryExtensions/Analysis/Protocol/Decisions/SequentialFromNash.lean)
+[Nash characterization](https://github.com/elazarg/GameTheory/blob/c797e9bc296a7c7f7e8b956e8db07b4ad706d802/GameTheory/Analysis/Protocol/Decisions/SequentialFromNash.lean)
 of sequential equilibrium for a given assessment. Its strategy must be Nash,
 its beliefs must be sequentially consistent, and each pure one-shot choice
 at a zero-mass information site must have nonpositive gain. This can replace

@@ -200,6 +200,30 @@ class DocReferenceTests(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("absent from the pinned revision", result.stdout)
 
+    def test_foundation_commit_links_still_check_revision_file_and_declaration(self):
+        commit = "a" * 40
+        package = {
+            "lake-manifest.json":
+                '{"packages": [{"name": "GameTheory", "inputRev": "' + commit + '"}]}',
+            ".lake/packages/GameTheory/GameTheory/Core.lean":
+                "namespace GameTheory\ntheorem core_result : True := trivial\nend GameTheory\n",
+        }
+        valid = (f"[`GameTheory.core_result`](https://github.com/elazarg/GameTheory/blob/"
+                 f"{commit}/GameTheory/Core.lean#L2)\n")
+        result = self.run_markdown_checker(valid, package)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        for needle, replacement, error in (
+            (commit, "b" * 40, "absent from the pinned revision"),
+            ("GameTheory/blob/" + commit, "gametheory/blob/" + "b" * 40,
+             "absent from the pinned revision"),
+            ("Core.lean", "Missing.lean", "absent from the pinned revision"),
+            ("core_result", "missing_result", "unknown Lean name"),
+        ):
+            with self.subTest(needle=needle):
+                result = self.run_markdown_checker(valid.replace(needle, replacement), package)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(error, result.stdout)
+
     def test_unfetched_foundation_is_reported(self):
         result = self.run_markdown_checker("No citations.\n", {
             "lake-manifest.json":

@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Tools.IndexedClientWitness
-public import GameTheoryExtensions.Math.Probability.FiniteObservation
+public import GameTheory.Math.Probability.FiniteObservation
 
 @[expose] public section
 

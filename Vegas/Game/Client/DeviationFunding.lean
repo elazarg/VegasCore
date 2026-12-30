@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import GameTheoryExtensions.Analysis.UtilityComparison
+public import GameTheory.Core.UtilityComparison
 public import Interaction.Equilibrium.MenuRationality
 public import Vegas.Game.Client.Specification
 
