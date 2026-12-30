@@ -44,41 +44,41 @@ theorem expected_base_eq_of_source_law (formed : setup.WellFormed)
     (abstract : setup.abstractModel.BehavioralAssessment)
     (profile : Profile (model).behavioralSignature)
     (preserves : ((raw).run Initial horizon builder profile).map
-      (fun h => sourceReadout setup deadlines leaks h.state) =
+      (fun h => sourceConfig? setup deadlines leaks h.state) =
       (sourceRun abstract.strategy (instructionCount setup.program + 1)).map
-        (fun h => setup.protocolReadout h.state)) (who : Player) :
+        (fun h => setup.terminalConfig? h.state)) (who : Player) :
     expect ((raw).run Initial horizon builder profile) (fun h => base h.state who) =
       expect (sourceRun abstract.strategy (instructionCount setup.program + 1))
-        (fun h => (setup.protocolReadout h.state).elim 0
+        (fun h => (setup.terminalConfig? h.state).elim 0
           (fun t => utility (setup.parameterOutcome parameter t) who)) := by
-  let read := fun s => sourceReadout setup deadlines leaks s
-  let val := fun o => disqualificationReadoutUtility setup parameter utility disqualifiedPayoff o
+  let read := fun s => sourceConfig? setup deadlines leaks s
+  let val := fun o => disqualificationConfigUtility setup parameter utility disqualifiedPayoff o
       who
   have projected := congrArg (fun law => expect law val) preserves
   simp only [expect_map, Function.comp_def] at projected
   refine Eq.trans (expect_congr_on_support ?_) (projected.trans (expect_congr_on_support ?_))
   · intro h reached
     have image : read h.state ∈ (((raw).run Initial horizon builder profile).map
-        (fun j => sourceReadout setup deadlines leaks j.state)).support :=
+        (fun j => sourceConfig? setup deadlines leaks j.state)).support :=
       (PMF.mem_support_map_iff ..).2 ⟨h, reached, rfl⟩
     rw [preserves] at image
     obtain ⟨j, source, same⟩ := (PMF.mem_support_map_iff ..).1 image
     rw [← setup.abstractModel.runBehavioralTerminalFrom_initHistory
       setup.abstract_bounded.wellFoundedHistories _ setup.abstract_bounded] at source
     have stopped := setup.abstractModel.runBehavioralTerminalFrom_support_terminal _ _ _ j source
-    obtain ⟨t, actual⟩ := setup.exists_protocolReadout_of_terminal
+    obtain ⟨t, actual⟩ := setup.exists_terminalConfig_of_terminal
       (AdmissionRules.values setup.program) stopped
-    exact disqualificationBase_eq_readout_of_readout setup deadlines parameter utility
+    exact disqualificationBase_eq_of_sourceConfig setup deadlines parameter utility
       disqualifiedPayoff
       leaks h.state t (same.symm.trans actual) who
   · intro h _
-    cases readout : setup.protocolReadout h.state with
+    cases decoded : setup.terminalConfig? h.state with
     | none => rfl
     | some t =>
       exact disqualificationTerminalUtility_of_not_disqualified setup parameter utility
         disqualifiedPayoff
         (setup.not_disqualified_of_regularState (setup.regularState_trace formed h.trace)
-          who readout)
+          who decoded)
 
 omit [Fintype Player] in
 private theorem expected_audited_payoff {Outcome : Type} [Finite Outcome]
@@ -141,9 +141,9 @@ theorem ledger_deviation_gain_le_audit [(app).FiniteNature Initial builder]
       (fun h i => TerminalAudit.utility (base) (app).stateTraffic audit deposit h.state i)
       error profile)
     (preserves : ((raw).run Initial horizon builder profile).map
-      (fun h => sourceReadout setup deadlines leaks h.state) =
+      (fun h => sourceConfig? setup deadlines leaks h.state) =
       (sourceRun abstract.strategy (instructionCount setup.program + 1)).map
-        (fun h => setup.protocolReadout h.state)) (who : Player) (alternative : (app).Policy)
+        (fun h => setup.terminalConfig? h.state)) (who : Player) (alternative : (app).Policy)
     (admitted : (raw).Admissible Initial horizon builder who alternative) :
     let players := (raw).decodeProfile Initial horizon builder profile
     let deviating := (app).finish Initial horizon builder
@@ -151,7 +151,7 @@ theorem ledger_deviation_gain_le_audit [(app).FiniteNature Initial builder]
     let charge := fun s => TerminalAudit.charge (app).stateTraffic audit s who
     expect deviating (fun s => base s who) -
         expect (sourceRun abstract.strategy (instructionCount setup.program + 1))
-          (fun h => (setup.protocolReadout h.state).elim 0
+          (fun h => (setup.terminalConfig? h.state).elim 0
             (fun t => utility (setup.parameterOutcome parameter t) who)) ≤
       (expect deviating charge -
         expect ((raw).run Initial horizon builder profile) (fun h => charge h.state)) *

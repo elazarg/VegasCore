@@ -362,7 +362,7 @@ two-binding periodic ledger. Each may mix freely at its commitment and open
 its bit. Every fully supported Boolean law then occurs as the distribution of
 the second published bit at a source sequential equilibrium. Any countable
 language of ledger clients, with a fixed interpretation on this one ledger,
-misses at least one such selection. [Source and ledger readouts](../VegasExamples/ClientRepresentability.lean).
+misses at least one such selection. [Source and ledger terminal configurations](../VegasExamples/ClientRepresentability.lean).
 
 There is also an explicit, computable example. Each commitment chooses true
 with probability $\sqrt{2}-1$. To compare a rational threshold $q$ in the unit
@@ -375,7 +375,7 @@ At a finite horizon, composing finite rational activation laws gives rational
 probability to every final bit, even when the ticket bound depends on the
 entire private recall. Thus **every** certified completion of this explicit
 source assessment fails the rational-row representation premise. The conflict
-is already present in the initialized public readout. [Rational execution](../Interaction/Game/RationalExecution.lean) · [Exact obstruction](../VegasExamples/ClientRepresentability.lean).
+is already present in the initial public observation. [Rational execution](../Interaction/Game/RationalExecution.lean) · [Exact obstruction](../VegasExamples/ClientRepresentability.lean).
 
 Even a deterministic one-ticket source on a rational funded ledger can force
 irrational off-path transmission probabilities. Adaptive fair bits realize

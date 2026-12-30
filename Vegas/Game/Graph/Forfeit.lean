@@ -66,12 +66,12 @@ theorem forfeitUtility_bounded (who : Player) :
   classical
   by_cases inhabited : Nonempty (Parameter × PublicOutcome setup.program)
   · obtain ⟨anchor⟩ := inhabited
-    refine ⟨|utility anchor who| + |forfeit| + |forfeit| * (revealCells setup.program).length, ?_⟩
+    refine ⟨|utility anchor who| + |forfeit| + |forfeit| * (revealVars setup.program).length, ?_⟩
     intro outcome
     have count : (failedReveals setup.program who outcome.2 : ℝ) ≤
-        (revealCells setup.program).length := by
+        (revealVars setup.program).length := by
       have naturalCount : failedReveals setup.program who outcome.2 ≤
-          (revealCells setup.program).length := List.length_filter_le _ _
+          (revealVars setup.program).length := List.length_filter_le _ _
       exact_mod_cast naturalCount
     have ordinary : |utility outcome who| ≤ |utility anchor who| + |forfeit| := by
       apply abs_le.mpr

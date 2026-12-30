@@ -262,17 +262,17 @@ def publicAnswer (state : app.ProtocolState) : PublicationResult Answer :=
 
 theorem publicAnswer_of_decode (final : app.Execution)
     (source : SourceProgram.Config Player simpleExpr program.terminalCtx)
-    (decoded : sourceReadout setup deadlines leaks (app.finished final) = some source) :
+    (decoded : sourceConfig? setup deadlines leaks (app.finished final) = some source) :
     publicAnswer (app.finished final) = bobResult (publicOutcome program source) := by
-  change ledgerReadout _ _ _ _ (some _) = _ at decoded
-  rw [ledgerReadout_eq_decode, decodeConfig?] at decoded
-  obtain ⟨cells, read, rfl⟩ := Option.map_eq_some_iff.mp decoded
-  have cell := decodeState?_agrees (terminalRefs program) final.application.config.store _
+  change ledgerSourceConfig? _ _ _ _ (some _) = _ at decoded
+  rw [ledgerSourceConfig?_eq_decode, decodeConfig?] at decoded
+  obtain ⟨vars, read, rfl⟩ := Option.map_eq_some_iff.mp decoded
+  have var := decodeState?_agrees (terminalRefs program) final.application.config.store _
     read bobPublication
-  change final.application.config.store (.inr bobRevealEvent) = some (cells.get bobPublication)
-    at cell
+  change final.application.config.store (.inr bobRevealEvent) = some (vars.get bobPublication)
+    at var
   change (ledgerGraph.publicStore final.application.config.store (.inr bobRevealEvent)).getD _ = _
-  rw [ledgerGraph.publicStore_of_public _ _ (by decide), cell]
+  rw [ledgerGraph.publicStore_of_public _ _ (by decide), var]
   rfl
 
 local notation "model" q => menu.information initial horizon (builder q)

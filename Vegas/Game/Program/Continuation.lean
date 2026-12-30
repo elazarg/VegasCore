@@ -43,9 +43,9 @@ def TerminalPayoffSpread {Parameter : Type}
     (setup.disqualificationProtocol admission).terminal high.state →
     (setup.disqualificationProtocol admission).terminal low.state →
     ∀ who,
-      (setup.protocolReadout high.state).elim 0
+      (setup.terminalConfig? high.state).elim 0
           (fun terminal => utility (setup.parameterOutcome parameter terminal) who) -
-        (setup.protocolReadout low.state).elim 0
+        (setup.terminalConfig? low.state).elim 0
           (fun terminal => utility (setup.parameterOutcome parameter terminal) who) ≤ bound
 
 /-- Decode arbitrary legal behavioral policies, uniformly over the setup draw. -/
@@ -112,12 +112,12 @@ theorem runBehavioralFrom_state [Fintype Player]
       (independentProduct fun who => profile who (infos who)).bind fun choices =>
         setup.protocolStep current.state (fun who => (choices who).1)) infos
 
-theorem runBehavioralFrom_readout [Finite Player]
+theorem runBehavioralFrom_terminalConfig [Finite Player]
     (profile : Profile (setup.disqualificationModel admission).behavioralSignature)
     (fuel : Nat) (history : (setup.disqualificationProtocol admission).History)
     (enough : setup.protocolRemaining history.state ≤ fuel) :
     ((setup.disqualificationModel admission).runBehavioralFrom profile fuel history).map
-        (fun final => setup.protocolReadout final.state) =
+        (fun final => setup.terminalConfig? final.state) =
       (setup.continuationDistribution (setup.decodeBehavioralProfile admission profile)
         history.state).map
         some := by

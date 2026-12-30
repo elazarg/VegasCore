@@ -6,14 +6,14 @@ public import GameTheoryExtensions.Analysis.Protocol.Decisions.UnilateralMixture
 public import Vegas.Game.Program.ProtocolNash
 public import Vegas.Source.Choice.BindingNormalization
 public import Vegas.Source.Choice.ValueBindingAdmission
-public import Vegas.Game.Nash.DeviationReadout
+public import Vegas.Game.Nash.DeviationFinalState
 public import Vegas.Game.Ledger.ChoiceSupport
 public import Vegas.Game.Ledger.Setup
 public import Vegas.Game.Ledger.FirstTurnCompletion
 
 @[expose] public section
 
-/-! # Public readout of ledger deviations under value admission -/
+/-! # Public outcome of ledger deviations under value admission -/
 
 noncomputable section
 
@@ -29,11 +29,11 @@ theorem clients_parameterOutcome_distribution
     {Parameter : Type} (parameter : State L ledger.setup.context → Parameter) (turns : Nat)
     (source : Profile (ledger.disqualificationModel admission).behavioralSignature) :
     ((ledger.unrestrictedGame.play (ledger.unrestrictedClients admission turns source)).map
-      fun state => (sourceReadout ledger.setup ⟨ledger.duration⟩ ledger.leaks state).map
+      fun state => (sourceConfig? ledger.setup ⟨ledger.duration⟩ ledger.leaks state).map
         (ledger.setup.parameterOutcome parameter)) =
       ((ledger.disqualificationModel admission).runBehavioral source
         (instructionCount ledger.setup.program + 1)).map
-          fun h => (ledger.setup.protocolReadout h.state).map
+          fun h => (ledger.setup.terminalConfig? h.state).map
             (ledger.setup.parameterOutcome parameter) := by
   let project := fun pair : State L ledger.setup.program.terminalCtx × Disqualifications Player =>
     ((parameter (initialState ledger.setup.program pair.1),
@@ -43,7 +43,7 @@ theorem clients_parameterOutcome_distribution
     (ledger.setup.decodeBehavioralProfile admission source) ledger.timely ledger.meets
     project
   have projected := congrArg (PMF.map (Option.map (ledger.setup.parameterOutcome parameter)))
-    ((ledger.setup.protocol_readout_distribution_eq admission).1 source)
+    ((ledger.setup.protocol_terminalConfig_distribution_eq admission).1 source)
   simp only [PMF.map_comp, Function.comp_def, Option.map_some] at projected
   simp only [unrestrictedGame, PMF.map_comp, Function.comp_def]
   exact honest.trans projected.symm
@@ -60,11 +60,11 @@ theorem deviation_parameterOutcome_distribution
       ((ledger.unrestrictedGame.play (Profile.update
         (ledger.unrestrictedClients admission turns source)
         who deviation)).map fun state =>
-          (sourceReadout ledger.setup ⟨ledger.duration⟩ ledger.leaks state).map
+          (sourceConfig? ledger.setup ⟨ledger.duration⟩ ledger.leaks state).map
             (ledger.setup.parameterOutcome parameter)) =
       (((ledger.disqualificationModel admission).runBehavioral (Profile.update source who
         replacement) (instructionCount ledger.setup.program + 1)).map fun h =>
-          (ledger.setup.protocolReadout h.state).map
+          (ledger.setup.terminalConfig? h.state).map
             (ledger.setup.parameterOutcome parameter)) := by
   let := Fintype.ofFinite Player
   let setup := ledger.setup
@@ -75,7 +75,7 @@ theorem deviation_parameterOutcome_distribution
   let project := fun pair : State L setup.program.terminalCtx × Disqualifications Player =>
     ((parameter (initialState setup.program pair.1), ⟨sourcePublicEnv pair.1, pair.2⟩) :
       Parameter × PublicOutcome setup.program)
-  obtain ⟨original, matched⟩ := asyncClientDeviation_readout_distribution setup ledger.leaks
+  obtain ⟨original, matched⟩ := asyncClientDeviation_finalState_distribution setup ledger.leaks
     ledger.timely ledger.meets turns decoded who deviation
   have onLedger := congrArg (PMF.map (Option.map project)) matched
   simp only [PMF.map_comp, Function.comp_def, Option.map_some, Option.map_map] at onLedger
@@ -96,10 +96,10 @@ theorem deviation_parameterOutcome_distribution
   refine ⟨replacement, ?_⟩
   have one (plan : PurePolicy who setup.program) :
       ((model.runBehavioral (Profile.update source who (choice plan)) fuel).map fun h =>
-        (setup.protocolReadout h.state).map observe) =
+        (setup.terminalConfig? h.state).map observe) =
       (setup.run (Function.update decoded who (plan.toBehavioral setup.program))).map
         (fun final => some (observe final)) := by
-    have runs := (setup.protocol_readout_distribution_eq admission).1
+    have runs := (setup.protocol_terminalConfig_distribution_eq admission).1
       (Profile.update source who (choice plan))
     rw [setup.decodeBehavioralProfile_update admission source who (normalized plan) (allowed plan)]
       at runs
@@ -130,7 +130,7 @@ theorem deviation_parameterOutcome_distribution
       exact congrArg mix.bind (funext fun plan => (one plan).symm)
 
 /-- The ledger and admitted unilateral deviation sets realize the same joint laws of the initial
-parameter, public cells and disqualifications against the other players' first-turn clients. -/
+parameter, public variables and disqualifications against the other players' first-turn clients. -/
 theorem deviation_parameterOutcome_range_eq
     (ledger : LedgerSetup Player L) (admission : AdmissionRules ledger.setup.program)
     {Parameter : Type} (parameter : State L ledger.setup.context → Parameter) (turns : Nat)
@@ -139,10 +139,10 @@ theorem deviation_parameterOutcome_range_eq
     let observe := ledger.setup.parameterOutcome parameter
     Set.range (fun deviation => (ledger.unrestrictedGame.play
         (Profile.update (clients source) who deviation)).map fun state =>
-        (sourceReadout ledger.setup ⟨ledger.duration⟩ ledger.leaks state).map observe) =
+        (sourceConfig? ledger.setup ⟨ledger.duration⟩ ledger.leaks state).map observe) =
       Set.range (fun replacement => ((ledger.disqualificationModel admission).runBehavioral
         (Profile.update source who replacement) (instructionCount ledger.setup.program + 1)).map
-          fun h => (ledger.setup.protocolReadout h.state).map observe) := by
+          fun h => (ledger.setup.terminalConfig? h.state).map observe) := by
   intro clients observe
   apply Set.Subset.antisymm
   · rintro _ ⟨deviation, rfl⟩

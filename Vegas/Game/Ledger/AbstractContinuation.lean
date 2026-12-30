@@ -12,8 +12,8 @@ public import Vegas.Ledger.Outcome.Publication
 /-! # Prescribed graph continuations at genuine histories of the abstract game
 
 The existing source restriction and compiler continuation laws determine the
-complete prescribed readout from every genuine history of the abstract game. In particular,
-the canonical public-phase continuation potential has no disqualified player. Neither
+complete prescribed terminal configuration from every genuine history of the abstract game. In
+particular, the canonical public-phase continuation potential has no disqualified player. Neither
 positive reach probability nor an equilibrium hypothesis is needed.
 -/
 
@@ -48,8 +48,8 @@ theorem SourceResidual.clear_of_abstract_history
     ProtocolState.not_disqualified_of_regular who setup.program point abstract
 
 /-- The canonical prescribed continuation from a genuine history of the abstract game has the
-abstract full source readout, including its source action and the record of disqualifications. -/
-theorem SourceResidual.prescribed_readout_distribution_of_abstract_history [Finite Player]
+abstract terminal configuration, including its source action and the record of disqualifications. -/
+theorem SourceResidual.prescribed_terminalConfig_distribution_of_abstract_history [Finite Player]
     (wellFormed : setup.WellFormed)
     (admission : AdmissionRules setup.program)
     (abstract : GameTheory.Profile setup.abstractModel.behavioralSignature)
@@ -87,7 +87,7 @@ theorem SourceResidual.prescribed_readout_distribution_of_abstract_history [Fini
     runPlan_canonical_prescribed_compile_of_reachable setup.program _ submits origin.remaining
       origin reachable clean
   refine (congrArg (PMF.map _) repaired).trans ?_
-  have sourceDistribution := residual.runPlan_readout_distribution
+  have sourceDistribution := residual.runPlan_terminalConfig_distribution
   have sourceState := congrArg
     (fun point => (setup.continuationDistribution (setup.decodeBehavioralProfile admission target)
       point).map some) state.symm
@@ -124,7 +124,7 @@ theorem SourceResidual.prescribed_disqualificationDistribution_of_abstract_histo
       (ContextRefs.initial setup.context (outputLayout setup.program))
       (Revelations.initial setup.context) [] (outputEmbedding setup.program)
       final.store final.history
-  have sourceDistribution := residual.prescribed_readout_distribution_of_abstract_history
+  have sourceDistribution := residual.prescribed_terminalConfig_distribution_of_abstract_history
     wellFormed admission
     abstract target agrees submits reachable history state
   change run.map read = _ at sourceDistribution

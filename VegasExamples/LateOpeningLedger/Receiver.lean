@@ -166,8 +166,8 @@ theorem receiver_payoff_le_one (reward forfeit : ℝ) (deposit : Player → ℝ)
     payoff reward forfeit deposit state bob ≤ 1 := by
   unfold payoff TerminalAudit.utility
   apply le_trans (sub_le_self _ (mul_nonneg (TerminalAudit.charge_mem_Icc _ _ _ _).1 funded))
-  change (sourceReadout setup deadlines leaks state).elim 0 _ ≤ 1
-  cases sourceReadout setup deadlines leaks state with
+  change (sourceConfig? setup deadlines leaks state).elim 0 _ ≤ 1
+  cases sourceConfig? setup deadlines leaks state with
   | none => exact zero_le_one
   | some source =>
     change grossUtility reward _ bob - forfeit * _ ≤ 1
@@ -185,8 +185,9 @@ theorem receiver_reply_payoff (q : Chance) (canDrop : q.1 < 1)
       if index = (if bit then 5 else 4) then 1 else 0 := by
   rw [payoff, TerminalAudit.utility,
     no_receiver_charge q canDrop bit label slot index final reached, zero_mul, sub_zero]
-  change (sourceReadout setup deadlines leaks (app.finished final)).elim 0 _ = _
-  rw [reply_readout bit label false _ (realized_reply_config q bit label slot _ final reached)]
+  change (sourceConfig? setup deadlines leaks (app.finished final)).elim 0 _ = _
+  rw [reply_terminalConfig bit label false _
+      (realized_reply_config q bit label slot _ final reached)]
   change (if (answerValue index).val = (if bit then 5 else 4) then 1 else 0) -
     forfeit * (0 : Nat) = _
   cases bit <;> fin_cases index <;> simp [answerValue]

@@ -27,7 +27,7 @@ variable {Player : Type} [DecidableEq Player]
   {L : IExpr} [IExpr.ResultTypes L] {graph : Vegas.EventGraph Player L}
 
 /-- Existing ledger fields sufficient for the silent window's joint law.
-This is a proof readout; it is not a player's observation or extra state. -/
+This is a proof observable; it is not a player's observation or extra state. -/
 def bindingTraffic (deadlines : EventDeadlines graph)
     (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
     (viewer : Player) (execution : (reactiveApplication deadlines leaks).Execution) :=
@@ -115,7 +115,7 @@ theorem initial_bindingTraffic_factorization (deadlines : EventDeadlines graph)
   initial_bindingTraffic_factorization_of_view deadlines leaks viewer prior id
     EventGraph.Config.initial (graph.playerObserve viewer) (fun _ _ _ _ same => same)
 
-/-- Automatic completion preserves equality of the existing ledger traffic readout. -/
+/-- Automatic completion preserves equality of the existing ledger traffic observable. -/
 theorem bindingTraffic_drain (deadlines : EventDeadlines graph)
     (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
     (left right : (reactiveApplication deadlines leaks).Execution) (viewer : Player)

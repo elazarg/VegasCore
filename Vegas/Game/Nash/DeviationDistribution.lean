@@ -14,7 +14,7 @@ public import Vegas.Game.Ledger.TurnPolicy
 
 @[expose] public section
 
-/-! # Source readout of ledger unilateral deviations -/
+/-! # Source terminal configuration of ledger unilateral deviations -/
 
 noncomputable section
 
@@ -42,8 +42,8 @@ variable
 include timely meets effective
 
 /-- One source policy matches both the completed graph configuration that a deviation from the
-compiled clients reaches and the terminal source readout of their ledger execution. -/
-theorem compiledClient_deviation_config_and_readout :
+compiled clients reaches and the terminal configuration of their ledger execution. -/
+theorem compiledClient_deviation_config_and_finalState :
     let players := Function.update
       (compiledClient setup setup.programOrderDependencies deadlines.duration
         leaks bound turns firstTurnTiming profile) who deviation
@@ -55,7 +55,7 @@ theorem compiledClient_deviation_config_and_readout :
             (compileEventProfile setup.program (Function.update profile who policy)))) ∧
       ((application setup deadlines leaks).roundsFrom (initialDistribution setup) builder
         players horizon).map
-          (fun final => sourceReadout setup deadlines leaks
+          (fun final => sourceConfig? setup deadlines leaks
             ((application setup deadlines leaks).finished final)) =
         (setup.run (Function.update profile who policy)).map some := by
   intro players
@@ -95,15 +95,15 @@ theorem compiledClient_deviation_config_and_readout :
   refine ⟨translated, whole, ?_⟩
   have gameLaw := setup.programOrderGraph.gameForm_play_map_val
     inputs setup.programOrderGraph.canonicalScheduler compiled
-  have graph := sourceReadout_distribution_of_config_distribution setup deadlines leaks compiled
+  have graph := sourceConfig?_distribution_of_config_distribution setup deadlines leaks compiled
     (whole.trans gameLaw.symm)
   have source := congrArg (PMF.map some)
     (canonical_setup_distribution setup (Function.update profile who translated))
   exact graph.trans (by simpa only [PMF.map_comp, Function.comp_def, compiled] using source)
 
-/-- One source deviation realizes the terminal readout and every decoded ledger rank
+/-- One source deviation realizes the terminal configuration and every decoded ledger rank
 against the clients of the other players. -/
-theorem deviation_prefix_and_readout_distributions_eq [Fintype Player] :
+theorem deviation_prefix_and_finalState_distributions_eq [Fintype Player] :
     let players := Function.update
       (compiledClient setup setup.programOrderDependencies deadlines.duration
         leaks bound turns firstTurnTiming profile) who deviation
@@ -119,12 +119,12 @@ theorem deviation_prefix_and_readout_distributions_eq [Fintype Player] :
             (PMF.pure (ProtocolState.entry setup.program (Config.initial initial)))).map some) ∧
       ((application setup deadlines leaks).roundsFrom (initialDistribution setup) builder
         players horizon).map
-          (fun final => sourceReadout setup deadlines leaks
+          (fun final => sourceConfig? setup deadlines leaks
             ((application setup deadlines leaks).finished final)) =
         (setup.run (Function.update profile who policy)).map some := by
   intro players boundary
   obtain ⟨policy, graphLaw, terminal⟩ :=
-    compiledClient_deviation_config_and_readout setup deadlines leaks horizon builder delay
+    compiledClient_deviation_config_and_finalState setup deadlines leaks horizon builder delay
       bound turns timely meets profile who effective deviation
   let inputs := setup.initialDistribution.map setup.eventInputs
   change ((reactiveApplication deadlines leaks).roundsFrom ((setup.initialDistribution.map
@@ -143,8 +143,8 @@ theorem deviation_prefix_and_readout_distributions_eq [Fintype Player] :
   simpa only [PMF.map_comp, Function.comp_def, boundary, inputs, decode] using decoded
 
 /-- A unilateral ledger deviation has one source replacement matching the joint law of
-every bounded list of successive decoded protocol states and the terminal source readout. -/
-theorem deviation_path_and_readout [Fintype Player] {Obs : Type*} :
+every bounded list of successive decoded protocol states and the terminal configuration. -/
+theorem deviation_path_and_finalState [Fintype Player] {Obs : Type*} :
     let players := Function.update
       (compiledClient setup setup.programOrderDependencies deadlines.duration
         leaks bound turns firstTurnTiming profile) who deviation
@@ -160,12 +160,12 @@ theorem deviation_path_and_readout [Fintype Player] {Obs : Type*} :
                 (ProtocolState.entry setup.program (Config.initial initial))) ∧
       ((application setup deadlines leaks).roundsFrom (initialDistribution setup) builder
         players horizon).map
-          (fun final => sourceReadout setup deadlines leaks
+          (fun final => sourceConfig? setup deadlines leaks
             ((application setup deadlines leaks).finished final)) =
         (setup.run (Function.update profile who policy)).map some := by
   intro players
   obtain ⟨policy, graphLaw, terminal⟩ :=
-    compiledClient_deviation_config_and_readout setup deadlines leaks horizon builder delay
+    compiledClient_deviation_config_and_finalState setup deadlines leaks horizon builder delay
       bound turns timely meets profile who effective deviation
   change ((reactiveApplication deadlines leaks).roundsFrom ((setup.initialDistribution.map
     setup.eventInputs).map State.initial) builder players horizon).map _ = _ at graphLaw

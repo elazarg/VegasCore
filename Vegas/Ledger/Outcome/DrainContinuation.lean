@@ -14,7 +14,7 @@ public import Vegas.Ledger.Execution.AcceptedOutput
 
 On the sequential graph, automatic completion executes precisely the next
 mechanical instruction of the ordinary policy runner. It retains every typed
-cell, actual decision and disqualification event, without querying an activation.
+variable, actual decision and disqualification event, without querying an activation.
 -/
 
 noncomputable section

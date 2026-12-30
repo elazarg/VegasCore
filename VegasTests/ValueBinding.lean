@@ -9,13 +9,13 @@ public import Vegas.Expr.Simple
 
 /-! # Regression for the value-binding translation
 
-One player binds a cell and opens it, under a guard that accepts everything, so
+One player binds a variable and opens it, under a guard that accepts everything, so
 the payoff separates a published value from a failure. A policy that binds an
 unopenable candidate and opens it is worth nothing; the translation binds a real
 value instead and must therefore refuse to open it, or the published value would
 change the payoff.
 
-The translation must refuse at exactly the cells it replaced, preserving the
+The translation must refuse at exactly the variables it replaced, preserving the
 public outcome and complete record of disqualifications.
 -/
 
@@ -53,7 +53,7 @@ def profileOf (policy : PurePolicy (who := ()) program) :
 
 /-- Binding failure and opening it publishes failure, which pays nothing. -/
 example :
-    (program.run (profileOf failingPolicy) (Env.empty (CellVal simpleExpr))).map
+    (program.run (profileOf failingPolicy) (Env.empty (VarVal simpleExpr))).map
       (fun final => program.evaluatePayouts final.state) = PMF.pure [((), 0)] := by
   unfold SourceProgram.run program
   rw [SourceProgram.runFrom]
@@ -69,7 +69,7 @@ example :
 open, the publication would carry that value and pay one. -/
 example :
     (program.run (profileOf (PurePolicy.bindValues program failingPolicy))
-        (Env.empty (CellVal simpleExpr))).map
+        (Env.empty (VarVal simpleExpr))).map
       (fun final => program.evaluatePayouts final.state) = PMF.pure [((), 0)] := by
   unfold SourceProgram.run program
   rw [SourceProgram.runFrom]
@@ -88,7 +88,7 @@ def genuinePolicy : PurePolicy (who := ()) program :=
   (fun _ _ _ => some (.success false), (fun _ _ _ => true, PUnit.unit))
 
 example :
-    (program.run (profileOf genuinePolicy) (Env.empty (CellVal simpleExpr))).map
+    (program.run (profileOf genuinePolicy) (Env.empty (VarVal simpleExpr))).map
       (fun final => program.evaluatePayouts final.state) = PMF.pure [((), 1)] := by
   unfold SourceProgram.run program
   rw [SourceProgram.runFrom]
@@ -104,7 +104,7 @@ example :
 that refused wherever it saw the canonical value would pay nothing here. -/
 example :
     (program.run (profileOf (PurePolicy.bindValues program genuinePolicy))
-        (Env.empty (CellVal simpleExpr))).map
+        (Env.empty (VarVal simpleExpr))).map
       (fun final => program.evaluatePayouts final.state) = PMF.pure [((), 1)] := by
   unfold SourceProgram.run program
   rw [SourceProgram.runFrom]
@@ -120,7 +120,7 @@ example :
 outside it, and its translation is inside. -/
 example : ¬ ValueBinding program (PurePolicy.toBehavioral program failingPolicy) := by
   intro h
-  let view := (Config.initial (Env.empty (CellVal (Player := Unit) simpleExpr))).view ()
+  let view := (Config.initial (Env.empty (VarVal (Player := Unit) simpleExpr))).view ()
   have active : () ∉ view.disqualified := by simp [view]
   exact h.1 rfl view active (by simp [program, PurePolicy.toBehavioral, failingPolicy])
 

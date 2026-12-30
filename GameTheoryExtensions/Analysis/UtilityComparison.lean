@@ -124,39 +124,39 @@ theorem GameForm.isεNash_of_compiled
   have deviating := abs_le.mp (value (Profile.update profile who alternative) who)
   linarith only [compared, honest.2, deviating.1]
 
-/-- A common payoff readout allows approximate Nash transport between
+/-- A common payoff result allows approximate Nash transport between
 different games. Honest execution and every unilateral deviation need
 their own law bounds. The deviation can have a different representation in
 the reference ledger. -/
-theorem GameForm.isεNash_of_readout_withinTV
+theorem GameForm.isεNash_of_result_withinTV
     {target : GameForm.{uι, us', uo'} ι}
-    {Readout : Type*}
-    (referenceReadout : form.sig.Outcome → Readout) (targetReadout : target.sig.Outcome → Readout)
-    (payoff : Readout → ι → ℝ) (low : ι → ℝ) (width honestError deviationError : ℝ)
+    {Result : Type*}
+    (referenceResult : form.sig.Outcome → Result) (targetResult : target.sig.Outcome → Result)
+    (payoff : Result → ι → ℝ) (low : ι → ℝ) (width honestError deviationError : ℝ)
     (bounded : ∀ who outcome, low who ≤ payoff outcome who ∧
       payoff outcome who ≤ low who + width)
     {candidate : Profile target.sig}
-    (equilibrium : IsεNash form (fun result => payoff (referenceReadout result)) ε profile)
-    (honest : PMF.WithinTV honestError ((target.play candidate).map targetReadout)
-      ((form.play profile).map referenceReadout))
+    (equilibrium : IsεNash form (fun result => payoff (referenceResult result)) ε profile)
+    (honest : PMF.WithinTV honestError ((target.play candidate).map targetResult)
+      ((form.play profile).map referenceResult))
     (deviations : ∀ who (replacement : target.sig.Strategy who),
       ∃ alternative : form.sig.Strategy who,
         PMF.WithinTV deviationError
-          ((target.play (Profile.update candidate who replacement)).map targetReadout)
-          ((form.play (Profile.update profile who alternative)).map referenceReadout)) :
-    IsεNash target (fun result => payoff (targetReadout result))
+          ((target.play (Profile.update candidate who replacement)).map targetResult)
+          ((form.play (Profile.update profile who alternative)).map referenceResult)) :
+    IsεNash target (fun result => payoff (targetResult result))
       (ε + (honestError + deviationError) * width) candidate := by
-  have magnitude (who : ι) (outcome : Readout) :
+  have magnitude (who : ι) (outcome : Result) :
       |payoff outcome who| ≤ |low who| + |width| := by
     obtain ⟨lower, upper⟩ := bounded who outcome
     exact abs_le.mpr ⟨by linarith [neg_abs_le (low who), abs_nonneg width],
       by linarith [le_abs_self (low who), le_abs_self width]⟩
   have referenceIntegrable (players : Profile form.sig) (who : ι) :
-      UtilityIntegrable (fun result => payoff (referenceReadout result)) who (form.play players) :=
-    payoffIntegrable_of_bounded _ _ (fun result => magnitude who (referenceReadout result))
+      UtilityIntegrable (fun result => payoff (referenceResult result)) who (form.play players) :=
+    payoffIntegrable_of_bounded _ _ (fun result => magnitude who (referenceResult result))
   have targetIntegrable (players : Profile target.sig) (who : ι) :
-      UtilityIntegrable (fun result => payoff (targetReadout result)) who (target.play players) :=
-    payoffIntegrable_of_bounded _ _ (fun result => magnitude who (targetReadout result))
+      UtilityIntegrable (fun result => payoff (targetResult result)) who (target.play players) :=
+    payoffIntegrable_of_bounded _ _ (fun result => magnitude who (targetResult result))
   rw [isεNash_iff_expect_le_of_integrable _ fun who _ => referenceIntegrable _ who] at equilibrium
   rw [isεNash_iff_expect_le_of_integrable _ fun who _ => targetIntegrable _ who]
   intro who replacement

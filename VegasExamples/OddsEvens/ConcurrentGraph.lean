@@ -142,7 +142,7 @@ private theorem sourceUtility_integrable (law : PMF setup.abstractProtocol.Histo
 
 theorem uniform_isNash : IsεNash
     (setup.abstractModel.toBehavioralGameForm (instructionCount setup.program + 1))
-    (fun final who => (setup.protocolReadout final.state).elim 0
+    (fun final who => (setup.terminalConfig? final.state).elim 0
       (fun terminal => sourceUtility (setup.parameterOutcome (fun _ => ()) terminal) who))
     0 uniformAssessment.strategy := by
   rw [IsεNash, isNash_iff]
@@ -172,14 +172,14 @@ theorem source_attempting (who : Player) : Attempting program (source who) :=
 theorem uniform_joint_distribution :
     (setup.abstractModel.runBehavioral uniformAssessment.strategy
       (instructionCount setup.program + 1)).map (fun final =>
-        (setup.protocolReadout final.state, fun who => (setup.protocolReadout final.state).elim 0
+        (setup.terminalConfig? final.state, fun who => (setup.terminalConfig? final.state).elim 0
           (fun terminal => sourceUtility (setup.parameterOutcome (fun _ => ()) terminal) who))) =
         uniformJointDistribution := by
   rw [← uniform_source_joint_distribution]
   apply map_congr_on_support _
   intro final _supported
   refine Prod.ext rfl (funext fun who => ?_)
-  exact (setup.abstract_disqualificationReadoutUtility wellFormed (fun _ => ()) sourceUtility
+  exact (setup.abstract_disqualificationConfigUtility wellFormed (fun _ => ()) sourceUtility
     (fun _ => 0) final who).symm
 
 /-- The declared payouts leave a player that fails a reveal at most what it gets otherwise. -/
@@ -198,11 +198,11 @@ theorem graph_equilibrium (scheduler : graph.PublicScheduler) :
       (setup.graphTerminalPayoff dependencies (fun _ => ()) sourceUtility) 0 graphClients ∧
     (∀ outcome ∈ ((graph.gameForm (setup.graphInputs dependencies) scheduler).play
         graphClients).support,
-      (setup.graphReadout dependencies outcome).disqualified = ∅ ∧
+      (setup.graphSourceConfig dependencies outcome).disqualified = ∅ ∧
         ∀ who, failedReveals program who
-          (publicOutcome program (setup.graphReadout dependencies outcome)) = 0) ∧
+          (publicOutcome program (setup.graphSourceConfig dependencies outcome)) = 0) ∧
     (((graph.gameForm (setup.graphInputs dependencies) scheduler).play graphClients).map
-      (fun outcome => (some (setup.graphReadout dependencies outcome),
+      (fun outcome => (some (setup.graphSourceConfig dependencies outcome),
         setup.graphTerminalPayoff dependencies (fun _ => ()) sourceUtility outcome))) =
       uniformJointDistribution ∧
     ∀ who, expect ((graph.gameForm (setup.graphInputs dependencies) scheduler).play graphClients)

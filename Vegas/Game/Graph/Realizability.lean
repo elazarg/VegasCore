@@ -71,7 +71,7 @@ private theorem SourceResidual.actionDistribution_effective {rank : Nat}
         cases result : source.state.get selected with
         | failure => simp only [result, PublicationResult.isSuccess] at opens; cases opens
         | success value =>
-            exact ⟨value, by simpa only [result, cellValue] using
+            exact ⟨value, by simpa only [result, varValue] using
               reads.checkpoint.agrees selected⟩
 
 /-- Compiling a profile with authentic attempts supplies the graph-level realizability

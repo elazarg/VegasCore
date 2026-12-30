@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Ledger.View.Traffic
-public import Interaction.Recall.MessageReadout
+public import Interaction.Recall.MessageRecord
 
 @[expose] public section
 
@@ -11,7 +11,7 @@ public import Interaction.Recall.MessageReadout
 
 A designated existing owner visit submits one canonical binding. All other
 visits respond silently. The actual roster law has
-the same foreign auxiliary readout for any private binding result. The owner
+the same foreign auxiliary observable for any private binding result. The owner
 case requires the same private result. The policy uses only its actual response
 count to choose the visit.
 -/

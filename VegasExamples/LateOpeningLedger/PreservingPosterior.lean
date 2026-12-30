@@ -44,7 +44,7 @@ theorem canonical_settlement (q : Chance) (offers : 0 < q.1) (drops : q.1 < 1)
     (p : Player → app.Policy) (allowed : ∀ i, menu.Admissible initial horizon (builder q) i (p i))
     (reward forfeit : ℝ) (deposit : Player → ℝ) (final : app.Execution)
     (reached : final ∈ (app.runRounds (builder q) p 15 (afterExpiry bit label slot ok)).support) :
-    ∃ src, sourceReadout setup deadlines leaks (app.finished final) = some src ∧
+    ∃ src, sourceConfig? setup deadlines leaks (app.finished final) = some src ∧
       (setup.parameterOutcome parameter src).1.2 = label ∧
       aliceResult (publicOutcome program src) = (if ok then .success bit else .failure) ∧
       payoff reward forfeit deposit (app.finished final) alice =
@@ -55,10 +55,10 @@ theorem canonical_settlement (q : Chance) (offers : 0 < q.1) (drops : q.1 < 1)
   obtain ⟨last⟩ := menu.trace_runRounds_of_admissible initial horizon (builder q) p allowed
     0 15 e final trace reached
   have raw := menu.toRawTrace _ _ _ last
-  obtain ⟨src, decoded⟩ := ledgerReadout_exists_of_terminal setup
+  obtain ⟨src, decoded⟩ := ledgerSourceConfig?_exists_of_terminal setup
     setup.programOrderDependencies deadlines.duration leaks ⟨0, none, final⟩
     (completes q _ raw ⟨rfl, rfl⟩)
-  change sourceReadout setup deadlines leaks (app.finished final) = some src at decoded
+  change sourceConfig? setup deadlines leaks (app.finished final) = some src at decoded
   let other := Function.update p alice (fun _ _ => PMF.pure (⟨none⟩ : app.Action))
   have cursor := command_budget q _ (menu.toRawTrace _ _ _ trace)
   change 15 + e.environmentRecall.length = 26 at cursor
@@ -76,11 +76,11 @@ theorem canonical_settlement (q : Chance) (offers : 0 < q.1) (drops : q.1 < 1)
   have stored := Config.Step.path_store_of_some
     (reactive_runRounds_graph_steps deadlines leaks (builder q) p 15 e final reached)
     _ _ (expiry_publication bit label slot ok)
-  have cell : final.application.config.store (.inr aliceEvent) =
+  have var : final.application.config.store (.inr aliceEvent) =
       some (aliceResult (publicOutcome program src)) := by
-    change ledgerReadout _ _ _ _ (some _) = _ at decoded
-    rw [ledgerReadout_eq_decode, decodeConfig?] at decoded
-    obtain ⟨cells, read, rfl⟩ := Option.map_eq_some_iff.mp decoded
+    change ledgerSourceConfig? _ _ _ _ (some _) = _ at decoded
+    rw [ledgerSourceConfig?_eq_decode, decodeConfig?] at decoded
+    obtain ⟨vars, read, rfl⟩ := Option.map_eq_some_iff.mp decoded
     exact decodeState?_agrees (terminalRefs program) final.application.config.store _
       read alicePublication
   have known := terminal_label q p 15 e final reached src decoded
@@ -91,9 +91,9 @@ theorem canonical_settlement (q : Chance) (offers : 0 < q.1) (drops : q.1 < 1)
     rw [show e.application = _ from expiry_ledger ..]
     cases ok <;> exact Int.toNat_natCast label.val
   refine ⟨src, decoded, known.trans initLabel, ?_, ?_⟩
-  · exact Option.some.inj (cell.symm.trans stored)
+  · exact Option.some.inj (var.symm.trans stored)
   · rw [payoff, TerminalAudit.utility, clean, zero_mul, sub_zero]
-    change (sourceReadout setup deadlines leaks (app.finished final)).elim 0 _ = _
+    change (sourceConfig? setup deadlines leaks (app.finished final)).elim 0 _ = _
     rw [decoded]
     change grossUtility reward _ alice -
       forfeit * (failedReveals program alice (publicOutcome program src) : ℝ) = _
@@ -128,7 +128,7 @@ theorem preserving_posterior_bounds (q : Chance) (offers : 0 < q.1) (drops : q.1
       (fun who h => payoff reward forfeit deposit h.state who))
     (preserves : (app.roundsFrom initial (builder q)
       (menu.decodeProfile initial horizon (builder q) a.strategy) horizon).map
-      (fun e => sourceReadout setup deadlines leaks (app.finished e)) =
+      (fun e => sourceConfig? setup deadlines leaks (app.finished e)) =
         prior.map fun d => some (finalConfig d.1 d.2 true safe true))
     (bit : Bool) (representative : Fin 3) (slot : Fin 2) (site : (model q).InformationSite bob)
     (info : site.1 = some ([bobObservationRecord bit representative (slot == 0)],

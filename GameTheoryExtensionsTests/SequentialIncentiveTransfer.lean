@@ -113,19 +113,19 @@ theorem clean_charge_test_separates {deposit : ℝ} (nonneg : 0 ≤ deposit) :
       observe assessment utility).mp eq.1 () (decisionSite, rewardingPolicy.toBehavioral))
 
 /-! A normal-form source has one binary decision and no continuation game.
-The target has a distinct, unreached decision after entering. Its readout
+The target has a distinct, unreached decision after entering. Its result
 counts both exiting and rewarding as success. -/
 
 def binaryGame : GameForm Unit :=
   GameForm.deterministic ⟨fun _ => Bool, Bool⟩ (fun profile => profile ())
 
-def binaryReadout (history : arena.History) : Bool :=
+def binaryResult (history : arena.History) : Bool :=
   decide (history.state = .exited ∨ history.state = .rewarded)
 
 private theorem binary_law (history : arena.History)
     (atDecision : history = arena.initHistory ∨ history = decisionHistory) :
     (model.runBehavioralTerminalFrom arena_wellFoundedHistories rewardingAssessment.strategy
-      history).map binaryReadout = PMF.pure true := by
+      history).map binaryResult = PMF.pure true := by
   change (model.runBehavioralTerminalFrom arena_wellFoundedHistories
     (fun who => (rewardingProfile who).toBehavioral) history).map _ = _
   rw [terminal_eq]
@@ -154,24 +154,24 @@ private theorem binary_law (history : arena.History)
     rfl
 
 /-- A root incentive in a different source representation certifies both
-root and unreached decisions in the target, with equal prescribed readout. -/
+root and unreached decisions in the target, with equal prescribed result. -/
 theorem binary_nash_to_se (utility : Bool → Unit → ℝ)
     (source : IsNash binaryGame (euPreference utility) (fun _ => true)) :
     rewardingAssessment.IsSequentialEquilibrium decisionRecall.decisionInformationAntichain
-      arena_wellFoundedHistories (fun who history => utility (binaryReadout history) who) ∧
+      arena_wellFoundedHistories (fun who history => utility (binaryResult history) who) ∧
     (model.runBehavioralTerminalFrom arena_wellFoundedHistories rewardingAssessment.strategy
-      arena.initHistory).map binaryReadout = binaryGame.play (fun _ => true) := by
+      arena.initHistory).map binaryResult = binaryGame.play (fun _ => true) := by
   have binaryOrder : utility false () ≤ utility true () := by
     have compared := (isNash_iff _).mp source () false
     change (IncentiveComparison.mk (PMF.pure true) (PMF.pure false)).Holds
       (utility · ()) at compared
     simpa only [IncentiveComparison.holds_iff, expect_pure] using compared
   refine ⟨(model.sequentialEquilibrium_iff_holds_rootOrUnreached arena_wellFoundedHistories
-    binaryReadout rewardingAssessment decisionRecall rewardingAssessment_consistent
+    binaryResult rewardingAssessment decisionRecall rewardingAssessment_consistent
     utility).mpr ?_, binary_law _ (.inl rfl)⟩
   intro who deviation
   cases who
-  have prescribed : (model.rootOrUnreachedComparison arena_wellFoundedHistories binaryReadout
+  have prescribed : (model.rootOrUnreachedComparison arena_wellFoundedHistories binaryResult
       rewardingAssessment () deviation).prescribed = PMF.pure true := by
     cases deviation with
     | inl => exact binary_law _ (.inl rfl)

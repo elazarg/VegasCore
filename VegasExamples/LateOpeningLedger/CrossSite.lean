@@ -40,7 +40,7 @@ theorem preserving_crossed_continuation (q : Chance) (offers : 0 < q.1) (drops :
       (fun who h => payoff reward forfeit deposit h.state who))
     (preserves : (app.roundsFrom initial (builder q)
       (menu.decodeProfile initial horizon (builder q) a.strategy) horizon).map
-      (fun e => sourceReadout setup deadlines leaks (app.finished e)) =
+      (fun e => sourceConfig? setup deadlines leaks (app.finished e)) =
         prior.map fun d => some (finalConfig d.1 d.2 true safe true))
     (bit : Bool) (early late : Fin 3) (first second : (model q).InformationSite bob)
     (seen : first.1 = some ([bobObservationRecord bit early true],

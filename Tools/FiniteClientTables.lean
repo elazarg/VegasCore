@@ -86,7 +86,7 @@ def boundary {O : Type} [DecidableEq O] (start : E.History) (read : E.History �
   let (labels, masses) := observed read mass
   Json.arr #[toJson (index start), labels, masses]
 
-/-- The initialized readout and realized settlement, with forbidden endpoints
+/-- The initialized terminal configuration and realized settlement, with forbidden endpoints
 supplied by the fixed default and count-charge tests. -/
 def root {O : Type} [DecidableEq O] (start : E.History) (forbidden : E.History → Bool)
     (read : E.History → O) (mass : O → Nat) : Json :=

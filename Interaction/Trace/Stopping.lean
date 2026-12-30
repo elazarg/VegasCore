@@ -248,7 +248,7 @@ section RoundCongruence
 variable {β : Type*}
 
 /-- **Stopped runs from a round congruence.** Two profiles whose single rounds
-have equal laws of a readout `ψ` from executions with equal readouts, under
+have equal laws of a result `ψ` from executions with equal results, under
 per-side invariants that rounds keep and that determine when to stop, have
 equal laws of `ψ` after any number of stopped rounds. The invariants are indexed
 by the rounds still to run. -/
@@ -387,7 +387,7 @@ private theorem runUntil_map_eq_none_of_absorbing {Traffic : Type}
       map_congr_on_support _ fun final member => erase final (finalBad final member)
     _ = _ := pmf_map_fun_const _ _
 
-/-- Adding an absorbing failure stop does not change a readout that discards
+/-- Adding an absorbing failure stop does not change a result that discards
 all failed continuations. The evaluator and round budget remain the same. -/
 theorem runUntil_map_stop_or_absorbing {Traffic : Type}
     (builder : app.Builder) (players : Principal → app.Policy)

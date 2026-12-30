@@ -252,7 +252,7 @@ theorem receiver_settles_from_view (q : Chance) (e : app.Execution)
     (allowed : ∀ who, menu.Admissible initial horizon (builder q) who (players who))
     (reward forfeit : ℝ) (deposit : Player → ℝ) (final : app.Execution)
     (reached : final ∈ (app.runRounds (builder q) players 15 e).support) :
-    ∃ source, sourceReadout setup deadlines leaks (app.finished final) = some source ∧
+    ∃ source, sourceConfig? setup deadlines leaks (app.finished final) = some source ∧
       aliceResult (publicOutcome program source) = (if published then .success bit else .failure) ∧
       bobResult (publicOutcome program source) = .success answer ∧
       payoff reward forfeit deposit (app.finished final) bob =
@@ -282,10 +282,10 @@ theorem receiver_settles_from_view (q : Chance) (e : app.Execution)
     allowed 0 15 e final trace reached
   have terminal := menu.toRawTrace _ _ _ last
   have clean := no_charge_of_lawful_reply q answer final terminal owned
-  obtain ⟨source, decoded⟩ := ledgerReadout_exists_of_terminal setup
+  obtain ⟨source, decoded⟩ := ledgerSourceConfig?_exists_of_terminal setup
     setup.programOrderDependencies deadlines.duration leaks ⟨0, none, final⟩
     (completes q _ terminal ⟨rfl, rfl⟩)
-  change sourceReadout setup deadlines leaks (app.finished final) = some source at decoded
+  change sourceConfig? setup deadlines leaks (app.finished final) = some source at decoded
   have stores (event : ledgerGraph.EventId) (visible : ledgerGraph.fieldPublic (.inr event)) :
       settled.application.config.store (.inr event) =
         (settledAnswer bit label published answer).config.store (.inr event) := by
@@ -305,18 +305,18 @@ theorem receiver_settles_from_view (q : Chance) (e : app.Execution)
       some (.success answer) from rfl))
   refine ⟨source, decoded, ?_⟩
   rw [payoff, TerminalAudit.utility, clean, zero_mul, sub_zero]
-  change _ ∧ _ ∧ (sourceReadout setup deadlines leaks (app.finished final)).elim 0 _ = _
+  change _ ∧ _ ∧ (sourceConfig? setup deadlines leaks (app.finished final)).elim 0 _ = _
   rw [decoded]
-  change ledgerReadout _ _ _ _ (some _) = _ at decoded
-  rw [ledgerReadout_eq_decode, decodeConfig?] at decoded
-  obtain ⟨cells, read, rfl⟩ := Option.map_eq_some_iff.mp decoded
+  change ledgerSourceConfig? _ _ _ _ (some _) = _ at decoded
+  rw [ledgerSourceConfig?_eq_decode, decodeConfig?] at decoded
+  obtain ⟨vars, read, rfl⟩ := Option.map_eq_some_iff.mp decoded
   have left := decodeState?_agrees (terminalRefs program) final.application.config.store _
     read alicePublication
   have right := decodeState?_agrees (terminalRefs program) final.application.config.store _
     read bobPublication
-  change final.application.config.store (.inr aliceEvent) = some (cells.get alicePublication)
+  change final.application.config.store (.inr aliceEvent) = some (vars.get alicePublication)
     at left
-  change final.application.config.store (.inr bobRevealEvent) = some (cells.get bobPublication)
+  change final.application.config.store (.inr bobRevealEvent) = some (vars.get bobPublication)
     at right
   have fail := Option.some.inj (left.symm.trans publication)
   have win := Option.some.inj (right.symm.trans answered)

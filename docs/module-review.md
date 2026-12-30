@@ -30,7 +30,7 @@ and the [architecture guide](module-architecture.md) for the main proof paths.
 
 | Modules | Why the distinction matters |
 | --- | --- |
-| [Ledger distance](../Interaction/Equilibrium/ImplementationDistance.lean) and [late-opening readout](../VegasExamples/LateOpeningLedger/ReadoutDistance.lean) | Transfer compactness to decoded client execution. In the late-opening game an unattainable typed readout has a nearest equilibrium law at positive distance for each strictly funded deposit. |
+| [Ledger distance](../Interaction/Equilibrium/ImplementationDistance.lean) and [late-opening terminal configuration](../VegasExamples/LateOpeningLedger/OutcomeDistance.lean) | Transfer compactness to decoded client execution. In the late-opening game an unattainable terminal configuration has a nearest equilibrium law at positive distance for each strictly funded deposit. |
 
 ## Standalone games and clients
 

@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.Nash.DeviationReadout
+public import Vegas.Game.Nash.DeviationFinalState
 public import Vegas.Game.Ledger.DisqualificationPayoff
 
 @[expose] public section
@@ -42,13 +42,13 @@ theorem asyncClientDeviation_settlement {Player : Type} [DecidableEq Player]
   intro app clients
   let runs := app.roundsFrom (initialDistribution setup) builder
     (Function.update clients who alternative) horizon
-  let read := fun e : app.Execution => sourceReadout setup deadlines leaks (app.finished e)
+  let read := fun e : app.Execution => sourceConfig? setup deadlines leaks (app.finished e)
   let pair := fun s : Config Player L setup.program.terminalCtx => (s.state, s.disqualifications)
   let amount := fun result : Option (State L setup.program.terminalCtx × Disqualifications Player)
       =>
     result.elim (fun _ => 0) fun p => disqualificationUtility setup.program disqualifiedPayoff
       utility (parameter (initialState setup.program p.1), ⟨sourcePublicEnv p.1, p.2⟩)
-  obtain ⟨policy, law⟩ := asyncClientDeviation_readout_distribution setup leaks timely meets
+  obtain ⟨policy, law⟩ := asyncClientDeviation_finalState_distribution setup leaks timely meets
     turns original who alternative
   let source := setup.run (Function.update original who policy)
   change runs.map (fun e => (read e).map pair) = source.map (some ∘ pair) at law
@@ -65,11 +65,11 @@ theorem asyncClientDeviation_settlement {Player : Type} [DecidableEq Player]
       | none => simp [decoded] at known
       | some terminal =>
         funext actor
-        have same := disqualificationBase_eq_readout_of_readout setup deadlines parameter utility
+        have same := disqualificationBase_eq_of_sourceConfig setup deadlines parameter utility
             disqualifiedPayoff
           leaks (app.finished e) terminal decoded actor
         change _ =
-          disqualificationReadoutUtility setup parameter utility disqualifiedPayoff
+          disqualificationConfigUtility setup parameter utility disqualifiedPayoff
             (read e) actor at same
         rw [decoded] at same
         exact same

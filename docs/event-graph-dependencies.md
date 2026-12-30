@@ -78,7 +78,7 @@ preserves the same ε against arbitrary raw ledger policies for every dependency
 choice satisfying `RevealRelaxedOrdered`, including the combined binding/reveal
 relaxation. Its first-turn clients use effective openings of prescribed
 source-prefix policies, with no premise on attempts. The conclusion
-retains the actual full ledger readout jointly with the true forfeited payoff
+retains the actual full terminal configuration of the ledger jointly with the true forfeited payoff
 vector, and supported ledger runs terminate without disqualifications or failed reveals.
 It needs the same timely builder and uses the existing ledger
 application and `Vegas.ledgerGame`.

@@ -84,7 +84,7 @@ theorem clients_continuation_at_sourceBoundary
     ∀ outcome ∈ ((app).finish Initial horizon builder compiled.clients rawStart.state).support,
       ∃ (control : (app).Control) (terminal : Config Player L setup.program.terminalCtx),
         outcome = some control ∧
-        sourceReadout setup deadlines leaks outcome = some terminal ∧
+        sourceConfig? setup deadlines leaks outcome = some terminal ∧
         control.execution.application.config.disqualified = ∅ ∧
         (∀ who, failedReveals setup.program who (publicOutcome setup.program terminal) = 0) ∧
         ∀ who, TerminalAudit.charge (app).stateTraffic

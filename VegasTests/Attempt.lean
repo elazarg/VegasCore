@@ -36,8 +36,8 @@ def withholdOpen : BehavioralPolicy (who := ()) openPays :=
 example : ¬ Attempting openPays withholdOpen := by
   intro h
   exact h.1 rfl
-    ⟨sourceObserve () (Env.cons (Val := CellVal simpleExpr) (x := bid)
-      (τ := .commitment () .bool) (.success false) (Env.empty (CellVal simpleExpr))), ⟨[]⟩, []⟩
+    ⟨sourceObserve () (Env.cons (Val := VarVal simpleExpr) (x := bid)
+      (τ := .commitment () .bool) (.success false) (Env.empty (VarVal simpleExpr))), ⟨[]⟩, []⟩
     (by simp [DecisionView.disqualified, Disqualifications.disqualified])
     (by simp [withholdOpen])
 
@@ -46,7 +46,7 @@ example : Attempting openPays (BehavioralPolicy.forceAttempt openPays withholdOp
 
 def payoffDistribution {p : SourceProgram Unit simpleExpr [] ∅}
     (policy : BehavioralPolicy (who := ()) p) : PMF (List (Unit × Int)) :=
-  (p.run (fun _ => policy) (Env.empty (CellVal simpleExpr))).map
+  (p.run (fun _ => policy) (Env.empty (VarVal simpleExpr))).map
     (fun terminal => p.evaluatePayouts terminal.state)
 
 /-- Withholding where opening pays is worth nothing. -/

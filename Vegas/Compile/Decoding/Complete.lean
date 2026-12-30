@@ -2,14 +2,14 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Compile.Readout.Basic
+public import Vegas.Compile.Decoding.Basic
 public import Vegas.EventGraph.Structure.Dependencies
 
 @[expose] public section
 
 /-! # Successful terminal decoding implies completed source events
 
-Every source instruction introduces a cell retained in the terminal context.
+Every source instruction introduces a variable retained in the terminal context.
 The terminal decoder therefore needs every compiled event output. Structural
 graph configurations already equate output availability with completed events,
 so successful decoding proves completion without an execution-policy premise.
@@ -29,7 +29,7 @@ theorem decodeState?_available {Field : Type}
     {layout : Field → EventGraph.EventField Player L}
     {Γ : SourceCtx Player L} (refs : ContextRefs layout Γ)
     (store : EventGraph.Store layout) (decoded : (decodeState? refs store).isSome = true)
-    {name : VarId} {cell : CellTy Player L} (ref : HasVar Γ name cell) :
+    {name : VarId} {varKind : VarTy Player L} (ref : HasVar Γ name varKind) :
     (store (refs.get ref).field).isSome = true := by
   have availability {kind : EventGraph.EventField Player L}
       (selected : EventGraph.FieldRef layout kind)
@@ -40,15 +40,15 @@ theorem decodeState?_available {Field : Type}
   induction Γ with
   | nil => nomatch ref
   | cons entry Γ ih =>
-      obtain ⟨headName, headCell⟩ := entry
+      obtain ⟨headName, headVar⟩ := entry
       have headPresent : ((refs.get (HasVar.here :
-          HasVar ((headName, headCell) :: Γ) headName headCell)).get? store).isSome = true := by
-        cases headCell <;>
+          HasVar ((headName, headVar) :: Γ) headName headVar)).get? store).isSome = true := by
+        cases headVar <;>
           cases head : (refs.get HasVar.here).get? store <;>
           simp_all only [decodeState?, bind, Option.bind, Option.isSome_none,
             Bool.false_eq_true, Option.isSome_some]
       have tailPresent : (decodeState? refs.tail store).isSome = true := by
-        cases headCell <;>
+        cases headVar <;>
           cases head : (refs.get HasVar.here).get? store <;>
           cases tail : decodeState? refs.tail store <;>
           simp_all only [decodeState?, bind, Option.bind,
@@ -64,7 +64,7 @@ theorem terminalRefsWith_available_context {Field : Type} [DecidableEq Field]
     (outputs : ∀ event, EventGraph.FieldRef layout (outputLayout program event))
     (store : EventGraph.Store layout)
     (decoded : (decodeState? (terminalRefsWith program refs outputs) store).isSome = true)
-    {name : VarId} {cell : CellTy Player L} (ref : HasVar Γ name cell) :
+    {name : VarId} {kind : VarTy Player L} (ref : HasVar Γ name kind) :
     (store (refs.get ref).field).isSome = true := by
   induction program with
   | ret payoffs => exact decodeState?_available refs store decoded ref

@@ -16,7 +16,7 @@ source, graph and ledger execution share the same absorbing disqualifications.
 [Semantics](../Vegas/Source/Language/Semantics.lean) defines the recursive evaluator
 `SourceProgram.runFrom` over `Config`. The source protocol uses the same sample,
 binding and revelation successors. Execution returns the complete terminal
-configuration, including typed cells, guard metadata, revelations, actual own
+configuration, including typed variables, guard metadata, revelations, actual own
 actions and the record of disqualifications.
 
 A binding decision is `Option (PublicationResult payload)`:
@@ -26,7 +26,7 @@ A binding decision is `Option (PublicationResult payload)`:
 - `some .failure` accepts an opaque but unopenable binding. Its owner remains
   active until public opening fails, unless another disqualification occurs.
 
-Equal hidden failed cells therefore need not imply equal public status.
+Equal hidden failed variables therefore need not imply equal public status.
 At a reveal, withholding, an unopenable binding or guard rejection produces
 public failure and disqualifies the owner. Every later instruction owned by that
 player completes automatically with failure. It queries no policy activation and
@@ -47,8 +47,8 @@ The initialized record is empty regardless of hidden input binding values.
 
 Views retain this entire public record and actual own actions. Players can
 observe when a disqualification happened, even when two histories have the same final
-failed cells and set of disqualified players. [ObservationRecall](../Vegas/Source/Protocol/ObservationRecall.lean)
-reconstructs earlier views by removing the last cell, its public entry and,
+failed variables and set of disqualified players. [ObservationRecall](../Vegas/Source/Protocol/ObservationRecall.lean)
+reconstructs earlier views by removing the last variable, its public entry and,
 only when the player was active, its own action.
 [Protocol/SetupRecall](../Vegas/Source/Protocol/SetupRecall.lean) proves perfect
 and decision recall. Active-only activations impose no restriction on an active
@@ -76,14 +76,14 @@ retaining public omission and its exact public outcome law.
 without excluding omission. [Honest](../Vegas/Source/Abstract/Honest.lean) instead
 requires successful admission at every active binding and an attempt at every
 active reveal. [Abstract/Play](../Vegas/Source/Abstract/Play.lean) proves that
-abstract play has successful cells and no disqualifications.
+abstract play has successful variables and no disqualifications.
 
 ## Utility
 
 [Utility](../Vegas/Source/Language/Utility.lean) reads disqualification membership. A
 disqualified player receives its declared disqualification utility; surviving players can value
-all typed cells and the complete public history. Failed-reveal counts are
-diagnostics of publication cells, not the controller. Optional count-penalty
+all typed variables and the complete public history. Failed-reveal counts are
+diagnostics of publication variables, not the controller. Optional count-penalty
 results use the same execution with another payoff rule. Executable transfers
 and an external valuation are separate utility components, so disqualification transfer and
 total disqualification utility are distinct when a valuation is present.

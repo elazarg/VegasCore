@@ -97,7 +97,7 @@ def compilePublicDist {Field : Type} [DecidableEq Field]
   readFields := publicReadFields (L.distDeps law) _ (publicRead refs)
   reads_mem source used := publicReadFields_mem _ _ _ source used
 
-/-- Operand for a publication cell at a reveal: the reveal's own publication is
+/-- Operand for a publication variable at a reveal: the reveal's own publication is
 its proposal, and every earlier publication is its public field. -/
 def revealOperand {Field : Type} [DecidableEq Field]
     {layout : Field → Vegas.EventGraph.EventField Player L}
@@ -107,10 +107,10 @@ def revealOperand {Field : Type} [DecidableEq Field]
       HasVar ((published, .publication payload) :: Γ) name (.publication τ) →
         Vegas.EventGraph.GuardOperand layout payload τ
   | _, _, .here => .proposed
-  | _, _, .there cell => .publication (refs.get cell)
+  | _, _, .there var => .publication (refs.get var)
 
 /-- Lower a published guard input at a reveal. The proof that it is published
-rules out an unrevealed private cell. -/
+rules out an unrevealed private variable. -/
 def compileGuardRead {Field : Type} [DecidableEq Field]
     {layout : Field → Vegas.EventGraph.EventField Player L}
     {Γ : SourceCtx Player L} {published : VarId} {payload : L.Ty}
@@ -119,10 +119,10 @@ def compileGuardRead {Field : Type} [DecidableEq Field]
     (revealed : Revelations ((published, .publication payload) :: Γ)) :
     (read : SourceGuardRead ((published, .publication payload) :: Γ) author τ) →
       read.revealed revealed = true → Vegas.EventGraph.GuardOperand layout payload τ
-  | .publicData (.there cell), _ => .publicData (refs.get cell)
-  | .publication cell, _ => revealOperand refs cell
-  | .commitment cell, isRevealed =>
-      match revelation : revealed cell with
+  | .publicData (.there var), _ => .publicData (refs.get var)
+  | .publication var, _ => revealOperand refs var
+  | .commitment var, isRevealed =>
+      match revelation : revealed var with
       | .revealed publication => revealOperand refs publication
       | .unrevealed => absurd isRevealed (by
           simp [SourceGuardRead.revealed, revelation, Revelation.isRevealed])
@@ -283,7 +283,7 @@ private theorem publicRead_before {inputCount eventCount : Nat}
     {outputs : Fin eventCount → Vegas.EventGraph.EventField Player L}
     {target : Fin eventCount} : {Γ : SourceCtx Player L} →
     (refs : ContextRefs (Vegas.EventGraph.fieldLayout inputs outputs) Γ) →
-    (∀ {name cell} (source : HasVar Γ name cell),
+    (∀ {name kind} (source : HasVar Γ name kind),
       FieldBefore target (refs.get source).field) →
     ∀ {name payload} (source : HasVar (SourcePublicCtx L Γ) name payload),
       FieldBefore target (publicRead refs source).field
@@ -310,7 +310,7 @@ theorem compilePublicDist_before {inputCount eventCount : Nat}
     {outputs : Fin eventCount → Vegas.EventGraph.EventField Player L}
     {Γ : SourceCtx Player L} (target : Fin eventCount)
     (refs : ContextRefs (Vegas.EventGraph.fieldLayout inputs outputs) Γ)
-    (before : ∀ {name cell} (source : HasVar Γ name cell),
+    (before : ∀ {name kind} (source : HasVar Γ name kind),
       FieldBefore target (refs.get source).field)
     {payload : L.Ty} (law : L.DistExpr (SourcePublicCtx L Γ) payload) :
     ∀ field, field ∈ (compilePublicDist refs law).readFields →
@@ -335,19 +335,19 @@ private theorem revealOperand_before {inputCount eventCount : Nat}
     {Γ : SourceCtx Player L} {published : VarId} {payload : L.Ty}
     (target : Fin eventCount)
     (refs : ContextRefs (Vegas.EventGraph.fieldLayout inputs outputs) Γ)
-    (refsBefore : ∀ {name cell} (source : HasVar Γ name cell),
+    (refsBefore : ∀ {name kind} (source : HasVar Γ name kind),
       FieldBefore target (refs.get source).field)
     {name : VarId} {τ : L.Ty}
-    (cell : HasVar ((published, .publication payload) :: Γ) name (.publication τ)) :
-    OperandBefore target (revealOperand refs cell) := by
+    (kind : HasVar ((published, .publication payload) :: Γ) name (.publication τ)) :
+    OperandBefore target (revealOperand refs kind) := by
   intro field found
-  cases cell with
+  cases kind with
   | here => cases found
-  | there cell =>
+  | there kind =>
       simp only [revealOperand, Vegas.EventGraph.GuardOperand.field?,
         Option.some.injEq] at found
       subst field
-      exact refsBefore cell
+      exact refsBefore kind
 
 omit [DecidableEq Player] R in
 private theorem compileGuardRead_before {inputCount eventCount : Nat}
@@ -356,23 +356,23 @@ private theorem compileGuardRead_before {inputCount eventCount : Nat}
     {Γ : SourceCtx Player L} {published : VarId} {payload : L.Ty}
     {author : Player} {τ : L.Ty} (target : Fin eventCount)
     (refs : ContextRefs (Vegas.EventGraph.fieldLayout inputs outputs) Γ)
-    (refsBefore : ∀ {name cell} (source : HasVar Γ name cell),
+    (refsBefore : ∀ {name kind} (source : HasVar Γ name kind),
       FieldBefore target (refs.get source).field)
     (revealed : Revelations ((published, .publication payload) :: Γ))
     (read : SourceGuardRead ((published, .publication payload) :: Γ) author τ)
     (isRevealed : read.revealed revealed = true) :
     OperandBefore target (compileGuardRead refs revealed read isRevealed) := by
   cases read with
-  | publicData cell =>
-      cases cell with
-      | there cell =>
+  | publicData kind =>
+      cases kind with
+      | there kind =>
           intro field found
           simp only [compileGuardRead, Vegas.EventGraph.GuardOperand.field?,
             Option.some.injEq] at found
           subst field
-          exact refsBefore cell
-  | publication cell => exact revealOperand_before target refs refsBefore cell
-  | commitment cell =>
+          exact refsBefore kind
+  | publication kind => exact revealOperand_before target refs refsBefore kind
+  | commitment kind =>
       simp only [compileGuardRead]
       split
       · exact revealOperand_before target refs refsBefore _
@@ -386,7 +386,7 @@ private theorem compileGuard_before {inputCount eventCount : Nat}
     {Γ : SourceCtx Player L} {published : VarId} {payload : L.Ty}
     (target : Fin eventCount)
     (refs : ContextRefs (Vegas.EventGraph.fieldLayout inputs outputs) Γ)
-    (refsBefore : ∀ {name cell} (source : HasVar Γ name cell),
+    (refsBefore : ∀ {name kind} (source : HasVar Γ name kind),
       FieldBefore target (refs.get source).field)
     (revealed : Revelations ((published, .publication payload) :: Γ))
     (obligation : Obligation (Player := Player) (L := L)
@@ -409,7 +409,7 @@ theorem compileChecks_before {inputCount eventCount : Nat}
     {Γ : SourceCtx Player L} {published name : VarId} {owner : Player} {payload : L.Ty}
     (target : Fin eventCount)
     (refs : ContextRefs (Vegas.EventGraph.fieldLayout inputs outputs) Γ)
-    (refsBefore : ∀ {name cell} (source : HasVar Γ name cell),
+    (refsBefore : ∀ {name kind} (source : HasVar Γ name kind),
       FieldBefore target (refs.get source).field)
     (registry : Registry (Player := Player) (L := L) Γ) (revelations : Revelations Γ)
     (selected : HasVar Γ name (.commitment owner payload)) :
@@ -460,8 +460,8 @@ def tail {inputCount totalCount : Nat}
     {Γ : SourceCtx Player L} {openNames : Finset VarId}
     {program : SourceProgram Player L Γ openNames}
     (embedding : OutputEmbedding inputs outputs program)
-    {name : VarId} {cell : CellTy Player L} {nextOpen : Finset VarId}
-    (next : SourceProgram Player L ((name, cell) :: Γ) nextOpen)
+    {name : VarId} {kind : VarTy Player L} {nextOpen : Finset VarId}
+    (next : SourceProgram Player L ((name, kind) :: Γ) nextOpen)
     (countEq : eventCount program = (eventCount next).succ)
     (layoutTail : ∀ index, outputLayout program
       (Fin.cast countEq.symm (Fin.succ index)) = outputLayout next index) :
@@ -476,7 +476,7 @@ def tail {inputCount totalCount : Nat}
 
 end OutputEmbedding
 
-/-- Every source cell already in scope denotes either an input or an output
+/-- Every source variable already in scope denotes either an input or an output
 whose rank is smaller than every remaining embedded event. -/
 def ContextRefsBefore {inputCount totalCount : Nat}
     {inputs : Fin inputCount → Vegas.EventGraph.EventField Player L}
@@ -485,7 +485,7 @@ def ContextRefsBefore {inputCount totalCount : Nat}
     {program : SourceProgram Player L Γ openNames}
     (refs : ContextRefs (Vegas.EventGraph.fieldLayout inputs outputs) Γ)
     (embedding : OutputEmbedding inputs outputs program) : Prop :=
-  ∀ {name cell} (source : HasVar Γ name cell) index,
+  ∀ {name kind} (source : HasVar Γ name kind) index,
     FieldBefore (embedding.event index) (refs.get source).field
 
 /-- A newly produced head reference precedes all outputs of the residual embedding. -/
@@ -497,12 +497,12 @@ theorem ContextRefsBefore.tail_cons {inputCount totalCount : Nat}
     {refs : ContextRefs (EventGraph.fieldLayout inputs outputs) Γ}
     {embedding : OutputEmbedding inputs outputs program}
     (before : ContextRefsBefore refs embedding)
-    {name : VarId} {cell : CellTy Player L} {nextOpen : Finset VarId}
-    (next : SourceProgram Player L ((name, cell) :: Γ) nextOpen)
+    {name : VarId} {varKind : VarTy Player L} {nextOpen : Finset VarId}
+    (next : SourceProgram Player L ((name, varKind) :: Γ) nextOpen)
     (countEq : eventCount program = (eventCount next).succ)
     (layoutTail : ∀ index, outputLayout program
       (Fin.cast countEq.symm (Fin.succ index)) = outputLayout next index)
-    (head : EventGraph.FieldRef (EventGraph.fieldLayout inputs outputs) (cellField cell))
+    (head : EventGraph.FieldRef (EventGraph.fieldLayout inputs outputs) (varField varKind))
     (headField : head.field = .inr (embedding.event (Fin.cast countEq.symm 0))) :
     ContextRefsBefore (refs.cons head) (embedding.tail next countEq layoutTail) := by
   intro readName kind source index
@@ -548,7 +548,7 @@ def compileRankedNodes {inputCount totalCount : Nat}
       let tailEmbedding := embedding.tail next rfl (fun _ => rfl)
       let tailRefs := refs.cons (embedding.ref headIndex)
       let tailRefsBefore : ContextRefsBefore tailRefs tailEmbedding := by
-        intro readName cell source remaining
+        intro readName kind source remaining
         cases source with
         | here =>
             change (embedding.event headIndex).val <
@@ -569,7 +569,7 @@ def compileRankedNodes {inputCount totalCount : Nat}
       let tailEmbedding := embedding.tail next rfl (fun _ => rfl)
       let tailRefs := refs.cons (embedding.ref headIndex)
       let tailRefsBefore : ContextRefsBefore tailRefs tailEmbedding := by
-        intro readName cell source remaining
+        intro readName kind source remaining
         cases source with
         | here =>
             change (embedding.event headIndex).val <
@@ -604,7 +604,7 @@ def compileRankedNodes {inputCount totalCount : Nat}
       let tailEmbedding := embedding.tail next rfl (fun _ => rfl)
       let tailRefs := refs.cons resultRef
       let tailRefsBefore : ContextRefsBefore tailRefs tailEmbedding := by
-        intro readName cell source remaining
+        intro readName kind source remaining
         cases source with
         | here =>
             change (embedding.event headIndex).val <

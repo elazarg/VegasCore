@@ -36,7 +36,7 @@ def BehavioralPolicy.SupportsAuthenticChoices {who : Player} :
       SupportsAuthenticChoices next (fun site => admission (some site)) policy.2
   | _, _, .reveal _ owner _ _ selected _ next, admission, policy =>
       (∀ (own : owner = who) view active choice,
-        (choice && ((view.observation.cells.get (own ▸ selected)).getD .failure).isSuccess) =
+        (choice && ((view.observation.vars.get (own ▸ selected)).getD .failure).isSuccess) =
             choice → choice ∈ (policy.1 own view active).support) ∧
       SupportsAuthenticChoices next admission policy.2
 

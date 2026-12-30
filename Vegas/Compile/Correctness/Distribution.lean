@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Compile.Policy.Distribution
-public import Vegas.Compile.Readout.Basic
+public import Vegas.Compile.Decoding.Basic
 public import Vegas.Compile.State.Step
 public import Vegas.EventGraph.Canonical.Step
 public import GameTheory.Math.Probability.ConditionalObservation
@@ -155,7 +155,7 @@ theorem reveal_head_policy_eq
       decodedObservation] at policyLaw
   exact policyLaw
 
-/-- A compiled commitment preserves typed cells, actual own choices and the
+/-- A compiled commitment preserves typed variables, actual own choices and the
 record of disqualifications, including automatic failure after disqualification. -/
 private theorem commit_head_agreement
     {wholeΓ : SourceCtx Player L} {wholeOpen : Finset VarId}
@@ -212,7 +212,7 @@ private theorem commit_head_agreement
   change ((toEventGraph whole).nodes event).actor = some owner at nodeActor
   have oldRefs : refs.Agrees source.state after.store := by
     apply ContextRefs.Agrees.complete ready action stored refs source.state refsAgree
-    exact fun cell => refsBefore cell headIndex
+    exact fun var => refsBefore var headIndex
   have storedResult : (embedding.ref headIndex).get? after.store =
       some (sourceAfter.state.get .here) :=
     embedding.ref_get?_complete whole config headIndex ready action outputEq _
@@ -236,7 +236,7 @@ private theorem commit_head_agreement
   · change (refs.cons (name := name) (embedding.ref headIndex)).Agrees
       (Env.cons (sourceAfter.state.get .here) source.state) after.store
     exact ContextRefs.Agrees.cons refs source.state after.store oldRefs
-      (name := name) (cell := .commitment owner payload)
+      (name := name) (kind := .commitment owner payload)
       (embedding.ref headIndex) (sourceAfter.state.get .here) storedResult
   · rw [decodeHistory_step whole config after event ready action supported, decodedDecision]
     by_cases inactive : owner ∈ source.disqualified
@@ -322,13 +322,13 @@ private theorem reveal_head_agreement
     exact congrArg Disqualifications.disqualified disqualificationsAgree
   have oldRefs : refs.Agrees source.state graphAfter.store := by
     apply ContextRefs.Agrees.complete ready action stored refs source.state refsAgree
-    exact fun cell => refsBefore cell headIndex
+    exact fun var => refsBefore var headIndex
   have storedResult : (embedding.ref headIndex).get? graphAfter.store = some accepted := by
     exact embedding.ref_get?_complete whole config headIndex ready action outputEq accepted
   have stateAgree : (refs.cons (name := published) (embedding.ref headIndex)).Agrees
       sourceAfter.state graphAfter.store := by
     exact ContextRefs.Agrees.cons refs source.state graphAfter.store oldRefs
-      (name := published) (cell := .publication payload) (embedding.ref headIndex) accepted
+      (name := published) (kind := .publication payload) (embedding.ref headIndex) accepted
       storedResult
   have stepLaw : config.step event ready action = PMF.pure graphAfter := by
     have step := reveal_step config event ready outputEq refs source.revelations source.registry
@@ -437,13 +437,13 @@ theorem runFrom_option_distribution
       let sourceAfter := sampleSuccessor name source value
       have oldRefs : refs.Agrees source.state nextConfig.store := by
         apply ContextRefs.Agrees.complete ready action stored refs source.state refsAgree
-        exact fun cell => refsBefore cell headIndex
+        exact fun var => refsBefore var headIndex
       have storedResult : (embedding.ref headIndex).get? nextConfig.store = some value :=
         embedding.ref_get?_complete whole config headIndex ready action outputEq value
       have nextRefs : (refs.cons (name := name) (embedding.ref headIndex)).Agrees
           sourceAfter.state nextConfig.store :=
         ContextRefs.Agrees.cons refs source.state nextConfig.store oldRefs
-          (name := name) (cell := .publicData _) (embedding.ref headIndex) value storedResult
+          (name := name) (kind := .publicData _) (embedding.ref headIndex) value storedResult
       have nextPrefix : nextConfig.cut.IsPrefix (offset + 1) :=
         ordered.complete_at event ready rank
       have noDecision : config.actualDecision event action = none := by

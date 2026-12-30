@@ -89,7 +89,7 @@ def violation (annReveals : Bool) (opened : Fin 4) : BehavioralProfile (program 
 /-- The configuration after the reveal of the open door. -/
 def doorOpened (annReveals : Bool) (opened : Fin 4) :=
   let hidden := commitSuccessor 0 (anyDoor 3 host 0)
-    (Config.initial (Env.empty (CellVal simpleExpr))) (some (.success (at_ 0)))
+    (Config.initial (Env.empty (VarVal simpleExpr))) (some (.success (at_ 0)))
   let annBound := commitSuccessor 1 (anyDoor 3 ann 1) hidden (some (.success (at_ 1)))
   let bobBound := commitSuccessor 2 (anyDoor 3 bob 2) annBound (some (.success (at_ 2)))
   let annPicked := revealSuccessor 3 (.there .here) bobBound annReveals
@@ -112,7 +112,7 @@ def terminal (annReveals : Bool) (opened : Fin 4) :
     bobShown true
 
 theorem violation_run (annReveals : Bool) (opened : Fin 4) :
-    (program 3).run (violation annReveals opened) (Env.empty (CellVal simpleExpr)) =
+    (program 3).run (violation annReveals opened) (Env.empty (VarVal simpleExpr)) =
       PMF.pure (terminal annReveals opened) := by
   refine (runFrom_commit_pure (some (.success (at_ 0))) (by intro; rfl)).trans ?_
   refine (runFrom_commit_pure (some (.success (at_ 1))) (by intro; rfl)).trans ?_
@@ -173,7 +173,7 @@ theorem terminal_utility (annReveals : Bool) (opened : Fin 4) (wrong : opened = 
 /-- The host is disqualified in every case and receives nothing. Bob is paid even when Ann withheld
 her pick, because only the clause that reads her pick is discharged. -/
 theorem violation_outcome (annReveals : Bool) (opened : Fin 4) (wrong : opened = 0 ∨ opened = 2) :
-    ((program 3).run (violation annReveals opened) (Env.empty (CellVal simpleExpr))).map
+    ((program 3).run (violation annReveals opened) (Env.empty (VarVal simpleExpr))).map
         (fun final =>
           let outcome := (program 3).publicOutcome final
           (outcome.disqualified, results outcome, fun who => utility ((), outcome) who)) =

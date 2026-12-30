@@ -11,12 +11,12 @@ public import Vegas.Ledger.Audit.OnePacketMenu
 /-! # The disqualification payoff on the supplied ledger
 
 The payoff of a program in which a failed player gets a fixed amount
-(`Vegas.disqualificationReadoutUtility`) is read here on ledger protocol states of the supplied
+(`Vegas.disqualificationConfigUtility`) is read here on ledger protocol states of the supplied
 ledger (`Vegas.disqualificationBase`). Disqualification fixes the ledger payoff even when the
-horizon ends without a terminal readout. Both sides share the typed readout of the program
-(`Vegas.SourceProgram.Setup.protocolReadout`, `Vegas.sourceReadout`).
+horizon ends without a terminal configuration. Both sides share the terminal configuration of the
+program (`Vegas.SourceProgram.Setup.terminalConfig?`, `Vegas.sourceConfig?`).
 
-Bounds on an actual readout bound the ledger payoff
+Bounds on an actual terminal configuration bound the ledger payoff
 (`Vegas.disqualificationBase_mem_Icc`).
 -/
 
@@ -43,13 +43,15 @@ variable (setup : Setup (Player := Player) (L := L))
 variable (leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph))
 
 /-- Disqualification fixes the payoff on the ledger immediately. Active players
-receive their terminal readout utility, or zero while no readout is available. -/
+receive the utility of their terminal configuration, or zero while no terminal configuration is
+available.
+-/
 def disqualificationBase : (application setup deadlines leaks).ProtocolState → Player → ℝ
   | none, _ => 0
   | some control, who =>
       if who ∈ control.execution.application.config.disqualified then disqualifiedPayoff who
-      else disqualificationReadoutUtility setup parameter utility disqualifiedPayoff
-        (sourceReadout setup deadlines leaks (some control)) who
+      else disqualificationConfigUtility setup parameter utility disqualifiedPayoff
+        (sourceConfig? setup deadlines leaks (some control)) who
 
 /-- Disqualification fixes the payoff without a source-completion premise. -/
 theorem disqualificationBase_of_disqualified
@@ -60,24 +62,24 @@ theorem disqualificationBase_of_disqualified
       disqualifiedPayoff who := by
   simp only [disqualificationBase, disqualified, ite_true]
 
-/-- Active players use the utility of the actual terminal source readout. -/
+/-- Active players use the utility of the actual terminal configuration. -/
 theorem disqualificationBase_of_not_disqualified
     (control : (application setup deadlines leaks).Control)
     (who : Player) (active : who ∉ control.execution.application.config.disqualified) :
     disqualificationBase setup deadlines parameter utility disqualifiedPayoff leaks (some control)
       who =
-      disqualificationReadoutUtility setup parameter utility disqualifiedPayoff
-        (sourceReadout setup deadlines leaks (some control)) who := by
+      disqualificationConfigUtility setup parameter utility disqualifiedPayoff
+        (sourceConfig? setup deadlines leaks (some control)) who := by
   simp only [disqualificationBase, active, ite_false]
 
-/-- A successful full readout makes ledger and source disqualification utility agree. -/
-theorem disqualificationBase_eq_readout_of_readout
+/-- A successful terminal configuration makes ledger and source disqualification utility agree. -/
+theorem disqualificationBase_eq_of_sourceConfig
     (state : (application setup deadlines leaks).ProtocolState)
     (terminal : Config Player L setup.program.terminalCtx)
-    (read : sourceReadout setup deadlines leaks state = some terminal) (who : Player) :
+    (read : sourceConfig? setup deadlines leaks state = some terminal) (who : Player) :
     disqualificationBase setup deadlines parameter utility disqualifiedPayoff leaks state who =
-      disqualificationReadoutUtility setup parameter utility disqualifiedPayoff
-        (sourceReadout setup deadlines leaks state) who := by
+      disqualificationConfigUtility setup parameter utility disqualifiedPayoff
+        (sourceConfig? setup deadlines leaks state) who := by
   cases state with
   | none => cases read
   | some control =>
@@ -88,7 +90,7 @@ theorem disqualificationBase_eq_readout_of_readout
         symm
         apply disqualificationTerminalUtility_of_disqualified
         change who ∈ terminal.disqualifications.disqualified
-        rw [ledgerReadout_disqualifications setup setup.programOrderDependencies
+        rw [ledgerSourceConfig?_disqualifications setup setup.programOrderDependencies
           deadlines.duration
           leaks control
           terminal read]
@@ -105,12 +107,12 @@ theorem disqualificationBase_normalization (state :
       disqualificationBase setup deadlines parameter utility disqualifiedPayoff leaks state := by
   cases state <;> rfl
 
-/-- Bounds on an actual ledger readout suffice to bound its base utility. -/
+/-- Bounds on an actual terminal configuration of the ledger suffice to bound its base utility. -/
 theorem disqualificationBase_mem_Icc (lower upper : Player → ℝ)
     (state : (application setup deadlines leaks).ProtocolState)
-    (lower_le : ∀ terminal, sourceReadout setup deadlines leaks state = some terminal →
+    (lower_le : ∀ terminal, sourceConfig? setup deadlines leaks state = some terminal →
       ∀ who, lower who ≤ utility (setup.parameterOutcome parameter terminal) who)
-    (le_upper : ∀ terminal, sourceReadout setup deadlines leaks state = some terminal →
+    (le_upper : ∀ terminal, sourceConfig? setup deadlines leaks state = some terminal →
       ∀ who, utility (setup.parameterOutcome parameter terminal) who ≤ upper who)
     (who : Player) :
     disqualificationBase setup deadlines parameter utility disqualifiedPayoff leaks state who ∈
@@ -128,7 +130,7 @@ theorem disqualificationBase_mem_Icc (lower upper : Player → ℝ)
       · rw [disqualificationBase_of_not_disqualified setup deadlines parameter utility
           disqualifiedPayoff leaks
           control who disqualified]
-        exact disqualificationReadoutUtility_mem_Icc setup parameter utility disqualifiedPayoff
+        exact disqualificationConfigUtility_mem_Icc setup parameter utility disqualifiedPayoff
           lower upper
           _ lower_le le_upper who
 
@@ -147,13 +149,14 @@ variable [Fintype Player] (setup : Setup (Player := Player) (L := L))
   (disqualifiedPayoff : Player → ℝ)
 
 /-- A ledger history's optional terminal source configuration and actual
-fixed disqualification utility, including disqualifications before a terminal readout is available.
+fixed disqualification utility, including disqualifications before a terminal configuration is
+available.
 -/
-def readoutDisqualification
+def ledgerConfigAndPayoffs
     (final : ((bounds.onePacketMenu deadlines leaks).protocol initial horizon
       builder).History) :
     Option (Config Player L setup.program.terminalCtx) × (Player → ℝ) :=
-  (sourceReadout setup deadlines leaks final.state,
+  (sourceConfig? setup deadlines leaks final.state,
     disqualificationBase setup deadlines parameter utility disqualifiedPayoff leaks final.state)
 
 end Outcome

@@ -23,9 +23,9 @@ open GameTheory.Math.Probability
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 omit [DecidableEq Player] [IExpr.ResultTypes L] in
-@[simp] theorem Obligation.accepts_weaken {Γ : SourceCtx Player L} {x : VarId} {c : CellTy Player L}
+@[simp] theorem Obligation.accepts_weaken {Γ : SourceCtx Player L} {x : VarId} {c : VarTy Player L}
     (obligation : Obligation (Player := Player) (L := L) Γ)
-    (revelations : Revelations Γ) (head : CellVal L c) (state : State L Γ) :
+    (revelations : Revelations Γ) (head : VarVal L c) (state : State L Γ) :
     (obligation.weaken (x := x)).accepts revelations.weaken (Env.cons head state) =
       obligation.accepts revelations state := by
   simp only [Obligation.accepts, Obligation.weaken, Revelation.result_weaken,
@@ -43,7 +43,7 @@ theorem Obligation.accepts_reveal_of_revealed {Γ : SourceCtx Player L} {O : Fin
     (head : PublicationResult (L.Val payload)) (state : State L Γ) :
     (obligation.weaken (x := published)).accepts
         (revelations.reveal (published := published) source)
-        (Env.cons (Val := CellVal (Player := Player) L) (τ := .publication payload) head state) =
+        (Env.cons (Val := VarVal (Player := Player) L) (τ := .publication payload) head state) =
       obligation.accepts revelations state := by
   have unchanged : ∀ {readOwner : Player} {readPayload : L.Ty} {readName : VarId}
       (h : HasVar Γ readName (.commitment readOwner readPayload)),
@@ -60,11 +60,11 @@ theorem Obligation.accepts_reveal_of_revealed {Γ : SourceCtx Player L} {O : Fin
   intro x τ h read
   have readRevealed := (GuardCode.allReads_iff _ _).mp readsRevealed h read
   cases readEq : obligation.clause.reads h with
-  | publicData cell => simp [SourceGuardRead.weaken, SourceGuardRead.result]
-  | publication cell => simp [SourceGuardRead.weaken, SourceGuardRead.result]
-  | commitment cell =>
+  | publicData var => simp [SourceGuardRead.weaken, SourceGuardRead.result]
+  | publication var => simp [SourceGuardRead.weaken, SourceGuardRead.result]
+  | commitment var =>
       rw [readEq] at readRevealed
-      simp [SourceGuardRead.weaken, SourceGuardRead.result, unchanged cell readRevealed]
+      simp [SourceGuardRead.weaken, SourceGuardRead.result, unchanged var readRevealed]
 
 omit [DecidableEq Player] [IExpr.ResultTypes L] in
 /-- An obligation completed by a failed publication accepts it: the failed
@@ -79,20 +79,20 @@ theorem Obligation.accepts_reveal_failure {Γ : SourceCtx Player L}
     (state : State L Γ) :
     (obligation.weaken (x := published)).accepts
         (revelations.reveal (published := published) source)
-        (Env.cons (Val := CellVal (Player := Player) L) (τ := .publication payload)
+        (Env.cons (Val := VarVal (Player := Player) L) (τ := .publication payload)
           PublicationResult.failure state) = true := by
   have changed : ∀ {readOwner : Player} {readPayload : L.Ty} {readName : VarId}
       (h : HasVar Γ readName (.commitment readOwner readPayload)),
       (revelations h).isRevealed = false →
       (revelations.reveal (published := published) source (.there h)).isRevealed = true →
       (revelations.reveal (published := published) source (.there h)).result
-        (Env.cons (Val := CellVal (Player := Player) L) (τ := .publication payload)
+        (Env.cons (Val := VarVal (Player := Player) L) (τ := .publication payload)
           PublicationResult.failure state) = .failure := by
     intro readOwner readPayload readName h unrevealed revealedAfter
     by_cases same : readName = name
     · subst readName
-      have cellEq := HasVar.type_unique unique h source
-      cases cellEq
+      have varEq := HasVar.type_unique unique h source
+      cases varEq
       cases HasVar.eq_of_nodup unique h source
       simp [Revelation.result]
     · simp only [Revelations.reveal_of_ne revelations source h same,
@@ -120,26 +120,26 @@ theorem Obligation.accepts_reveal_failure {Γ : SourceCtx Player L}
     have revealedAfter := (GuardCode.allReads_iff _ _).mp readsAfter h read
     apply GuardCode.accepts_of_failure _ _ _ h read
     cases readEq : obligation.clause.reads h with
-    | publicData cell => simp [readEq, SourceGuardRead.revealed] at unrevealed
-    | publication cell => simp [readEq, SourceGuardRead.revealed] at unrevealed
-    | commitment cell =>
+    | publicData var => simp [readEq, SourceGuardRead.revealed] at unrevealed
+    | publication var => simp [readEq, SourceGuardRead.revealed] at unrevealed
+    | commitment var =>
         simp only [readEq, SourceGuardRead.revealed] at unrevealed
-        have cellAfter : (revelations.reveal (published := published) source
-            (.there cell)).isRevealed = true := by
+        have varAfter : (revelations.reveal (published := published) source
+            (.there var)).isRevealed = true := by
           simpa [Obligation.weaken, SourceClause.weaken, readEq, SourceGuardRead.weaken,
             SourceGuardRead.revealed] using revealedAfter
         simp only [SourceGuardRead.weaken, SourceGuardRead.result]
-        exact changed cell unrevealed cellAfter
+        exact changed var unrevealed varAfter
   · rw [changed obligation.source (by simpa using subjectBefore) subjectAfter]
     exact GuardCode.accepts_subject_failure _ _
 
 omit [DecidableEq Player] [IExpr.ResultTypes L] in
 private theorem consistent_weaken {Γ : SourceCtx Player L} {name : VarId}
-    {cell : CellTy Player L} (registry : Registry (Player := Player) (L := L) Γ)
-    (revelations : Revelations Γ) (head : CellVal L cell) (state : State L Γ)
+    {kind : VarTy Player L} (registry : Registry (Player := Player) (L := L) Γ)
+    (revelations : Revelations Γ) (head : VarVal L kind) (state : State L Γ)
     (consistent : ∀ obligation ∈ registry, obligation.revealed revelations = true →
       obligation.accepts revelations state = true) :
-    ∀ obligation ∈ registry.weaken (x := name) (c := cell),
+    ∀ obligation ∈ registry.weaken (x := name) (c := kind),
       obligation.revealed revelations.weaken = true →
         obligation.accepts revelations.weaken (Env.cons head state) = true := by
   intro obligation member revealed
@@ -173,7 +173,7 @@ theorem runFrom_consistent {Γ : SourceCtx Player L} {O : Finset VarId}
       exact ih (afterSample profile) (sampleSuccessor name config value)
         (by simp [fresh, unique])
         (Accounted.weaken_noncommitment (by intro _ _ equal; cases equal) accounted)
-        (consistent_weaken (cell := .publicData _) config.registry config.revelations
+        (consistent_weaken (kind := .publicData _) config.registry config.revelations
           value config.state consistent) outcome supported
   | commit name owner fresh guard next ih =>
       intro profile config unique accounted consistent outcome supported
@@ -187,7 +187,7 @@ theorem runFrom_consistent {Γ : SourceCtx Player L} {O : Finset VarId}
       · obtain ⟨clause, _, rfl⟩ := List.mem_map.mp new
         simp [Obligation.revealed, Revelations.weaken, HasVar.tail?,
           Revelation.isRevealed] at revealed
-      · exact consistent_weaken (cell := .commitment owner _)
+      · exact consistent_weaken (kind := .commitment owner _)
           config.registry config.revelations _ config.state consistent obligation member revealed
   | reveal published owner name fresh source unresolved next ih =>
       intro profile config unique accounted consistent outcome supported
@@ -236,8 +236,8 @@ theorem Setup.terminal_guards_hold
     refine ⟨setup.revealed obligation.source, (GuardCode.allReads_iff _ _).mpr ?_⟩
     intro x τ h _
     cases obligation.clause.reads h with
-    | publicData cell | publication cell => rfl
-    | commitment cell => exact setup.revealed cell
+    | publicData var | publication var => rfl
+    | commitment var => exact setup.revealed var
   simp only [Setup.run, PMF.support_bind, Set.mem_iUnion] at supported
   obtain ⟨initial, _, reached⟩ := supported
   have accepts := runFrom_consistent setup.program profile (Config.initial initial)

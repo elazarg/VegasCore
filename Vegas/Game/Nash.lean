@@ -2,10 +2,10 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.Nash.AdmittedReadout
+public import Vegas.Game.Nash.AdmittedOutcome
 public import Vegas.Game.Nash.ClientFillings
 public import Vegas.Game.Nash.DeviationDistribution
-public import Vegas.Game.Nash.DeviationReadout
+public import Vegas.Game.Nash.DeviationFinalState
 public import Vegas.Game.Nash.DisqualificationUtility
 public import Vegas.Game.Nash.InputDisqualification
 public import Vegas.Game.Nash.Abstract

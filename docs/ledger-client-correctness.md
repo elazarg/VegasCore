@@ -68,7 +68,7 @@ certificate for the handle that already won Even's commitment.
 The tests check both bit values, certificate issuance, the absent credential, the
 accepted commitment and rejected-opening receipts, the unchanged application,
 and Odd's ledger observation. They also check the subsequent ledger handlers
-for all four pairs of commitment bits and their exact typed terminal readout.
+for all four pairs of commitment bits and their exact terminal configuration.
 Both of Odd's ordinary packets satisfy the count verdict in the full signed
 traffic list, even with Even's premature and repeated opening present.
 
@@ -116,7 +116,7 @@ This variant fits the existing periodic ledger's ordinary command order:
 | 2 | Pending processing includes and accepts Even's commitment. Odd's event becomes ready. |
 | 3 | Odd's ordinary activation sees the certificate in the ledger before choosing its bit. |
 
-The packet operations, readout and informed client branch are checked in
+The packet operations, terminal configuration and informed client branch are checked in
 [the scenario tests](../VegasTests/TrafficScenarios.lean). The calendar table
 uses the existing builder's checked command order; a combined initialized
 rounds-trace theorem for this table has not been added. The same builder's

@@ -42,7 +42,7 @@ def acceptGuard {Γ : SourceCtx Player simpleExpr} (who : Player) (name : VarId)
     schemaNames := by decide
     subjectFresh := by simp
     code := .constBool true
-    reads := fun cell => nomatch cell }
+    reads := fun var => nomatch var }
 
 def program : SourceProgram Player simpleExpr initialCtx ∅ :=
   .commit 1 alice (by decide) (acceptGuard alice 1) <|
@@ -52,7 +52,7 @@ def program : SourceProgram Player simpleExpr initialCtx ∅ :=
   .ret []
 
 def sourceInitial (bit : Bool) : State simpleExpr initialCtx :=
-  Env.cons bit (Env.empty (CellVal simpleExpr))
+  Env.cons bit (Env.empty (VarVal simpleExpr))
 
 def initialParameter (state : State simpleExpr initialCtx) : Bool := state.get .here
 
@@ -101,19 +101,19 @@ theorem initialDistribution_support (state : State simpleExpr initialCtx) :
 theorem alice_initial_observation (first second : Bool) :
     sourceObserve alice (sourceInitial first) = sourceObserve alice (sourceInitial second) := by
   apply congrArg SourceObservation.mk
-  funext name cell member
+  funext name kind member
   cases member with
   | here => rfl
   | there member => cases member
 
 theorem bob_initial_observation (bit : Bool) :
-    (sourceObserve bob (sourceInitial bit)).cells.get .here = some bit := rfl
+    (sourceObserve bob (sourceInitial bit)).vars.get .here = some bit := rfl
 
 theorem wellFormed : setup.WellFormed where
   initialValues := by
-    intro initial _ name owner payload cell
-    cases cell with
-    | there cell => cases cell
+    intro initial _ name owner payload var
+    cases var with
+    | there var => cases var
   guardsSatisfiable := by
     intro initial _
     exact ⟨⟨true, rfl⟩, fun _ _ => ⟨⟨true, rfl⟩, fun _ _ => trivial⟩⟩
@@ -248,12 +248,12 @@ theorem honest_decisionRecall : setup.abstractModel.DecisionRecall :=
       (setup.protocol_perfectRecall _))
 
 def honestPayoff (who : Player) (history : setup.abstractProtocol.History) : ℝ :=
-  (setup.protocolReadout history.state).elim 0 (fun terminal => utility terminal who)
+  (setup.terminalConfig? history.state).elim 0 (fun terminal => utility terminal who)
 
 theorem honest_bob_payoff_zero (history : setup.abstractProtocol.History) :
     honestPayoff bob history = 0 := by
   unfold honestPayoff
-  cases read : setup.protocolReadout history.state with
+  cases read : setup.terminalConfig? history.state with
   | none => rfl
   | some terminal =>
       change Config Player simpleExpr program.terminalCtx at terminal
@@ -374,14 +374,14 @@ private theorem honestSourceProfile_alice_value
         (fun choice => guessReward bit (choice.getD .failure))) := by
       apply expect_congr_on_support
       intro bit _
-      have readout := congrArg (fun distribution : PMF ℝ => expect distribution id)
+      have read := congrArg (fun distribution : PMF ℝ => expect distribution id)
         (run_alice_payoff selected (honestSourceProfile_opens profile) bit)
       change expect (program.run selected (sourceInitial bit))
           (fun terminal => utility terminal alice) =
         expect ((selected alice).1 rfl
           ((Config.initial (sourceInitial false)).view alice) (by decide))
           (fun value => guessReward bit (value.getD .failure))
-      simpa only [expect_map, Function.comp_def, id_eq] using readout
+      simpa only [expect_map, Function.comp_def, id_eq] using read
     _ = expect guesses (fun guess => expect bitDistribution
         (fun bit => guessReward bit (guess.getD .failure))) :=
       expect_comm_of_support_finite bitDistribution guesses (Set.toFinite _) (Set.toFinite _)
@@ -412,17 +412,17 @@ private theorem honestSourceProfile_alice_value
           cases value <;> norm_num
     _ = 1 / 2 := expect_constant _ _
 
-private theorem honest_protocol_readout
+private theorem honest_protocol_terminalConfig
     (profile : ∀ who, setup.abstractModel.BehavioralPolicy who) :
     (setup.abstractModel.runBehavioral profile 5).map
-        (fun history => setup.protocolReadout history.state) =
+        (fun history => setup.terminalConfig? history.state) =
       (setup.run (honestSourceProfile profile)).map some := by
   let restriction := setup.abstractRestriction (AdmissionRules.values program)
   have extended : restriction.ExtendsProfile profile (liftedHonestProfile profile) :=
     fun _ _ => rfl
   have transported := congrArg (PMF.map fun history :
       (setup.disqualificationProtocol (AdmissionRules.values program)).History =>
-        setup.protocolReadout history.state)
+        setup.terminalConfig? history.state)
     (restriction.initialized_law profile (liftedHonestProfile profile) extended 5)
   rw [PMF.map_comp] at transported
   have evaluated := setup.protocol_runBehavioral_eq (AdmissionRules.values program)
@@ -445,12 +445,12 @@ theorem honest_alice_value (profile : ∀ who, setup.abstractModel.BehavioralPol
   change expect (setup.abstractModel.runBehavioral profile 5) (honestPayoff alice) = 1 / 2
   calc
     _ = expect ((setup.abstractModel.runBehavioral profile 5).map
-        (fun history => setup.protocolReadout history.state))
+        (fun history => setup.terminalConfig? history.state))
       (fun result => result.elim 0 (fun terminal => utility terminal alice)) :=
         (expect_map _ _ _).symm
     _ = expect ((setup.run (honestSourceProfile profile)).map some)
         (fun result => result.elim 0 (fun terminal => utility terminal alice)) := by
-      rw [honest_protocol_readout]
+      rw [honest_protocol_terminalConfig]
     _ = expect (setup.run (honestSourceProfile profile))
         (fun terminal => utility terminal alice) := by rw [expect_map]; rfl
     _ = 1 / 2 := honestSourceProfile_alice_value profile

@@ -99,7 +99,7 @@ def mixedProgram : SourceProgram Player simpleExpr InitialCtx {seed} :=
 
 def mixedState : State simpleExpr InitialCtx :=
   Env.cons (x := seed) (.success true) <|
-    Env.cons (x := flag) true (Env.empty (CellVal simpleExpr))
+    Env.cons (x := flag) true (Env.empty (VarVal simpleExpr))
 
 abbrev ChoiceCtx : SourceCtx Player simpleExpr :=
   (choice, .commitment .alice (.option .bool)) :: InitialCtx
@@ -199,7 +199,7 @@ def successfulState (sample : Bool) : State simpleExpr (mixedProgram.terminalCtx
   Env.cons (x := choiceOut) (PublicationResult.success Option.none) <|
   Env.cons (x := choice) (PublicationResult.success Option.none) <|
   Env.cons (x := seed) (PublicationResult.success true) <|
-  Env.cons (x := flag) true (Env.empty (CellVal simpleExpr))
+  Env.cons (x := flag) true (Env.empty (VarVal simpleExpr))
 
 def invalidState : State simpleExpr (mixedProgram.terminalCtx) :=
   Env.cons (x := coin) false <|
@@ -207,7 +207,7 @@ def invalidState : State simpleExpr (mixedProgram.terminalCtx) :=
   Env.cons (x := choiceOut) (PublicationResult.success (some false)) <|
   Env.cons (x := choice) (PublicationResult.success (some false)) <|
   Env.cons (x := seed) (PublicationResult.success true) <|
-  Env.cons (x := flag) true (Env.empty (CellVal simpleExpr))
+  Env.cons (x := flag) true (Env.empty (VarVal simpleExpr))
 
 def unopenableState : State simpleExpr (mixedProgram.terminalCtx) :=
   Env.cons (x := coin) false <|
@@ -215,7 +215,7 @@ def unopenableState : State simpleExpr (mixedProgram.terminalCtx) :=
   Env.cons (x := choiceOut) (PublicationResult.failure) <|
   Env.cons (x := choice) PublicationResult.failure <|
   Env.cons (x := seed) (PublicationResult.success true) <|
-  Env.cons (x := flag) true (Env.empty (CellVal simpleExpr))
+  Env.cons (x := flag) true (Env.empty (VarVal simpleExpr))
 
 def withheldState : State simpleExpr (mixedProgram.terminalCtx) :=
   Env.cons (x := coin) false <|
@@ -223,7 +223,7 @@ def withheldState : State simpleExpr (mixedProgram.terminalCtx) :=
   Env.cons (x := choiceOut) (PublicationResult.failure) <|
   Env.cons (x := choice) (PublicationResult.success Option.none) <|
   Env.cons (x := seed) (PublicationResult.success true) <|
-  Env.cons (x := flag) true (Env.empty (CellVal simpleExpr))
+  Env.cons (x := flag) true (Env.empty (VarVal simpleExpr))
 
 @[simp] private theorem point_distribution (value : Bool) :
     (RationalDistribution.pure value).denote = PMF.pure value := by
@@ -338,10 +338,10 @@ def falseProfile : falseGuardProgram.BehavioralProfile :=
 def falseGuardState : State simpleExpr (falseGuardProgram.terminalCtx) :=
   Env.cons (x := doomedOut) PublicationResult.failure <|
   Env.cons (x := doomed) (PublicationResult.success true) <|
-  Env.empty (CellVal simpleExpr)
+  Env.empty (VarVal simpleExpr)
 
 private theorem false_guard_run : (falseGuardProgram.run falseProfile
-    (Env.empty (CellVal simpleExpr))).map
+    (Env.empty (VarVal simpleExpr))).map
       SourceProgram.Config.state = PMF.pure falseGuardState := by
   unfold SourceProgram.run falseGuardProgram
   rw [SourceProgram.runFrom]
@@ -354,7 +354,7 @@ private theorem false_guard_run : (falseGuardProgram.run falseProfile
   rfl
 
 example : ((falseGuardProgram.run falseProfile
-      (Env.empty (CellVal simpleExpr))).map
+      (Env.empty (VarVal simpleExpr))).map
       SourceProgram.Config.state).map falseGuardProgram.evaluatePayouts =
       PMF.pure [(.alice, -1)] := by
   rw [false_guard_run, PMF.pure_map]

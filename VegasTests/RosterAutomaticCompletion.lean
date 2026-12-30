@@ -49,7 +49,7 @@ def rankedDeadlines : EventDeadlines compiled where
   duration event := event.val + 1
 
 def initialLedger : State compiled :=
-  State.initial (encodeInputs (Env.empty (CellVal simpleExpr)))
+  State.initial (encodeInputs (Env.empty (VarVal simpleExpr)))
 
 abbrev first : compiled.EventId := ⟨0, by decide⟩
 abbrev second : compiled.EventId := ⟨1, by decide⟩

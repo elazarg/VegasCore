@@ -7,7 +7,7 @@ public import Vegas.Game.Nash.Payouts
 public import Vegas.Game.Program.ProtocolNash
 public import Vegas.Ledger.Concurrent.PairedPublication
 public import Vegas.Ledger.Execution.AssociationEvidence
-public import Vegas.Compile.Readout.Parameter
+public import Vegas.Compile.Decoding.Parameter
 
 @[expose] public section
 
@@ -97,7 +97,7 @@ def paidGame (bonus : Int) : UtilityGame Player where
 def disqualificationGame (bonus : Int) : UtilityGame Player where
   form := ((setup bonus).disqualificationModel (admission bonus)).toBehavioralGameForm
     (instructionCount (program bonus) + 1)
-  utility history who := ((setup bonus).protocolReadout history.state).elim 0
+  utility history who := ((setup bonus).terminalConfig? history.state).elim 0
     (fun terminal => (setup bonus).parameterPayoutUtility (paidValuation bonus)
       ((setup bonus).parameterOutcome (parameter bonus) terminal) who)
 
@@ -106,9 +106,9 @@ abbrev bindingEvent (bonus : Int) : ((setup bonus).programOrderGraph).EventId :=
 abbrev publicationEvent (bonus : Int) : ((setup bonus).programOrderGraph).EventId :=
   ⟨1, by change 1 < 2; decide⟩
 
-/-- A successful publication in an initialized raw readout rules out both
+/-- A successful publication in an initialized raw terminal configuration rules out both
 possible public failure witnesses of this two-event program. -/
-private theorem not_disqualified_of_readout_success (bonus : Int)
+private theorem not_disqualified_of_terminalConfig_success (bonus : Int)
     (control : (ledgerApplication (setup bonus) (setup bonus).programOrderDependencies (ledger
       bonus).duration
       (leaks bonus)).Control)
@@ -118,7 +118,7 @@ private theorem not_disqualified_of_readout_success (bonus : Int)
         bonus).programOrderDependencies)
         (ledger bonus).horizon (ledger bonus).builder).Trace (some control))
     (terminal : Config Player simpleExpr (program bonus).terminalCtx)
-    (read : ledgerReadout (setup bonus) (setup bonus).programOrderDependencies (ledger
+    (read : ledgerSourceConfig? (setup bonus) (setup bonus).programOrderDependencies (ledger
       bonus).duration
       (leaks bonus) (some control) = some terminal)
     (published : terminal.state.get .here = .success true) : .alice ∉ terminal.disqualified := by
@@ -129,10 +129,10 @@ private theorem not_disqualified_of_readout_success (bonus : Int)
   have initialized : inputs.map Ledger.State.initial =
       ledgerInitialDistribution (setup bonus) (setup bonus).programOrderDependencies := rfl
   rw [← initialized] at trace
-  have disqualifications := ledgerReadout_disqualifications (setup bonus)
+  have disqualifications := ledgerSourceConfig?_disqualifications (setup bonus)
       (setup bonus).programOrderDependencies
     (ledger bonus).duration (leaks bonus) control terminal read
-  rw [ledgerReadout_eq_decode, decodeConfig?] at read
+  rw [ledgerSourceConfig?_eq_decode, decodeConfig?] at read
   obtain ⟨state, decoded, same⟩ := Option.map_eq_some_iff.mp read
   have states : state = terminal.state := congrArg Config.state same
   have agree : (terminalRefs (program bonus)).Agrees state
@@ -158,7 +158,7 @@ private theorem not_disqualified_of_readout_success (bonus : Int)
     (by intro event _; fin_cases event <;> first | exact Or.inl rfl | exact Or.inr rfl)
     .bool binding rfl checks rfl code true publication
 
-private theorem transfers_eq_publicTransfers_of_readout (bonus : Int)
+private theorem transfers_eq_publicTransfers_of_terminalConfig (bonus : Int)
     (control : (ledgerApplication (setup bonus) (setup bonus).programOrderDependencies (ledger
       bonus).duration
       (leaks bonus)).Control)
@@ -168,7 +168,7 @@ private theorem transfers_eq_publicTransfers_of_readout (bonus : Int)
         bonus).programOrderDependencies)
         (ledger bonus).horizon (ledger bonus).builder).Trace (some control))
     (terminal : Config Player simpleExpr (program bonus).terminalCtx)
-    (read : ledgerReadout (setup bonus) (setup bonus).programOrderDependencies (ledger
+    (read : ledgerSourceConfig? (setup bonus) (setup bonus).programOrderDependencies (ledger
       bonus).duration
       (leaks bonus) (some control) = some terminal) :
     (setup bonus).transfers ((program bonus).publicOutcome terminal) =
@@ -177,7 +177,7 @@ private theorem transfers_eq_publicTransfers_of_readout (bonus : Int)
   cases who
   unfold Setup.transfers
   split_ifs with inactive
-  · have noTrue := not_disqualified_of_readout_success bonus control trace terminal read
+  · have noTrue := not_disqualified_of_terminalConfig_success bonus control trace terminal read
     have published : terminal.state.get .here ≠ .success true := fun success =>
       noTrue success inactive
     have payouts : (program bonus).publicPayouts ((program bonus).publicOutcome terminal) =
@@ -198,7 +198,7 @@ private theorem transfers_eq_publicTransfers_of_readout (bonus : Int)
   · rfl
 
 /-- Every supported monetary settlement at an initialized raw history satisfies
-the same numerical interval, including unfinished readouts and actual charges. -/
+the same numerical interval, including unfinished terminal configurations and actual charges. -/
 theorem realized_payoff_bounds (bonus : Int) :
     (ledger bonus).SettlementRange (parameter bonus)
       ((setup bonus).parameterPayoutUtility (paidValuation bonus)) (auditSample bonus)
@@ -206,7 +206,7 @@ theorem realized_payoff_bounds (bonus : Int) :
   intro control trace payoffs supported who
   rw [LedgerSetup.settlement, Enforcement.TerminalAudit.settlement, PMF.support_map] at supported
   obtain ⟨verdict, _, rfl⟩ := supported
-  let output := ledgerReadout (setup bonus) (setup bonus).programOrderDependencies (ledger
+  let output := ledgerSourceConfig? (setup bonus) (setup bonus).programOrderDependencies (ledger
     bonus).duration
     (leaks bonus) (some control)
   change -|(bonus : ℝ) - 1| - 1 ≤ output.elim 0 (fun terminal =>
@@ -227,7 +227,8 @@ theorem realized_payoff_bounds (bonus : Int) :
     cases read : output with
     | none => simp only [Option.elim_none]; constructor <;> linarith
     | some terminal =>
-        have transfers := transfers_eq_publicTransfers_of_readout bonus control trace terminal read
+        have transfers := transfers_eq_publicTransfers_of_terminalConfig bonus control trace
+            terminal read
         change -|(bonus : ℝ) - 1| ≤
             valuation bonus ((program bonus).publicOutcome terminal) who +
               (setup bonus).transfers ((program bonus).publicOutcome terminal) who ∧
@@ -333,13 +334,13 @@ theorem run_sourceProfile (bonus : Int) (choice : Bool) :
     (fun initial => (program bonus).run (profile bonus choice) initial) = _
   rw [PMF.pure_bind, run_profile]
 
-/-- Prescribed ledger clients preserve the typed cells, the record of disqualifications
+/-- Prescribed ledger clients preserve the typed variables, the record of disqualifications
 and actual cash jointly. The law is proved for both choices and every integer bonus. -/
 theorem settlement_distribution (bonus : Int) (choice : Bool) :
     (((model bonus).runBehavioral (clients bonus choice) (fuel bonus)).bind fun history =>
       ((ledger bonus).payoutSettlement (auditSample bonus) deposit history.state).map
         fun receipts =>
-          ((ledgerReadout (setup bonus) (setup bonus).programOrderDependencies (ledger
+          ((ledgerSourceConfig? (setup bonus) (setup bonus).programOrderDependencies (ledger
             bonus).duration
             (leaks bonus) history.state).map (fun config =>
               (config.state, config.disqualifications)),

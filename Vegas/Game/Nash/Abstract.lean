@@ -132,16 +132,16 @@ private theorem source_law_eq_abstract [Finite Player] :
         (fun config => (some (config.state, config.disqualifications),
           utility (ledger.setup.parameterOutcome parameter config))) =
       (ledger.setup.abstractModel.runBehavioral abstract fuel).map
-        (fun final => ((ledger.setup.protocolReadout final.state).map
+        (fun final => ((ledger.setup.terminalConfig? final.state).map
             (fun config => (config.state, config.disqualifications)),
           ledger.programPayoff parameter utility final.state)) := by
   let observe := fun output : Option (Config Player L ledger.setup.program.terminalCtx) =>
     (output.map (fun config => (config.state, config.disqualifications)), fun who => output.elim 0
       (fun config => utility (ledger.setup.parameterOutcome parameter config) who))
   have decoded : ((ledger.disqualificationModel admission).runBehavioral source fuel).map
-        (fun h => ledger.setup.protocolReadout h.state) =
+        (fun h => ledger.setup.terminalConfig? h.state) =
       (ledger.setup.run (ledger.setup.decodeBehavioralProfile admission source)).map some :=
-    ledger.setup.runBehavioralFrom_readout admission source fuel
+    ledger.setup.runBehavioralFrom_terminalConfig admission source fuel
       (ledger.setup.disqualificationProtocol admission).initHistory (Nat.le_refl _)
   have projected := congrArg (PMF.map fun outcome =>
     (outcome.1.map (fun config => (config.state, config.disqualifications)), outcome.2))
@@ -152,7 +152,7 @@ private theorem source_law_eq_abstract [Finite Player] :
       simpa only [observe, PMF.map_comp, Function.comp_def] using projected)
 
 include authentic agrees in
-/-- Deferring clients keep the abstract joint law of typed cells, disqualifications and settled
+/-- Deferring clients keep the abstract joint law of typed variables, disqualifications and settled
 payoffs within the deferral error. No equilibrium or payoff condition is needed. -/
 theorem abstract_rawClientProfile_withinTV {turns : Nat}
     (timing : TurnTiming ledger.setup.programOrderGraph turns) :
@@ -161,7 +161,7 @@ theorem abstract_rawClientProfile_withinTV {turns : Nat}
         source)).bind fun final => (ledger.settlement base sample deposit final.state).map
           fun payoffs => (ledger.result final.state, payoffs))
       ((ledger.setup.abstractModel.runBehavioral abstract fuel).map
-        (fun final => ((ledger.setup.protocolReadout final.state).map
+        (fun final => ((ledger.setup.terminalConfig? final.state).map
             (fun config => (config.state, config.disqualifications)),
           ledger.programPayoff parameter utility final.state))) := by
   rw [← ledger.source_law_eq_abstract admission parameter utility abstract source agrees]
@@ -171,7 +171,7 @@ theorem abstract_rawClientProfile_withinTV {turns : Nat}
         ⟨sourcePublicEnv result.1, result.2⟩)
 
 include authentic agrees in
-/-- First-turn clients keep the abstract joint law of typed cells, disqualifications and
+/-- First-turn clients keep the abstract joint law of typed variables, disqualifications and
 settled payoffs. No equilibrium or payoff condition is needed. -/
 theorem abstract_firstTurnClientProfile_distribution (turns : Nat) :
     (ledger.run ledger.rawMenu (ledger.clientProfile admission ledger.rawMenu
@@ -179,7 +179,7 @@ theorem abstract_firstTurnClientProfile_distribution (turns : Nat) :
         (fun final => (ledger.settlement base sample deposit final.state).map
           fun payoffs => (ledger.result final.state, payoffs)) =
       (ledger.setup.abstractModel.runBehavioral abstract fuel).map
-        (fun final => ((ledger.setup.protocolReadout final.state).map
+        (fun final => ((ledger.setup.terminalConfig? final.state).map
             (fun config => (config.state, config.disqualifications)),
           ledger.programPayoff parameter utility final.state)) := by
   have close := ledger.abstract_rawClientProfile_withinTV admission parameter utility sample

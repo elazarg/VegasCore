@@ -62,12 +62,12 @@ def Preserved (deps : (setup 3).dataflowGraph.Dependencies)
     (∀ final ∈ onLedger.support, final.application.config.cut.Terminal ∧
       final.application.config.disqualified = ∅) ∧
     onLedger.map (fun final =>
-      (rankedReadout (setup 3) deps duration leaks (app.finished final),
+      (rankedSourceConfig? (setup 3) deps duration leaks (app.finished final),
         payoff final.application.config)) =
       ((setup 3).abstractModel.runBehavioral abstract
         (instructionCount (setup 3).program + 1)).map (fun final =>
-          ((setup 3).protocolReadout final.state, fun who =>
-            ((setup 3).protocolReadout final.state).elim 0 (fun state =>
+          ((setup 3).terminalConfig? final.state, fun who =>
+            ((setup 3).terminalConfig? final.state).elim 0 (fun state =>
               utility ((setup 3).parameterOutcome (fun _ => ()) state) who)))
 
 theorem preserved_of_timely (deps : (setup 3).dataflowGraph.Dependencies)

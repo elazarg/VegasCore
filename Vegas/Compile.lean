@@ -5,7 +5,7 @@ module
 public import Vegas.Compile.Lowering
 public import Vegas.Compile.State
 public import Vegas.Compile.Policy
-public import Vegas.Compile.Readout
+public import Vegas.Compile.Decoding
 public import Vegas.Compile.Correctness
 public import Vegas.Compile.Point
 
@@ -17,7 +17,7 @@ imports only folders above it in this list.
 * `Vegas.Compile.Lowering`: instructions become events.
 * `Vegas.Compile.State`: states and views.
 * `Vegas.Compile.Policy`: policies in both directions.
-* `Vegas.Compile.Readout`: reading a state of the graph.
+* `Vegas.Compile.Decoding`: reading a state of the graph.
 * `Vegas.Compile.Correctness`: the compiler is correct.
 * `Vegas.Compile.Point`: points of a program.
 -/

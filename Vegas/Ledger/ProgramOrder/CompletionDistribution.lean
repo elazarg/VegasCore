@@ -31,7 +31,7 @@ local notation "app" => reactiveApplication deadlines leaks
 /-- From each nonterminal boundary, choose an unfinished event. Once it completes, the
 stopped ledger is a boundary again, and finishing there with the graph plan gives
 the same outcome distribution as running the graph plan from the original boundary. -/
-def EventCompletionPreservesReadout {Outcome : Type*} (plan : graph.EventPlan) (read :
+def EventCompletionPreservesOutcome {Outcome : Type*} (plan : graph.EventPlan) (read :
     graph.Config → Outcome)
     (builder : (app).Builder) (players : Player → (app).Policy) (horizon : Nat)
     (boundary : (app).Execution → Prop) : Prop :=
@@ -48,10 +48,11 @@ def EventCompletionPreservesReadout {Outcome : Type*} (plan : graph.EventPlan) (
             before.application.config).map read
 
 /-- A local law for completing one unfinished event at every nonterminal boundary
-determines the entire distribution of the selected terminal graph readout. -/
-theorem EventCompletionPreservesReadout.runToHorizon {Outcome : Type*} {plan : graph.EventPlan}
+determines the entire distribution of the selected observation of the terminal graph configuration.
+-/
+theorem EventCompletionPreservesOutcome.runToHorizon {Outcome : Type*} {plan : graph.EventPlan}
     {read : graph.Config → Outcome} {boundary : (app).Execution → Prop}
-    (localLaw : EventCompletionPreservesReadout plan read builder players horizon boundary)
+    (localLaw : EventCompletionPreservesOutcome plan read builder players horizon boundary)
     (completes : CompletesPlay deadlines leaks initial horizon builder)
     (start : (app).Execution) (atBoundary : boundary start)
     (supported : start ∈ ((app).roundsFrom initial builder players
@@ -84,11 +85,11 @@ theorem EventCompletionPreservesReadout.runToHorizon {Outcome : Type*} {plan : g
       exact ih after.application.config.remaining (less.trans_eq countEq) after
         (closed after reached done) seen within rfl
 
-/-- Mixing over initial states yields the graph readout law from the original
+/-- Mixing over initial states yields the law of the terminal graph configuration from the original
 initializer. The initial distribution and graph reader can be supplied by any frontend. -/
-theorem EventCompletionPreservesReadout.roundsFrom {Outcome : Type*} {plan : graph.EventPlan}
+theorem EventCompletionPreservesOutcome.roundsFrom {Outcome : Type*} {plan : graph.EventPlan}
     {read : graph.Config → Outcome} {boundary : (app).Execution → Prop}
-    (localLaw : EventCompletionPreservesReadout plan read builder players horizon boundary)
+    (localLaw : EventCompletionPreservesOutcome plan read builder players horizon boundary)
     (completes : CompletesPlay deadlines leaks initial horizon builder)
     (starts : ∀ state ∈ initial.support,
       boundary (ReactiveApplication.Execution.initial (app) state)) :

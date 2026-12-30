@@ -9,10 +9,10 @@ public import Vegas.Game.Program.Payouts
 
 /-! # Program payouts on the audited ledger
 
-Monetary settlement evaluates the setup's actual receipts on the typed terminal
-readout, using its declared disqualification transfer, and subtracts
-collectible deposits. Valuation is separate analysis data. An absent readout
-gives both components zero before any audit deduction.
+Monetary settlement evaluates the setup's actual receipts on the terminal configuration, using its
+declared disqualification transfer, and subtracts collectible deposits. Valuation is separate
+analysis data. An absent terminal configuration gives both components zero before any audit
+deduction.
 -/
 
 noncomputable section
@@ -27,7 +27,7 @@ variable {Player : Type} [DecidableEq Player]
 
 variable (ledger : LedgerSetup Player L)
 
-/-- Program-determined receipts on the ledger's typed source readout. -/
+/-- Program-determined receipts on the ledger's terminal configuration. -/
 def payoutTransfers :=
   ledgerBaseUtility ledger.setup ledger.setup.programOrderDependencies ledger.duration
     ledger.leaks
@@ -62,7 +62,7 @@ theorem payoutExpectedUtility_eq :
       ledger.basePayoff parameter (ledger.setup.parameterPayoutUtility valuation) := by
     funext state who
     simp only [basePayoff, payoutTransfers, ledgerBaseUtility]
-    cases ledgerReadout ledger.setup ledger.setup.programOrderDependencies ledger.duration
+    cases ledgerSourceConfig? ledger.setup ledger.setup.programOrderDependencies ledger.duration
       ledger.leaks state
       <;> simp only [Option.elim_none, Option.elim_some, zero_add,
         Setup.parameterPayoutUtility_parameterOutcome]
@@ -98,7 +98,7 @@ theorem payout_firstTurnClientProfile_isεNash_iff {Parameter : Type}
     (ledger.rawMenu_admits admission _) ε source
 
 /-- For every admitted source profile, the ledger preserves the joint typed
-terminal cells, record of disqualifications and monetary receipt vector. This cash law
+terminal variables, record of disqualifications and monetary receipt vector. This cash law
 precedes valuation and does not assume equilibrium or independent audit verdicts. -/
 theorem payout_firstTurnClientProfile_settlement_distribution_eq
     (sample : List (SettledEvidence ledger.setup) → PMF (List (SettledEvidence ledger.setup)))

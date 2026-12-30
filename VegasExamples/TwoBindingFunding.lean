@@ -33,7 +33,7 @@ private theorem alone_run (who : Bool) :
     setup.run (normalizeAttemptProfile program (openAlone who)) =
       PMF.pure (aloneConfig who) := by
   let p := normalizeAttemptProfile program (openAlone who)
-  change (PMF.pure (Env.empty (CellVal simpleExpr))).bind
+  change (PMF.pure (Env.empty (VarVal simpleExpr))).bind
     (fun initial => SourceProgram.run program p initial) = _
   rw [PMF.pure_bind]
   change runFrom program p firstConfig = _
@@ -67,7 +67,7 @@ private theorem terminal_run (m : app.ResponseMenu) (players : Player → app.Po
 /-- A terminal raw history realizes either player as the sole successful publisher. -/
 private theorem raw_sole_publisher (who : Bool) :
     ∃ h : ((raw).protocol initial horizon wire).TerminalHistory,
-      sourceReadout setup rt leaks h.1.state = some (aloneConfig who) := by
+      sourceConfig? setup rt leaks h.1.state = some (aloneConfig who) := by
   let p := openAlone who
   let clients := compiledClient setup setup.programOrderDependencies (rt).duration leaks
     (fun _ => 2) horizon firstTurnTiming (normalizeAttemptProfile program p)
@@ -80,7 +80,7 @@ private theorem raw_sole_publisher (who : Bool) :
     exact rawMenu_admits_compiledClient_of_bindingCount (deadlines := (rt)) (leaks := leaks)
       (bound := fun _ => 2) covered (candidateValues_initial (setup := setup) inputValues)
       candidateCapacity firstTurnTiming _ i
-  have graph := sourceReadout_distribution_of_config_distribution setup rt leaks _
+  have graph := sourceConfig?_distribution_of_config_distribution setup rt leaks _
     (compiledClient_canonicalGraph_config_distribution_eq (turns := horizon)
       rt leaks wire (fun _ => 3) (fun _ => 2) p timely specification.meets)
   have decoded := congrArg (PMF.map some) (canonical_setup_distribution setup
@@ -88,13 +88,13 @@ private theorem raw_sole_publisher (who : Bool) :
   rw [PMF.map_comp] at decoded
   have joined := graph.trans decoded
   change (app.roundsFrom initial wire clients horizon).map
-    (fun e => sourceReadout setup rt leaks (app.finished e)) =
+    (fun e => sourceConfig? setup rt leaks (app.finished e)) =
     (setup.run (normalizeAttemptProfile program (openAlone who))).map some at joined
   rw [alone_run, PMF.pure_map] at joined
   obtain ⟨e, reached⟩ := (app.roundsFrom initial wire clients horizon).support_nonempty
-  have read : sourceReadout setup rt leaks (app.finished e) ∈
+  have read : sourceConfig? setup rt leaks (app.finished e) ∈
     ((app.roundsFrom initial wire clients horizon).map (fun x =>
-      sourceReadout setup rt leaks (app.finished x))).support :=
+      sourceConfig? setup rt leaks (app.finished x))).support :=
       (PMF.mem_support_map_iff ..).mpr ⟨e, reached, rfl⟩
   rw [joined, PMF.mem_support_pure_iff] at read
   obtain ⟨h, state⟩ := terminal_run (raw) clients admissible e reached
@@ -106,7 +106,7 @@ private theorem survivor_high (u : Unit × PublicOutcome program → Bool → �
         u (setup.parameterOutcome (fun _ => ()) (aloneConfig who)) who := by
   obtain ⟨high, read⟩ := raw_sole_publisher who
   refine ⟨high, ?_⟩
-  rw [disqualificationBase_eq_readout_of_readout setup rt _ u _ leaks _ _ read who, read]
+  rw [disqualificationBase_eq_of_sourceConfig setup rt _ u _ leaks _ _ read who, read]
   have alive : who ∉ (aloneConfig who).disqualified := by cases who <;> decide
   exact disqualificationTerminalUtility_of_not_disqualified setup (fun _ => ()) u (fun _ => 0) alive
 

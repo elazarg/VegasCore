@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Ledger.View.Traffic
-public import Vegas.Compile.Readout.Checkpoint
+public import Vegas.Compile.Decoding.Checkpoint
 public import Vegas.Game.Ledger.Basic
 public import Vegas.Game.Ledger.Observation
 public import GameTheory.Math.Probability.Support

@@ -20,7 +20,7 @@ local notation "limits" => OddsEvensLedger.deadlines
 local notation "startLaw" => OddsEvensLedger.initial
 
 private def initialState : Ledger.State compiled :=
-  State.initial (setup.eventInputs (Env.empty (CellVal simpleExpr)))
+  State.initial (setup.eventInputs (Env.empty (VarVal simpleExpr)))
 
 private theorem startLaw_eq : startLaw = PMF.pure initialState := by
   change ((PMF.pure _).map _).map _ = _
@@ -251,7 +251,7 @@ theorem periodic_before_first_activation (execution : app.Execution)
     execution.environmentRecall.length = 135 ∧
       execution.application =
         {State.initial (graph := compiled)
-          (setup.eventInputs (Env.empty (CellVal simpleExpr))) with clock := 1} ∧
+          (setup.eventInputs (Env.empty (VarVal simpleExpr))) with clock := 1} ∧
       execution.network = .empty ∧ execution.receipts = [] ∧
       ∀ who, execution.logs who = [] := by
   obtain ⟨before, allPrior, length, state, empty, receipts, logs⟩ := idle_prefix 135 (by decide)

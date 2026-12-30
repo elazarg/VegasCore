@@ -108,7 +108,7 @@ theorem attainable_pots :
     refine ⟨fair, nash, ?_⟩
     let total := fun pair : Option (Config Bool simpleExpr program.terminalCtx) × (Bool → ℝ) =>
       pair.2 even + pair.2 odd
-    let joint := fun state : app.ProtocolState => (sourceReadout setup rt leaks state, pay state)
+    let joint := fun state : app.ProtocolState => (sourceConfig? setup rt leaks state, pay state)
     have projected := congrArg (PMF.map total) law
     apply ((PMF.map_comp joint (unauditedLedger.unrestrictedGame.play fair) total).symm.trans
       projected).trans

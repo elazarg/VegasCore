@@ -4,7 +4,7 @@ module
 
 public import Vegas.Game.Nash.DeviationDistribution
 public import Vegas.Game.Ledger.FirstTurnCompletion
-public import Vegas.Source.Protocol.PrefixReadout
+public import Vegas.Source.Protocol.PrefixState
 public import Vegas.Source.Choice.AttemptBehavioral
 
 @[expose] public section
@@ -28,7 +28,7 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 /-- Against the clients of an arbitrary original profile, a ledger unilateral
 deviation has the same typed-state and disqualification law as a source deviation against
 the original opponents. -/
-theorem asyncClientDeviation_readout_distribution
+theorem asyncClientDeviation_finalState_distribution
     (setup : Setup (Player := Player) (L := L))
     {duration : setup.programOrderGraph.EventId → Nat}
     (leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph))
@@ -46,12 +46,12 @@ theorem asyncClientDeviation_readout_distribution
           bound turns
           firstTurnTiming (normalizeAttemptProfile setup.program original))
           who deviation) horizon).map (fun execution =>
-            (sourceReadout setup ⟨duration⟩ leaks
+            (sourceConfig? setup ⟨duration⟩ leaks
               ((application setup ⟨duration⟩ leaks).finished execution)).map
                 (fun final => (final.state, final.disqualifications))) =
         (setup.run (Function.update original who policy)).map
           (fun final => some (final.state, final.disqualifications)) := by
-  obtain ⟨policy, -, onLedger⟩ := compiledClient_deviation_config_and_readout setup ⟨duration⟩
+  obtain ⟨policy, -, onLedger⟩ := compiledClient_deviation_config_and_finalState setup ⟨duration⟩
     leaks horizon builder delay bound turns timely meets
     (normalizeAttemptProfile setup.program original) who
     (fun player _ => BehavioralPolicy.normalizeAttempts_effective
@@ -65,32 +65,32 @@ theorem asyncClientDeviation_readout_distribution
   exact projected.trans normalized
 
 omit [DecidableEq Player] [IExpr.ResultTypes L] in
-/-- A law that matches typed cells and disqualifications transfers their supported
+/-- A law that matches typed variables and disqualifications transfers their supported
 properties to each represented outcome. -/
-theorem sourceReadout_support_of_map {Γ : SourceCtx Player L} {Runtime : Type*}
+theorem sourceConfig?_support_of_map {Γ : SourceCtx Player L} {Runtime : Type*}
     (runtime : PMF Runtime) (source : PMF (Config Player L Γ))
-    (readout : Runtime → Option (Config Player L Γ))
-    (law : runtime.map (fun e => (readout e).map (fun t => (t.state, t.disqualifications))) =
+    (read : Runtime → Option (Config Player L Γ))
+    (law : runtime.map (fun e => (read e).map (fun t => (t.state, t.disqualifications))) =
       source.map (fun t => some (t.state, t.disqualifications)))
     (property : State L Γ → Disqualifications Player → Prop)
     (valid : ∀ t ∈ source.support, property t.state t.disqualifications)
     (execution : Runtime) (reached : execution ∈ runtime.support) :
-    ∃ t, readout execution = some t ∧ property t.state t.disqualifications := by
+    ∃ t, read execution = some t ∧ property t.state t.disqualifications := by
   let pair := fun t : Config Player L Γ => (t.state, t.disqualifications)
-  have projected := (PMF.mem_support_map_iff (fun e => (readout e).map pair) _ _).2
+  have projected := (PMF.mem_support_map_iff (fun e => (read e).map pair) _ _).2
     ⟨execution, reached, rfl⟩
   rw [law] at projected
   obtain ⟨original, visited, same⟩ := (PMF.mem_support_map_iff ..).1 projected
-  cases decoded : readout execution with
+  cases decoded : read execution with
   | none => simp [decoded] at same
   | some final =>
     rw [decoded, Option.map_some] at same
     obtain ⟨state, disqualifications⟩ := Prod.mk.inj (Option.some.inj same)
     exact ⟨final, rfl, state ▸ disqualifications ▸ valid original visited⟩
 
-/-- The same source deviation matches the typed cells and disqualifications at each prefix and
-at terminal readout against the original opponents. -/
-theorem asyncClientDeviation_prefix_and_readout_distributions_eq [Fintype Player]
+/-- The same source deviation matches the typed variables and disqualifications at each prefix and
+at the final state against the original opponents. -/
+theorem asyncClientDeviation_prefix_and_finalState_distributions_eq [Fintype Player]
     (setup : Setup (Player := Player) (L := L))
     (deadlines : EventDeadlines setup.programOrderGraph)
     (leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph))
@@ -112,35 +112,35 @@ theorem asyncClientDeviation_prefix_and_readout_distributions_eq [Fintype Player
         (boundary rank).map (fun execution =>
           (orderedPrefix? setup rank
             (EventGraph.Config.rankPrefix rank execution.application.config)).map
-              (ProtocolState.prefixReadout setup.program)) =
+              (ProtocolState.prefixState setup.program)) =
         (setup.initialDistribution.bind fun initial =>
           (fun law => law.bind (ProtocolState.behavioralStateStep setup.program
             (Function.update original who policy)))^[rank]
             (PMF.pure (ProtocolState.entry setup.program (Config.initial initial)))).map
-              (fun point => some (ProtocolState.prefixReadout setup.program point))) ∧
+              (fun point => some (ProtocolState.prefixState setup.program point))) ∧
       ((application setup deadlines leaks).roundsFrom (initialDistribution setup) builder
         players horizon).map (fun execution =>
-          (sourceReadout setup deadlines leaks
+          (sourceConfig? setup deadlines leaks
             ((application setup deadlines leaks).finished execution)).map
               (fun final => (final.state, final.disqualifications))) =
         (setup.run (Function.update original who policy)).map
           (fun final => some (final.state, final.disqualifications)) := by
   intro normalized players boundary
   obtain ⟨policy, prefixLaw, terminalLaw⟩ :=
-    deviation_prefix_and_readout_distributions_eq setup deadlines leaks horizon
+    deviation_prefix_and_finalState_distributions_eq setup deadlines leaks horizon
       builder delay bound turns timely meets normalized who
       (fun player _ =>
         BehavioralPolicy.normalizeAttempts_effective setup.program (original player)) deviation
   have normalization := setup.run_update_normalizeAttempts_eq original who policy
   refine ⟨policy, ?_, ?_⟩
   · intro rank bounded
-    let read := ProtocolState.prefixReadout setup.program
-    let readTerminal := terminalPrefixReadout setup.program rank
+    let read := ProtocolState.prefixState setup.program
+    let readTerminal := terminalPrefixState setup.program rank
     have onLedger := congrArg (PMF.map (Option.map read)) (prefixLaw rank bounded)
     have before := congrArg (PMF.map some)
-      (setup.behavioralStatePrefix_readout_eq (Function.update normalized who policy) rank)
+      (setup.behavioralStatePrefix_prefixState_eq (Function.update normalized who policy) rank)
     have after := congrArg (PMF.map some)
-      (setup.behavioralStatePrefix_readout_eq (Function.update original who policy) rank)
+      (setup.behavioralStatePrefix_prefixState_eq (Function.update original who policy) rank)
     have terminal := congrArg (PMF.map (fun final => some (readTerminal final))) normalization
     simp only [PMF.map_comp, Function.comp_def, Option.map_some] at onLedger before after terminal
     exact onLedger.trans (before.trans (terminal.trans after.symm))
@@ -152,8 +152,8 @@ theorem asyncClientDeviation_prefix_and_readout_distributions_eq [Fintype Player
     exact projected.trans normalized
 
 /-- Against the original source opponents, one behavioral replacement matches the joint
-typed cells and disqualifications observed on one ledger path, for every prefix length. -/
-theorem asyncClientDeviation_path_and_readout_distributions_eq [Fintype Player]
+typed variables and disqualifications observed on one ledger path, for every prefix length. -/
+theorem asyncClientDeviation_path_and_finalState_distributions_eq [Fintype Player]
     (setup : Setup (Player := Player) (L := L))
     (deadlines : EventDeadlines setup.programOrderGraph)
     (leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph))
@@ -172,23 +172,23 @@ theorem asyncClientDeviation_path_and_readout_distributions_eq [Fintype Player]
       (∀ count, count ≤ eventCount setup.program →
         boundaryPath (graph := setup.dataflowGraph) deadlines leaks builder players
           (setup.initialDistribution.map setup.eventInputs) horizon count (fun i cfg =>
-            (orderedPrefix? setup i cfg).map (ProtocolState.prefixReadout setup.program)) =
+            (orderedPrefix? setup i cfg).map (ProtocolState.prefixState setup.program)) =
           setup.initialDistribution.bind fun initial =>
             observedPath (fun _ => ProtocolState.behavioralStateStep setup.program
                 (Function.update original who policy))
-              (fun _ p => some (ProtocolState.prefixReadout setup.program p)) 0 count
+              (fun _ p => some (ProtocolState.prefixState setup.program p)) 0 count
               (ProtocolState.entry setup.program (Config.initial initial))) ∧
       ((application setup deadlines leaks).roundsFrom (initialDistribution setup) builder
         players horizon).map (fun execution =>
-          (sourceReadout setup deadlines leaks
+          (sourceConfig? setup deadlines leaks
             ((application setup deadlines leaks).finished execution)).map
               (fun final => (final.state, final.disqualifications))) =
         (setup.run (Function.update original who policy)).map
           (fun final => some (final.state, final.disqualifications)) := by
   intro normalized players
-  let read := ProtocolState.prefixReadout setup.program
-  obtain ⟨policy, paths, terminal⟩ := deviation_path_and_readout
-    (Obs := Option (PrefixReadout Player L)) setup deadlines leaks horizon builder delay bound
+  let read := ProtocolState.prefixState setup.program
+  obtain ⟨policy, paths, terminal⟩ := deviation_path_and_finalState
+    (Obs := Option (PrefixState Player L)) setup deadlines leaks horizon builder delay bound
     turns timely meets normalized who (fun player _ =>
       BehavioralPolicy.normalizeAttempts_effective setup.program (original player)) deviation
   have normalization := setup.run_update_normalizeAttempts_eq original who policy
@@ -198,9 +198,9 @@ theorem asyncClientDeviation_path_and_readout_distributions_eq [Fintype Player]
       simpa only [eventCount_eq_instructionCount] using bounded
     have translate := paths count bounded (fun _ => Option.map read)
     have retained := fun (profile : BehavioralProfile setup.program) =>
-      setup.behavioralStatePath_readout_eq profile count length (fun _ value => some value)
+      setup.behavioralStatePath_prefixState_eq profile count length (fun _ value => some value)
     let recover := fun final => (List.range' 0 (count + 1)).map fun i =>
-      some (terminalPrefixReadout setup.program i final)
+      some (terminalPrefixState setup.program i final)
     have same := congrArg (PMF.map recover) normalization
     simp only [PMF.map_comp, Function.comp_def, recover] at same
     exact translate.trans ((retained _).trans (same.trans (retained _).symm))
@@ -212,9 +212,9 @@ theorem asyncClientDeviation_path_and_readout_distributions_eq [Fintype Player]
     exact projected.trans same
 
 /-- On the program-order graph, the full admission rule and the ledger
-offer exactly the same laws of terminal typed cells and disqualifications to a
+offer exactly the same laws of terminal typed variables and disqualifications to a
 single deviator facing compiled opponents. -/
-theorem asyncClientDeviation_readout_range_eq
+theorem asyncClientDeviation_finalState_range_eq
     (setup : Setup (Player := Player) (L := L))
     (deadlines : EventDeadlines setup.programOrderGraph)
     (leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph))
@@ -231,7 +231,7 @@ theorem asyncClientDeviation_readout_range_eq
     let target := fun (deviation : app.Policy) =>
       (app.roundsFrom (initialDistribution setup) builder
         (Function.update (clients original) who deviation) horizon).map fun execution =>
-          (sourceReadout setup deadlines leaks (app.finished execution)).map
+          (sourceConfig? setup deadlines leaks (app.finished execution)).map
             (fun final => (final.state, final.disqualifications))
     let source := fun (replacement : BehavioralPolicy who setup.program) =>
       (setup.run (Function.update original who replacement)).map
@@ -240,7 +240,7 @@ theorem asyncClientDeviation_readout_range_eq
   intro clients app target source
   apply Set.Subset.antisymm
   · rintro _ ⟨deviation, rfl⟩
-    obtain ⟨replacement, matched⟩ := asyncClientDeviation_readout_distribution
+    obtain ⟨replacement, matched⟩ := asyncClientDeviation_finalState_distribution
       setup leaks timely meets turns original who deviation
     exact ⟨replacement, matched.symm⟩
   · rintro _ ⟨replacement, rfl⟩

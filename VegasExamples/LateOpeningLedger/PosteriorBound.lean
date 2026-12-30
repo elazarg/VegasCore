@@ -18,7 +18,7 @@ local notation "model" q => menu.information initial horizon (builder q)
 
 /-- A decoded answer names the actual private label of this draw. -/
 def correctLabelGuess : Set app.ProtocolState := {s | ∃ source answer,
-  sourceReadout setup deadlines leaks s = some source ∧
+  sourceConfig? setup deadlines leaks s = some source ∧
   bobResult (publicOutcome program source) = .success answer ∧
   answer.val = ((setup.parameterOutcome parameter source).1.2.val : ℤ) + 1}
 
@@ -28,7 +28,7 @@ theorem terminal_publication (q : Chance) (e : app.Execution)
     (players : Player → app.Policy) (n : ℕ) (final : app.Execution)
     (visited : final ∈ (app.runRounds (builder q) players n e).support)
     (source : SourceProgram.Config Player simpleExpr program.terminalCtx)
-    (decoded : sourceReadout setup deadlines leaks (app.finished final) = some source) :
+    (decoded : sourceConfig? setup deadlines leaks (app.finished final) = some source) :
     aliceResult (publicOutcome program source) =
       (if published then .success bit else .failure) := by
   have read := congrArg (fun v : app.PlayerView =>
@@ -42,13 +42,13 @@ theorem terminal_publication (q : Chance) (e : app.Execution)
     (reactive_runRounds_graph_steps deadlines leaks (builder q) players n e final visited)
     (.inr aliceEvent) (if published then .success bit else .failure)
     (read.trans (expiry_publication bit label slot published))
-  change ledgerReadout _ _ _ _ (some _) = _ at decoded
-  rw [ledgerReadout_eq_decode, decodeConfig?] at decoded
-  obtain ⟨cells, stored, rfl⟩ := Option.map_eq_some_iff.mp decoded
+  change ledgerSourceConfig? _ _ _ _ (some _) = _ at decoded
+  rw [ledgerSourceConfig?_eq_decode, decodeConfig?] at decoded
+  obtain ⟨vars, stored, rfl⟩ := Option.map_eq_some_iff.mp decoded
   have result := decodeState?_agrees (terminalRefs program) final.application.config.store _
     stored alicePublication
   change final.application.config.store (.inr aliceEvent) =
-    some (cells.get alicePublication) at result
+    some (vars.get alicePublication) at result
   exact Option.some.inj (result.symm.trans kept)
 
 /-- If the largest posterior label mass is m, the probability of a correct decoded label
@@ -94,8 +94,8 @@ theorem equilibrium_correct_guess_probability (q : Chance) (bit : Bool) (represe
     obtain ⟨final, visited, rfl⟩ := (PMF.mem_support_map_iff ..).mp reached
     unfold value payoff TerminalAudit.utility
     apply le_trans (sub_le_self _ (mul_nonneg (TerminalAudit.charge_mem_Icc _ _ _ _).1 funded))
-    change (sourceReadout setup deadlines leaks (app.finished final)).elim 0 _ ≤ _
-    cases decoded : sourceReadout setup deadlines leaks (app.finished final) with
+    change (sourceConfig? setup deadlines leaks (app.finished final)).elim 0 _ ≤ _
+    cases decoded : sourceConfig? setup deadlines leaks (app.finished final) with
     | none => norm_num
     | some source =>
       apply le_trans (sub_le_self _ (mul_nonneg penalty (Nat.cast_nonneg _)))

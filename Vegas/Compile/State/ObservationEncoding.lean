@@ -33,25 +33,25 @@ def writeField {Field : Type} [DecidableEq Field]
     (some (cast (congrArg Vegas.EventGraph.EventField.Value ref.layout_eq.symm) value))
 
 /-- Restrict an observation past its context head. -/
-def observationTail {name : VarId} {cell : CellTy Player L}
+def observationTail {name : VarId} {kind : VarTy Player L}
     {Γ : SourceCtx Player L} {who : Player}
-    (observation : SourceObservation L who ((name, cell) :: Γ)) :
+    (observation : SourceObservation L who ((name, kind) :: Γ)) :
     SourceObservation L who Γ :=
-  ⟨fun _ _ source => observation.cells.get (.there source)⟩
+  ⟨fun _ _ source => observation.vars.get (.there source)⟩
 
-/-- Write what `who` observed of one cell. A hidden cell writes nothing. -/
-def writeObservationCell {Field : Type} [DecidableEq Field]
+/-- Write what `who` observed of one variable. A hidden variable writes nothing. -/
+def writeObservationVar {Field : Type} [DecidableEq Field]
     {layout : Field → Vegas.EventGraph.EventField Player L} (who : Player)
     (store : Vegas.EventGraph.Store layout) :
-    {cell : CellTy Player L} → Vegas.EventGraph.FieldRef layout (cellField cell) →
-      SourceObservationVal L cell → Vegas.EventGraph.Store layout
+    {kind : VarTy Player L} → Vegas.EventGraph.FieldRef layout (varField kind) →
+      SourceObservationVal L kind → Vegas.EventGraph.Store layout
   | .publicData _, ref, value => writeField ref value store
   | .publication _, ref, value => writeField ref value store
   | .commitment owner _, ref, value | .privateInput owner _, ref, value =>
       if owner = who then value.elim store (writeField ref · store) else store
 
 /-- Construct the graph store represented by a source observation. Public
-cells are written unconditionally; own inputs and bindings are written when
+variables are written unconditionally; own inputs and bindings are written when
 present, while foreign private values remain absent. -/
 def encodeObservationStore {Field : Type} [DecidableEq Field]
     {layout : Field → Vegas.EventGraph.EventField Player L} (who : Player) :
@@ -59,18 +59,18 @@ def encodeObservationStore {Field : Type} [DecidableEq Field]
       Vegas.EventGraph.Store layout
   | [], _, _ => fun _ => none
   | _ :: _, refs, observation =>
-      writeObservationCell who
+      writeObservationVar who
         (encodeObservationStore who refs.tail (observationTail observation))
-        (refs.get HasVar.here) (observation.cells.get HasVar.here)
+        (refs.get HasVar.here) (observation.vars.get HasVar.here)
 
 /-- A reference environment covers a visible graph field when some visible
-source cell names that exact field. -/
+source variable names that exact field. -/
 def ContextRefs.CoversVisible {Field : Type}
     {layout : Field → Vegas.EventGraph.EventField Player L}
     {Γ : SourceCtx Player L} (refs : ContextRefs layout Γ)
     (who : Player) (field : Field) : Prop :=
-  ∃ name cell, ∃ source : HasVar Γ name cell,
-    cellVisibleTo who cell ∧ (refs.get source).field = field
+  ∃ name kind, ∃ source : HasVar Γ name kind,
+    varVisibleTo who kind ∧ (refs.get source).field = field
 
 omit [DecidableEq Player] R in
 private theorem writeField_of_ne {Field : Type} [DecidableEq Field]
@@ -96,15 +96,15 @@ private theorem writeField_eq_of_get? {Field : Type} [DecidableEq Field]
       simpa [Vegas.EventGraph.FieldRef.get?, writeField, Function.update] using stored.symm
 
 omit R in
-/-- Writing what a cell reads restores its field and leaves the others alone. -/
-private theorem writeObservationCell_apply {Field : Type} [DecidableEq Field]
+/-- Writing what a variable reads restores its field and leaves the others alone. -/
+private theorem writeObservationVar_apply {Field : Type} [DecidableEq Field]
     {layout : Field → Vegas.EventGraph.EventField Player L} (who : Player)
-    (tail store : Vegas.EventGraph.Store layout) {cell : CellTy Player L}
-    (ref : Vegas.EventGraph.FieldRef layout (cellField cell))
-    (value : SourceObservationVal L cell) (field : Field)
-    (read : readObservationCell? who store ref = some value)
-    (rest : ¬ (cellVisibleTo who cell ∧ ref.field = field) → tail field = store field) :
-    writeObservationCell who tail ref value field = store field := by
+    (tail store : Vegas.EventGraph.Store layout) {varKind : VarTy Player L}
+    (ref : Vegas.EventGraph.FieldRef layout (varField varKind))
+    (value : SourceObservationVal L varKind) (field : Field)
+    (read : readObservationVar? who store ref = some value)
+    (rest : ¬ (varVisibleTo who varKind ∧ ref.field = field) → tail field = store field) :
+    writeObservationVar who tail ref value field = store field := by
   have written {kind : Vegas.EventGraph.EventField Player L}
       (target : Vegas.EventGraph.FieldRef layout kind) (stored : kind.Value)
       (found : target.get? store = some stored)
@@ -114,16 +114,16 @@ private theorem writeObservationCell_apply {Field : Type} [DecidableEq Field]
     · subst field
       exact writeField_eq_of_get? target stored tail store found
     · rw [writeField_of_ne target stored tail field same, others same]
-  cases cell with
+  cases varKind with
   | publicData payload | publication payload =>
       exact written ref value read fun other => rest fun hit => other hit.2.symm
   | commitment owner payload | privateInput owner payload =>
       by_cases same : owner = who
-      · simp only [readObservationCell?, same, ↓reduceIte, Option.map_eq_some_iff] at read
+      · simp only [readObservationVar?, same, ↓reduceIte, Option.map_eq_some_iff] at read
         obtain ⟨stored, found, rfl⟩ := read
-        simp only [writeObservationCell, same, ↓reduceIte, Option.elim_some]
+        simp only [writeObservationVar, same, ↓reduceIte, Option.elim_some]
         exact written ref stored found fun other => rest fun hit => other hit.2.symm
-      · simp only [writeObservationCell, same, ↓reduceIte]
+      · simp only [writeObservationVar, same, ↓reduceIte]
         exact rest fun hit => same hit.1
 
 omit R in
@@ -139,19 +139,19 @@ theorem encodeObservationStore_decodeObservation?_eq
     (coverage : ∀ field, ¬ refs.CoversVisible who field → store field = none) :
     encodeObservationStore who refs observation = store := by
   funext field
-  have reads := @readObservationCell?_of_decoded _ _ _ _ _ _ who refs store observation decoded
+  have reads := @readObservationVar?_of_decoded _ _ _ _ _ _ who refs store observation decoded
   replace coverage := coverage field
   clear decoded
   induction Γ with
   | nil => exact (coverage fun ⟨_, _, source, _⟩ => nomatch source).symm
   | cons entry Γ ih =>
-      refine writeObservationCell_apply who _ store _ _ field (reads HasVar.here) fun missed => ?_
+      refine writeObservationVar_apply who _ store _ _ field (reads HasVar.here) fun missed => ?_
       refine ih refs.tail (observationTail observation) (fun source => reads (.there source))
         fun absent => coverage ?_
-      rintro ⟨name, cell, source, visible, found⟩
+      rintro ⟨name, var, source, visible, found⟩
       cases source with
       | here => exact missed ⟨visible, found⟩
-      | there source => exact absent ⟨name, cell, source, visible, found⟩
+      | there source => exact absent ⟨name, var, source, visible, found⟩
 
 /-- Under semantic agreement, the constructive encoding equals the actual
 masked store whenever the reference environment covers every available
@@ -187,7 +187,7 @@ private theorem store_isSome_of_before
 
 /-- At a canonical compiled prefix, the source observation decoder succeeds
 on the actual masked player store. This is purely structural: references to
-visible cells all precede the current event. -/
+visible variables all precede the current event. -/
 theorem exists_decodeObservation_of_prefix
     {wholeΓ : SourceCtx Player L} {wholeOpen : Finset VarId}
     (whole : SourceProgram Player L wholeΓ wholeOpen)
@@ -203,10 +203,10 @@ theorem exists_decodeObservation_of_prefix
     ∃ observation, decodeObservation? who refs
         ((toProgramOrderGraph whole).playerStore who config.store) = some observation := by
   apply exists_decodeObservation_of_available who refs
-  intro name cell source visible
+  intro name kind source visible
   let ref := refs.get source
-  have visibleKind : (cellField cell).VisibleTo who := by
-    cases cell <;> exact visible
+  have visibleKind : (varField kind).VisibleTo who := by
+    cases kind <;> exact visible
   rw [ref.get?_playerStore (graph := toProgramOrderGraph whole) who config.store
     visibleKind]
   exact ref.get?_isSome config.store
@@ -214,11 +214,11 @@ theorem exists_decodeObservation_of_prefix
       ref.field (refsBefore source index))
 
 omit [DecidableEq Player] R in
-@[simp] theorem cellVisibleTo_iff_fieldVisibleTo (who : Player)
-    (cell : CellTy Player L) :
-    cellVisibleTo who cell ↔
-      (cellField cell).VisibleTo who := by
-  cases cell <;> rfl
+@[simp] theorem varVisibleTo_iff_fieldVisibleTo (who : Player)
+    (kind : VarTy Player L) :
+    varVisibleTo who kind ↔
+      (varField kind).VisibleTo who := by
+  cases kind <;> rfl
 
 /-- The references carried at a source suffix cover every graph input and
 every event output preceding that suffix's source rank. -/
@@ -228,24 +228,24 @@ def ContextRefs.CoversPrefix
     {Γ : SourceCtx Player L} (refs : ContextRefs (graphLayout whole) Γ)
     (offset : Nat) : Prop :=
   (∀ input : Fin wholeΓ.length,
-      ∃ name cell, ∃ source : HasVar Γ name cell,
+      ∃ name kind, ∃ source : HasVar Γ name kind,
         (refs.get source).field = .inl input) ∧
     (∀ event : Fin (eventCount whole), event.val < offset →
-      ∃ name cell, ∃ source : HasVar Γ name cell,
+      ∃ name kind, ∃ source : HasVar Γ name kind,
         (refs.get source).field = .inr event)
 
 omit [DecidableEq Player] R in
 /-- Every initial input index is represented by its source-context member. -/
 private theorem exists_source_inputId : (Γ : SourceCtx Player L) →
     ∀ input : Fin Γ.length,
-      ∃ name cell, ∃ source : HasVar Γ name cell, inputId source = input
+      ∃ name kind, ∃ source : HasVar Γ name kind, inputId source = input
   | [], input => nomatch input
-  | (name, cell) :: Γ, input => by
+  | (name, kind) :: Γ, input => by
       refine Fin.cases ?_ (fun tail => ?_) input
-      · exact ⟨name, cell, HasVar.here, rfl⟩
-      · obtain ⟨readName, readCell, source, found⟩ :=
+      · exact ⟨name, kind, HasVar.here, rfl⟩
+      · obtain ⟨readName, readVar, source, found⟩ :=
           exists_source_inputId Γ tail
-        exact ⟨readName, readCell, .there source, congrArg Fin.succ found⟩
+        exact ⟨readName, readVar, .there source, congrArg Fin.succ found⟩
 
 /-- Initial compiler references cover the rank-zero prefix. -/
 theorem ContextRefs.initial_coversPrefix
@@ -254,8 +254,8 @@ theorem ContextRefs.initial_coversPrefix
     (ContextRefs.initial Γ (outputLayout program)).CoversPrefix program 0 := by
   constructor
   · intro input
-    obtain ⟨name, cell, source, found⟩ := exists_source_inputId Γ input
-    exact ⟨name, cell, source, by
+    obtain ⟨name, var, source, found⟩ := exists_source_inputId Γ input
+    exact ⟨name, var, source, by
       simp only [ContextRefs.initial]
       exact congrArg Sum.inl found⟩
   · intro event earlier
@@ -265,27 +265,27 @@ theorem ContextRefs.initial_coversPrefix
 theorem ContextRefs.CoversPrefix.cons
     {wholeΓ : SourceCtx Player L} {wholeOpen : Finset VarId}
     (whole : SourceProgram Player L wholeΓ wholeOpen)
-    {Γ : SourceCtx Player L} {name : VarId} {cell : CellTy Player L}
+    {Γ : SourceCtx Player L} {name : VarId} {kind : VarTy Player L}
     {refs : ContextRefs (graphLayout whole) Γ} {offset : Nat}
     (covered : refs.CoversPrefix whole offset)
-    (head : Vegas.EventGraph.FieldRef (graphLayout whole) (cellField cell))
+    (head : Vegas.EventGraph.FieldRef (graphLayout whole) (varField kind))
     (event : Fin (eventCount whole)) (headField : head.field = .inr event)
     (headRank : event.val = offset) :
     (refs.cons (name := name) head).CoversPrefix whole (offset + 1) := by
   constructor
   · intro input
-    obtain ⟨readName, readCell, source, found⟩ := covered.1 input
-    exact ⟨readName, readCell, .there source, found⟩
+    obtain ⟨readName, readVar, source, found⟩ := covered.1 input
+    exact ⟨readName, readVar, .there source, found⟩
   · intro prior earlier
     by_cases before : prior.val < offset
-    · obtain ⟨readName, readCell, source, found⟩ := covered.2 prior before
-      exact ⟨readName, readCell, .there source, found⟩
+    · obtain ⟨readName, readVar, source, found⟩ := covered.2 prior before
+      exact ⟨readName, readVar, .there source, found⟩
     · have rankEq : prior.val = offset := by omega
       have eventEq : event = prior := Fin.ext (headRank.trans rankEq.symm)
-      exact ⟨name, cell, HasVar.here, headField.trans (congrArg Sum.inr eventEq)⟩
+      exact ⟨name, kind, HasVar.here, headField.trans (congrArg Sum.inr eventEq)⟩
 
 /-- Prefix coverage implies that every available player-visible field is named
-by a visible source cell. -/
+by a visible source variable. -/
 theorem ContextRefs.CoversPrefix.available_visible
     {wholeΓ : SourceCtx Player L} {wholeOpen : Finset VarId}
     (whole : SourceProgram Player L wholeΓ wholeOpen)
@@ -301,21 +301,21 @@ theorem ContextRefs.CoversPrefix.available_visible
   · rw [graph.playerStore_of_visible who config.store field visible]
     cases field with
     | inl input =>
-        obtain ⟨name, cell, source, found⟩ := covered.1 input
+        obtain ⟨name, var, source, found⟩ := covered.1 input
         exfalso
         apply absent
-        refine ⟨name, cell, source, ?_, found⟩
-        rw [cellVisibleTo_iff_fieldVisibleTo]
+        refine ⟨name, var, source, ?_, found⟩
+        rw [varVisibleTo_iff_fieldVisibleTo]
         change ((graphLayout whole) (.inl input)).VisibleTo who at visible
         rw [← found, (refs.get source).layout_eq] at visible
         exact visible
     | inr event =>
         by_cases earlier : event.val < offset
-        · obtain ⟨name, cell, source, found⟩ := covered.2 event earlier
+        · obtain ⟨name, var, source, found⟩ := covered.2 event earlier
           exfalso
           apply absent
-          refine ⟨name, cell, source, ?_, found⟩
-          rw [cellVisibleTo_iff_fieldVisibleTo]
+          refine ⟨name, var, source, ?_, found⟩
+          rw [varVisibleTo_iff_fieldVisibleTo]
           change ((graphLayout whole) (.inr event)).VisibleTo who at visible
           rw [← found, (refs.get source).layout_eq] at visible
           exact visible

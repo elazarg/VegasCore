@@ -11,7 +11,7 @@ public import Vegas.Game.Program.Payouts
 
 /-! # Monetary sequential preservation
 
-The complete source readout and absence of disqualifications and audit charges
+The complete terminal configuration and absence of disqualifications and audit charges
 determine the realized executable receipts, independently of the utility used
 to prove equilibrium.
 -/
@@ -38,7 +38,7 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {Parameter : Type} (parameter : State L setup.context → Parameter)
 
 /-- On ledger support without disqualifications, valuation factors through the
-full typed source readout, even when the readout is absent. -/
+terminal configuration, even when the terminal configuration is absent. -/
 theorem disqualificationBase_valuation_factors
     (valuation : Parameter × PublicOutcome setup.program → Player → ℝ)
     (disqualifiedValuation : Player → ℝ)
@@ -47,7 +47,7 @@ theorem disqualificationBase_valuation_factors
       control.execution.application.config.disqualified = ∅) :
     ∀ state ∈ law.support,
       disqualificationBase setup deadlines parameter valuation disqualifiedValuation leaks state =
-        fun who => (sourceReadout setup deadlines leaks state).elim 0
+        fun who => (sourceConfig? setup deadlines leaks state).elim 0
           (fun terminal => valuation (setup.parameterOutcome parameter terminal) who) := by
   intro state supported
   funext who
@@ -60,12 +60,12 @@ theorem disqualificationBase_valuation_factors
       rw [disqualificationBase_of_not_disqualified setup deadlines parameter valuation
         disqualifiedValuation leaks
         control who active]
-      cases read : sourceReadout setup deadlines leaks (some control) with
+      cases read : sourceConfig? setup deadlines leaks (some control) with
       | none => rfl
       | some terminal =>
           apply disqualificationTerminalUtility_of_not_disqualified
           change who ∉ terminal.disqualifications.disqualified
-          rw [ledgerReadout_disqualifications setup setup.programOrderDependencies
+          rw [ledgerSourceConfig?_disqualifications setup setup.programOrderDependencies
             deadlines.duration
             leaks control
             terminal read]
@@ -111,7 +111,7 @@ def ClientSpec.programPayoutObservation
     (app).stateTraffic (countAudit deadlines leaks spec.game.evidenceCollector.sample)
     spec.game.deposit state).map fun receipts =>
       TerminalObservation.read setup
-        ((sourceReadout setup deadlines leaks state).map
+        ((sourceConfig? setup deadlines leaks state).map
           (fun config => (config.state, config.disqualifications))) receipts
 
 /-- Play of the abstract game, read jointly with the setup's executable receipts. -/
@@ -119,15 +119,15 @@ def SourceProgram.Setup.abstractPayoutDistribution
     (abstract : setup.abstractModel.BehavioralAssessment) : PMF (TerminalObservation setup) :=
   (setup.abstractModel.runBehavioral abstract.strategy (instructionCount setup.program + 1)).map
     fun final => TerminalObservation.read setup
-      ((setup.protocolReadout final.state).map
+      ((setup.terminalConfig? final.state).map
         (fun config => (config.state, config.disqualifications)))
-      (fun who => (setup.protocolReadout final.state).elim 0 (fun terminal =>
+      (fun who => (setup.terminalConfig? final.state).elim 0 (fun terminal =>
         setup.transfers (setup.program.publicOutcome terminal) who))
 
 variable (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
   (disqualifiedPayoff : Player → ℝ)
 
-local notation "read" => sourceReadout setup deadlines leaks
+local notation "read" => sourceConfig? setup deadlines leaks
 
 /-- Clean compiled play preserves executable receipts for any equilibrium utility. -/
 theorem abstract_raw_programPayouts_preserved
@@ -151,13 +151,13 @@ theorem abstract_raw_programPayouts_preserved
       (fun who => terminal.elim 0 (fun config => setup.transfers
         (setup.program.publicOutcome config) who))
   have readLaw : onLedger.map (fun final => read final.state) =
-      source.map (fun final => setup.protocolReadout final.state) := by
+      source.map (fun final => setup.terminalConfig? final.state) := by
     have projected := congrArg (PMF.map Prod.fst) compiled.outcomeDistribution_eq
     have constant (final : ((raw).protocol Initial horizon builder).History) :
         (spec.game.settlement final.state).map (fun _ => read final.state) =
           PMF.pure (read final.state) := PMF.map_const _ _
     simp only [ClientGame.observation, PMF.map_bind, PMF.map_comp, Function.comp_def,
-      programReadoutDisqualification] at projected
+      programConfigAndPayoffs] at projected
     simp_rw [constant] at projected
     exact projected
   have clear : ∀ control, some control ∈ states.support →

@@ -38,7 +38,7 @@ theorem candidates_accept_observe_congr
       CommitmentCandidates.lookup_freeze_other _ _ _ same, congrFun observations slot]
 
 /-- Equal ledger player views remain equal when the same public acceptance
-cell and opaque candidate handle are installed on both sides. -/
+variable and opaque candidate handle are installed on both sides. -/
 theorem State.acceptHandle_playerView_congr (left right : State graph) (viewer : Player)
     (views : left.playerView viewer = right.playerView viewer)
     (field : graph.Field) (candidate : Handle graph) :

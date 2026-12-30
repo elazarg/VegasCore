@@ -75,7 +75,7 @@ theorem compiledClient_source_observation_distribution_eq
       (compiledClient setup setup.programOrderDependencies deadlines.duration leaks bound turns
         firstTurnTiming (normalizeAttemptProfile setup.program original))
       horizon).map (fun execution =>
-        (sourceReadout setup deadlines leaks
+        (sourceConfig? setup deadlines leaks
           ((application setup deadlines leaks).finished execution)).map
           (fun final => read (final.state, final.disqualifications))) =
       (setup.run original).map (fun final => some (read (final.state, final.disqualifications))) :=
@@ -83,7 +83,7 @@ theorem compiledClient_source_observation_distribution_eq
   have graph := congrArg
     (PMF.map (Option.map fun final : Config Player L setup.program.terminalCtx =>
       read (final.state, final.disqualifications)))
-    (sourceReadout_distribution_of_config_distribution setup deadlines leaks _
+    (sourceConfig?_distribution_of_config_distribution setup deadlines leaks _
       (compiledClient_canonicalGraph_config_distribution_eq (horizon := horizon)
         (turns := turns)
       deadlines leaks builder delay bound original timely meets))
@@ -113,7 +113,7 @@ theorem compiledClient_graph_observation_distribution_eq
       (compiledClient setup setup.programOrderDependencies deadlines.duration leaks bound turns
         firstTurnTiming (normalizeAttemptProfile setup.program original))
       horizon).map (fun execution =>
-        (sourceReadout setup deadlines leaks
+        (sourceConfig? setup deadlines leaks
           ((application setup deadlines leaks).finished execution)).map
           (fun final => read (final.state, final.disqualifications))) =
       ((setup.programOrderGraph.canonicalGame

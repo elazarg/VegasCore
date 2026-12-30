@@ -17,7 +17,7 @@ source policies that attempt every reveal, and its authentic opening
 construction. Every point of the abstract game carries the program's registry
 and publication status (`Vegas.SourceProgram.Setup.staticState_trace`), so at
 every abstract decision site the authentic opening plays the abstract law, and
-its source run has the abstract law of typed readouts
+its source run has the abstract law of terminal configurations
 (`Vegas.SourceProgram.Setup.abstractOpeningProfile_run`).
 -/
 
@@ -140,11 +140,11 @@ theorem abstractOpeningProfile_extends (wellFormed : setup.WellFormed)
 
 /-- **The abstract law through authentic openings.** For a well-formed setup,
 the source run of the abstract authentic opening reads out exactly the abstract
-law of typed readouts. -/
+law of terminal configurations. -/
 theorem abstractOpeningProfile_run [Finite Player] (wellFormed : setup.WellFormed)
     (abstract : ∀ who, setup.abstractModel.BehavioralPolicy who) :
     (setup.abstractModel.runBehavioral abstract (instructionCount setup.program + 1)).map
-        (fun final => setup.protocolReadout final.state) =
+        (fun final => setup.terminalConfig? final.state) =
       (setup.run (setup.abstractOpeningProfile abstract)).map some := by
   have law := (setup.abstractRestriction (AdmissionRules.values
     setup.program)).initialized_law abstract _ (setup.abstractOpeningProfile_extends wellFormed
@@ -167,7 +167,7 @@ theorem abstractOpeningProfile_runFrom [Finite Player] (wellFormed : setup.WellF
     (history : setup.abstractProtocol.History)
     (enough : setup.protocolRemaining history.state ≤ fuel) :
     (setup.abstractModel.runBehavioralFrom abstract fuel history).map
-        (fun final => setup.protocolReadout final.state) =
+        (fun final => setup.terminalConfig? final.state) =
       (setup.continuationDistribution (setup.abstractOpeningProfile abstract) history.state).map
         some := by
   let restriction := setup.abstractRestriction (AdmissionRules.values setup.program)
@@ -194,16 +194,16 @@ theorem continuationDistribution_eq_of_abstract_extension [Finite Player]
   let restriction := setup.abstractRestriction admission
   let fuel := setup.protocolRemaining history.state
   have histories := restriction.runFrom_law abstract target agrees fuel history
-  have readouts := congrArg (PMF.map fun final => setup.protocolReadout final.state) histories
-  have targetLaw := setup.runBehavioralFrom_readout admission target fuel
+  have reads := congrArg (PMF.map fun final => setup.terminalConfig? final.state) histories
+  have targetLaw := setup.runBehavioralFrom_terminalConfig admission target fuel
     (restriction.history history) (by rfl)
   have abstractLaw := setup.abstractOpeningProfile_runFrom wellFormed abstract fuel history le_rfl
   have equal : (setup.continuationDistribution (setup.decodeBehavioralProfile admission target)
       history.state).map some =
       (setup.continuationDistribution (setup.abstractOpeningProfile abstract) history.state).map
         some := by
-    rw [PMF.map_comp] at readouts
-    exact targetLaw.symm.trans (readouts.symm.trans abstractLaw)
+    rw [PMF.map_comp] at reads
+    exact targetLaw.symm.trans (reads.symm.trans abstractLaw)
   exact pmf_map_injective (Option.some_injective _) equal
 
 /-- The source continuation of an arbitrary extension is clear at every

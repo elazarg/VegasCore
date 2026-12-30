@@ -70,7 +70,7 @@ def boundedSpecification
   coverage := thinnedCountEvidence_coverage halfRate halfRate
   deposit_nonnegative := fun _ => by linarith
   funded compliant deviating who := by
-    have compared := ClientSpec.basePayoffGap_le_of_readoutBounds
+    have compared := ClientSpec.basePayoffGap_le_of_payoffBounds
       (setup := OddsEvens.setup) (deadlines := rt) (parameter := fun _ => ())
       (utility := utility) (disqualifiedPayoff := fun _ => 0) (leaks := leaks)
       (fun _ => 0) (fun _ => upper) (fun _ i => bounded _ i)
@@ -110,10 +110,10 @@ theorem abstract_equilibrium_preserved
         ∀ who, TerminalAudit.charge observe audit final.state who = 0) ∧
       (raw.run initial steps ledgerBuilder target.strategy).bind
         (fun final => (settle final.state).map fun payoffs =>
-          (sourceReadout OddsEvens.setup rt leaks final.state, payoffs)) =
+          (sourceConfig? OddsEvens.setup rt leaks final.state, payoffs)) =
         (OddsEvens.setup.abstractModel.runBehavioral abstract.strategy
           (instructionCount OddsEvens.setup.program + 1)).map
-          (programReadoutDisqualification OddsEvens.setup (fun _ => ()) OddsEvens.sourceUtility
+          (programConfigAndPayoffs OddsEvens.setup (fun _ => ()) OddsEvens.sourceUtility
             (fun _ => 0)) := by
   intro raw observe audit settle
   let : app.FiniteNature (Vegas.initialDistribution OddsEvens.setup) ledgerBuilder :=
@@ -150,7 +150,7 @@ theorem withholding_equilibrium_preserved
           (fun final => specification.game.observation final.state) =
         ((OddsEvens.setup.omissionModel).runBehavioral assessment.strategy
           (instructionCount OddsEvens.setup.program + 1)).map
-          (programReadoutDisqualification OddsEvens.setup (fun _ => ()) OddsEvens.sourceUtility
+          (programConfigAndPayoffs OddsEvens.setup (fun _ => ()) OddsEvens.sourceUtility
             (fun _ => 0)) := by
   obtain ⟨target, -, fidelity, rational, _, law⟩ :=
     Vegas.offered_raw_sequentialEquilibrium_preserved specification.toLedgerSpec
@@ -209,12 +209,12 @@ theorem fair_equilibrium_exists :
         ∀ who, TerminalAudit.charge observe audit final.state who = 0) ∧
       (raw.run initial steps ledgerBuilder target.strategy).bind
         (fun final => (settle final.state).map fun payoffs =>
-          (sourceReadout OddsEvens.setup rt leaks final.state, payoffs)) =
+          (sourceConfig? OddsEvens.setup rt leaks final.state, payoffs)) =
               OddsEvens.uniformJointDistribution ∧
       ∀ who, expect (
         (raw.run initial steps ledgerBuilder target.strategy).bind
         (fun final => (settle final.state).map fun payoffs =>
-          (sourceReadout OddsEvens.setup rt leaks final.state, payoffs)))
+          (sourceConfig? OddsEvens.setup rt leaks final.state, payoffs)))
           (fun realized => realized.2 who) = 100 := by
   intro raw observe audit settle
   obtain ⟨target, rational, clear, noCharges, joint⟩ :=

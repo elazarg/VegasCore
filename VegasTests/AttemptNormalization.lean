@@ -37,7 +37,7 @@ def rejectedPolicy : BehavioralPolicy (who := ()) rejectedOpening :=
   (fun _ _ _ => PMF.pure (some (.success true)), fun _ _ _ => PMF.pure true, PUnit.unit)
 
 def bound : Config Unit simpleExpr [(0, .commitment () .bool)] :=
-  commitSuccessor 0 rejectGuard (Config.initial (Env.empty (CellVal simpleExpr)))
+  commitSuccessor 0 rejectGuard (Config.initial (Env.empty (VarVal simpleExpr)))
     (some (.success true))
 
 private theorem bound_active : () ∉ bound.disqualified := by

@@ -58,42 +58,42 @@ namespace SourceProgram
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr}
 
-/-- The state without its newest cell. -/
-def olderCells {name : VarId} {cell : CellTy Player L} {Γ : SourceCtx Player L}
-    (state : State L ((name, cell) :: Γ)) : State L Γ :=
+/-- The state without its newest variable. -/
+def olderVars {name : VarId} {kind : VarTy Player L} {Γ : SourceCtx Player L}
+    (state : State L ((name, kind) :: Γ)) : State L Γ :=
   fun _ _ member => state.get (.there member)
 
 /-- Every commitment in a state holds a value. -/
 def commitmentsHoldValues : {Γ : SourceCtx Player L} → State L Γ → Bool
   | [], _ => true
   | (_, .commitment _ _) :: _, state =>
-      (state.get .here).isSuccess && commitmentsHoldValues (olderCells state)
+      (state.get .here).isSuccess && commitmentsHoldValues (olderVars state)
   | (_, .publicData _) :: _, state | (_, .privateInput _ _) :: _, state
-  | (_, .publication _) :: _, state => commitmentsHoldValues (olderCells state)
+  | (_, .publication _) :: _, state => commitmentsHoldValues (olderVars state)
 
 omit [DecidableEq Player] in
 theorem commitmentsHoldValues_iff : {Γ : SourceCtx Player L} → (state : State L Γ) →
     (commitmentsHoldValues state = true ↔
       ∀ {x : VarId} {owner : Player} {payload : L.Ty}
-        (cell : HasVar Γ x (.commitment owner payload)), ∃ value, state.get cell = .success value)
-  | [], _ => ⟨fun _ _ _ _ cell => (nomatch cell), fun _ => rfl⟩
+        (var : HasVar Γ x (.commitment owner payload)), ∃ value, state.get var = .success value)
+  | [], _ => ⟨fun _ _ _ _ var => (nomatch var), fun _ => rfl⟩
   | (_, .commitment _ _) :: _, state => by
-      have older := commitmentsHoldValues_iff (olderCells state)
+      have older := commitmentsHoldValues_iff (olderVars state)
       rw [commitmentsHoldValues, Bool.and_eq_true]
       constructor
-      · rintro ⟨first, rest⟩ _ _ _ (_ | cell)
+      · rintro ⟨first, rest⟩ _ _ _ (_ | var)
         · cases held : state.get .here with
           | failure => rw [held] at first; cases first
           | success value => exact ⟨value, rfl⟩
-        · exact older.1 rest cell
+        · exact older.1 rest var
       · intro all
         obtain ⟨value, held⟩ := all .here
-        exact ⟨by rw [held]; rfl, older.2 fun cell => all (.there cell)⟩
+        exact ⟨by rw [held]; rfl, older.2 fun var => all (.there var)⟩
   | (_, .publicData _) :: _, state | (_, .privateInput _ _) :: _, state
   | (_, .publication _) :: _, state =>
-      (commitmentsHoldValues_iff (olderCells state)).trans
-        ⟨fun rest _ _ _ cell => match cell with | .there cell => rest cell,
-          fun all _ _ _ cell => all (.there cell)⟩
+      (commitmentsHoldValues_iff (olderVars state)).trans
+        ⟨fun rest _ _ _ var => match var with | .there var => rest var,
+          fun all _ _ _ var => all (.there var)⟩
 
 variable [IExpr.ResultTypes L]
 
@@ -203,11 +203,11 @@ theorem Setup.checkWellFormed_iff (setup : Setup (Player := Player) (L := L))
   simp only [checkWellFormed, List.all_eq_true, Bool.and_eq_true, possible]
   constructor
   · intro all
-    refine ⟨fun initial supported _ _ _ cell =>
-      (commitmentsHoldValues_iff initial).1 (all initial supported).1 cell, fun initial supported =>
+    refine ⟨fun initial supported _ _ _ var =>
+      (commitmentsHoldValues_iff initial).1 (all initial supported).1 var, fun initial supported =>
         (checkGuardsFrom_iff _ listed _ (setup.initialConfig_regular ?_)).1
           (all initial supported).2⟩
-    exact fun cell => (commitmentsHoldValues_iff initial).1 (all initial supported).1 cell
+    exact fun var => (commitmentsHoldValues_iff initial).1 (all initial supported).1 var
   · intro formed initial supported
     exact ⟨(commitmentsHoldValues_iff initial).2 (formed.initialValues initial supported),
       (checkGuardsFrom_iff _ listed _

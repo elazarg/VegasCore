@@ -479,7 +479,7 @@ theorem agrees (at_ : run.At point) :
     funext field
     cases field <;> rfl
   rw [stores, converted]
-  intro name cell ref
+  intro name kind ref
   exact at_.position.reads.checkpoint.agrees ref
 
 end Run.At

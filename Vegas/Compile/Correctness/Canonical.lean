@@ -82,10 +82,10 @@ theorem canonical_payout_distribution
           (toProgramOrderGraph program).canonicalScheduler
           (compileEventProfile program profile) (encodeInputs state)).map
         ((fun config => program.evaluatePayouts config.state) ∘ terminalConfig program) := by
-      apply congrArg (fun readout =>
+      apply congrArg (fun read =>
         ((toProgramOrderGraph program).terminalOutcomes
           (toProgramOrderGraph program).canonicalScheduler
-          (compileEventProfile program profile) (encodeInputs state)).map readout)
+          (compileEventProfile program profile) (encodeInputs state)).map read)
       funext result
       exact terminalPayouts_eq_source program result
     _ = _ := by

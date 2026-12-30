@@ -26,7 +26,7 @@ local notation "normalized" => normalizeAttemptProfile program (coins)
 private theorem normalized_run :
     setup.run (normalized) = (uniformLaw Bool).bind fun e =>
       (uniformLaw Bool).map (bitConfig e) := by
-  change (PMF.pure (Env.empty (CellVal simpleExpr))).bind
+  change (PMF.pure (Env.empty (VarVal simpleExpr))).bind
     (fun initial => SourceProgram.run program (normalized) initial) = _
   rw [PMF.pure_bind]
   change runFrom program (normalized) firstConfig = _
@@ -55,14 +55,14 @@ private theorem normalized_run :
 private def fairRaw (i : Bool) : (ledgerModel).BehavioralPolicy i :=
   (raw).restrictPolicy initial horizon wire i (fairOpeningClients i)
 
-private theorem fairRaw_readout :
+private theorem fairRaw_terminalConfig :
     ((raw).run initial horizon wire fairRaw).map
-      (fun h => (sourceReadout setup rt leaks h.state, pay h.state)) =
+      (fun h => (sourceConfig? setup rt leaks h.state, pay h.state)) =
         uniformJointDistribution := by
-  let read := sourceReadout setup rt leaks
+  let read := sourceConfig? setup rt leaks
   let joint := fun s : app.ProtocolState => (read s, pay s)
   let record := fun result : Option (Config Player simpleExpr program.terminalCtx) =>
-    (result, disqualificationReadoutUtility setup (fun _ => ()) sourceUtility (fun _ => 0) result)
+    (result, disqualificationConfigUtility setup (fun _ => ()) sourceUtility (fun _ => 0) result)
   have onLedger := (raw).run_restrict_eq_roundsFrom initial horizon wire fairOpeningClients
     fairOpening_admitted
   change ((raw).run initial horizon wire fairRaw).map (fun h => h.state) =
@@ -72,7 +72,7 @@ private theorem fairRaw_readout :
       (app.roundsFrom initial wire fairOpeningClients horizon).map
         (fun e => read (app.finished e)) := by
     simpa only [PMF.map_comp, Function.comp_def] using rawRead
-  have graph := sourceReadout_distribution_of_config_distribution setup rt leaks _
+  have graph := sourceConfig?_distribution_of_config_distribution setup rt leaks _
     (compiledClient_canonicalGraph_config_distribution_eq (turns := horizon)
       rt leaks wire (fun _ => 3) (fun _ => 2) (coins) timely specification.meets)
   have decoded := congrArg (PMF.map some) (canonical_setup_distribution setup (normalized))
@@ -80,7 +80,7 @@ private theorem fairRaw_readout :
   have equiv := rawObs.trans (graph.trans decoded)
   have amounts (s : app.ProtocolState) : joint s = record (read s) := by
     refine Prod.ext rfl (funext fun i => ?_)
-    exact unauditedLedger.zeroDisqualifiedPayoff_eq_readout (fun _ => ()) sourceUtility s i
+    exact unauditedLedger.zeroDisqualifiedPayoff_eq_terminalConfig (fun _ => ()) sourceUtility s i
   change ((raw).run initial horizon wire fairRaw).map (fun h => joint h.state) = _
   calc
     _ = ((raw).run initial horizon wire fairRaw).map (record ∘ fun h => read h.state) :=
@@ -101,7 +101,7 @@ theorem exists_fair_zero_deposit_raw_sequential_equilibrium :
       (raw).run initial horizon wire a.strategy = (raw).run initial horizon wire
         (fun i => (raw).restrictPolicy initial horizon wire i (fairOpeningClients i)) ∧
       ((raw).run initial horizon wire a.strategy).map
-        (fun h => (sourceReadout setup rt leaks h.state, pay h.state)) =
+        (fun h => (sourceConfig? setup rt leaks h.state, pay h.state)) =
         uniformJointDistribution := by
   obtain ⟨a, eqm, law⟩ := (ledgerModel).exists_sequentialEquilibrium_with_security_law
     ((raw).decisionRecall initial horizon wire) (fun _ _ => Classical.arbitrary _)
@@ -110,6 +110,6 @@ theorem exists_fair_zero_deposit_raw_sequential_equilibrium :
   refine ⟨a, eqm, law, ?_⟩
   change (raw).run initial horizon wire a.strategy = (raw).run initial horizon wire fairRaw at law
   rw [law]
-  exact fairRaw_readout
+  exact fairRaw_terminalConfig
 
 end Vegas.Examples.OddsEvensRaw

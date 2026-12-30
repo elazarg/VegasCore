@@ -4,7 +4,7 @@ module
 
 public import Vegas.Game.Replay.StepClosed
 public import Vegas.Game.Replay.StaticData
-public import Vegas.Source.Abstract.SameCells
+public import Vegas.Source.Abstract.SameVars
 public import Vegas.EventGraph.Canonical.RecordedReplay
 public import Vegas.EventGraph.Prefix.BindingObservation
 
@@ -38,7 +38,7 @@ private theorem SourceResidual.terminal_owed_of_replay_prefix
     (owed : ProtocolState.OwesFailure who setup.program point) :
     ∃ finalPoint : ProtocolState setup.program,
       ProtocolState.OwesFailure who setup.program finalPoint ∧
-      ProtocolState.readout setup.program finalPoint =
+      ProtocolState.terminalConfig? setup.program finalPoint =
         some (terminalConfig setup.program ⟨final, terminal⟩) := by
   have holds : DecodedHolds (ProtocolState.OwesFailure who setup.program) rank before := by
     intro state read
@@ -56,7 +56,7 @@ private theorem SourceResidual.terminal_owed_of_replay_prefix
     (ProtocolState.entry lastResidual.program lastResidual.source)
   have finalOwed : ProtocolState.OwesFailure who setup.program finalPoint :=
     remains _ lastResidual.decode
-  have read := orderedPrefix?_terminal_readout setup final
+  have read := orderedPrefix?_terminalConfig setup final
   rw [lastResidual.decode, decodeConfig?_terminal setup.program ⟨final, terminal⟩] at read
   exact ⟨finalPoint, finalOwed, read⟩
 
@@ -94,7 +94,7 @@ private theorem decodeSourcePrefix?_replace_history {Field : Type} [DecidableEq 
         some point →
       ∃ changed, decodeSourcePrefix? program refs registry revelations outputs count store
           replacement nextDisqualifications = some changed ∧
-        ProtocolState.SameCells program point changed
+        ProtocolState.SameVars program point changed
   | 0, _, _, program, refs, registry, revelations, outputs, store, history, replacement,
       disqualifications, nextDisqualifications, point, decoded => by
       simp only [decodeSourcePrefix?] at decoded
@@ -135,7 +135,7 @@ theorem owesFailure_of_decoded_playerStore_eq {graph : EventGraph Player L} (who
     (same : graph.playerStore who left = graph.playerStore who right)
     (owed : ProtocolState.OwesFailure who program first) :
     ProtocolState.OwesFailure who program last := by
-  obtain ⟨changed, changedRead, cells⟩ := decodeSourcePrefix?_replace_history count program refs
+  obtain ⟨changed, changedRead, vars⟩ := decodeSourcePrefix?_replace_history count program refs
     registry revelations outputs left leftHistory rightHistory leftDisqualifications
       rightDisqualifications first
     firstRead
@@ -145,8 +145,8 @@ theorem owesFailure_of_decoded_playerStore_eq {graph : EventGraph Player L} (who
     outputs left rightHistory rightDisqualifications changed changedRead
   have lastStatic := decodeSourcePrefix?_staticAt count program refs registry revelations outputs
     right rightHistory rightDisqualifications last lastRead
-  have changedOwed := (ProtocolState.owesFailure_iff_of_sameCells who program registry revelations
-    first changed firstStatic changedStatic cells).mp owed
+  have changedOwed := (ProtocolState.owesFailure_iff_of_sameVars who program registry revelations
+    first changed firstStatic changedStatic vars).mp owed
   have leftView := decodeViewPrefix?_eq_observe who count program refs registry revelations outputs
     left rightHistory rightDisqualifications changed changedRead
   have rightView := decodeViewPrefix?_eq_observe who count program refs registry revelations outputs

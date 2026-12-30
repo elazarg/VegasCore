@@ -247,7 +247,7 @@ conditions. A known initial state satisfies both.
 
 * *The inputs are independent, given the public ones*
   (`Vegas.SourceProgram.Setup.IndependentInputs`). Take two initial states with the same public
-  part and exchange the private cells of one player. The two states that result are together as
+  part and exchange the private variables of one player. The two states that result are together as
   likely as the two before. Plays then have the same property
   (`Vegas.RecordForm.historyReachWeight_exchange`), and the rest of the argument uses only this.
 * *The inputs of a player that has failed are irrelevant*

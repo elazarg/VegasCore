@@ -46,17 +46,17 @@ abbrev deferringClients (source : Profile (setup.disqualificationModel
       (setup.decodeBehavioralProfile (AdmissionRules.full setup.program) source)))
 
 include relaxed wellFormed timely meets agrees in
-/-- Deferring clients keep the abstract joint law of the ranked readout and declared payoffs
-within the deferral error. No payoff condition is needed. -/
+/-- Deferring clients keep the abstract joint law of the ranked terminal configuration and declared
+payoffs within the deferral error. No payoff condition is needed. -/
 theorem ledger_compileAbstractExtension_payoff_withinTV :
     PMF.WithinTV timing.deferralError
       (((ledgerApplication setup deps duration leaks).roundsFrom
         (ledgerInitialDistribution setup deps) builder
           (deferringClients setup deps duration leaks bound timing target) horizon).map fun final =>
-            (rankedReadout setup deps duration leaks
+            (rankedSourceConfig? setup deps duration leaks
               ((ledgerApplication setup deps duration leaks).finished final),
               setup.graphConfigPayoff deps parameter utility final.application.config))
-      (setup.abstractReadoutPayoffLaw parameter utility abstract) := by
+      (setup.abstractConfigPayoffLaw parameter utility abstract) := by
   have close := turnPolicy_roundsFrom_bind_within (ledgerInitialDistribution setup deps) builder
     horizon bound timing (effectiveOpening (compilePrescribedProfile setup.program deps
       (setup.decodeBehavioralProfile (AdmissionRules.full setup.program) target)))
@@ -84,7 +84,7 @@ theorem ledger_compileAbstractExtension_isεNash_approximate
     let payoff := setup.graphConfigPayoff deps parameter utility
     let abstractNash := IsεNash (setup.abstractModel.toBehavioralGameForm
       (instructionCount setup.program + 1))
-      (fun final who => (setup.protocolReadout final.state).elim 0
+      (fun final who => (setup.terminalConfig? final.state).elim 0
         (fun terminal => utility (setup.parameterOutcome parameter terminal) who))
     (abstractNash ε abstract → IsεNash game payoff (ε + (error + error) * width) clients) ∧
       (IsεNash game payoff ε clients → abstractNash (ε + (error + error) * width) abstract) := by
@@ -103,7 +103,7 @@ theorem ledger_compileAbstractExtension_isεNash_approximate
   simp only [PMF.bind_pure] at honest changed
   constructor
   · intro equilibrium
-    apply GameForm.isεNash_of_readout_withinTV (form := game) (target := game)
+    apply GameForm.isεNash_of_result_withinTV (form := game) (target := game)
       (profile := first) id id payoff low width error error within
       ((correspondence ε).mp equilibrium)
     · simp only [PMF.map_id]
@@ -114,7 +114,7 @@ theorem ledger_compileAbstractExtension_isεNash_approximate
       exact (changed who replacement).map (fun e => e.application.config)
   · intro equilibrium
     apply (correspondence _).mpr
-    apply GameForm.isεNash_of_readout_withinTV (form := game) (target := game)
+    apply GameForm.isεNash_of_result_withinTV (form := game) (target := game)
       (profile := clients) id id payoff low width error error within equilibrium
     · simp only [PMF.map_id]
       exact (honest.map (fun e => e.application.config)).symm
@@ -125,9 +125,9 @@ theorem ledger_compileAbstractExtension_isεNash_approximate
 
 omit bounded within in
 include relaxed wellFormed timely meets agrees finite in
-/-- With a forfeit covering the utility spread, deferring clients approximate the abstract joint
-readout and payoff law, and the Nash error grows by at most twice the deferral error times the
-payoff width. -/
+/-- With a forfeit covering the utility spread, deferring clients approximate the abstract joint law
+of terminal configuration and payoff, and the Nash error grows by at most twice the deferral error
+times the payoff width. -/
 theorem ledger_compileAbstractExtension_approximates (forfeit : ℝ)
     (range : ∀ high low who, utility high who - utility low who ≤ forfeit)
     (within : ∀ who config,
@@ -135,16 +135,16 @@ theorem ledger_compileAbstractExtension_approximates (forfeit : ℝ)
         Set.Icc (low who) (low who + width)) (ε : ℝ)
     (equilibrium : IsεNash (setup.abstractModel.toBehavioralGameForm
       (instructionCount setup.program + 1))
-      (fun final who => (setup.protocolReadout final.state).elim 0
+      (fun final who => (setup.terminalConfig? final.state).elim 0
         (fun state => utility (setup.parameterOutcome parameter state) who)) ε abstract) :
     (ledgerNashProblem setup deps parameter (forfeitUtility setup.program forfeit utility) duration
       leaks builder horizon
         (ε + (timing.deferralError + timing.deferralError) * width)).Approximates
-        (setup.abstractReadoutPayoffLaw parameter utility abstract)
+        (setup.abstractConfigPayoffLaw parameter utility abstract)
         (fun candidate => candidate = deferringClients setup deps duration leaks bound timing
           target)
         timing.deferralError := by
-  have same := setup.forfeitUtility_of_abstract_readout wellFormed parameter utility forfeit
+  have same := setup.forfeitUtility_of_abstract_terminalConfig wellFormed parameter utility forfeit
   refine ⟨_, rfl, ?_, (ledger_compileAbstractExtension_isεNash_approximate setup deps duration leaks
     builder bound timely relaxed wellFormed meets parameter _ abstract target agrees timing
     finite (setup.forfeitUtility_bounded range) low width within
@@ -152,6 +152,6 @@ theorem ledger_compileAbstractExtension_approximates (forfeit : ℝ)
   have close := ledger_compileAbstractExtension_payoff_withinTV setup deps duration leaks builder
     bound timely relaxed wellFormed meets parameter
     (forfeitUtility setup.program forfeit utility) abstract target agrees timing
-  exact abstractReadoutPayoffLaw_forfeit setup wellFormed parameter utility abstract forfeit ▸ close
+  exact abstractConfigPayoffLaw_forfeit setup wellFormed parameter utility abstract forfeit ▸ close
 
 end Vegas

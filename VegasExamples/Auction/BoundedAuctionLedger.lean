@@ -108,7 +108,7 @@ def fundedSpecification (prior : PMF (Player → Bid)) (rt : EventDeadlines grap
   coverage := thinnedFirstCountReports_coverage halfRate halfRate
   deposit_nonnegative := fun _ => by norm_num
   funded compliant deviating who := by
-    have compared := ClientSpec.basePayoffGap_le_of_readoutBounds
+    have compared := ClientSpec.basePayoffGap_le_of_payoffBounds
       (setup := setup prior) (deadlines := rt) (parameter := values) (utility := utility)
       (disqualifiedPayoff := fun _ => -6) (leaks := leaks) (fun _ => -6) (fun _ => 6)
       (fun _ i => utility_bounds _ i) compliant.1.state deviating.1.state who
@@ -143,7 +143,7 @@ theorem withholding_equilibrium_preserved
           (fun final => specification.game.observation final.state) =
         (game.omissionModel.runBehavioral assessment.strategy
           (instructionCount program + 1)).map
-          (programReadoutDisqualification game values utility (fun _ => -6)) := by
+          (programConfigAndPayoffs game values utility (fun _ => -6)) := by
   obtain ⟨target, -, fidelity, rational, _, law⟩ :=
     Vegas.offered_raw_sequentialEquilibrium_preserved specification.toLedgerSpec independentInputs
       (failedInputsIrrelevant uniformPrior) equilibrium
@@ -211,7 +211,7 @@ def valuationDisqualificationSpecification : ClientSpec game deadlines leaks bou
   game := ⟨specification.game.evidenceCollector, fun _ => 72⟩
   deposit_nonnegative := fun _ => by norm_num
   funded compliant deviating who := by
-    have compared := ClientSpec.basePayoffGap_le_of_readoutBounds
+    have compared := ClientSpec.basePayoffGap_le_of_payoffBounds
       (setup := game) (deadlines := deadlines) (parameter := values)
       (utility := netOfDisqualifiedPayoff utility valuationDisqualifiedPayoff)
         (disqualifiedPayoff := fun _ => 0)
@@ -236,11 +236,11 @@ theorem truthful_valuationDisqualification_equilibrium :
         (fun who h => TerminalAudit.utility base app.stateTraffic audit (fun _ => 72) h.state who) ∧
       ((raw.run initialDistribution horizon builder compiled.assessment.strategy).bind fun h =>
         (TerminalAudit.settlement base app.stateTraffic audit (fun _ => 72) h.state).map
-          fun payoffs => (sourceReadout game deadlines leaks h.state, payoffs)) =
+          fun payoffs => (sourceConfig? game deadlines leaks h.state, payoffs)) =
         (game.abstractModel.runBehavioral (truthfulAssessment uniformPrior).strategy
           (instructionCount program + 1)).map (fun h =>
-            let readout := game.protocolReadout h.state
-            (readout, fun who => readout.elim 0
+            let read := game.terminalConfig? h.state
+            (read, fun who => read.elim 0
               (fun result => utility (game.parameterOutcome values result) who))) :=
   abstract_raw_sequentialEquilibrium_inputDisqualification (setup := game) values utility
     valuationDisqualifiedPayoff valuationDisqualificationSpecification _
@@ -260,7 +260,7 @@ def rawJointDistribution :
 private theorem abstract_jointDistribution (prior : PMF (Player → Bid)) :
     (((setup prior).abstractModel.runBehavioral (truthfulAssessment prior).strategy
       (instructionCount program + 1)).map
-      (programReadoutDisqualification (setup prior) values utility (fun _ => -6))) =
+      (programConfigAndPayoffs (setup prior) values utility (fun _ => -6))) =
         prior.map (fun types => (some (finalConfig types (types .alice) (types .bob)),
           surplus types (types .alice) (types .bob))) := by
   have law := truthfulAssessment_joint_distribution prior
@@ -268,7 +268,7 @@ private theorem abstract_jointDistribution (prior : PMF (Player → Bid)) :
   apply map_congr_on_support _
   intro final _supported
   refine Prod.ext rfl (funext fun who => ?_)
-  exact (setup prior).abstract_disqualificationReadoutUtility (wellFormed prior) values utility
+  exact (setup prior).abstract_disqualificationConfigUtility (wellFormed prior) values utility
     (fun _ => -6) final who
 
 /-- For every joint valuation prior, including priors with missing type pairs,
@@ -300,18 +300,18 @@ private theorem ledger_jointDistribution :
       specification.game.observation) = jointDistribution :=
   compilation.clients_outcomeDistribution.trans (abstract_jointDistribution uniformPrior)
 
-private theorem raw_readout_distribution :
+private theorem raw_terminalConfig_distribution :
     (raw.run initialDistribution horizon builder compilation.assessment.strategy).map
-      (fun final => sourceReadout game deadlines leaks final.state) =
+      (fun final => sourceConfig? game deadlines leaks final.state) =
     (game.abstractModel.runBehavioral (truthfulAssessment uniformPrior).strategy
-      (instructionCount program + 1)).map (fun final => game.protocolReadout final.state) := by
+      (instructionCount program + 1)).map (fun final => game.terminalConfig? final.state) := by
   have projected := congrArg (PMF.map Prod.fst) compilation.outcomeDistribution_eq
   have constant (final : (raw.protocol initialDistribution horizon builder).History) :
       (specification.game.settlement final.state).map
-        (fun _ => sourceReadout game deadlines leaks final.state) =
-      PMF.pure (sourceReadout game deadlines leaks final.state) := PMF.map_const _ _
+        (fun _ => sourceConfig? game deadlines leaks final.state) =
+      PMF.pure (sourceConfig? game deadlines leaks final.state) := PMF.map_const _ _
   simp only [ClientGame.observation, PMF.map_bind, PMF.map_comp, Function.comp_def,
-    programReadoutDisqualification] at projected
+    programConfigAndPayoffs] at projected
   simp_rw [constant] at projected
   exact projected
 
@@ -321,19 +321,19 @@ private theorem raw_clean
       compilation.assessment.strategy).support) :
     ∃ (control : app.Control) (terminal : Config Player simpleExpr program.terminalCtx),
       final.state = some control ∧ control.execution.application.config.cut.Terminal ∧
-      sourceReadout game deadlines leaks final.state = some terminal ∧
+      sourceConfig? game deadlines leaks final.state = some terminal ∧
       control.execution.application.config.disqualified = ∅ ∧
       (∀ who, failedReveals program who (publicOutcome program terminal) = 0) ∧
       ∀ who, TerminalAudit.charge app.stateTraffic
         (countAudit deadlines leaks evidenceCollector.sample) final.state who = 0 := by
-  have observed : sourceReadout game deadlines leaks final.state ∈
+  have observed : sourceConfig? game deadlines leaks final.state ∈
       ((game.abstractModel.runBehavioral (truthfulAssessment uniformPrior).strategy
         (instructionCount program + 1)).map
-        (fun history => game.protocolReadout history.state)).support := by
-    rw [← raw_readout_distribution]
+        (fun history => game.terminalConfig? history.state)).support := by
+    rw [← raw_terminalConfig_distribution]
     exact (PMF.mem_support_map_iff _ _ _).mpr ⟨final, supported, rfl⟩
   have explicit := observed
-  rw [truthfulAssessment_readout_distribution] at explicit
+  rw [truthfulAssessment_terminalConfig_distribution] at explicit
   obtain ⟨types, _present, same⟩ := (PMF.mem_support_map_iff _ _ _).mp explicit
   have read := same.symm
   obtain ⟨source, _reached, sourceRead⟩ := (PMF.mem_support_map_iff _ _ _).mp observed
@@ -343,13 +343,13 @@ private theorem raw_clean
       rw [current] at read
       cases read
   | some control =>
-      have readAt : sourceReadout game deadlines leaks (some control) =
+      have readAt : sourceConfig? game deadlines leaks (some control) =
           some (finalConfig types (types .alice) (types .bob)) := by
         rw [← current]
         exact read
       have terminal : control.execution.application.config.cut.Terminal := by
         by_contra unfinished
-        simp only [sourceReadout, ledgerReadout, Option.bind_some,
+        simp only [sourceConfig?, ledgerSourceConfig?, Option.bind_some,
           unfinished, ite_false] at readAt
         cases readAt
       refine ⟨control, _, rfl, terminal, readAt,
@@ -363,7 +363,7 @@ private theorem ledger_clean (state : app.ProtocolState)
       (app.finish initialDistribution horizon builder compilation.clients none).support) :
     ∃ (control : app.Control) (terminal : Config Player simpleExpr program.terminalCtx),
       state = some control ∧ control.execution.application.config.cut.Terminal ∧
-      sourceReadout game deadlines leaks state = some terminal ∧
+      sourceConfig? game deadlines leaks state = some terminal ∧
       control.execution.application.config.disqualified = ∅ ∧
       (∀ who, failedReveals program who (publicOutcome program terminal) = 0) ∧
       ∀ who, TerminalAudit.charge app.stateTraffic
@@ -398,7 +398,7 @@ theorem ledger_equilibrium :
       compilation.assessment.strategy).support,
       ∃ (control : app.Control) (terminal : Config Player simpleExpr program.terminalCtx),
         final.state = some control ∧ control.execution.application.config.cut.Terminal ∧
-        sourceReadout game deadlines leaks final.state = some terminal ∧
+        sourceConfig? game deadlines leaks final.state = some terminal ∧
         control.execution.application.config.disqualified = ∅ ∧
         (∀ who, failedReveals program who (publicOutcome program terminal) = 0) ∧
         ∀ who, TerminalAudit.charge app.stateTraffic
@@ -406,7 +406,7 @@ theorem ledger_equilibrium :
     (∀ state ∈ (app.finish initialDistribution horizon builder compilation.clients none).support,
       ∃ (control : app.Control) (terminal : Config Player simpleExpr program.terminalCtx),
         state = some control ∧ control.execution.application.config.cut.Terminal ∧
-        sourceReadout game deadlines leaks state = some terminal ∧
+        sourceConfig? game deadlines leaks state = some terminal ∧
         control.execution.application.config.disqualified = ∅ ∧
         (∀ who, failedReveals program who (publicOutcome program terminal) = 0) ∧
         ∀ who, TerminalAudit.charge app.stateTraffic

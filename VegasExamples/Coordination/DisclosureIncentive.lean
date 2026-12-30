@@ -35,12 +35,12 @@ theorem compiled_unaudited_nash :
     wellFormed specification.disqualifiedPayoff_le assessment.strategy horizon 0 equilibrium
 
 theorem ledger_payout_mem (s : app.ProtocolState) (who : Bool) : base s who ∈ Set.Icc 0 20 := by
-  have read := OddsEvensRaw.unauditedLedger.zeroDisqualifiedPayoff_eq_readout
+  have read := OddsEvensRaw.unauditedLedger.zeroDisqualifiedPayoff_eq_terminalConfig
     (fun _ => ()) utility s who
-  change base s who = (sourceReadout setup rt leaks s).elim 0 (fun t =>
+  change base s who = (sourceConfig? setup rt leaks s).elim 0 (fun t =>
     disqualificationTerminalUtility setup (fun _ => ()) utility (fun _ => 0) t who) at read
   rw [read]
-  cases sourceReadout setup rt leaks s with
+  cases sourceConfig? setup rt leaks s with
   | none => norm_num
   | some t =>
     by_cases stopped : who ∈ t.disqualified
@@ -107,9 +107,9 @@ the ledger incurs audit charges on path. -/
 theorem preserving_sender_payoff_le (deposit : Player → ℝ) (funded : 0 ≤ deposit even)
     (profile : Profile (model).behavioralSignature)
     (preserves : ((raw).run initial horizon wire profile).map
-      (fun h => sourceReadout setup rt leaks h.state) =
+      (fun h => sourceConfig? setup rt leaks h.state) =
       (setup.abstractModel.runBehavioral assessment.strategy (instructionCount program + 1)).map
-        (fun h => setup.protocolReadout h.state)) :
+        (fun h => setup.terminalConfig? h.state)) :
     expect ((raw).run initial horizon wire profile) (fun h =>
       TerminalAudit.utility (base) app.stateTraffic (audit) deposit h.state even) ≤ 7 / 2 := by
   let : Finite ((raw).protocol initial horizon wire).History := (raw).finite_history ..
@@ -120,7 +120,7 @@ theorem preserving_sender_payoff_le (deposit : Player → ℝ) (funded : 0 ≤ d
     (payoffIntegrable_of_finite ..)).trans_eq (gross.trans (abstract_expected_payoff even))
   exact sub_le_self _ (mul_nonneg (TerminalAudit.charge_mem_Icc ..).1 funded)
 
-/-- In any raw Nash profile reproducing the abstract typed readout, the certified-opera
+/-- In any raw Nash profile reproducing the abstract terminal configuration, the certified-opera
 deviation can yield gross proceeds of sixteen or more with probability at most
 (7/2 + deposit/4)/16. Gross proceeds include the survivor's payout of twenty. -/
 theorem disclosure_high_payment_probability (deposit : Player → ℝ)
@@ -130,9 +130,9 @@ theorem disclosure_high_payment_probability (deposit : Player → ℝ)
       0 profile)
     (funded : 0 ≤ deposit even)
     (preserves : ((raw).run initial horizon wire profile).map
-      (fun h => sourceReadout setup rt leaks h.state) =
+      (fun h => sourceConfig? setup rt leaks h.state) =
       (setup.abstractModel.runBehavioral assessment.strategy (instructionCount program + 1)).map
-        (fun h => setup.protocolReadout h.state))
+        (fun h => setup.terminalConfig? h.state))
     (continuation : app.Policy)
     (admitted : (raw).Admissible initial horizon wire even continuation) :
     let p := (raw).decodeProfile initial horizon wire profile
@@ -159,9 +159,9 @@ theorem deposit_ge_of_sure_opera_payment (deposit : Player → ℝ)
       0 profile)
     (funded : 0 ≤ deposit even)
     (preserves : ((raw).run initial horizon wire profile).map
-      (fun h => sourceReadout setup rt leaks h.state) =
+      (fun h => sourceConfig? setup rt leaks h.state) =
       (setup.abstractModel.runBehavioral assessment.strategy (instructionCount program + 1)).map
-        (fun h => setup.protocolReadout h.state))
+        (fun h => setup.terminalConfig? h.state))
     (continuation : app.Policy)
     (admitted : (raw).Admissible initial horizon wire even continuation)
     (sure : let p := (raw).decodeProfile initial horizon wire profile

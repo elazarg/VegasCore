@@ -11,8 +11,8 @@ public import Vegas.Source.Language.Setup
 /-! # Assembly of source-ranked event graphs
 
 This module fixes the generic node lowerer to the combined initial/output
-layout of one whole source program and carries typed references to terminal
-payoff readout. The dataflow graph records exactly declared output reads. The
+layout of one whole source program and carries typed references to the
+terminal payoffs. The dataflow graph records exactly declared output reads. The
 program-order graph additionally retains the complete source rank, which
 preserves publicly visible completion and disqualification timing.
 -/
@@ -58,7 +58,7 @@ theorem initialRefsBefore {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames) :
     ContextRefsBefore (ContextRefs.initial Γ (outputLayout program))
       (outputEmbedding program) := by
-  intro name cell source index
+  intro name kind source index
   trivial
 
 /-- Lowered nodes paired with their constructed causal-read certificates. -/
@@ -74,7 +74,7 @@ def nodes {Γ : SourceCtx Player L} {openNames : Finset VarId}
     ∀ event, Vegas.EventGraph.EventCode (graphLayout program) (outputLayout program event) :=
   fun event => (rankedNodes program event).code
 
-/-- Carry typed source-cell references through the complete source program. -/
+/-- Carry typed source-variable references through the complete source program. -/
 def terminalRefsWith {Field : Type} [DecidableEq Field]
     {layout : Field → Vegas.EventGraph.EventField Player L} :
     {Γ : SourceCtx Player L} → {openNames : Finset VarId} →

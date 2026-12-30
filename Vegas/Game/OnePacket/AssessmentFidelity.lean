@@ -132,7 +132,7 @@ structure OnePacketAssessmentFidelity
     ∀ point, orderedPrefix? setup rank anchor.application.config = some point →
     ProtocolState.Regular setup.program point →
       ((menu).runFrom Initial horizon builder onLedger.strategy start).map
-          (fun final => sourceReadout setup deadlines leaks final.state) =
+          (fun final => sourceConfig? setup deadlines leaks final.state) =
         sourceContinuation setup (setup.abstractOpeningProfile abstract.strategy) rank
           anchor.application.config
 

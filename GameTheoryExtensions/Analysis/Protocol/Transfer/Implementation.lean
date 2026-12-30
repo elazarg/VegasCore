@@ -30,19 +30,19 @@ def GameForm.nashProblem (game : GameForm Player) (utility : game.sig.Outcome �
 profitable deviation for every profile that realizes the desired law. -/
 theorem GameForm.no_nash_implementation_of_deviation {Player : Type*} [DecidableEq Player]
     (target : GameForm Player) [Finite target.sig.Outcome] {Outcome : Type*}
-    (readout : target.sig.Outcome → Outcome) (intended : PMF Outcome)
+    (result : target.sig.Outcome → Outcome) (intended : PMF Outcome)
     (utility : Outcome → Player → ℝ) (error : ℝ)
-    (profitable : ∀ profile, (target.play profile).map readout = intended →
+    (profitable : ∀ profile, (target.play profile).map result = intended →
       ∃ (who : Player) (replacement : target.sig.Strategy who),
         expect intended (utility · who) + error <
-          expect ((target.play (Profile.update profile who replacement)).map readout)
+          expect ((target.play (Profile.update profile who replacement)).map result)
             (utility · who)) :
-    ¬ (target.nashProblem (utility ∘ readout) error (PMF.pure ∘ readout)).Implements
+    ¬ (target.nashProblem (utility ∘ result) error (PMF.pure ∘ result)).Implements
       intended (fun _ => True) := by
   rintro ⟨profile, _, exactLaw, nash⟩
-  change (target.play profile).map readout = intended at exactLaw
+  change (target.play profile).map result = intended at exactLaw
   obtain ⟨who, replacement, gain⟩ := profitable profile exactLaw
-  change IsεNash target (fun final => utility (readout final)) error profile at nash
+  change IsεNash target (fun final => utility (result final)) error profile at nash
   have bounded := (isεNash_iff_expect_le_of_finite _).mp nash who replacement
   rw [← exactLaw, expect_map, expect_map] at gain
   exact (not_lt_of_ge bounded) gain
@@ -52,9 +52,9 @@ namespace GameForm
 variable {Player : Type*} [DecidableEq Player] {Outcome : Type*}
 
 /-- Excess gross payoff over an intended law is bounded by Nash error, the
-cost of changing the prescribed readout law, and the increase in expected fees.
+cost of changing the prescribed result law, and the increase in expected fees.
 Only the prescribed and deviating plays need integrable payoffs and fees. -/
-theorem deviation_readout_gain_le (target : GameForm Player)
+theorem deviation_result_gain_le (target : GameForm Player)
     (read : target.sig.Outcome → Outcome) (gross : Outcome → Player → ℝ)
     (fee : target.sig.Outcome → Player → ℝ) (intended : PMF Outcome)
     (profile : Profile target.sig) (who : Player) (response : target.sig.Strategy who)
@@ -86,7 +86,7 @@ theorem deviation_readout_gain_le (target : GameForm Player)
   simp only [Function.comp_def] at fidelity ⊢
   linarith
 
-/-- Readout equality and coverage of each unilateral gain transfer Nash
+/-- Equality of results and coverage of each unilateral gain transfer Nash
 play, allowing the two games to use different strategy spaces. -/
 theorem preserves_of_gain_coverage (source target : GameForm Player)
     [Finite source.sig.Outcome] [Finite target.sig.Outcome]

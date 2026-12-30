@@ -16,8 +16,8 @@ it would in any completed abstract play from the same initial state. Under this
 condition an abstract profile and each of its source extensions have the same
 Nash error, for one utility on both sides. The condition concerns the declared
 payoffs only: failure payouts, disqualification transfers, a forfeit and a fixed disqualification
-utility are all ways to meet it. The source extension has the abstract joint
-readout/payoff law, with no disqualification or failed reveal.
+utility are all ways to meet it. The source extension has the abstract joint terminal
+configuration/payoff law, with no disqualification or failed reveal.
 
 The retained-deviation theorem compares a source deviation with its law
 conditioned on actions of the abstract game. Every reached history outside the abstract
@@ -105,8 +105,8 @@ def DisqualificationUnprofitable (admission : AdmissionRules setup.program) {Par
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ) : Prop :=
   ∀ (failing : (setup.disqualificationProtocol admission).History)
     (completing : setup.abstractProtocol.History) failed completed,
-    setup.protocolReadout failing.state = some failed →
-    setup.protocolReadout completing.state = some completed →
+    setup.terminalConfig? failing.state = some failed →
+    setup.terminalConfig? completing.state = some completed →
     initialState setup.program failed.state = initialState setup.program completed.state →
     ∀ who ∈ failed.disqualified,
       1 ≤ failedReveals setup.program who (publicOutcome setup.program failed) →
@@ -123,16 +123,16 @@ private theorem exists_separating {lower upper : Set ℝ} (finiteLower : lower.F
       fun _ member => csInf_le finiteUpper.bddBelow member⟩
 
 /-- The terminal utility of a history, zero before play completes. -/
-private def readoutUtility {Parameter : Type} (parameter : State L setup.context → Parameter)
+private def configUtility {Parameter : Type} (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
     (state : setup.ProtocolState) (who : Player) : ℝ :=
-  (setup.protocolReadout state).elim 0
+  (setup.terminalConfig? state).elim 0
     (fun terminal => utility (setup.parameterOutcome parameter terminal) who)
 
 /-- A value fixed by the initial draw, zero before play completes. -/
 def drawValue (value : State L setup.context → Player → ℝ) (state : setup.ProtocolState)
     (who : Player) : ℝ :=
-  (setup.protocolReadout state).elim 0
+  (setup.terminalConfig? state).elim 0
     (fun terminal => value (initialState setup.program terminal.state) who)
 
 /-- The initial draw keeps its law under every source profile. -/
@@ -145,11 +145,11 @@ theorem expect_drawValue [Finite Player] (admission : AdmissionRules setup.progr
       expect setup.initialDistribution (value · who) := by
   let draw := fun output : Option (Config Player L setup.program.terminalCtx) =>
     output.elim 0 (fun terminal => value (initialState setup.program terminal.state) who)
-  have readout : ((setup.disqualificationModel admission).runBehavioral profile
+  have read : ((setup.disqualificationModel admission).runBehavioral profile
       (instructionCount setup.program + 1)).map
-        (fun final => setup.protocolReadout final.state) =
+        (fun final => setup.terminalConfig? final.state) =
       (setup.run (setup.decodeBehavioralProfile admission profile)).map some :=
-    setup.runBehavioralFrom_readout admission profile (instructionCount setup.program + 1)
+    setup.runBehavioralFrom_terminalConfig admission profile (instructionCount setup.program + 1)
       (setup.disqualificationProtocol admission).initHistory (Nat.le_refl _)
   have drawn : (setup.run (setup.decodeBehavioralProfile admission profile)).map
       (fun terminal => initialState setup.program terminal.state) = setup.initialDistribution := by
@@ -165,10 +165,10 @@ theorem expect_drawValue [Finite Player] (admission : AdmissionRules setup.progr
   calc
     _ = expect (((setup.disqualificationModel admission).runBehavioral profile
           (instructionCount setup.program + 1)).map
-            (fun final => setup.protocolReadout final.state)) draw := (expect_map _ _ _).symm
+            (fun final => setup.terminalConfig? final.state)) draw := (expect_map _ _ _).symm
     _ = expect ((setup.run (setup.decodeBehavioralProfile admission profile)).map
           (fun terminal => initialState setup.program terminal.state)) (value · who) := by
-        rw [readout, expect_map, expect_map]
+        rw [read, expect_map, expect_map]
         rfl
     _ = _ := by rw [drawn]
 
@@ -199,10 +199,10 @@ theorem isεNash_of_abstract_extension [Finite Player]
     (agrees : (setup.abstractRestriction admission).ExtendsProfile abstract target) (ε : ℝ)
     (equilibrium : IsεNash ((setup.disqualificationModel admission).toBehavioralGameForm
         (instructionCount setup.program + 1))
-      (fun final who => (setup.protocolReadout final.state).elim 0
+      (fun final who => (setup.terminalConfig? final.state).elim 0
         (fun terminal => utility (setup.parameterOutcome parameter terminal) who)) ε target) :
     IsεNash (setup.abstractModel.toBehavioralGameForm (instructionCount setup.program + 1))
-      (fun final who => (setup.protocolReadout final.state).elim 0
+      (fun final who => (setup.terminalConfig? final.state).elim 0
         (fun terminal => utility (setup.parameterOutcome parameter terminal) who)) ε abstract := by
   classical
   have : Finite (setup.disqualificationProtocol admission).History := setup.finite_history finite _
@@ -230,11 +230,11 @@ theorem abstract_isεNash_iff_of_disqualificationUnprofitable [Finite Player]
     (target : Profile (setup.disqualificationModel admission).behavioralSignature)
     (agrees : (setup.abstractRestriction admission).ExtendsProfile abstract target) (ε : ℝ) :
     IsεNash (setup.abstractModel.toBehavioralGameForm (instructionCount setup.program + 1))
-        (fun final who => (setup.protocolReadout final.state).elim 0
+        (fun final who => (setup.terminalConfig? final.state).elim 0
           (fun terminal => utility (setup.parameterOutcome parameter terminal) who)) ε abstract ↔
       IsεNash ((setup.disqualificationModel admission).toBehavioralGameForm
           (instructionCount setup.program + 1))
-        (fun final who => (setup.protocolReadout final.state).elim 0
+        (fun final who => (setup.terminalConfig? final.state).elim 0
           (fun terminal => utility (setup.parameterOutcome parameter terminal) who)) ε target := by
   classical
   have : Finite (setup.disqualificationProtocol admission).History := setup.finite_history finite _
@@ -249,49 +249,49 @@ theorem abstract_isεNash_iff_of_disqualificationUnprofitable [Finite Player]
   · intro equilibrium
     have separated : ∀ initial who, ∃ value : ℝ,
         (∀ (failing : (setup.disqualificationProtocol admission).History) failed,
-          setup.protocolReadout failing.state = some failed →
+          setup.terminalConfig? failing.state = some failed →
           initialState setup.program failed.state = initial → who ∈ failed.disqualified →
           1 ≤ failedReveals setup.program who (publicOutcome setup.program failed) →
           utility (setup.parameterOutcome parameter failed) who ≤ value) ∧
         ∀ (completing : setup.abstractProtocol.History) completed,
-          setup.protocolReadout completing.state = some completed →
+          setup.terminalConfig? completing.state = some completed →
           initialState setup.program completed.state = initial →
           value ≤ utility (setup.parameterOutcome parameter completed) who := by
       intro initial who
       let lower := {payoff | ∃ (failing : (setup.disqualificationProtocol admission).History)
-        (failed : _), setup.protocolReadout failing.state = some failed ∧
+        (failed : _), setup.terminalConfig? failing.state = some failed ∧
         initialState setup.program failed.state = initial ∧ who ∈ failed.disqualified ∧
         1 ≤ failedReveals setup.program who (publicOutcome setup.program failed) ∧
-        setup.readoutUtility parameter utility failing.state who = payoff}
+        setup.configUtility parameter utility failing.state who = payoff}
       let upper := {payoff | ∃ (completing : setup.abstractProtocol.History) (completed : _),
-        setup.protocolReadout completing.state = some completed ∧
+        setup.terminalConfig? completing.state = some completed ∧
         initialState setup.program completed.state = initial ∧
-        setup.readoutUtility parameter utility completing.state who = payoff}
+        setup.configUtility parameter utility completing.state who = payoff}
       have finiteLower : lower.Finite :=
         (Set.finite_range fun final : (setup.disqualificationProtocol admission).History =>
-          setup.readoutUtility parameter utility final.state who).subset (by
+          setup.configUtility parameter utility final.state who).subset (by
             rintro _ ⟨failing, _, _, _, _, _, rfl⟩
             exact ⟨failing, rfl⟩)
       have finiteUpper : upper.Finite :=
         (Set.finite_range fun final : setup.abstractProtocol.History =>
-          setup.readoutUtility parameter utility final.state who).subset (by
+          setup.configUtility parameter utility final.state who).subset (by
             rintro _ ⟨completing, _, _, _, rfl⟩
             exact ⟨completing, rfl⟩)
       obtain ⟨value, above, below⟩ := exists_separating finiteLower finiteUpper (by
         rintro _ ⟨failing, failed, read, start, disqualified, count, rfl⟩ _
           ⟨completing, completed, readCompleted, startCompleted, rfl⟩
-        simp only [readoutUtility, read, readCompleted, Option.elim_some]
+        simp only [configUtility, read, readCompleted, Option.elim_some]
         exact unprofitable failing completing failed completed read readCompleted
           (start.trans startCompleted.symm) who disqualified count)
       refine ⟨value, fun failing failed read start disqualified count => ?_,
         fun completing completed read start => ?_⟩
       · have bound := above _ ⟨failing, failed, read, start, disqualified, count, rfl⟩
-        simpa only [readoutUtility, read, Option.elim_some] using bound
+        simpa only [configUtility, read, Option.elim_some] using bound
       · have bound := below _ ⟨completing, completed, read, start, rfl⟩
-        simpa only [readoutUtility, read, Option.elim_some] using bound
+        simpa only [configUtility, read, Option.elim_some] using bound
     choose value above below using separated
     let net := fun (state : setup.ProtocolState) (who : Player) =>
-      setup.readoutUtility parameter utility state who - setup.drawValue value state who
+      setup.configUtility parameter utility state who - setup.drawValue value state who
     have netAbstract : IsεNash (setup.abstractModel.toBehavioralGameForm
         (instructionCount setup.program + 1)) (fun final who => net final.state who) ε
           abstract := by
@@ -318,9 +318,9 @@ theorem abstract_isεNash_iff_of_disqualificationUnprofitable [Finite Player]
         (fun _ _ => rfl) ?_ ε netAbstract
       intro who indebted history owing stopped abstractStopped
       obtain ⟨completed, completedRead⟩ :=
-        setup.exists_protocolReadout_of_terminal admission abstractStopped
+        setup.exists_terminalConfig_of_terminal admission abstractStopped
       have upper : 0 ≤ net history.state who := by
-        simp only [net, readoutUtility, drawValue, completedRead, Option.elim_some]
+        simp only [net, configUtility, drawValue, completedRead, Option.elim_some]
         exact sub_nonneg.mpr (below _ who history completed completedRead rfl)
       refine le_trans ?_ upper
       cases finalState : indebted.state with
@@ -330,16 +330,16 @@ theorem abstract_isεNash_iff_of_disqualificationUnprofitable [Finite Player]
       | some state =>
           rw [finalState] at owing stopped
           obtain ⟨failed, read⟩ :=
-            ProtocolState.exists_readout_of_terminal setup.program state stopped
+            ProtocolState.exists_terminalConfig_of_terminal setup.program state stopped
           have trace := indebted.trace
           rw [finalState] at trace
           have disqualified := setup.disqualified_of_owesFailure_trace admission trace who owing
               read
-          have failedRead : setup.protocolReadout indebted.state = some failed := by
+          have failedRead : setup.terminalConfig? indebted.state = some failed := by
             rw [finalState]
             exact read
           rw [← finalState]
-          simp only [net, readoutUtility, drawValue, failedRead, Option.elim_some]
+          simp only [net, configUtility, drawValue, failedRead, Option.elim_some]
           exact sub_nonpos.mpr (above _ who indebted failed failedRead rfl disqualified
             (ProtocolState.failedReveals_pos_of_owesFailure who setup.program state owing read))
     refine (isεNash_iff_of_expect_sub
@@ -363,12 +363,12 @@ theorem abstract_extension_distribution [Finite Player]
     (agrees : (setup.abstractRestriction admission).ExtendsProfile abstract target) :
     ((setup.disqualificationModel admission).runBehavioral target
         (instructionCount setup.program + 1)).map
-        (fun final => (setup.protocolReadout final.state,
-          fun who => (setup.protocolReadout final.state).elim 0
+        (fun final => (setup.terminalConfig? final.state,
+          fun who => (setup.terminalConfig? final.state).elim 0
             (fun terminal => utility (setup.parameterOutcome parameter terminal) who))) =
       (setup.abstractModel.runBehavioral abstract (instructionCount setup.program + 1)).map
-        (fun final => (setup.protocolReadout final.state,
-          fun who => (setup.protocolReadout final.state).elim 0
+        (fun final => (setup.terminalConfig? final.state,
+          fun who => (setup.terminalConfig? final.state).elim 0
             (fun terminal => utility (setup.parameterOutcome parameter terminal) who))) := by
   rw [← (setup.abstractRestriction admission).initialized_law abstract target agrees
     (instructionCount setup.program + 1), PMF.map_comp]
@@ -383,7 +383,7 @@ theorem abstract_extension_clean [Finite Player] (admission : AdmissionRules set
     (agrees : (setup.abstractRestriction admission).ExtendsProfile abstract target) :
     ∀ final ∈ ((setup.disqualificationModel admission).runBehavioral
         target (instructionCount setup.program + 1)).support,
-      ∀ terminal, setup.protocolReadout final.state = some terminal →
+      ∀ terminal, setup.terminalConfig? final.state = some terminal →
         terminal.disqualified = ∅ ∧
           ∀ who, failedReveals setup.program who (publicOutcome setup.program terminal) = 0 := by
   intro final reached terminal read
@@ -400,7 +400,7 @@ theorem forfeitUtility_of_abstract (wellFormed : setup.WellFormed) {Parameter : 
     (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ) (forfeit : ℝ)
     (completing : setup.abstractProtocol.History) {completed}
-    (read : setup.protocolReadout completing.state = some completed) (who : Player) :
+    (read : setup.terminalConfig? completing.state = some completed) (who : Player) :
     forfeitUtility setup.program forfeit utility (setup.parameterOutcome parameter completed) who =
       utility (setup.parameterOutcome parameter completed) who := by
   have zero := setup.failedReveals_eq_zero_of_regularState
@@ -409,16 +409,16 @@ theorem forfeitUtility_of_abstract (wellFormed : setup.WellFormed) {Parameter : 
   simp [zero]
 
 /-- The forfeit changes no abstract payoff. -/
-theorem forfeitUtility_of_abstract_readout (wellFormed : setup.WellFormed) {Parameter : Type}
+theorem forfeitUtility_of_abstract_terminalConfig (wellFormed : setup.WellFormed) {Parameter : Type}
     (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ) (forfeit : ℝ) :
     (fun (final : setup.abstractProtocol.History) (who : Player) =>
-      (setup.protocolReadout final.state).elim 0 (fun state => forfeitUtility setup.program
+      (setup.terminalConfig? final.state).elim 0 (fun state => forfeitUtility setup.program
         forfeit utility (setup.parameterOutcome parameter state) who)) =
-      fun final who => (setup.protocolReadout final.state).elim 0
+      fun final who => (setup.terminalConfig? final.state).elim 0
         (fun state => utility (setup.parameterOutcome parameter state) who) := by
   funext final who
-  cases read : setup.protocolReadout final.state with
+  cases read : setup.terminalConfig? final.state with
   | none => rfl
   | some completed =>
       exact setup.forfeitUtility_of_abstract wellFormed parameter utility forfeit final read who
@@ -430,8 +430,8 @@ theorem disqualificationUnprofitable_of_spread (admission : AdmissionRules setup
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ) (forfeit : ℝ)
     (range : ∀ (failing : (setup.disqualificationProtocol admission).History)
       (completing : setup.abstractProtocol.History) failed completed,
-      setup.protocolReadout failing.state = some failed →
-      setup.protocolReadout completing.state = some completed →
+      setup.terminalConfig? failing.state = some failed →
+      setup.terminalConfig? completing.state = some completed →
       initialState setup.program failed.state = initialState setup.program completed.state →
       ∀ who ∈ failed.disqualified, utility (setup.parameterOutcome parameter failed) who -
         utility (setup.parameterOutcome parameter completed) who ≤ forfeit)
@@ -456,7 +456,7 @@ theorem disqualificationUnprofitable_of_disqualifiedPayoff (admission : Admissio
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
     (disqualifiedPayoff : Player → ℝ)
     (below : ∀ (completing : setup.abstractProtocol.History) completed,
-      setup.protocolReadout completing.state = some completed →
+      setup.terminalConfig? completing.state = some completed →
         ∀ who, disqualifiedPayoff who ≤ utility (setup.parameterOutcome parameter completed) who) :
     setup.DisqualificationUnprofitable admission parameter
       (disqualificationUtility setup.program disqualifiedPayoff utility) := by
@@ -492,36 +492,36 @@ theorem abstract_forfeit_isεNash_preserved [Finite Player]
     (agrees : (setup.abstractRestriction admission).ExtendsProfile abstract target) (ε : ℝ)
     (equilibrium : IsεNash (setup.abstractModel.toBehavioralGameForm
         (instructionCount setup.program + 1))
-      (fun final who => (setup.protocolReadout final.state).elim 0
+      (fun final who => (setup.terminalConfig? final.state).elim 0
         (fun state => utility (setup.parameterOutcome parameter state) who)) ε abstract) :
     IsεNash ((setup.disqualificationModel
         admission).toBehavioralGameForm
           (instructionCount setup.program + 1))
-      (fun final who => (setup.protocolReadout final.state).elim 0
+      (fun final who => (setup.terminalConfig? final.state).elim 0
         (fun state => forfeitUtility setup.program forfeit utility
           (setup.parameterOutcome parameter state) who)) ε target ∧
     (∀ final ∈ ((setup.disqualificationModel admission).runBehavioral
         target (instructionCount setup.program + 1)).support,
-      ∀ terminal, setup.protocolReadout final.state = some terminal →
+      ∀ terminal, setup.terminalConfig? final.state = some terminal →
         ∀ who, failedReveals setup.program who (publicOutcome setup.program terminal) = 0) ∧
     ((setup.disqualificationModel admission).runBehavioral
         target (instructionCount setup.program + 1)).map
-        (fun final => (setup.protocolReadout final.state,
-          fun who => (setup.protocolReadout final.state).elim 0
+        (fun final => (setup.terminalConfig? final.state,
+          fun who => (setup.terminalConfig? final.state).elim 0
             (fun state => forfeitUtility setup.program forfeit utility
               (setup.parameterOutcome parameter state) who))) =
       (setup.abstractModel.runBehavioral abstract (instructionCount setup.program + 1)).map
-        (fun final => (setup.protocolReadout final.state,
-          fun who => (setup.protocolReadout final.state).elim 0
+        (fun final => (setup.terminalConfig? final.state,
+          fun who => (setup.terminalConfig? final.state).elim 0
             (fun state => utility (setup.parameterOutcome parameter state) who))) := by
-  have same := setup.forfeitUtility_of_abstract_readout wellFormed parameter utility forfeit
+  have same := setup.forfeitUtility_of_abstract_terminalConfig wellFormed parameter utility forfeit
   have unprofitable : setup.DisqualificationUnprofitable admission parameter
       (forfeitUtility setup.program forfeit utility) := by
     intro failing completing failed completed read readCompleted
     have stopped {state : setup.ProtocolState} {terminal}
-        (read : setup.protocolReadout state = some terminal) :
+        (read : setup.terminalConfig? state = some terminal) :
         (setup.disqualificationProtocol admission).terminal state :=
-      setup.terminal_of_protocolReadout admission read
+      setup.terminal_of_terminalConfig admission read
     have nonnegative := range failing failing (stopped read) (stopped read)
     refine setup.disqualificationUnprofitable_of_spread admission wellFormed parameter utility
       forfeit
@@ -529,7 +529,7 @@ theorem abstract_forfeit_isεNash_preserved [Finite Player]
       (fun who => ?_) failing completing failed completed read readCompleted
     · have spread := range first ((setup.abstractRestriction admission).history last)
         (stopped readFinal) (stopped readEnding) who
-      have readLast : setup.protocolReadout
+      have readLast : setup.terminalConfig?
           ((setup.abstractRestriction admission).history last).state = some ending := readEnding
       simpa only [readFinal, readLast, Option.elim_some] using spread
     · simpa only [sub_self] using nonnegative who
@@ -542,12 +542,12 @@ theorem abstract_forfeit_isεNash_preserved [Finite Player]
       terminal read).2 who, law.trans ?_⟩
   exact congrArg (fun payoff : setup.abstractProtocol.History → Player → ℝ =>
     (setup.abstractModel.runBehavioral abstract (instructionCount setup.program + 1)).map
-      (fun final => (setup.protocolReadout final.state, payoff final))) same
+      (fun final => (setup.terminalConfig? final.state, payoff final))) same
 
 /-- Every source profile extending an abstract ε-Nash equilibrium is an ε-Nash
 source profile with fixed disqualification utility, under any admission rule.
-The disqualification utility is compared only with abstract terminal readouts; equilibrium
-paths preserve the joint typed-readout/payoff law and have no disqualifications
+The disqualification utility is compared only with abstract terminal configurations; equilibrium
+paths preserve the joint terminal configuration/payoff law and have no disqualifications
 or failed reveals. -/
 theorem abstract_isεNash_preserved [Finite Player]
     (admission : AdmissionRules setup.program)
@@ -557,7 +557,7 @@ theorem abstract_isεNash_preserved [Finite Player]
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
     (disqualifiedPayoff : Player → ℝ)
     (below : ∀ (final : setup.abstractProtocol.History) terminal,
-      setup.protocolReadout final.state = some terminal →
+      setup.terminalConfig? final.state = some terminal →
         ∀ who, disqualifiedPayoff who ≤ utility (setup.parameterOutcome parameter terminal) who)
     (abstract : Profile setup.abstractModel.behavioralSignature)
     (target : Profile
@@ -565,36 +565,36 @@ theorem abstract_isεNash_preserved [Finite Player]
     (agrees : (setup.abstractRestriction admission).ExtendsProfile abstract target) (ε : ℝ)
     (equilibrium : IsεNash (setup.abstractModel.toBehavioralGameForm
         (instructionCount setup.program + 1))
-      (fun final who => (setup.protocolReadout final.state).elim 0
+      (fun final who => (setup.terminalConfig? final.state).elim 0
         (fun state => utility (setup.parameterOutcome parameter state) who)) ε abstract) :
     IsεNash ((setup.disqualificationModel
         admission).toBehavioralGameForm
           (instructionCount setup.program + 1))
-      (fun final who => (setup.protocolReadout final.state).elim 0
+      (fun final who => (setup.terminalConfig? final.state).elim 0
         (fun state => disqualificationUtility setup.program disqualifiedPayoff utility
           (setup.parameterOutcome parameter state) who)) ε target ∧
     (∀ final ∈ ((setup.disqualificationModel admission).runBehavioral
         target (instructionCount setup.program + 1)).support,
-      ∀ terminal, setup.protocolReadout final.state = some terminal →
+      ∀ terminal, setup.terminalConfig? final.state = some terminal →
         terminal.disqualified = ∅ ∧
           ∀ who, failedReveals setup.program who (publicOutcome setup.program terminal) = 0) ∧
     ((setup.disqualificationModel admission).runBehavioral
         target (instructionCount setup.program + 1)).map
-        (fun final => (setup.protocolReadout final.state,
-          fun who => (setup.protocolReadout final.state).elim 0
+        (fun final => (setup.terminalConfig? final.state,
+          fun who => (setup.terminalConfig? final.state).elim 0
             (fun state => disqualificationUtility setup.program disqualifiedPayoff utility
               (setup.parameterOutcome parameter state) who))) =
       (setup.abstractModel.runBehavioral abstract (instructionCount setup.program + 1)).map
-        (fun final => (setup.protocolReadout final.state,
-          fun who => (setup.protocolReadout final.state).elim 0
+        (fun final => (setup.terminalConfig? final.state,
+          fun who => (setup.terminalConfig? final.state).elim 0
             (fun state => utility (setup.parameterOutcome parameter state) who))) := by
   have same : (fun (final : setup.abstractProtocol.History) (who : Player) =>
-      (setup.protocolReadout final.state).elim 0 (fun state => disqualificationUtility setup.program
+      (setup.terminalConfig? final.state).elim 0 (fun state => disqualificationUtility setup.program
         disqualifiedPayoff utility (setup.parameterOutcome parameter state) who)) =
-      fun final who => (setup.protocolReadout final.state).elim 0
+      fun final who => (setup.terminalConfig? final.state).elim 0
         (fun state => utility (setup.parameterOutcome parameter state) who) := by
     funext final who
-    cases read : setup.protocolReadout final.state with
+    cases read : setup.terminalConfig? final.state with
     | none => rfl
     | some completed =>
         exact disqualificationUtility_of_not_disqualified setup.program disqualifiedPayoff utility
@@ -610,6 +610,6 @@ theorem abstract_isεNash_preserved [Finite Player]
     setup.abstract_extension_clean admission wellFormed abstract target agrees, law.trans ?_⟩
   exact congrArg (fun payoff : setup.abstractProtocol.History → Player → ℝ =>
     (setup.abstractModel.runBehavioral abstract (instructionCount setup.program + 1)).map
-      (fun final => (setup.protocolReadout final.state, payoff final))) same
+      (fun final => (setup.terminalConfig? final.state, payoff final))) same
 
 end Vegas.SourceProgram.Setup

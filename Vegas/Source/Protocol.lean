@@ -9,13 +9,13 @@ public import Vegas.Source.Protocol.Evaluation
 public import Vegas.Source.Protocol.BehavioralPolicy
 public import Vegas.Source.Protocol.BehavioralEvaluation
 public import Vegas.Source.Protocol.ObservationRecall
-public import Vegas.Source.Protocol.CellLookup
+public import Vegas.Source.Protocol.VariableLookup
 public import Vegas.Source.Protocol.Setup
 public import Vegas.Source.Protocol.SetupEvaluation
 public import Vegas.Source.Protocol.SetupRecall
 public import Vegas.Source.Protocol.SetupBehavioral
 public import Vegas.Source.Protocol.StateKernel
-public import Vegas.Source.Protocol.PrefixReadout
+public import Vegas.Source.Protocol.PrefixState
 public import Vegas.Source.Protocol.ChoiceFiniteness
 public import Vegas.Source.Protocol.Disqualification
 public import Vegas.Source.Protocol.PublicState

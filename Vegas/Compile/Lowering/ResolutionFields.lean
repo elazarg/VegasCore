@@ -22,22 +22,22 @@ open SourceProgram
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
-/-- The commitment cell a reveal event reveals, and nothing at other events. -/
-def revealedCell : {Γ : SourceCtx Player L} → {openNames : Finset VarId} →
+/-- The commitment variable a reveal event reveals, and nothing at other events. -/
+def revealedVar : {Γ : SourceCtx Player L} → {openNames : Finset VarId} →
     (program : SourceProgram Player L Γ openNames) → Fin (eventCount program) →
-      Option (VarId × CellTy Player L)
+      Option (VarId × VarTy Player L)
   | _, _, .ret _, event => Fin.elim0 event
-  | _, _, .sample _ _ _ next, event => Fin.cases none (revealedCell next) event
-  | _, _, .commit _ _ _ _ next, event => Fin.cases none (revealedCell next) event
+  | _, _, .sample _ _ _ next, event => Fin.cases none (revealedVar next) event
+  | _, _, .commit _ _ _ _ next, event => Fin.cases none (revealedVar next) event
   | _, _, .reveal (payload := payload) _ owner name _ _ _ next, event =>
-      Fin.cases (some (name, .commitment owner payload)) (revealedCell next) event
+      Fin.cases (some (name, .commitment owner payload)) (revealedVar next) event
 
-/-- The lowerer preserves every labelling of revealed source cells that agrees
+/-- The lowerer preserves every labelling of revealed source variables that agrees
 with its typed references and output embedding. -/
 theorem compileRankedNodes_resolution_label {Label : Type*} {inputCount totalCount : Nat}
     {inputs : Fin inputCount → Vegas.EventGraph.EventField Player L}
     {outputs : Fin totalCount → Vegas.EventGraph.EventField Player L}
-    (label : VarId × CellTy Player L → Label)
+    (label : VarId × VarTy Player L → Label)
     (labelOf : Fin inputCount ⊕ Fin totalCount → Label) :
     ∀ {Γ : SourceCtx Player L} {openNames : Finset VarId}
       (program : SourceProgram Player L Γ openNames)
@@ -45,11 +45,11 @@ theorem compileRankedNodes_resolution_label {Label : Type*} {inputCount totalCou
       (revelations : Revelations Γ) (registry : Registry Γ)
       (embedding : OutputEmbedding inputs outputs program)
       (refsBefore : ContextRefsBefore refs embedding),
-      (∀ {name cell} (source : HasVar Γ name cell),
-        labelOf (refs.get source).field = label (name, cell)) →
-      (∀ index, labelOf (.inr (embedding.event index)) = label (eventCell program index)) →
+      (∀ {name kind} (source : HasVar Γ name kind),
+        labelOf (refs.get source).field = label (name, kind)) →
+      (∀ index, labelOf (.inr (embedding.event index)) = label (eventVar program index)) →
       ∀ index, ((compileRankedNodes program refs revelations registry embedding refsBefore
-        index).code.resolutionField?).map labelOf = (revealedCell program index).map label := by
+        index).code.resolutionField?).map labelOf = (revealedVar program index).map label := by
   intro Γ openNames program
   induction program with
   | ret => intro _ _ _ _ _ _ _ index; exact Fin.elim0 index
@@ -59,7 +59,7 @@ theorem compileRankedNodes_resolution_label {Label : Type*} {inputCount totalCou
       | zero => rfl
       | succ index =>
           apply ih
-          · intro readName cell source
+          · intro readName kind source
             cases source with
             | here => exact outputsNamed ⟨0, Nat.zero_lt_succ _⟩
             | there source => exact named source
@@ -71,7 +71,7 @@ theorem compileRankedNodes_resolution_label {Label : Type*} {inputCount totalCou
       | zero => rfl
       | succ index =>
           apply ih
-          · intro readName cell source
+          · intro readName kind source
             cases source with
             | here => exact outputsNamed ⟨0, Nat.zero_lt_succ _⟩
             | there source => exact named source
@@ -83,7 +83,7 @@ theorem compileRankedNodes_resolution_label {Label : Type*} {inputCount totalCou
       | zero => exact congrArg some (named selected)
       | succ index =>
           apply ih
-          · intro readName cell source
+          · intro readName kind source
             cases source with
             | here => exact outputsNamed ⟨0, Nat.zero_lt_succ _⟩
             | there source => exact named source

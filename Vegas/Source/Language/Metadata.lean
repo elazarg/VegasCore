@@ -9,8 +9,8 @@ public import Vegas.Source.Language.Semantics
 /-! # Syntax-determined source metadata
 
 Registry and revelation metadata follow the remaining syntax independently of
-player decisions. The evaluator retains precisely these fields, allowing a
-compiler readout to reconstruct them without another execution semantics.
+player decisions. The evaluator retains precisely these fields, allowing the
+compiler to reconstruct them without another execution semantics.
 -/
 
 noncomputable section

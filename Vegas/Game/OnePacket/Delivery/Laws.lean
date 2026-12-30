@@ -93,14 +93,14 @@ theorem delivery_finished
     (done ▸ Finset.mem_univ event)
 
 /-- **When the game is over, the contract reads out what the program does.** -/
-theorem delivery_readout
+theorem delivery_terminalConfig
     (completes : CompletesPlay deadlines leaks (initialDistribution setup) horizon builder)
     (placed : (D).place h = some (x, d)) (over : (E).terminal h.state) :
-    sourceReadout setup deadlines leaks h.state = setup.protocolReadout x.state := by
+    sourceConfig? setup deadlines leaks h.state = setup.terminalConfig? x.state := by
   obtain ⟨control, point, stands, _, done⟩ := delivery_ending completes placed over
   rw [stands.current, stands.state, ← stands.decoded, decodedPoint_eq_of_isPrefix
-    (isPrefix_of_terminal done), orderedPrefix?_terminal_readout, sourceReadout,
-    ledgerReadout_eq_decode]
+    (isPrefix_of_terminal done), orderedPrefix?_terminalConfig, sourceConfig?,
+    ledgerSourceConfig?_eq_decode]
 
 /-- **An automatic step moves the record by its own law**, if nobody speaks out of turn. -/
 theorem delivery_passes (placed : (D).place h = some (x, d))

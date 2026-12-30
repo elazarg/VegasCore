@@ -7,33 +7,33 @@ public import Vegas.Expr.Simple
 
 @[expose] public section
 
-/-! # Event-graph typed readout regressions
+/-! # Event-graph terminal configuration regressions
 
 This hand-built graph has one private initial binding, one public integer chance
 event, and one Boolean publication event resolving that binding. The two events
 are independent and ready together, while their output types remain distinct.
 -/
 
-namespace VegasTests.EventGraphReadout
+namespace VegasTests.EventGraphPayouts
 
 open Vegas
 open GameTheory.Math.Probability
 
 noncomputable section
 
-abbrev readoutOrder : EventOrder where
+abbrev payoutOrder : EventOrder where
   eventCount := 2
   predecessors _ := ∅
   predecessor_lt := by simp
 
-abbrev readoutInputs : Fin 1 → Vegas.EventGraph.EventField Bool simpleExpr :=
+abbrev payoutInputs : Fin 1 → Vegas.EventGraph.EventField Bool simpleExpr :=
   fun _ => .binding false .bool
 
-abbrev readoutOutputs : Fin 2 → Vegas.EventGraph.EventField Bool simpleExpr :=
+abbrev payoutOutputs : Fin 2 → Vegas.EventGraph.EventField Bool simpleExpr :=
   Fin.cases (.publicData .int) fun _ => .publication .bool
 
-abbrev readoutLayout :=
-  Vegas.EventGraph.fieldLayout readoutInputs readoutOutputs
+abbrev payoutLayout :=
+  Vegas.EventGraph.fieldLayout payoutInputs payoutOutputs
 
 def fairInt : RationalDistribution Int where
   entries := [(2, 1 / 2), (8, 1 / 2)]
@@ -41,8 +41,8 @@ def fairInt : RationalDistribution Int where
 
 def chanceCode :
     Vegas.EventGraph.EventCode (Player := Bool) (L := simpleExpr)
-      readoutLayout (.publicData BaseTy.int) :=
-  Vegas.EventGraph.EventCode.sample (layout := readoutLayout) BaseTy.int {
+      payoutLayout (.publicData BaseTy.int) :=
+  Vegas.EventGraph.EventCode.sample (layout := payoutLayout) BaseTy.int {
     schema := []
     code := .weighted fairInt
     reads := fun ref => nomatch ref
@@ -52,17 +52,17 @@ def chanceCode :
 
 def initialBinding :
     Vegas.EventGraph.FieldRef (Player := Bool) (L := simpleExpr)
-      readoutLayout (.binding false .bool) :=
+      payoutLayout (.binding false .bool) :=
   ⟨.inl 0, rfl⟩
 
 def resolveCode :
     Vegas.EventGraph.EventCode (Player := Bool) (L := simpleExpr)
-      readoutLayout (.publication BaseTy.bool) :=
-  Vegas.EventGraph.EventCode.resolve (layout := readoutLayout)
+      payoutLayout (.publication BaseTy.bool) :=
+  Vegas.EventGraph.EventCode.resolve (layout := payoutLayout)
     false BaseTy.bool initialBinding []
 
 def payoffExpr : Vegas.EventGraph.PublicExpr (Player := Bool) (L := simpleExpr)
-    readoutLayout .int where
+    payoutLayout .int where
   schema := [(10, .int), (11, .result .bool)]
   code := .ite
     (.isSuccess (.var 11 (.there .here)))
@@ -85,11 +85,11 @@ def payoffExpr : Vegas.EventGraph.PublicExpr (Player := Bool) (L := simpleExpr)
             simp
         | there ref => nomatch ref
 
-abbrev readoutGraph : Vegas.EventGraph Bool simpleExpr where
+abbrev payoutGraph : Vegas.EventGraph Bool simpleExpr where
   inputCount := 1
-  order := readoutOrder
-  inputLayout := readoutInputs
-  outputLayout := readoutOutputs
+  order := payoutOrder
+  inputLayout := payoutInputs
+  outputLayout := payoutOutputs
   nodes := Fin.cases chanceCode fun tail =>
     Fin.cases resolveCode (fun impossible => Fin.elim0 impossible) tail
   reads_available := by
@@ -106,53 +106,53 @@ abbrev readoutGraph : Vegas.EventGraph Bool simpleExpr where
           simp at member
   payoffs := [(false, payoffExpr)]
 
-def inputValues : readoutGraph.Inputs :=
+def inputValues : payoutGraph.Inputs :=
   fun _ => PublicationResult.success true
 
-def sampleValue : (readoutGraph.outputLayout 0).Value := by
-  rw [show readoutGraph.outputLayout 0 = .publicData BaseTy.int from rfl]
+def sampleValue : (payoutGraph.outputLayout 0).Value := by
+  rw [show payoutGraph.outputLayout 0 = .publicData BaseTy.int from rfl]
   exact 2
 
 def graphPayoff :
-    Vegas.EventGraph.PublicExpr readoutGraph.layout BaseTy.int := by
-  change Vegas.EventGraph.PublicExpr readoutLayout BaseTy.int
+    Vegas.EventGraph.PublicExpr payoutGraph.layout BaseTy.int := by
+  change Vegas.EventGraph.PublicExpr payoutLayout BaseTy.int
   exact payoffExpr
 
-def initial : readoutGraph.Config := .initial inputValues
+def initial : payoutGraph.Config := .initial inputValues
 
-theorem initial_ready (event : readoutGraph.EventId) :
+theorem initial_ready (event : payoutGraph.EventId) :
     initial.cut.Ready event := by
   simp [initial, Vegas.EventGraph.Config.initial, EventOrder.Cut.Ready,
-    EventOrder.Cut.empty, readoutGraph, readoutOrder]
+    EventOrder.Cut.empty, payoutGraph, payoutOrder]
 
-example : readoutGraph.inputLayout 0 = .binding false .bool := rfl
+example : payoutGraph.inputLayout 0 = .binding false .bool := rfl
 
-example : readoutGraph.outputLayout 0 = .publicData .int := rfl
+example : payoutGraph.outputLayout 0 = .publicData .int := rfl
 
-example : readoutGraph.outputLayout 1 = .publication .bool := rfl
+example : payoutGraph.outputLayout 1 = .publication .bool := rfl
 
 /-- The backend retains the exact nontrivial rational table before denotation. -/
 example :
-    (match readoutGraph.nodes 0 with
+    (match payoutGraph.nodes 0 with
       | .sample _ law => law.evalRationalDistribution? initial.store
       | _ => none) = some fairInt := rfl
 
 example :
-    (readoutGraph.nodes 0).eval? PUnit.unit initial.store =
+    (payoutGraph.nodes 0).eval? PUnit.unit initial.store =
       some fairInt.denote := rfl
 
 /-- Resolving the original private input binding stores its successful value. -/
 example :
-    (readoutGraph.nodes 1).eval? true initial.store =
+    (payoutGraph.nodes 1).eval? true initial.store =
       some (PMF.pure (.success true)) := rfl
 
-def sampled : readoutGraph.Config :=
+def sampled : payoutGraph.Config :=
   initial.complete 0 (initial_ready 0) PUnit.unit sampleValue
 
 theorem sampled_ready_resolve : sampled.cut.Ready 1 :=
   (initial_ready 1).after_complete (initial_ready 0) (by decide)
 
-def terminal : readoutGraph.Config :=
+def terminal : payoutGraph.Config :=
   sampled.complete 1 sampled_ready_resolve true (.success true)
 
 private theorem terminal_is_terminal : terminal.cut.Terminal := by
@@ -185,4 +185,4 @@ example :
 
 end
 
-end VegasTests.EventGraphReadout
+end VegasTests.EventGraphPayouts

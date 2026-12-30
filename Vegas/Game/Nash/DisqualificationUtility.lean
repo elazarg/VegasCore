@@ -13,8 +13,8 @@ public import Vegas.Game.Ledger.ClientPolicy
 /-! # First-turn Nash preservation with the fixed disqualification utility
 
 The first-turn Nash correspondence accepts the source disqualification utility.
-A complete ledger readout preserves the record of disqualifications, so this utility
-coincides with the ledger fixed disqualification utility on terminal play.
+A complete terminal configuration of the ledger preserves the record of disqualifications, so this
+utility coincides with the ledger fixed disqualification utility on terminal play.
 -/
 
 noncomputable section
@@ -35,12 +35,12 @@ theorem SourceProgram.Setup.AbstractSequentialEquilibrium.isNash
     {abstract : setup.abstractModel.BehavioralAssessment}
     (equilibrium : setup.AbstractSequentialEquilibrium parameter utility abstract) :
     IsNash (setup.abstractModel.toBehavioralGameForm (instructionCount setup.program + 1))
-      (euPreference (fun final who => (setup.protocolReadout final.state).elim 0
+      (euPreference (fun final who => (setup.terminalConfig? final.state).elim 0
         (fun state => utility (setup.parameterOutcome parameter state) who)))
       abstract.strategy := by
   classical
   let payoff := fun (final : setup.abstractProtocol.History) (who : Player) =>
-    (setup.protocolReadout final.state).elim 0
+    (setup.terminalConfig? final.state).elim 0
       (fun state => utility (setup.parameterOutcome parameter state) who)
   have truncated := (abstract.isSequentialEquilibrium_iff_truncated_of_bounded setup.abstractModel
     setup.abstract_decision_antichain setup.abstract_bounded.wellFoundedHistories

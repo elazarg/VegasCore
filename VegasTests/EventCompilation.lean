@@ -74,26 +74,26 @@ example : completedFirst ∈
   exact (PMF.mem_support_pure_iff _ _).mpr rfl
 
 def firstRefs : ContextRefs pairGraph.layout
-    [(0, CellTy.commitment false simpleExpr.bool)] :=
+    [(0, VarTy.commitment false simpleExpr.bool)] :=
   ContextRefs.cons (outputRef pairSource first)
     (ContextRefs.initial [] (outputLayout pairSource))
 
 def firstState (choice : Bool) :
-    State simpleExpr [(0, CellTy.commitment false simpleExpr.bool)] :=
-  Env.cons (PublicationResult.success choice) (Env.empty (CellVal simpleExpr))
+    State simpleExpr [(0, VarTy.commitment false simpleExpr.bool)] :=
+  Env.cons (PublicationResult.success choice) (Env.empty (VarVal simpleExpr))
 
-/-- Hidden cells require neither a fabricated value nor an in-domain disqualification. -/
+/-- Hidden variables require neither a fabricated value nor an in-domain disqualification. -/
 example (choice : Bool) :
     decodeObservation? true firstRefs (pairGraph.playerStore true pairConfig.store) =
       some (sourceObserve true (firstState choice)) := by
   apply congrArg some
   apply congrArg SourceObservation.mk
-  funext name cell source
+  funext name kind source
   cases source with
   | here => rfl
   | there source => nomatch source
 
-example : decodeObservation? (Γ := [(0, CellTy.commitment false simpleExpr.bool)])
+example : decodeObservation? (Γ := [(0, VarTy.commitment false simpleExpr.bool)])
     false firstRefs (pairGraph.playerStore false pairConfig.store) = none := rfl
 
 def pairProfile : SourceProgram.BehavioralProfile pairSource :=
@@ -112,7 +112,7 @@ example (scheduler : pairGraph.PublicScheduler) (profile : pairGraph.BehavioralP
 def pairSetup : SourceProgram.Setup (Player := Bool) (L := simpleExpr) where
   context := []
   namesNodup := by decide
-  initialDistribution := PMF.pure (Env.empty (CellVal simpleExpr))
+  initialDistribution := PMF.pure (Env.empty (VarVal simpleExpr))
   sealedInputs := ∅
   program := pairSource
   sealedInputs_eq := rfl
@@ -211,7 +211,7 @@ def omissionChain : SourceProgram Bool simpleExpr [] ∅ :=
 abbrev omissionGraph := (toProgramOrderGraph omissionChain).sequentialize
 
 def omissionInitial : Ledger.State omissionGraph :=
-  .initial (encodeInputs (Env.empty (CellVal simpleExpr)))
+  .initial (encodeInputs (Env.empty (VarVal simpleExpr)))
 
 def omitted : Ledger.State omissionGraph :=
   omissionInitial.completeFailure ⟨0, by decide⟩ (by decide)

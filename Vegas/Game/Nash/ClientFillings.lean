@@ -89,10 +89,10 @@ theorem deliveredPayoff_of_terminal
   | none => exact fun over => over.elim
   | some control =>
       intro over trace
-      obtain ⟨terminal, read⟩ := ledgerReadout_exists_of_terminal ledger.setup
+      obtain ⟨terminal, read⟩ := ledgerSourceConfig?_exists_of_terminal ledger.setup
         ledger.setup.programOrderDependencies ledger.duration ledger.leaks control
         (ledger.timely.completes control (ledger.onePacketMenu.toRawTrace _ _ _ trace) over)
-      exact disqualificationBase_eq_readout_of_readout ledger.setup time parameter utility
+      exact disqualificationBase_eq_of_sourceConfig ledger.setup time parameter utility
         disqualifiedPayoff ledger.leaks _ terminal read who
 
 /-- **If a profile of the program extends to a Nash equilibrium of the game with disqualification,
@@ -170,10 +170,10 @@ theorem rawClient_settlement (collector : EvidenceCollector (CountEvidence
     law.bind (fun final => (TerminalAudit.settlement
         (disqualificationBase ledger.setup time parameter utility disqualifiedPayoff ledger.leaks)
         observe audit deposit final.state).map fun payoffs =>
-          (sourceReadout ledger.setup time ledger.leaks final.state, payoffs)) =
+          (sourceConfig? ledger.setup time ledger.leaks final.state, payoffs)) =
       ((ledger.setup.offeredModel omits).runBehavioral strategy
         (instructionCount ledger.setup.program + 1)).map
-          (programReadoutDisqualification ledger.setup parameter utility disqualifiedPayoff) := by
+          (programConfigAndPayoffs ledger.setup parameter utility disqualifiedPayoff) := by
   have : ledger.setup.FiniteInitialSupport := ledger.initialFinite
   have : Finite (ledger.setup.offeredProtocol omits).History :=
     ledger.setup.offered_finite_history omits
@@ -223,7 +223,7 @@ omit O in
 clients are, with any filling.** Nobody prefers the disqualification utility. -/
 theorem isεNash_client_iff_abstract (wellFormed : ledger.setup.WellFormed)
     (below : ∀ (final : ledger.setup.abstractProtocol.History) terminal,
-      ledger.setup.protocolReadout final.state = some terminal →
+      ledger.setup.terminalConfig? final.state = some terminal →
         ∀ who, disqualifiedPayoff who ≤ utility
           (ledger.setup.parameterOutcome parameter terminal) who)
     (abstract : Profile ledger.setup.abstractModel.behavioralSignature) (ε : ℝ)
@@ -248,14 +248,14 @@ theorem isεNash_client_iff_abstract (wellFormed : ledger.setup.WellFormed)
         Vegas.programPayoff parameter utility disqualifiedPayoff who final) =
       fun final => ledger.programPayoff parameter utility final.state :=
     funext fun final => funext fun who =>
-      ledger.setup.abstract_disqualificationReadoutUtility wellFormed parameter utility
+      ledger.setup.abstract_disqualificationConfigUtility wellFormed parameter utility
         disqualifiedPayoff final who
   have least : false = false → ∀ (final : (ledger.setup.offeredProtocol false).History),
       (ledger.setup.offeredProtocol false).terminal final.state → ∀ who,
         disqualifiedPayoff who ≤ Vegas.programPayoff parameter utility disqualifiedPayoff who
         final := by
     intro _ final over who
-    obtain ⟨terminal, read⟩ := ledger.setup.exists_protocolReadout_of_terminal
+    obtain ⟨terminal, read⟩ := ledger.setup.exists_terminalConfig_of_terminal
       (AdmissionRules.values ledger.setup.program) over
     refine (below final terminal read who).trans_eq ?_
     refine Eq.trans ?_ (congrFun (congrFun pays final) who).symm

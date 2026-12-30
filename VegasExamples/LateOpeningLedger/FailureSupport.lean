@@ -8,7 +8,7 @@ public import Vegas.Ledger.Execution.GraphSteps
 public import Vegas.EventGraph.Canonical.PrefixRestriction
 public import Interaction.Trace.RoundTrace
 public import VegasExamples.LateOpeningLedger.SafeEquilibrium
-public import Vegas.Compile.Readout.Parameter
+public import Vegas.Compile.Decoding.Parameter
 
 @[expose] public section
 
@@ -293,16 +293,16 @@ theorem success_requires_protected_turn (q : Chance) (canDrop : q.1 < 1)
   rw [ReactiveApplication.runRounds_add]
   exact (PMF.mem_support_bind_iff _ _ _).mpr ⟨early, prefixRun, continuation⟩
 
-private theorem safe_readout_publishes (final : app.Execution) (bit : Bool) (label : Fin 3)
-    (read : sourceReadout setup deadlines leaks (app.finished final) =
+private theorem safe_terminalConfig_publishes (final : app.Execution) (bit : Bool) (label : Fin 3)
+    (read : sourceConfig? setup deadlines leaks (app.finished final) =
       some (finalConfig bit label true safe true)) :
     final.application.config.store (.inr aliceEvent) = some (.success bit) := by
-  change ledgerReadout _ _ _ _ (some _) = _ at read
-  rw [ledgerReadout_eq_decode, decodeConfig?] at read
-  obtain ⟨cells, decoded, config⟩ := Option.map_eq_some_iff.mp read
+  change ledgerSourceConfig? _ _ _ _ (some _) = _ at read
+  rw [ledgerSourceConfig?_eq_decode, decodeConfig?] at read
+  obtain ⟨vars, decoded, config⟩ := Option.map_eq_some_iff.mp read
   have same := congrArg SourceProgram.Config.state config
-  change cells = (finalConfig bit label true safe true).state at same
-  subst cells
+  change vars = (finalConfig bit label true safe true).state at same
+  subst vars
   exact decodeState?_agrees (terminalRefs program) final.application.config.store _ decoded
     alicePublication
 
@@ -314,22 +314,23 @@ theorem abstract_law_requires_protected_turn (q : Chance) (canDrop : q.1 < 1)
     (players : Player → app.Policy) (allowed : ∀ who, menu.Admissible initial horizon
       (builder q) who (players who))
     (matchesSource : (app.roundsFrom initial (builder q) players horizon).map
-        (fun final => sourceReadout setup deadlines leaks (app.finished final)) =
+        (fun final => sourceConfig? setup deadlines leaks (app.finished final)) =
       (setup.abstractModel.runBehavioralTerminalFrom setup.abstract_bounded.wellFoundedHistories
         abstract.strategy setup.abstractProtocol.initHistory).map
-        (fun h => setup.protocolReadout h.state))
+        (fun h => setup.terminalConfig? h.state))
     (early : app.Execution)
     (reached : early ∈ (app.roundsFrom initial (builder q) players 2).support) :
     aliceEvent ∈ early.application.config.cut.completed := by
   apply success_requires_protected_turn q canDrop players allowed _ early reached
   intro final supported
-  have read : sourceReadout setup deadlines leaks (app.finished final) ∈
+  have read : sourceConfig? setup deadlines leaks (app.finished final) ∈
       ((app.roundsFrom initial (builder q) players horizon).map
-        (fun e => sourceReadout setup deadlines leaks (app.finished e))).support :=
+        (fun e => sourceConfig? setup deadlines leaks (app.finished e))).support :=
     (PMF.mem_support_map_iff _ _ _).mpr ⟨final, supported, rfl⟩
-  rw [matchesSource, abstract_safe_readout reward abstract equilibrium, PMF.support_map] at read
+  rw [matchesSource, abstract_safe_terminalConfig reward abstract equilibrium,
+    PMF.support_map] at read
   obtain ⟨draw, _, source⟩ := read
-  rw [safe_readout_publishes final draw.1 draw.2 source.symm]
+  rw [safe_terminalConfig_publishes final draw.1 draw.2 source.symm]
   simp
 
 end Vegas.Examples.LateOpeningLedger

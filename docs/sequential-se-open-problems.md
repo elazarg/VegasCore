@@ -30,9 +30,9 @@ It compiles the sequential graph, uses the supplied ledger's relative deadline
 durations, and quantifies over a supplied builder and pending-leak rule.
 It constructs an actual raw-ledger assessment with whole-continuation
 sequential rationality. Its supported paths exclude nobody, incur no count-audit
-charge, and preserve the exact joint law of typed source readout and realized
+charge, and preserve the exact joint law of terminal configuration and realized
 settled payoff vector. The complete typed terminal store retains the original
-initial cells. Applying the fixed source initial-state and public-outcome
+initial variables. Applying the fixed source initial-state and public-outcome
 readers therefore retains their joint law too; the utility's parameter reader
 does not restrict this typed-store conclusion.
 
@@ -107,7 +107,7 @@ protection has strictly lower value than immediate opening.
 [unilateral comparison](../VegasExamples/LateOpeningLedger/Protected.lean), and
 [equilibrium protection](../VegasExamples/LateOpeningLedger/EquilibriumProtection.lean).
 
-For the converse direction, reproducing the abstract typed readout puts an upper
+For the converse direction, reproducing the abstract terminal configuration puts an upper
 bound of $R/2$ on every admissible unilateral sender deviation, separately for each
 of the six initial draws. Alice can implement a deviation on one private draw
 while retaining her prescribed policy on the other five. This argument uses
@@ -151,7 +151,7 @@ the probability of Bob publishing the correct bit guess by at least one half.
 
 Suppose $0<q<1$, the reward and forfeit are nonnegative, Alice's deposit is
 nonnegative, Bob's deposit exceeds $1+D$, and $qR-(1-q)D>R/2$.
-An equilibrium reproducing the abstract typed readout must assign **each label
+An equilibrium reproducing the abstract terminal configuration must assign **each label
 probability between one fifth and two fifths** at each successful late receipt,
 for each bit and timing. If any label were more likely, Bob would publish a
 label guess after success. A label-zero Alice would earn $R$ on success and
@@ -177,7 +177,7 @@ so neither common send time is optimal for every label of that bit.
 [sender decisions](../VegasExamples/LateOpeningLedger/SenderDecision.lean).
 
 For $D<R/2$ and every $0<q<1$, **no ledger sequential equilibrium reproduces
-the abstract readout** under these deposit assumptions. A true-bit, label-zero
+the abstract terminal configuration** under these deposit assumptions. A true-bit, label-zero
 sender earns at least $R/2$ if her first late send succeeds and exactly $R-D$
 if it expires after Bob saw it. Her expected payoff strictly exceeds $R/2$.
 This counterexample already uses a positive forfeit, for instance $R=2$ and
@@ -257,7 +257,7 @@ The direct capstone has the following substantive premises.
   initial-input type; these types must be finite. The candidate reserve exceeds the owner's binding-event count as stated in these
   capstones.
 * Each disqualified owner's fixed payoff is no greater than its utility at every
-  abstract terminal readout.
+  abstract terminal configuration.
 * Authentic count evidence has uniform observation coverage and delivery
   coverage conditional on the entire observed list; their product times the
   deposit covers the difference between the player's base payoff at any legal
@@ -337,7 +337,7 @@ The [root and unreached comparison family](../GameTheoryExtensions/Analysis/Prot
 generates exactly the same incentive cone as the full conditional family
 under decision recall and Bayes beliefs at reached sites. Its inputs are
 separate source and target protocols, terminal runners, assessments and
-readout functions. They share player identities and a finite readout type.
+result functions. They share player identities and a finite type of results.
 Histories, menus, clocks and the lengths of executions can differ. Each
 protocol's legal play must be well founded; the comparison theorem has no
 uniform horizon requirement. The SE transfer theorem uses finite
@@ -360,7 +360,7 @@ replacement for the whole play keeps the comparison subject to the source
 player's information. A uniform error in this bound adds to the Nash error.
 One way to prove the bound is to show that target deviation payoffs are at
 most the matched source values and target prescribed payoffs are at least
-the source values. Exact initialized readout preservation is a separate
+the source values. Exact initialized terminal configuration preservation is a separate
 semantic claim.
 
 A [continuation comparison](../GameTheoryExtensions/Analysis/Protocol/Decisions/CoupledContinuations.lean)
@@ -373,12 +373,12 @@ allowing a step on one side alone and tracking the error in expectation.
 
 Passes compose by implication between their comparison families. A pass
 can change its proof method from law matching to a cone argument and
-reuse the same interface at the boundary. Initialized readout equality
+reuse the same interface at the boundary. Initialized terminal configuration equality
 composes separately. A shared
-[stochastic terminal readout](archives.md#results-that-nothing-used), in an archived module,
+[stochastic terminal configuration](archives.md#results-that-nothing-used), in an archived module,
 also composes with incentive implication by pulling utilities back through
 conditional expectation. If every original utility can be obtained this
-way, transfer through the readout can be reversed. This applies to
+way, transfer through the terminal configuration can be reversed. This applies to
 terminal randomization such as a final settlement draw. Information
 observed before a player acts changes the alternatives available to that
 player and needs a deviation proof.
@@ -386,7 +386,7 @@ player and needs a deviation proof.
 The [checked example](../GameTheoryExtensionsTests/SequentialIncentiveTransfer.lean)
 uses Nash in a one-move normal-form source to certify SE in a two-stage
 implementation with an unreached decision. Their prescribed Boolean
-readouts agree. A companion regression holds every root law fixed while
+terminal configurations agree. A companion regression holds every root law fixed while
 changing the unreached response, which breaks SE for one source-equilibrium
 utility. To certify a backend translation, establish the incentive and
 semantic obligations across the scope of source programs and assessments
@@ -438,7 +438,7 @@ alarm at a specified deposit. Each gain must be at most that deposit times
 the deviating observation mass outside the shared admitted set. An actual
 evidence collector must implement an observable alarm with sufficient detection.
 For early information priced through fees,
-`GameTheory.GameForm.deviation_readout_gain_le` bounds the excess gross payoff
+`GameTheory.GameForm.deviation_result_gain_le` bounds the excess gross payoff
 of a legal response by Nash error, total variation error times payoff spread,
 and the response's extra expected fee. The wager specialization is
 `Vegas.Examples.ArrivalIncentives.prediction_advantage_bound`.

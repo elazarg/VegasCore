@@ -33,9 +33,9 @@ theorem zero_sender_excludes_selected_law (receiver : ℝ) (funded : 0 ≤ recei
         TerminalAudit.utility (base) app.stateTraffic (audit)
           (fun who => if who = even then 0 else receiver) h.state i)) :
     ((raw).run initial horizon builder a.strategy).map
-      (fun h => sourceReadout setup rt leaks h.state) ≠
+      (fun h => sourceConfig? setup rt leaks h.state) ≠
       (setup.abstractModel.runBehavioral assessment.strategy (instructionCount program + 1)).map
-        (fun h => setup.protocolReadout h.state) := by
+        (fun h => setup.terminalConfig? h.state) := by
   intro preserves
   have impossible := sender_deposit_ge_of_preserving
     (fun who => if who = even then 0 else receiver)

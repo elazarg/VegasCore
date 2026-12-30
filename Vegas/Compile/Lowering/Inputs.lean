@@ -9,7 +9,7 @@ public import Vegas.Compile.Lowering.Evaluation
 
 /-! # Initial source values in event-graph stores
 
-The input encoding preserves each source cell's typed binding or public value.
+The input encoding preserves each source variable's typed binding or public value.
 Agreement is independent of event outputs, so it also holds after execution has
 started.
 -/
@@ -27,13 +27,13 @@ omit [DecidableEq Player] R in
 /-- Reading an encoded input at its source context position preserves its
 original payload type and failure-aware binding value. -/
 theorem encodeInputs_get {Γ : SourceCtx Player L} (state : State L Γ)
-    {name : VarId} {cell : CellTy Player L} (source : HasVar Γ name cell) :
+    {name : VarId} {kind : VarTy Player L} (source : HasVar Γ name kind) :
     cast (congrArg Vegas.EventGraph.EventField.Value (inputLayout_inputId source))
-      (encodeInputs state (inputId source)) = cellValue (state.get source) := by
+      (encodeInputs state (inputId source)) = varValue (state.get source) := by
   induction source with
-  | @here _ _ headCell => cases headCell <;> rfl
-  | @there _ _ _ _ headCell source ih =>
-      cases headCell <;> exact ih (fun _ _ ref => state.get (.there ref))
+  | @here _ _ headVar => cases headVar <;> rfl
+  | @there _ _ _ _ headVar source ih =>
+      cases headVar <;> exact ih (fun _ _ ref => state.get (.there ref))
 
 omit [DecidableEq Player] R in
 /-- The initial reference environment agrees with any graph store retaining
@@ -44,9 +44,9 @@ theorem ContextRefs.initial_agrees {Γ : SourceCtx Player L}
     (store : Vegas.EventGraph.Store (Vegas.EventGraph.fieldLayout (inputLayout Γ) outputs))
     (inputs : ∀ input, store (.inl input) = some (encodeInputs state input)) :
     (ContextRefs.initial Γ outputs).Agrees state store := by
-  intro name cell source
+  intro name kind source
   change cast (congrArg (fun kind => Option kind.Value) (inputLayout_inputId source))
-    (store (.inl (inputId source))) = some (cellValue (state.get source))
+    (store (.inl (inputId source))) = some (varValue (state.get source))
   rw [inputs]
   have castSome {A B : Type} (equality : A = B) (value : A) :
       cast (congrArg Option equality) (some value) = some (cast equality value) := by

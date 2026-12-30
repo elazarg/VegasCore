@@ -11,7 +11,7 @@ public import GameTheoryExtensions.Math.Probability.TotalVariation
 
 /-! # Client laws and observable guarantees on the ledger
 
-The common terminal observation retains the typed cells, record of disqualifications,
+The common terminal observation retains the typed variables, record of disqualifications,
 original inputs, public result and entire realized settlement vector. Its joint law is
 within the product deferral error of the source law for every source profile.
 Equilibrium assumptions are unnecessary. Event probabilities and bounded

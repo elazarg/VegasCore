@@ -24,10 +24,10 @@ open GameTheory.Math.Probability
 variable {Player : Type} [DecidableEq Player]
 variable {L : IExpr} [R : IExpr.ResultTypes L]
 
-/-- Encode one source cell as the value stored in its corresponding event-graph
-field. A private cell stores its immutable binding. -/
-def cellValue : {cell : CellTy Player L} →
-    CellVal L cell → (cellField cell).Value
+/-- Encode one source variable as the value stored in its corresponding event-graph
+field. A private variable stores its immutable binding. -/
+def varValue : {kind : VarTy Player L} →
+    VarVal L kind → (varField kind).Value
   | .publicData _, value => value
   | .commitment _ _, value => value
   | .privateInput _ _, value => value
@@ -38,8 +38,8 @@ def ContextRefs.Agrees {Field : Type}
     {layout : Field → Vegas.EventGraph.EventField Player L}
     {Γ : SourceCtx Player L} (refs : ContextRefs layout Γ)
     (state : State L Γ) (store : Vegas.EventGraph.Store layout) : Prop :=
-  ∀ {name cell} (source : HasVar Γ name cell),
-    (refs.get source).get? store = some (cellValue (state.get source))
+  ∀ {name kind} (source : HasVar Γ name kind),
+    (refs.get source).get? store = some (varValue (state.get source))
 
 omit [DecidableEq Player] in
 /-- A compiled public reference reads exactly the corresponding source public
@@ -55,9 +55,9 @@ theorem publicRead_get_of_agrees {Field : Type} [DecidableEq Field]
   induction Γ with
   | nil => exact nomatch source
   | cons entry tail ih =>
-      obtain ⟨headName, cell⟩ := entry
-      cases cell with
-      | publicData cellPayload =>
+      obtain ⟨headName, kind⟩ := entry
+      cases kind with
+      | publicData varPayload =>
           cases source with
           | here =>
               have stored := agree HasVar.here
@@ -70,30 +70,30 @@ theorem publicRead_get_of_agrees {Field : Type} [DecidableEq Field]
               apply ih
                 (ContextRefs.mk fun ref => refs.get (.there ref))
                 (fun _ _ ref => state.get (.there ref))
-              intro refName refCell ref
+              intro refName refVar ref
               exact agree (.there ref)
-      | commitment owner cellPayload | privateInput owner cellPayload =>
+      | commitment owner varPayload | privateInput owner varPayload =>
           apply ih
             (ContextRefs.mk fun ref => refs.get (.there ref))
             (fun _ _ ref => state.get (.there ref))
-          intro refName refCell ref
+          intro refName refVar ref
           exact agree (.there ref)
-      | publication cellPayload =>
+      | publication varPayload =>
           cases source with
           | here =>
               have stored := agree HasVar.here
               change (refs.get HasVar.here).get? store =
                 some (state.get HasVar.here) at stored
               change ((refs.get HasVar.here).get? store).map
-                  (R.valueEquiv cellPayload).symm =
-                some ((R.valueEquiv cellPayload).symm (state.get HasVar.here))
+                  (R.valueEquiv varPayload).symm =
+                some ((R.valueEquiv varPayload).symm (state.get HasVar.here))
               rw [stored]
               rfl
           | there source =>
               apply ih
                 (ContextRefs.mk fun ref => refs.get (.there ref))
                 (fun _ _ ref => state.get (.there ref))
-              intro refName refCell ref
+              intro refName refVar ref
               exact agree (.there ref)
 
 omit [DecidableEq Player] in
@@ -135,13 +135,13 @@ theorem revealOperand_get {Field : Type} [DecidableEq Field]
     (state : State L Γ) (store : Vegas.EventGraph.Store layout)
     (agree : refs.Agrees state store) {published : VarId} {payload : L.Ty}
     (proposal : PublicationResult (L.Val payload)) {name : VarId} {τ : L.Ty}
-    (cell : HasVar ((published, .publication payload) :: Γ) name (.publication τ)) :
-    (revealOperand refs cell).get? store proposal =
-      some ((Env.cons (Val := CellVal (Player := Player) L) (τ := .publication payload)
-        proposal state).get cell) := by
-  cases cell with
+    (var : HasVar ((published, .publication payload) :: Γ) name (.publication τ)) :
+    (revealOperand refs var).get? store proposal =
+      some ((Env.cons (Val := VarVal (Player := Player) L) (τ := .publication payload)
+        proposal state).get var) := by
+  cases var with
   | here => rfl
-  | there cell => exact agree cell
+  | there var => exact agree var
 
 omit [DecidableEq Player] R in
 /-- A compiled published guard input reads exactly its source result in the
@@ -158,20 +158,20 @@ theorem compileGuardRead_get {Field : Type} [DecidableEq Field]
     (isRevealed : read.revealed revealed = true) :
     (compileGuardRead refs revealed read isRevealed).get? store proposal =
       some (read.result revealed
-        (Env.cons (Val := CellVal (Player := Player) L) (τ := .publication payload)
+        (Env.cons (Val := VarVal (Player := Player) L) (τ := .publication payload)
           proposal state)) := by
   cases read with
-  | publicData cell =>
-      cases cell with
-      | there cell =>
-          have stored := agree cell
-          change (refs.get cell).get? store = some (state.get cell) at stored
-          change ((refs.get cell).get? store).map PublicationResult.success =
-            some (PublicationResult.success (state.get cell))
+  | publicData var =>
+      cases var with
+      | there var =>
+          have stored := agree var
+          change (refs.get var).get? store = some (state.get var) at stored
+          change ((refs.get var).get? store).map PublicationResult.success =
+            some (PublicationResult.success (state.get var))
           rw [stored]
           rfl
-  | publication cell => exact revealOperand_get refs state store agree proposal cell
-  | commitment cell =>
+  | publication var => exact revealOperand_get refs state store agree proposal var
+  | commitment var =>
       simp only [compileGuardRead]
       split
       · next publication revelation =>
@@ -194,7 +194,7 @@ theorem compileGuard_eval? {Field : Type} [DecidableEq Field]
     (isRevealed : obligation.revealed revealed = true) :
     (compileGuard refs revealed obligation isRevealed).eval? store proposal =
       some (obligation.accepts revealed
-        (Env.cons (Val := CellVal (Player := Player) L) (τ := .publication payload)
+        (Env.cons (Val := VarVal (Player := Player) L) (τ := .publication payload)
           proposal state)) := by
   apply Vegas.EventGraph.GuardCheck.eval?_eq_of_reads
   · exact compileGuardRead_get refs state store agree proposal revealed
@@ -220,7 +220,7 @@ theorem compileResolve_eval? {Field : Type} [DecidableEq Field]
       some (PMF.pure
         (if (registry.completedBy (published := published) revelations selected).all
             (·.accepts (revelations.reveal (published := published) selected)
-              (Env.cons (Val := CellVal (Player := Player) L) (τ := .publication payload)
+              (Env.cons (Val := VarVal (Player := Player) L) (τ := .publication payload)
                 (if attempt then (state.get selected : PublicationResult (L.Val payload))
                   else .failure) state))
           then (if attempt then (state.get selected : PublicationResult (L.Val payload))
@@ -233,13 +233,13 @@ theorem compileResolve_eval? {Field : Type} [DecidableEq Field]
           store proposal =
         some ((registry.completedBy (published := published) revelations selected).all
           (·.accepts (revelations.reveal (published := published) selected)
-            (Env.cons (Val := CellVal (Player := Player) L) (τ := .publication payload)
+            (Env.cons (Val := VarVal (Player := Player) L) (τ := .publication payload)
               proposal state))) := by
     intro proposal
     rw [Vegas.EventGraph.GuardCheck.allAccepted?_eq_of_map_eval? _ store proposal
       ((registry.completedBy (published := published) revelations selected).map
         (·.accepts (revelations.reveal (published := published) selected)
-          (Env.cons (Val := CellVal (Player := Player) L) (τ := .publication payload)
+          (Env.cons (Val := VarVal (Player := Player) L) (τ := .publication payload)
             proposal state)))]
     · simp only [List.all_map, Function.comp_def, id]
     · simp only [compileChecks, List.map_map, Function.comp_def]
@@ -250,7 +250,7 @@ theorem compileResolve_eval? {Field : Type} [DecidableEq Field]
               obligation.2)).eval? store proposal) =
           fun obligation => some (obligation.1.accepts
             (revelations.reveal (published := published) selected)
-            (Env.cons (Val := CellVal (Player := Player) L) (τ := .publication payload)
+            (Env.cons (Val := VarVal (Player := Player) L) (τ := .publication payload)
               proposal state)) from
         funext fun obligation => compileGuard_eval? refs state store agree proposal _ _ _]
       simp

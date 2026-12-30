@@ -12,8 +12,8 @@ public import Vegas.Foundation.PartialEnvironment
 
 The decoder is partial because an arbitrary graph observation need not contain
 the fields required by a source decision point. It never manufactures a source
-value: missing bindings, public cells, or publication fields produce `none`.
-Foreign private cells remain intentionally hidden.
+value: missing bindings, public variables, or publication fields produce `none`.
+Foreign private variables remain intentionally hidden.
 -/
 
 noncomputable section
@@ -27,29 +27,29 @@ variable {L : IExpr} [R : IExpr.ResultTypes L]
 
 namespace ContextRefs
 
-/-- Restrict source-cell references past one context head. -/
+/-- Restrict source-variable references past one context head. -/
 def tail {Field : Type}
     {layout : Field → Vegas.EventGraph.EventField Player L}
-    {name : VarId} {cell : CellTy Player L} {Γ : SourceCtx Player L}
-    (refs : ContextRefs layout ((name, cell) :: Γ)) : ContextRefs layout Γ where
+    {name : VarId} {kind : VarTy Player L} {Γ : SourceCtx Player L}
+    (refs : ContextRefs layout ((name, kind) :: Γ)) : ContextRefs layout Γ where
   get source := refs.get (.there source)
 
 end ContextRefs
 
-/-- Source cells whose graph fields are visible to one player. -/
-def cellVisibleTo (who : Player) : CellTy Player L → Prop
+/-- Source variables whose graph fields are visible to one player. -/
+def varVisibleTo (who : Player) : VarTy Player L → Prop
   | .publicData _ | .publication _ => True
   | .commitment owner _ | .privateInput owner _ => owner = who
 
-instance (who : Player) (cell : CellTy Player L) : Decidable (cellVisibleTo who cell) := by
-  cases cell <;> simp only [cellVisibleTo] <;> infer_instance
+instance (who : Player) (kind : VarTy Player L) : Decidable (varVisibleTo who kind) := by
+  cases kind <;> simp only [varVisibleTo] <;> infer_instance
 
-/-- What `who` learns from the field of one cell. The outer option is `none` when a
-field that `who` should see is missing. A foreign private cell reads as hidden. -/
-def readObservationCell? {Field : Type} {layout : Field → Vegas.EventGraph.EventField Player L}
+/-- What `who` learns from the field of one variable. The outer option is `none` when a
+field that `who` should see is missing. A foreign private variable reads as hidden. -/
+def readObservationVar? {Field : Type} {layout : Field → Vegas.EventGraph.EventField Player L}
     (who : Player) (store : Vegas.EventGraph.Store layout) :
-    {cell : CellTy Player L} → Vegas.EventGraph.FieldRef layout (cellField cell) →
-      Option (SourceObservationVal L cell)
+    {kind : VarTy Player L} → Vegas.EventGraph.FieldRef layout (varField kind) →
+      Option (SourceObservationVal L kind)
   | .publicData _, ref => ref.get? store
   | .publication _, ref => ref.get? store
   | .commitment owner _, ref =>
@@ -63,56 +63,56 @@ def decodeObservation? {Field : Type} {layout : Field → Vegas.EventGraph.Event
     (who : Player) {Γ : SourceCtx Player L} (refs : ContextRefs layout Γ)
     (store : Vegas.EventGraph.Store layout) : Option (SourceObservation L who Γ) :=
   (PartialEnvironment.collect? (fun _ _ => True) Γ
-    (fun source _ => readObservationCell? who store (refs.get source))).map
+    (fun source _ => readObservationVar? who store (refs.get source))).map
       (fun get => ⟨fun _ _ source => get source trivial⟩)
 
 omit R in
-/-- A decoded observation holds what each cell reads. -/
-theorem readObservationCell?_of_decoded {Field : Type}
+/-- A decoded observation holds what each variable reads. -/
+theorem readObservationVar?_of_decoded {Field : Type}
     {layout : Field → Vegas.EventGraph.EventField Player L} {Γ : SourceCtx Player L}
     (who : Player) (refs : ContextRefs layout Γ) (store : Vegas.EventGraph.Store layout)
     {observation : SourceObservation L who Γ}
     (decoded : decodeObservation? who refs store = some observation)
-    {name : VarId} {cell : CellTy Player L} (source : HasVar Γ name cell) :
-    readObservationCell? who store (refs.get source) = some (observation.cells.get source) := by
+    {name : VarId} {kind : VarTy Player L} (source : HasVar Γ name kind) :
+    readObservationVar? who store (refs.get source) = some (observation.vars.get source) := by
   obtain ⟨values, collected, rfl⟩ := Option.map_eq_some_iff.mp decoded
   exact PartialEnvironment.lookup_of_some _ Γ _ values collected source trivial
 
 omit R in
-/-- The decoder succeeds when every visible cell is available. -/
+/-- The decoder succeeds when every visible variable is available. -/
 theorem exists_decodeObservation_of_available {Field : Type}
     {layout : Field → Vegas.EventGraph.EventField Player L} {Γ : SourceCtx Player L}
     (who : Player) (refs : ContextRefs layout Γ) (store : Vegas.EventGraph.Store layout)
-    (available : ∀ {name cell} (source : HasVar Γ name cell), cellVisibleTo who cell →
+    (available : ∀ {name kind} (source : HasVar Γ name kind), varVisibleTo who kind →
       ((refs.get source).get? store).isSome = true) :
     ∃ observation, decodeObservation? who refs store = some observation := by
   rw [← Option.isSome_iff_exists, decodeObservation?, Option.isSome_map]
-  refine (PartialEnvironment.isSome_iff _ Γ _).mpr fun {name cell} source _ => ?_
-  cases cell with
+  refine (PartialEnvironment.isSome_iff _ Γ _).mpr fun {name kind} source _ => ?_
+  cases kind with
   | publicData payload | publication payload => exact available source trivial
   | commitment owner payload | privateInput owner payload =>
       by_cases same : owner = who
-      · simpa [readObservationCell?, same] using available source same
-      · simp [readObservationCell?, same]
+      · simpa [readObservationVar?, same] using available source same
+      · simp [readObservationVar?, same]
 
 omit R in
 theorem decodeObservation?_congr_of_visible {Field : Type}
     {layout : Field → Vegas.EventGraph.EventField Player L} {Γ : SourceCtx Player L}
     (who : Player) (refs : ContextRefs layout Γ) (left right : Vegas.EventGraph.Store layout)
-    (agree : ∀ {name cell} (source : HasVar Γ name cell), cellVisibleTo who cell →
+    (agree : ∀ {name kind} (source : HasVar Γ name kind), varVisibleTo who kind →
       (refs.get source).get? left = (refs.get source).get? right) :
     decodeObservation? who refs left = decodeObservation? who refs right := by
   unfold decodeObservation?
   congr 1
   apply PartialEnvironment.congr
-  intro name cell source _
-  cases cell with
+  intro name kind source _
+  cases kind with
   | publicData payload | publication payload => exact agree source trivial
   | commitment owner payload | privateInput owner payload =>
       by_cases same : owner = who
-      · simp only [readObservationCell?, ite_eq_left same]
+      · simp only [readObservationVar?, ite_eq_left same]
         rw [agree source same]
-      · simp [readObservationCell?, same]
+      · simp [readObservationVar?, same]
 
 /-- Decoding depends only on public fields and `who`'s own inputs and bindings. It can
 therefore consume an actual masked player observation without recovering any
@@ -125,34 +125,34 @@ theorem decodeObservation?_playerStore {graph : Vegas.EventGraph Player L}
       decodeObservation? who refs store := by
   intro Γ refs store
   apply decodeObservation?_congr_of_visible
-  intro name cell source visible
+  intro name kind source visible
   apply (refs.get source).get?_playerStore
-  cases cell with
+  cases kind with
   | publicData payload | publication payload => trivial
   | commitment owner payload | privateInput owner payload => exact visible
 
 omit R in
-/-- Agreement on the cells a player can see makes that player's decoder exact:
-the decoder never reads a cell hidden from the player. -/
+/-- Agreement on the variables a player can see makes that player's decoder exact:
+the decoder never reads a variable hidden from the player. -/
 theorem decodeObservation?_eq_some_of_visible {Field : Type}
     {layout : Field → Vegas.EventGraph.EventField Player L}
     {Γ : SourceCtx Player L} (refs : ContextRefs layout Γ) (who : Player)
     (state : State L Γ) (store : Vegas.EventGraph.Store layout)
-    (refsAgree : ∀ {name cell} (source : HasVar Γ name cell), cellVisibleTo who cell →
-      (refs.get source).get? store = some (cellValue (state.get source))) :
+    (refsAgree : ∀ {name kind} (source : HasVar Γ name kind), varVisibleTo who kind →
+      (refs.get source).get? store = some (varValue (state.get source))) :
     decodeObservation? who refs store = some (sourceObserve who state) := by
-  let values : ∀ {name cell}, HasVar Γ name cell → True → SourceObservationVal L cell :=
-    fun source _ => (sourceObserve who state).cells.get source
-  have complete : ∀ {name cell} (source : HasVar Γ name cell) (read : True),
-      readObservationCell? who store (refs.get source) = some (values source read) := by
-    intro name cell source _
-    cases cell with
+  let values : ∀ {name kind}, HasVar Γ name kind → True → SourceObservationVal L kind :=
+    fun source _ => (sourceObserve who state).vars.get source
+  have complete : ∀ {name kind} (source : HasVar Γ name kind) (read : True),
+      readObservationVar? who store (refs.get source) = some (values source read) := by
+    intro name kind source _
+    cases kind with
     | publicData payload | publication payload => exact refsAgree source trivial
     | commitment owner payload | privateInput owner payload =>
         by_cases same : owner = who
-        · simp [readObservationCell?, values, sourceObserve, Env.get, same, refsAgree source same,
-            cellValue, Option.map]
-        · simp [readObservationCell?, values, sourceObserve, Env.get, same]
+        · simp [readObservationVar?, values, sourceObserve, Env.get, same, refsAgree source same,
+            varValue, Option.map]
+        · simp [readObservationVar?, values, sourceObserve, Env.get, same]
   unfold decodeObservation?
   rw [PartialEnvironment.of_some _ Γ _ values complete]
   rfl

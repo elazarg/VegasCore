@@ -82,7 +82,7 @@ theorem ledger_payoff (timely : TimelyBuilder deadlines leaks (initialDistributi
       expectedUtility (ledgerUtility deadlines leaks values full) who law =
         utility values full outcome who := by
   intro law
-  have same : law.map (fun state => (sourceReadout setup deadlines leaks state).map
+  have same : law.map (fun state => (sourceConfig? setup deadlines leaks state).map
       (publicOutcome program)) = PMF.pure (some outcome) := by
     refine (PMF.map_comp _ _ _).trans ((compiledClient_source_observation_distribution_eq deadlines
       leaks builder delay bound (valueBindingProfile (profile report)) timely meets
@@ -96,7 +96,7 @@ theorem ledger_payoff (timely : TimelyBuilder deadlines leaks (initialDistributi
     have read := (PMF.mem_support_pure_iff _ _).mp
       (same ▸ (PMF.mem_support_map_iff ..).mpr ⟨state, reached, rfl⟩)
     obtain ⟨final, shown, rfl⟩ := Option.map_eq_some_iff.mp read
-    change (sourceReadout setup deadlines leaks state).elim 0 _ = _
+    change (sourceConfig? setup deadlines leaks state).elim 0 _ = _
     rw [shown]
     rfl
   exact ⟨payoffIntegrable_of_bounded_on_support _ _

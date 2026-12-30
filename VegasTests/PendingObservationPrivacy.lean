@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Ledger.Execution.Application
-public import Interaction.Recall.MessageReadout
+public import Interaction.Recall.MessageRecord
 public import Interaction.Policy.LedgerOnly
 public import VegasExamples.Auction.PrivateValueAuction
 public import Vegas.Compile.Lowering.Assembly

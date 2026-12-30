@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.Ledger.Settlement
-public import Vegas.Game.Nash.AdmittedReadout
+public import Vegas.Game.Nash.AdmittedOutcome
 public import GameTheoryExtensions.Analysis.UtilityComparison
 
 @[expose] public section

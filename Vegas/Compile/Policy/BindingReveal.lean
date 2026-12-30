@@ -29,14 +29,14 @@ def BoundOnce {Ty : Type} (Γ : Ctx Ty) (name : VarId) : Prop :=
   ∀ {first second : Ty} (left : HasVar Γ name first) (right : HasVar Γ name second),
     first = second ∧ HEq left right
 
-theorem HasVar.mem_names {Ty : Type} {Γ : Ctx Ty} {name : VarId} {cell : Ty}
-    (source : HasVar Γ name cell) : name ∈ Γ.map Prod.fst := by
+theorem HasVar.mem_names {Ty : Type} {Γ : Ctx Ty} {name : VarId} {kind : Ty}
+    (source : HasVar Γ name kind) : name ∈ Γ.map Prod.fst := by
   induction source with
   | here => exact List.mem_cons_self
   | there _ ih => exact List.mem_cons_of_mem _ ih
 
-theorem BoundOnce.here {Ty : Type} {Γ : Ctx Ty} {name : VarId} {cell : Ty}
-    (fresh : name ∉ Γ.map Prod.fst) : BoundOnce ((name, cell) :: Γ) name := by
+theorem BoundOnce.here {Ty : Type} {Γ : Ctx Ty} {name : VarId} {kind : Ty}
+    (fresh : name ∉ Γ.map Prod.fst) : BoundOnce ((name, kind) :: Γ) name := by
   intro first second left right
   cases left with
   | here =>
@@ -45,9 +45,9 @@ theorem BoundOnce.here {Ty : Type} {Γ : Ctx Ty} {name : VarId} {cell : Ty}
       | there source => exact absurd source.mem_names fresh
   | there source => exact absurd source.mem_names fresh
 
-theorem BoundOnce.cons {Ty : Type} {Γ : Ctx Ty} {name other : VarId} {cell : Ty}
+theorem BoundOnce.cons {Ty : Type} {Γ : Ctx Ty} {name other : VarId} {kind : Ty}
     (once : BoundOnce Γ name) (different : other ≠ name) :
-    BoundOnce ((other, cell) :: Γ) name := by
+    BoundOnce ((other, kind) :: Γ) name := by
   intro first second left right
   cases left with
   | here => exact absurd rfl different
@@ -68,34 +68,34 @@ private theorem compileRankedNodes_reveals_subject {inputCount totalCount : Nat}
       (refs : ContextRefs (fieldLayout inputs outputs) Γ) (revelations : Revelations Γ)
       (registry : Registry Γ) (embedding : OutputEmbedding inputs outputs program)
       (before : ContextRefsBefore refs embedding) {name : VarId} {owner : Player}
-      {payload : L.Ty} (cell : HasVar Γ name (.commitment owner payload)),
+      {payload : L.Ty} (var : HasVar Γ name (.commitment owner payload)),
       name ∈ openNames → BoundOnce Γ name →
       ∃ index, eventOwner? program index = some owner ∧
         (outputLayout program index).IsPublication ∧
         (compileRankedNodes program refs revelations registry embedding before
-          index).code.resolutionField? = some (refs.get cell).field
+          index).code.resolutionField? = some (refs.get var).field
   | _, _, .ret _, _, _, _, _, _, _, _, _, _, opened, _ => absurd opened (Finset.notMem_empty _)
-  | _, _, .sample newName fresh _ next, _, _, _, _, _, name, _, _, cell, opened, once => by
-      have different : newName ≠ name := fun same => fresh (by rw [same]; exact cell.mem_names)
+  | _, _, .sample newName fresh _ next, _, _, _, _, _, name, _, _, var, opened, once => by
+      have different : newName ≠ name := fun same => fresh (by rw [same]; exact var.mem_names)
       obtain ⟨index, owned, publication, subject⟩ := compileRankedNodes_reveals_subject next
-        _ _ _ _ _ (.there cell) opened (once.cons different)
+        _ _ _ _ _ (.there var) opened (once.cons different)
       exact ⟨index.succ, owned, publication, subject⟩
-  | _, _, .commit newName _ fresh _ next, _, _, _, _, _, name, _, _, cell, opened, once => by
-      have different : newName ≠ name := fun same => fresh (by rw [same]; exact cell.mem_names)
+  | _, _, .commit newName _ fresh _ next, _, _, _, _, _, name, _, _, var, opened, once => by
+      have different : newName ≠ name := fun same => fresh (by rw [same]; exact var.mem_names)
       obtain ⟨index, owned, publication, subject⟩ := compileRankedNodes_reveals_subject next
-        _ _ _ _ _ (.there cell) (Finset.mem_insert_of_mem opened) (once.cons different)
+        _ _ _ _ _ (.there var) (Finset.mem_insert_of_mem opened) (once.cons different)
       exact ⟨index.succ, owned, publication, subject⟩
   | _, _, .reveal published revealOwner revealName fresh selected _ next, refs, _, _, _, _,
-      name, _, _, cell, opened, once => by
+      name, _, _, var, opened, once => by
       by_cases same : revealName = name
       · subst same
-        obtain ⟨cells, sameCell⟩ := once selected cell
-        obtain ⟨rfl, rfl⟩ := CellTy.commitment.inj cells
-        obtain rfl := eq_of_heq sameCell
+        obtain ⟨vars, sameVar⟩ := once selected var
+        obtain ⟨rfl, rfl⟩ := VarTy.commitment.inj vars
+        obtain rfl := eq_of_heq sameVar
         exact ⟨⟨0, Nat.zero_lt_succ _⟩, rfl, trivial, rfl⟩
-      · have different : published ≠ name := fun same => fresh (by rw [same]; exact cell.mem_names)
+      · have different : published ≠ name := fun same => fresh (by rw [same]; exact var.mem_names)
         obtain ⟨index, owned, publication, subject⟩ := compileRankedNodes_reveals_subject next
-          _ _ _ _ _ (.there cell) (Finset.mem_erase.mpr ⟨Ne.symm same, opened⟩)
+          _ _ _ _ _ (.there var) (Finset.mem_erase.mpr ⟨Ne.symm same, opened⟩)
             (once.cons different)
         exact ⟨index.succ, owned, publication, subject⟩
 

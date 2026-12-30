@@ -67,14 +67,14 @@ private structure IsRest (whole : SourceProgram Player L wholeΓ wholeOpen)
   covered : refs.CoversPrefix whole offset
 
 private theorem IsRest.tail (rest : IsRest whole program refs embedding offset)
-    {name : VarId} {cell : CellTy Player L} {nextOpen : Finset VarId}
-    (next : SourceProgram Player L ((name, cell) :: Γ) nextOpen)
+    {name : VarId} {kind : VarTy Player L} {nextOpen : Finset VarId}
+    (next : SourceProgram Player L ((name, kind) :: Γ) nextOpen)
     (countEq : eventCount program = (eventCount next).succ)
     (layoutTail : ∀ index,
       outputLayout program (Fin.cast countEq.symm (Fin.succ index)) = outputLayout next index)
     (ownerTail : ∀ index,
       eventOwner? program (Fin.cast countEq.symm (Fin.succ index)) = eventOwner? next index)
-    (head : Vegas.EventGraph.FieldRef (graphLayout whole) (cellField cell))
+    (head : Vegas.EventGraph.FieldRef (graphLayout whole) (varField kind))
     (headField : head.field = .inr (embedding.event (Fin.cast countEq.symm 0))) :
     IsRest whole next (refs.cons head) (embedding.tail next countEq layoutTail) (offset + 1) where
   before := ContextRefsBefore.tail_cons rest.before next countEq layoutTail head headField

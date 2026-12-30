@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Interaction.Game.Rounds
-public import Interaction.Recall.MessageReadout
+public import Interaction.Recall.MessageRecord
 
 @[expose] public section
 

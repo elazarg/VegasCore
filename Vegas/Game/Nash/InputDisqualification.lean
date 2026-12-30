@@ -4,7 +4,7 @@ module
 
 public import GameTheoryExtensions.Analysis.Protocol.Transfer.UtilityLinearity
 public import Vegas.Game.Client.SequentialEquilibrium
-public import Vegas.Game.Replay.FailureReadout
+public import Vegas.Game.Replay.TerminalFailure
 
 @[expose] public section
 
@@ -67,9 +67,11 @@ private theorem abstract_equilibrium_netOfDisqualifiedPayoff [Finite Player]
     have stopped := setup.abstractModel.runBehavioralTerminalFrom_support_terminal
       setup.abstract_bounded.wellFoundedHistories profile start.1 final supported
     rw [atNext] at stopped
-    obtain ⟨result, read⟩ := ProtocolState.exists_readout_of_terminal setup.program next stopped
-    have fromDraw := (ProtocolState.initialState_of_readout setup.program next read).trans sameDraw
-    simp only [atNext, Setup.protocolReadout, Option.bind_some, read, Option.elim_some,
+    obtain ⟨result, read⟩ := ProtocolState.exists_terminalConfig_of_terminal setup.program next
+        stopped
+    have fromDraw := (ProtocolState.initialState_of_terminalConfig setup.program next read).trans
+        sameDraw
+    simp only [atNext, Setup.terminalConfig?, Option.bind_some, read, Option.elim_some,
       netOfDisqualifiedPayoff, Setup.parameterOutcome, fromDraw, sub_eq_add_neg]
 
 variable {deadlines : EventDeadlines setup.programOrderGraph}
@@ -93,7 +95,7 @@ theorem initialState_fixed_at_decision [Finite Player]
       (final : (menu.protocol Initial horizon builder).History),
       final ∈ ((menu.information Initial horizon builder).runBehavioralTerminalFrom
         (menu.bounded Initial horizon builder).wellFoundedHistories profile start.1).support →
-      ∃ result, sourceReadout setup deadlines leaks final.state = some result ∧
+      ∃ result, sourceConfig? setup deadlines leaks final.state = some result ∧
         initialState setup.program result.state = draw := by
   let := Fintype.ofFinite Player
   have active := site.active _ start
@@ -129,39 +131,39 @@ theorem initialState_fixed_at_decision [Finite Player]
     | some lastControl =>
       have trace := last ▸ menu.toRawTrace Initial horizon builder final.trace
       rw [last] at stopped kept
-      obtain ⟨result, read⟩ := ledgerReadout_exists_of_terminal setup
+      obtain ⟨result, read⟩ := ledgerSourceConfig?_exists_of_terminal setup
         setup.programOrderDependencies deadlines.duration leaks lastControl
         (complete lastControl trace stopped)
-      obtain ⟨next, _, _, holds, pointRead⟩ := decoded_terminal_readout lastControl kept result read
+      obtain ⟨next, _, _, holds, pointRead⟩ := decoded_terminalConfig lastControl kept result read
       exact ⟨result, read,
-        (ProtocolState.initialState_of_readout setup.program next pointRead).trans holds⟩
+        (ProtocolState.initialState_of_terminalConfig setup.program next pointRead).trans holds⟩
 
 /-- A disqualified owner takes its disqualification utility at the original parameter. An active
 owner receives its ordinary utility at the same terminal configuration. -/
 def inputDisqualificationBase (state : (app).ProtocolState) (who : Player) : ℝ :=
-  (sourceReadout setup deadlines leaks state).elim 0 fun result =>
+  (sourceConfig? setup deadlines leaks state).elim 0 fun result =>
     let outcome := setup.parameterOutcome parameter result
     if who ∈ result.disqualified then disqualifiedPayoff outcome.1 who else utility outcome who
 
 private theorem inputDisqualificationBase_eq_add (state : (app).ProtocolState) (who : Player) :
     inputDisqualificationBase parameter utility disqualifiedPayoff state who =
       disqualificationBase setup deadlines parameter (netOfDisqualifiedPayoff utility
-        disqualifiedPayoff) (fun _ => 0) leaks state who + (sourceReadout setup deadlines leaks
+        disqualifiedPayoff) (fun _ => 0) leaks state who + (sourceConfig? setup deadlines leaks
           state).elim 0 (fun result => disqualifiedPayoff (setup.parameterOutcome parameter
           result).1 who) := by
-  cases read : sourceReadout setup deadlines leaks state with
+  cases read : sourceConfig? setup deadlines leaks state with
   | none =>
     cases state with
     | none => simp only [inputDisqualificationBase, disqualificationBase, read,
       Option.elim_none, add_zero]
     | some control =>
       simp only [inputDisqualificationBase, disqualificationBase, read,
-        disqualificationReadoutUtility, Option.elim_none, add_zero, ite_self]
+        disqualificationConfigUtility, Option.elim_none, add_zero, ite_self]
   | some result =>
-    rw [disqualificationBase_eq_readout_of_readout setup deadlines parameter
+    rw [disqualificationBase_eq_of_sourceConfig setup deadlines parameter
       (netOfDisqualifiedPayoff utility disqualifiedPayoff)
       (fun _ => 0) leaks state result read who]
-    simp only [inputDisqualificationBase, read, disqualificationReadoutUtility, Option.elim_some]
+    simp only [inputDisqualificationBase, read, disqualificationConfigUtility, Option.elim_some]
     by_cases disqualified : who ∈ result.disqualified
     · rw [ite_eq_left disqualified, disqualificationTerminalUtility_of_disqualified setup parameter
         _ _ disqualified,
@@ -190,11 +192,11 @@ theorem abstract_raw_sequentialEquilibrium_inputDisqualification
           final.state who) ∧
       ((raw).run Initial horizon builder compiled.assessment.strategy).bind (fun final =>
         (TerminalAudit.settlement base (app).stateTraffic audit spec.game.deposit final.state).map
-          fun payoffs => (sourceReadout setup deadlines leaks final.state, payoffs)) =
+          fun payoffs => (sourceConfig? setup deadlines leaks final.state, payoffs)) =
         (setup.abstractModel.runBehavioral abstract.strategy
           (instructionCount setup.program + 1)).map (fun final =>
-            let readout := setup.protocolReadout final.state
-            (readout, fun who => readout.elim 0
+            let decoded := setup.terminalConfig? final.state
+            (decoded, fun who => decoded.elim 0
               (fun result => utility (setup.parameterOutcome parameter result) who))) := by
   let := spec.finiteNature
   let : Finite ((raw).protocol Initial horizon builder).History :=
@@ -241,13 +243,13 @@ theorem abstract_raw_sequentialEquilibrium_inputDisqualification
       refine Prod.ext ?_ ?_
       · rfl
       funext who
-      change disqualificationReadoutUtility setup parameter (netOfDisqualifiedPayoff utility
+      change disqualificationConfigUtility setup parameter (netOfDisqualifiedPayoff utility
         disqualifiedPayoff) (fun _ => 0)
-        (setup.protocolReadout final.state) who + (setup.protocolReadout final.state).elim 0
+        (setup.terminalConfig? final.state) who + (setup.terminalConfig? final.state).elim 0
           (fun result => disqualifiedPayoff (setup.parameterOutcome parameter result).1 who) =
-          (setup.protocolReadout final.state).elim 0
+          (setup.terminalConfig? final.state).elim 0
             (fun result => utility (setup.parameterOutcome parameter result) who)
-      rw [setup.abstract_disqualificationReadoutUtility spec.wellFormed]
-      cases setup.protocolReadout final.state <;> simp [netOfDisqualifiedPayoff]
+      rw [setup.abstract_disqualificationConfigUtility spec.wellFormed]
+      cases setup.terminalConfig? final.state <;> simp [netOfDisqualifiedPayoff]
 
 end Vegas

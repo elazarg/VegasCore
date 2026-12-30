@@ -43,7 +43,7 @@ def program : SourceProgram Player simpleExpr InitialCtx {secret} :=
   .ret []
 
 def initialState (bit : Bool) : State simpleExpr InitialCtx :=
-  Env.cons (x := secret) (.success bit) (Env.empty (CellVal simpleExpr))
+  Env.cons (x := secret) (.success bit) (Env.empty (VarVal simpleExpr))
 
 def fairSetup : SourceProgram.Setup (Player := Player) (L := simpleExpr) where
   context := InitialCtx
@@ -55,11 +55,11 @@ def fairSetup : SourceProgram.Setup (Player := Player) (L := simpleExpr) where
   sealedInputs_eq := rfl
   disqualificationTransfers := fun _ => 0
 
-/-- Bob receives no value for Alice's private cell in either world. This is
+/-- Bob receives no value for Alice's private variable in either world. This is
 the information-theoretic reason one shared guessing policy cannot optimize
 separately for both draws. -/
 theorem bob_initial_secret_hidden (bit : Bool) :
-    (sourceObserve Player.bob (initialState bit)).cells.get
+    (sourceObserve Player.bob (initialState bit)).vars.get
       (.here : HasVar InitialCtx secret (.commitment Player.alice .bool)) = none := by
   change (if Player.alice = Player.bob then
     some ((initialState bit).get (.here : HasVar InitialCtx secret

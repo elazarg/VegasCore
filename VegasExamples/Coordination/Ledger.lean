@@ -75,7 +75,7 @@ def assessment := setup.abstractModel.bayesAssessment (bitProfile venueLaw) full
 
 def publicationReward (cash : PublicationResult Bool → PublicationResult Bool → Player → ℝ)
     (h : setup.abstractProtocol.History) (who : Bool) : ℝ :=
-  (setup.protocolReadout h.state).elim 0 (fun c =>
+  (setup.terminalConfig? h.state).elim 0 (fun c =>
     publicationUtility cash (setup.parameterOutcome (fun _ => ()) c) who)
 
 theorem ordinary_publication_value
@@ -153,7 +153,7 @@ private theorem indifferent (who : Player)
 
 theorem abstract_expected_payoff (who : Bool) :
     expect (setup.abstractModel.runBehavioral assessment.strategy (instructionCount program + 1))
-      (fun h => (setup.protocolReadout h.state).elim 0 fun c =>
+      (fun h => (setup.terminalConfig? h.state).elim 0 fun c =>
         utility (setup.parameterOutcome (fun _ => ()) c) who) = 7 / 2 := by
   have mean := indifferent who (bitProfile venueLaw who)
   simpa only [assessment, bayesAssessment_strategy, Profile.update_eq_self, publicationReward,

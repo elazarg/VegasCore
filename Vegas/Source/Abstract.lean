@@ -13,7 +13,7 @@ public import Vegas.Source.Abstract.FailedBindingDeviation
 public import Vegas.Source.Abstract.FailureChoice
 public import Vegas.Source.Abstract.AuthenticOpening
 public import Vegas.Source.Abstract.DebtObservation
-public import Vegas.Source.Abstract.SameCells
+public import Vegas.Source.Abstract.SameVars
 public import Vegas.Source.Abstract.Omission
 public import Vegas.Source.Abstract.PublicPlay
 public import Vegas.Source.Abstract.StateHistory

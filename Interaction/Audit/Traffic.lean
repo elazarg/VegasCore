@@ -14,8 +14,8 @@ observation, and the ledger before that submission. It retains the phase and
 prior publication evidence even when the envelope later becomes acceptable or
 appears on the ledger.
 
-The readout uses only successive public environment views. It is not added to
-player observations. An implementation supplying this readout must authenticate
+The result uses only successive public environment views. It is not added to
+player observations. An implementation supplying this result must authenticate
 its traffic and phase records; ordinary envelope signatures alone do not
 authenticate observation times. Partial observation and
 collection are separate probabilistic contracts.
@@ -47,7 +47,7 @@ def trafficStep (before after : app.ProtocolState) : List app.TrafficRecord :=
           previous.execution.network.ledger, input⟩
   | _, _ => []
 
-/-- A settlement readout of the existing protocol history, not another
+/-- A settlement result of the existing protocol history, not another
 interpreter or a new observation available to players during execution. -/
 def trafficAudit (initial : PMF app.State) (horizon : Nat) (builder : app.Builder) :
     {state : app.ProtocolState} → (app.protocol initial horizon builder).Trace state →
@@ -81,7 +81,7 @@ theorem trafficStep_environment (execution next : app.Execution) (command : app.
       simp [trafficStep]
 
 /-- Once a transmission is recorded, no subsequent player or builder choice
-can erase its phase or authorship from the settlement readout. -/
+can erase its phase or authorship from the settlement result. -/
 theorem trafficAudit_reaches (initial : PMF app.State) (horizon : Nat)
     (builder : app.Builder)
     {first last : (app.protocol initial horizon builder).History} {fuel : Nat}

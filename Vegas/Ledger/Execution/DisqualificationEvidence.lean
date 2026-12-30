@@ -475,7 +475,8 @@ theorem State.mem_failureOwners (state : State graph) (owner : Player) :
     rw [ite_eq_left failed]
     simpa using acting
 
-/-- The ledger failure readout equals the authoritative graph set of disqualified players. -/
+/-- The set of failed players read from the ledger equals the authoritative graph set of
+disqualified players. -/
 theorem DisqualificationEvidence.failureOwners_eq {state : State graph}
     (valid : DisqualificationEvidence 0 ∅ state) : state.failureOwners = state.config.disqualified
       := by

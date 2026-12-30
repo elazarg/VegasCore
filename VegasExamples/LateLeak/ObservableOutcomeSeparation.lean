@@ -8,7 +8,7 @@ public import VegasExamples.LateLeak.OutcomeSeparation
 
 /-! # Outcome separation after erasing transmission timing
 
-The joint readout retains the initial type, successful versus failed
+The joint terminal configuration retains the initial type, successful versus failed
 resolution, and the listener's answer. It forgets which transmission turn
 produced a successful opening.
 -/
@@ -23,18 +23,18 @@ variable {G : LateLeakParameters} {late : Bool}
 
 /-- Initial parameters and the terminal result, with transmission timing
 erased. Nonterminal states have no result. -/
-def lateLeakResultReadout : LateLeakState → Option (LateLeakType × Bool × LateLeakAnswer)
+def lateLeakResult? : LateLeakState → Option (LateLeakType × Bool × LateLeakAnswer)
   | .finished secret resolution answer => some (secret, resolution.succeeded, answer)
   | _ => none
 
 /-- The joint outcome law after forgetting transmission timing. -/
 def lateLeakResultDistribution (G : LateLeakParameters) (late : Bool)
     (profile : LateLeakProfile G late) : PMF (Option (LateLeakType × Bool × LateLeakAnswer)) :=
-  (lateLeakOutcomeDistribution G late profile).map lateLeakResultReadout
+  (lateLeakOutcomeDistribution G late profile).map lateLeakResult?
 
 /-- The protected joint result law after forgetting transmission timing. -/
 def lateLeakSafeResultDistribution : PMF (Option (LateLeakType × Bool × LateLeakAnswer)) :=
-  lateLeakSafeDistribution.map lateLeakResultReadout
+  lateLeakSafeDistribution.map lateLeakResult?
 
 /-- The protected result is successful safe play for every initial type. -/
 theorem lateLeakSafeResultDistribution_apply (secret : LateLeakType) :
@@ -59,7 +59,7 @@ theorem lateLeakResultDistribution_success_safe (profile : LateLeakProfile G lat
                 (lateLeakOpenProb profile (.secondLate secret) * lateLeakInclusionProb G *
                   lateLeakSafeProb profile (.secondSuccess secret.1)))) := by
   let indicator : LateLeakState → ℝ := fun state =>
-    if some (secret, true, LateLeakAnswer.safe) = lateLeakResultReadout state then 1 else 0
+    if some (secret, true, LateLeakAnswer.safe) = lateLeakResult? state then 1 else 0
   have read : (lateLeakResultDistribution G late profile (some (secret, true, .safe))).toReal =
       lateLeakValue profile indicator (0 + 5) .initial := by
     rw [lateLeakResultDistribution, toReal_map_apply, lateLeakValue, ←
@@ -73,7 +73,7 @@ theorem lateLeakResultDistribution_success_safe (profile : LateLeakProfile G lat
         if other = secret ∧ resolution.succeeded = true then
           lateLeakSafeProb profile (lateLeakSignal other resolution) else 0 := by
     rw [lateLeakAnswerValue, lateLeak_expect_two_point _ (some (.reply .safe)) _ 0]
-    · simp only [indicator, lateLeakResultReadout, lateLeakReplyOf, Option.some.injEq,
+    · simp only [indicator, lateLeakResult?, lateLeakReplyOf, Option.some.injEq,
         Prod.mk.injEq, and_true, mul_zero, add_zero]
       by_cases hit : other = secret ∧ resolution.succeeded = true
       · obtain ⟨rfl, succeeded⟩ := hit
@@ -85,7 +85,7 @@ theorem lateLeakResultDistribution_success_safe (profile : LateLeakProfile G lat
     · intro choice supported different
       obtain ⟨answer, rfl, -⟩ := lateLeakReplyDistribution_support profile _ choice supported
       have not_safe : answer ≠ .safe := fun same => different (by rw [same])
-      simp [indicator, lateLeakResultReadout, lateLeakReplyOf, Ne.symm not_safe]
+      simp [indicator, lateLeakResult?, lateLeakReplyOf, Ne.symm not_safe]
   have protectedValue (other : LateLeakType) :
       lateLeakProtectedValue profile indicator other =
         if secret = other then

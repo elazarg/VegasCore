@@ -6,9 +6,9 @@ public import Vegas.Source.Language.InitialState
 
 @[expose] public section
 
-/-! # Common terminal observations and monetary receipt readouts
+/-! # Common terminal observations and monetary receipts
 
-The fixed reader retains original inputs, optional typed terminal cells and
+The fixed reader retains original inputs, optional typed terminal variables and
 record of disqualifications, the public result and the whole realized vector.
 Valuation inversion changes only that vector and keeps the same input reader.
 -/
@@ -21,7 +21,7 @@ open SourceProgram
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
-/-- The compiler observation retains the terminal cells, record of disqualifications
+/-- The compiler observation retains the terminal variables, record of disqualifications
 and realized payoff vector, with their fixed input and public-result readers. -/
 structure TerminalObservation (setup : Setup (Player := Player) (L := L)) where
   initialInputs : Option (State L setup.context)

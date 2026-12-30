@@ -56,13 +56,13 @@ theorem finiteBindingTypes : program.FiniteBindingTypes := trivial
 
 theorem wellFormed : setup.WellFormed where
   initialValues := by
-    intro initial supported name owner payload cell
+    intro initial supported name owner payload var
     obtain rfl := (PMF.mem_support_pure_iff _ _).mp supported
-    cases cell with
+    cases var with
     | here => exact ⟨true, rfl⟩
-    | there cell => cases cell with
+    | there var => cases var with
       | here => exact ⟨true, rfl⟩
-      | there cell => cases cell
+      | there var => cases var
   guardsSatisfiable := fun _ _ => trivial
 
 /-- What the program published for a player. -/

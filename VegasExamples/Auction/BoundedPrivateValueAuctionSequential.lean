@@ -36,7 +36,7 @@ private theorem bid_predicted {Γ : SourceCtx Player simpleExpr}
     (BoundedPaymentAuction.acceptGuard who name).clauses.head (List.cons_ne_nil _ _)
   let env : Env simpleExpr.Val [(name, .range 0 6)] := Env.cons value (Env.empty _)
   exact (SourceGuard.predicts_single clause _ _).trans
-    (GuardCode.accepts_eval clause.toGuardCode env _ fun cell _ => nomatch cell)
+    (GuardCode.accepts_eval clause.toGuardCode env _ fun var _ => nomatch var)
 
 def abstractBidAction (value : Bid) (who : Player) (view : (setup prior).ProtocolView who) :
     Option (OwnAction Player simpleExpr) :=
@@ -112,9 +112,9 @@ private theorem abstractBid_sent {who : Player} (view : (setup prior).ProtocolVi
 
 def ownValue (who : Player) (view : (setup prior).ProtocolView who) : Bid :=
   match view with
-  | some (.inl view) => (view.observation.cells.get .here).getD default
+  | some (.inl view) => (view.observation.vars.get .here).getD default
   | some (.inr (.inl view)) =>
-      (view.observation.cells.get (.there (.there .here))).getD default
+      (view.observation.vars.get (.there (.there .here))).getD default
   | _ => default
 
 def truthfulProfile : (who : Player) → (setup prior).abstractModel.BehavioralPolicy who :=
@@ -260,7 +260,7 @@ private theorem accepts_bid {Γ : SourceCtx Player simpleExpr} (who : Player)
     (BoundedPaymentAuction.acceptGuard who name).clauses.head (List.cons_ne_nil _ _)
   let env : Env simpleExpr.Val [(name, .range 0 6)] := Env.cons value (Env.empty _)
   exact (SourceGuard.predicts_single clause _ _).trans
-    (GuardCode.accepts_eval clause.toGuardCode env _ fun cell _ => nomatch cell)
+    (GuardCode.accepts_eval clause.toGuardCode env _ fun var _ => nomatch var)
 
 private abbrev aliceCtx : SourceCtx Player simpleExpr :=
   (0, .commitment .alice (.range 0 6)) :: context
@@ -574,7 +574,7 @@ private theorem history_comparison (who : Player)
   exact decoded.trans (congrArg (fun profile => profile actor) (sourceProfile_truthful prior))
 
 def terminalUtility (who : Player) (final : (setup prior).abstractProtocol.History) : ℝ :=
-  ((setup prior).protocolReadout final.state).elim 0
+  ((setup prior).terminalConfig? final.state).elim 0
     (fun terminal => utility ((setup prior).parameterOutcome values terminal) who)
 
 private theorem abstract_continuation_value
@@ -595,16 +595,17 @@ private theorem abstract_continuation_value
     omega
   have embedding := restriction.runFrom_law profile target
     ((setup prior).abstractSourceProfile_extends (.values program) profile) fuel history
-  have readout := congrArg (PMF.map fun final => (setup prior).protocolReadout final.state)
+  have read := congrArg (PMF.map fun final => (setup prior).terminalConfig? final.state)
     embedding
-  have sourceDistribution := (setup prior).runBehavioralFrom_readout (.values program) target fuel
+  have sourceDistribution := (setup prior).runBehavioralFrom_terminalConfig (.values program) target
+      fuel
     (restriction.history history) enough
   have law : ((setup prior).abstractModel.runBehavioralFrom profile fuel history).map
-      (fun final => (setup prior).protocolReadout final.state) =
+      (fun final => (setup prior).terminalConfig? final.state) =
       ((setup prior).continuationDistribution (sourceProfile prior profile)
         history.state).map some := by
-    rw [PMF.map_comp] at readout
-    exact readout.trans sourceDistribution
+    rw [PMF.map_comp] at read
+    exact read.trans sourceDistribution
   rw [(setup prior).abstractModel.runBehavioralTerminalFrom_eq_runBehavioralFrom_of_bounded
     (setup prior).abstract_bounded.wellFoundedHistories (setup prior).abstract_bounded]
   have valued := congrArg (fun law => expect law (fun terminal => terminal.elim 0
@@ -657,10 +658,10 @@ theorem truthfulAssessment_equilibrium :
   ⟨truthfulProfile_rational prior (truthfulAssessment prior) (truthfulAssessment_strategy prior),
     truthfulAssessment_consistent prior⟩
 
-theorem truthfulAssessment_readout_distribution :
+theorem truthfulAssessment_terminalConfig_distribution :
     ((setup prior).abstractModel.runBehavioral (truthfulAssessment prior).strategy
       (instructionCount program + 1)).map
-      (fun final => (setup prior).protocolReadout final.state) =
+      (fun final => (setup prior).terminalConfig? final.state) =
         prior.map (fun types => some (finalConfig types (types .alice) (types .bob))) := by
   rw [truthfulAssessment_strategy]
   have same := (setup prior).continuationDistribution_eq_of_abstract_extension (wellFormed prior)
@@ -678,14 +679,14 @@ theorem truthfulAssessment_readout_distribution :
 theorem truthfulAssessment_joint_distribution :
     ((setup prior).abstractModel.runBehavioral (truthfulAssessment prior).strategy
       (instructionCount program + 1)).map (fun final =>
-        ((setup prior).protocolReadout final.state, fun who => terminalUtility prior who final)) =
+        ((setup prior).terminalConfig? final.state, fun who => terminalUtility prior who final)) =
       prior.map (fun types =>
         (some (finalConfig types (types .alice) (types .bob)),
           surplus types (types .alice) (types .bob))) := by
-  have valued := congrArg (PMF.map (fun readout : Option
-      (Config Player simpleExpr program.terminalCtx) => (readout, fun who => readout.elim 0
+  have valued := congrArg (PMF.map (fun read : Option
+      (Config Player simpleExpr program.terminalCtx) => (read, fun who => read.elim 0
         (fun terminal => utility ((setup prior).parameterOutcome values terminal) who))))
-    (truthfulAssessment_readout_distribution prior)
+    (truthfulAssessment_terminalConfig_distribution prior)
   rw [PMF.map_comp, PMF.map_comp] at valued
   refine valued.trans ?_
   apply map_congr_on_support _

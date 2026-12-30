@@ -53,54 +53,56 @@ def continuationDistribution : {Γ : SourceCtx Player L} → {O : Finset VarId} 
   cases program <;> rfl
 
 /-- Read a terminal store only at a return point. -/
-def readout : {Γ : SourceCtx Player L} → {O : Finset VarId} →
+def terminalConfig? : {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → ProtocolState program →
     Option (Config Player L program.terminalCtx)
   | _, _, .ret _ => fun config => some config
-  | _, _, .sample _ _ _ next => Sum.elim (fun _ => none) (readout next)
-  | _, _, .commit _ _ _ _ next => Sum.elim (fun _ => none) (readout next)
-  | _, _, .reveal _ _ _ _ _ _ next => Sum.elim (fun _ => none) (readout next)
+  | _, _, .sample _ _ _ next => Sum.elim (fun _ => none) (terminalConfig? next)
+  | _, _, .commit _ _ _ _ next => Sum.elim (fun _ => none) (terminalConfig? next)
+  | _, _, .reveal _ _ _ _ _ _ next => Sum.elim (fun _ => none) (terminalConfig? next)
 
 /-- Reading a retained terminal configuration returns every field unchanged. -/
-@[simp] theorem readout_terminalState : {Γ : SourceCtx Player L} → {O : Finset VarId} →
+@[simp] theorem terminalConfig?_terminalState : {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → (config : Config Player L program.terminalCtx) →
-    readout program (terminalState program config) = some config
+    terminalConfig? program (terminalState program config) = some config
   | _, _, .ret _, _ => rfl
-  | _, _, .sample _ _ _ next, config => readout_terminalState next config
-  | _, _, .commit _ _ _ _ next, config => readout_terminalState next config
-  | _, _, .reveal _ _ _ _ _ _ next, config => readout_terminalState next config
+  | _, _, .sample _ _ _ next, config => terminalConfig?_terminalState next config
+  | _, _, .commit _ _ _ _ next, config => terminalConfig?_terminalState next config
+  | _, _, .reveal _ _ _ _ _ _ next, config => terminalConfig?_terminalState next config
 
-/-- Terminal protocol points retain exactly their readout configuration. -/
-theorem terminalState_readout : {Γ : SourceCtx Player L} → {O : Finset VarId} →
+/-- Terminal protocol points retain exactly their terminal configuration. -/
+theorem terminalState_terminalConfig? : {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → (state : ProtocolState program) →
-    terminal program state → (readout program state).map (terminalState program) = some state
+    terminal program state → (terminalConfig? program state).map (terminalState program) = some
+        state
   | _, _, .ret _, _, _ => rfl
   | _, _, .sample _ _ _ next, state, stopped => by
       cases state with
       | inl _ => exact stopped.elim
       | inr state =>
-          simpa only [readout, Sum.elim_inr, terminalState, Option.map_map,
+          simpa only [terminalConfig?, Sum.elim_inr, terminalState, Option.map_map,
             Option.map_some, Function.comp_def] using
-            congrArg (Option.map Sum.inr) (terminalState_readout next state stopped)
+            congrArg (Option.map Sum.inr) (terminalState_terminalConfig? next state stopped)
   | _, _, .commit _ _ _ _ next, state, stopped => by
       cases state with
       | inl _ => exact stopped.elim
       | inr state =>
-          simpa only [readout, Sum.elim_inr, terminalState, Option.map_map,
+          simpa only [terminalConfig?, Sum.elim_inr, terminalState, Option.map_map,
             Option.map_some, Function.comp_def] using
-            congrArg (Option.map Sum.inr) (terminalState_readout next state stopped)
+            congrArg (Option.map Sum.inr) (terminalState_terminalConfig? next state stopped)
   | _, _, .reveal _ _ _ _ _ _ next, state, stopped => by
       cases state with
       | inl _ => exact stopped.elim
       | inr state =>
-          simpa only [readout, Sum.elim_inr, terminalState, Option.map_map,
+          simpa only [terminalConfig?, Sum.elim_inr, terminalState, Option.map_map,
             Option.map_some, Function.comp_def] using
-            congrArg (Option.map Sum.inr) (terminalState_readout next state stopped)
+            congrArg (Option.map Sum.inr) (terminalState_terminalConfig? next state stopped)
 
 theorem continuationDistribution_terminal : {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → (profile : BehavioralProfile program) →
     (state : ProtocolState program) → terminal program state →
-    (continuationDistribution program profile state).map some = PMF.pure (readout program state)
+    (continuationDistribution program profile state).map some = PMF.pure
+        (terminalConfig? program state)
   | _, _, .ret _, _, _, _ => PMF.pure_map _ _
   | _, _, .sample _ _ _ next, profile, state, stopped => by
       cases state with

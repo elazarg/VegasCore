@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Compile.State.ObservationEncoding
-public import Vegas.Compile.Readout.Prefix
+public import Vegas.Compile.Decoding.Prefix
 public import Vegas.Source.Protocol.StateKernel
 public import Vegas.Compile.Correctness.Distribution
 public import Vegas.Compile.State.Step
@@ -120,7 +120,7 @@ include point in
 theorem count_eq : rank + eventCount rest = setup.programOrderGraph.order.eventCount :=
   point.aligned.graphSuffix.countEq
 
-theorem refs_before (more : 0 < eventCount rest) {name cell} (ref : HasVar Γ name cell) :
+theorem refs_before (more : 0 < eventCount rest) {name kind} (ref : HasVar Γ name kind) :
     FieldBefore (point.event more) (point.refs.get ref).field :=
   point.refsBefore ref ⟨0, more⟩
 

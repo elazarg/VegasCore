@@ -12,7 +12,7 @@ public import Vegas.Game.Graph.PayoutNash
 A player commits to a Boolean and reveals it. Choosing true has valuation
 minus one; the program pays its displayed integer bonus precisely when true is
 published. A bonus of two makes true strictly better, while zero makes false
-strictly better. Both utility and compiled transfer readout evaluate `ret`.
+strictly better. Both the utility and the compiled payouts evaluate `ret`.
 -/
 
 noncomputable section
@@ -40,7 +40,7 @@ def program (bonus : Int) : SourceProgram Player simpleExpr [] ∅ :=
   .ret [(.alice, .ite (.getResultD (.var 1 .here) (.constBool false))
     (.constInt bonus) (.constInt 0))]
 
-def initial : State (Player := Player) simpleExpr [] := Env.empty (CellVal simpleExpr)
+def initial : State (Player := Player) simpleExpr [] := Env.empty (VarVal simpleExpr)
 
 /-- The empty initial state is sampled with probability one. -/
 def setup (bonus : Int) : Setup (Player := Player) (L := simpleExpr) where

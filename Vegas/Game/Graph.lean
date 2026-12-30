@@ -4,17 +4,17 @@ module
 
 public import Vegas.Game.Graph.Charge
 public import Vegas.Game.Graph.Compilation
-public import Vegas.Game.Graph.FieldCells
+public import Vegas.Game.Graph.FieldVars
 public import Vegas.Game.Graph.Forfeit
 public import Vegas.Game.Graph.PayoutNash
 public import Vegas.Game.Graph.Payoff
 public import Vegas.Game.Graph.PrefixCorrespondence
 public import Vegas.Game.Graph.PrefixNash
-public import Vegas.Game.Graph.PublicCells
+public import Vegas.Game.Graph.PublicVars
 public import Vegas.Game.Graph.Realizability
 public import Vegas.Game.Graph.Scheduling
 public import Vegas.Game.Graph.UnprofitableFailures
-public import Vegas.Game.Graph.VisibleCells
+public import Vegas.Game.Graph.VisibleVars
 
 /-! # The game of an event graph
 

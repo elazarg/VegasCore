@@ -32,18 +32,18 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 /-! ## Nash implementation by ledger clients -/
 
 /-- The abstract joint law of the full source configuration and all players' payoffs. -/
-def SourceProgram.Setup.abstractReadoutPayoffLaw (setup : Setup (Player := Player) (L := L))
+def SourceProgram.Setup.abstractConfigPayoffLaw (setup : Setup (Player := Player) (L := L))
     [Finite Player] {Parameter : Type} (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
     (abstract : Profile setup.abstractModel.behavioralSignature) :
     PMF (Option (Config Player L setup.program.terminalCtx) × (Player → ℝ)) :=
   (setup.abstractModel.runBehavioral abstract (instructionCount setup.program + 1)).map
     fun final =>
-      let readout := setup.protocolReadout final.state
-      (readout, fun who => readout.elim 0
+      let read := setup.terminalConfig? final.state
+      (read, fun who => read.elim 0
         (fun terminal => utility (setup.parameterOutcome parameter terminal) who))
 
-/-- The ledger observes its actual ranked source readout and payoffs.
+/-- The ledger observes its actual ranked terminal configuration and payoffs.
 Its Nash condition ranges over all raw unilateral policies. -/
 def ledgerNashProblem (setup : Setup (Player := Player) (L := L))
     (deps : setup.dataflowGraph.Dependencies) {Parameter : Type}
@@ -58,13 +58,14 @@ def ledgerNashProblem (setup : Setup (Player := Player) (L := L))
   law clients :=
     let app := ledgerApplication setup deps duration leaks
     (app.roundsFrom (ledgerInitialDistribution setup deps) builder clients horizon).map
-      fun final => (rankedReadout setup deps duration leaks (app.finished final),
+      fun final => (rankedSourceConfig? setup deps duration leaks (app.finished final),
         setup.graphConfigPayoff deps parameter utility final.application.config)
   equilibrium := IsεNash (ledgerGame setup deps duration leaks builder horizon)
     (setup.graphConfigPayoff deps parameter utility) ε
 
-/-- The configuration read by the graph observation is the ranked ledger readout. -/
-theorem graphObservation_read_eq_rankedReadout
+/-- The configuration read by the graph observation is the ranked terminal configuration of the
+ledger. -/
+theorem graphObservation_read_eq_rankedSourceConfig
     (setup : Setup (Player := Player) (L := L)) (deps : setup.dataflowGraph.Dependencies)
     (duration : (compiledGraph setup deps).EventId → Nat)
     (leaks : MessageNetwork.LeakRule Player (EnvelopeContent (compiledGraph setup deps)))
@@ -73,11 +74,11 @@ theorem graphObservation_read_eq_rankedReadout
       (disqualifiedPayoff : Player → ℝ)
     (final : (ledgerApplication setup deps duration leaks).Execution) :
     (setup.graphObservation deps parameter utility disqualifiedPayoff final.application.config).1 =
-      rankedReadout setup deps duration leaks
+      rankedSourceConfig? setup deps duration leaks
         ((ledgerApplication setup deps duration leaks).finished final) := by
   let G := compiledGraph setup deps
   let config := final.application.config
-  unfold Setup.graphObservation rankedReadout ReactiveApplication.finished
+  unfold Setup.graphObservation rankedSourceConfig? ReactiveApplication.finished
   simp only [Option.bind_some]
   by_cases terminal : config.cut.Terminal
   · simp only [show final.application.config.cut.Terminal from terminal, ↓reduceDIte, ↓reduceIte]
@@ -91,9 +92,9 @@ theorem graphObservation_read_eq_rankedReadout
     exact decoded.symm
   · simp only [show ¬ final.application.config.cut.Terminal from terminal, ↓reduceDIte, ↓reduceIte]
 
-/-- A terminal execution without disqualifications whose ranked readout has no failed reveal has the
-same graph readout. -/
-theorem graphReadout_of_ledger_clean
+/-- A terminal execution without disqualifications whose ranked terminal configuration has no failed
+reveal has the same graph terminal configuration. -/
+theorem graphSourceConfig_of_ledger_clean
     (setup : Setup (Player := Player) (L := L)) (deps : setup.dataflowGraph.Dependencies)
     (duration : (compiledGraph setup deps).EventId → Nat)
     (leaks : MessageNetwork.LeakRule Player (EnvelopeContent (compiledGraph setup deps)))
@@ -101,12 +102,12 @@ theorem graphReadout_of_ledger_clean
     (terminal : final.application.config.cut.Terminal)
     (clear : final.application.config.disqualified = ∅)
     (source : Config Player L setup.program.terminalCtx)
-    (read : rankedReadout setup deps duration leaks
+    (read : rankedSourceConfig? setup deps duration leaks
       ((ledgerApplication setup deps duration leaks).finished final) = some source)
     (clean : ∀ who, failedReveals setup.program who (publicOutcome setup.program source) = 0) :
-    (setup.graphReadout deps ⟨final.application.config, terminal⟩).disqualified = ∅ ∧
+    (setup.graphSourceConfig deps ⟨final.application.config, terminal⟩).disqualified = ∅ ∧
       ∀ who, failedReveals setup.program who (publicOutcome setup.program
-        (setup.graphReadout deps ⟨final.application.config, terminal⟩)) = 0 := by
+        (setup.graphSourceConfig deps ⟨final.application.config, terminal⟩)) = 0 := by
   let G := compiledGraph setup deps
   let outcome : G.gameSignature.Outcome := ⟨final.application.config, terminal⟩
   let ranked := rankedConfig (graph := G) final.application.config terminal
@@ -116,15 +117,15 @@ theorem graphReadout_of_ledger_clean
   have decoded := decodeConfig?_terminal setup.program
     ⟨ranked, rankedConfig_terminal (graph := G) final.application.config terminal⟩
   change decodeConfig? _ _ _ _ _ _ ranked.store ranked.history =
-    some (setup.graphReadout deps outcome) at decoded
+    some (setup.graphSourceConfig deps outcome) at decoded
   rw [storeEq] at decoded
-  simp only [rankedReadout, ReactiveApplication.finished, Option.bind_some,
+  simp only [rankedSourceConfig?, ReactiveApplication.finished, Option.bind_some,
     ite_eq_left terminal] at read
-  have sourceEq : setup.graphReadout deps outcome = source :=
+  have sourceEq : setup.graphSourceConfig deps outcome = source :=
     Option.some.inj (decoded.symm.trans read)
   refine ⟨?_, fun who => by
     change failedReveals setup.program who
-      (publicOutcome setup.program (setup.graphReadout deps outcome)) = 0
+      (publicOutcome setup.program (setup.graphSourceConfig deps outcome)) = 0
     rw [sourceEq]
     exact clean who⟩
   change ranked.disqualified = ∅
@@ -152,7 +153,7 @@ theorem ledger_compileAbstractExtension_isεNash_of_charge
     (ε : ℝ)
     (equilibrium : IsεNash (setup.abstractModel.toBehavioralGameForm
       (instructionCount setup.program + 1))
-      (fun final who => (setup.protocolReadout final.state).elim 0
+      (fun final who => (setup.terminalConfig? final.state).elim 0
         (fun state => utility (setup.parameterOutcome parameter state) who)) ε abstract)
     (duration : (compiledGraph setup deps).EventId → Nat)
     (leaks : MessageNetwork.LeakRule Player (EnvelopeContent (compiledGraph setup deps)))
@@ -229,7 +230,7 @@ theorem ledger_compileAbstractExtension_isεNash_of_charge
         fun who => setup.graphPayoff deps parameter utility disqualifiedPayoff who
           final.application.config := by
     obtain ⟨terminal, clear, source, read, clean⟩ := ledgerDistribution.1 final supported
-    obtain ⟨sourceClear, sourceClean⟩ := graphReadout_of_ledger_clean setup deps duration leaks
+    obtain ⟨sourceClear, sourceClean⟩ := graphSourceConfig_of_ledger_clean setup deps duration leaks
       final terminal clear source read clean
     funext who
     exact (congrFun (setup.graphConfigPayoff_terminal deps parameter charged _ terminal) who).trans
@@ -240,7 +241,7 @@ theorem ledger_compileAbstractExtension_isεNash_of_charge
       ((setup.graphObservation deps parameter utility disqualifiedPayoff config).1,
         ledgerUtility config)) =
       (graphGame.play sourceProfile).map fun outcome =>
-        (some (setup.graphReadout setup.programOrderDependencies outcome),
+        (some (setup.graphSourceConfig setup.programOrderDependencies outcome),
           sourceUtility outcome) := by
     change ((app.roundsFrom (ledgerInitialDistribution setup deps) builder clients horizon).map
       (fun final => final.application.config)).map _ = _

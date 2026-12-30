@@ -39,19 +39,19 @@ def sourcePublicEnv {Player : Type} {L : IExpr} [R : IExpr.ResultTypes L] :
         (sourcePublicEnv fun _ _ h => s.get (HasVar.there h))
 
 def SourceObservationVal {Player : Type} (L : IExpr) :
-    CellTy Player L → Type
+    VarTy Player L → Type
   | .publicData τ => L.Val τ
   | .publication τ => PublicationResult (L.Val τ)
-  | .commitment owner τ => Option (CellVal L (.commitment owner τ))
+  | .commitment owner τ => Option (VarVal L (.commitment owner τ))
   | .privateInput _ τ => Option (L.Val τ)
 
 structure SourceObservation {Player : Type} (L : IExpr) (who : Player)
     (Γ : SourceCtx Player L) where
-  cells : Env (SourceObservationVal L) Γ
+  vars : Env (SourceObservationVal L) Γ
 
 def sourceObserve {Player : Type} [DecidableEq Player] {L : IExpr} (who : Player) :
     {Γ : SourceCtx Player L} → State L Γ → SourceObservation L who Γ
-  | _, s => ⟨fun _ cell h => match cell with
+  | _, s => ⟨fun _ kind h => match kind with
       | .publicData _ => s.get h
       | .publication _ => s.get h
       | .commitment owner _ => if owner = who then some (s.get h) else none
@@ -63,20 +63,20 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} {Γ : SourceCtx Player
 
 @[simp] theorem sourceObserve_publicData (who : Player) (state : State L Γ)
     {x : VarId} {τ : L.Ty} (h : HasVar Γ x (.publicData τ)) :
-    (sourceObserve who state).cells x (.publicData τ) h = state.get h := rfl
+    (sourceObserve who state).vars x (.publicData τ) h = state.get h := rfl
 
 @[simp] theorem sourceObserve_publication (who : Player) (state : State L Γ)
     {x : VarId} {τ : L.Ty} (h : HasVar Γ x (.publication τ)) :
-    (sourceObserve who state).cells x (.publication τ) h = state.get h := rfl
+    (sourceObserve who state).vars x (.publication τ) h = state.get h := rfl
 
 @[simp] theorem sourceObserve_commitment (who : Player) (state : State L Γ)
     {x : VarId} {owner : Player} {τ : L.Ty} (h : HasVar Γ x (.commitment owner τ)) :
-    (sourceObserve who state).cells x (.commitment owner τ) h =
+    (sourceObserve who state).vars x (.commitment owner τ) h =
       if owner = who then some (state.get h) else none := rfl
 
 @[simp] theorem sourceObserve_privateInput (who : Player) (state : State L Γ)
     {x : VarId} {owner : Player} {τ : L.Ty} (h : HasVar Γ x (.privateInput owner τ)) :
-    (sourceObserve who state).cells x (.privateInput owner τ) h =
+    (sourceObserve who state).vars x (.privateInput owner τ) h =
       if owner = who then some (state.get h) else none := rfl
 
 /-- A player's source observation depends only on public data, publication
@@ -87,9 +87,9 @@ theorem sourceObserve_congr (who : Player) (left right : State L Γ)
     (inputEq : ∀ {x τ} (h : HasVar Γ x (.privateInput who τ)), left.get h = right.get h)
     (ownEq : ∀ {x τ} (h : HasVar Γ x (.commitment who τ)), left.get h = right.get h) :
     sourceObserve who left = sourceObserve who right := by
-  have cellsEq : (sourceObserve who left).cells = (sourceObserve who right).cells := by
-    funext x cell h
-    cases cell with
+  have varsEq : (sourceObserve who left).vars = (sourceObserve who right).vars := by
+    funext x kind h
+    cases kind with
     | publicData τ =>
         rw [sourceObserve_publicData, sourceObserve_publicData, publicEq h]
     | publication τ =>
@@ -106,8 +106,8 @@ theorem sourceObserve_congr (who : Player) (left right : State L Γ)
         · subst same
           simp [inputEq h]
         · simp [same]
-  calc sourceObserve who left = ⟨(sourceObserve who left).cells⟩ := rfl
-    _ = ⟨(sourceObserve who right).cells⟩ := by rw [cellsEq]
+  calc sourceObserve who left = ⟨(sourceObserve who left).vars⟩ := rfl
+    _ = ⟨(sourceObserve who right).vars⟩ := by rw [varsEq]
     _ = sourceObserve who right := rfl
 
 end SourceObserve
@@ -115,7 +115,7 @@ end SourceObserve
 namespace SourceProgram
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [resultTypes : IExpr.ResultTypes L]
 variable {Γ : SourceCtx Player L} {O : Finset VarId} {name x : VarId} {owner : Player}
-variable {payload : L.Ty} {c : CellTy Player L}
+variable {payload : L.Ty} {c : VarTy Player L}
 
 inductive OwnAction (Player : Type) (L : IExpr) where
   | commit (owner : Player) (name : VarId) (payload : L.Ty)
@@ -123,7 +123,7 @@ inductive OwnAction (Player : Type) (L : IExpr) where
   | reveal (owner : Player) (name : VarId) (attempt : Bool)
 
 abbrev History (Player : Type) (L : IExpr) := Player → List (OwnAction Player L)
-/-- The cells, disqualification status and actual own choices visible to a player. -/
+/-- The variables, disqualification status and actual own choices visible to a player. -/
 structure DecisionView (who : Player) (Γ : SourceCtx Player L) where
   observation : SourceObservation L who Γ
   disqualifications : Disqualifications Player

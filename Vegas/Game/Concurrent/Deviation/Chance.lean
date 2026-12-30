@@ -152,7 +152,7 @@ private theorem sample_traffic {name : VarId} {payload : L.Ty}
         exact (back_sample_view D.deviator name left.source _).symm.trans
           (back.trans (back_sample_view D.deviator name right.source _))
       · exact congrArg (fun view : DecisionView D.deviator ((name, .publicData payload) :: Γ) =>
-          view.observation.cells.get .here) same)
+          view.observation.vars.get .here) same)
   refine ⟨noise, joint.trans (congrArg (fun law => PMF.bind law _) ?_)⟩
   have marginal := congrArg (PMF.map Prod.fst) joint
   simp only [PMF.map_bind, PMF.map_comp, Function.comp_def, pmf_map_fun_const, PMF.bind_pure]

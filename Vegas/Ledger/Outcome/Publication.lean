@@ -10,8 +10,8 @@ public import Vegas.Ledger.Outcome.EffectiveOpening
 
 /-! # Canonical outcome law across publication rounds
 
-The canonical outcome law observes the final configuration through a readout.
-Equality of full key laws suffices for every key-determined readout. When the
+The canonical outcome law observes the final configuration through an observable.
+Equality of full key laws suffices for every key-determined observable. When the
 reference never disqualifies a player, protected publication rounds can also be classified
 by the exact sets of disqualifications permitted as exceptions.
 -/
@@ -37,7 +37,7 @@ def BindingHolds (config : graph.Config) (event : graph.EventId) : Prop :=
   | .resolve _ _ binding _ _ _ => ∃ value, binding.get? config.store = some (.success value)
   | _ => True
 
-/-- A key-determined readout has the same law wherever the canonical key law is
+/-- A key-determined observable has the same law wherever the canonical key law is
 the same. -/
 theorem outcomeDistribution_eq_of_canonicalDistribution_eq {Outcome : Type*}
     {profile : graph.BehavioralProfile}
@@ -49,7 +49,7 @@ theorem outcomeDistribution_eq_of_canonicalDistribution_eq {Outcome : Type*}
   map_congr_of_factors runKey read same (keyed _ _)
 
 /-- Automatic completion preserves the outcome law of a
-ready-independent profile through a key-determined readout. -/
+ready-independent profile through a key-determined observable. -/
 theorem outcomeDistribution_drain {Outcome : Type*} {profile : graph.BehavioralProfile}
     (independent : ReadyIndependent profile) (read : graph.Config → Outcome)
     (keyed : ∀ left right : graph.Config, runKey left = runKey right → read left = read right)

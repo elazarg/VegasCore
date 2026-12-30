@@ -27,7 +27,7 @@ variable {Player : Type} [DecidableEq Player]
   (deadlines : EventDeadlines graph)
   (leaks : MessageNetwork.LeakRule Player (EnvelopeContent graph))
 
-/-- Coupling the public draw preserves the viewer's complete traffic readout,
+/-- Coupling the public draw preserves the viewer's complete traffic observable,
 including the builder's true pre-sample observation. -/
 theorem bindingTraffic_sample_result
     (left right : (reactiveApplication deadlines leaks).Execution) (viewer : Player)
@@ -146,7 +146,7 @@ end Vegas.Ledger
 
 namespace Vegas
 
-/-! ## Sample readout from graph configurations and traffic -/
+/-! ## Reading a sample from graph configurations and traffic -/
 
 open EventGraph Interaction Ledger
 

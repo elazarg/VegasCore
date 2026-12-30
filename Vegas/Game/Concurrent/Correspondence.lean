@@ -12,7 +12,7 @@ public import Vegas.Game.Graph.PrefixCorrespondence
 When failed reveals are unprofitable, an abstract profile and its effective-opening
 clients have the same Nash error for the declared payoffs, against every raw ledger
 policy and for every dependency choice that keeps the reveal barriers. The converse
-and the joint readout/payoff law need no payoff condition: each abstract deviation
+and the joint terminal configuration/payoff law need no payoff condition: each abstract deviation
 compiles to a ledger one with the same law.
 -/
 
@@ -39,7 +39,7 @@ completes. -/
 private def initialReading (value : State L setup.context → ℝ)
     (config : (compiledGraph setup deps).Config) : ℝ :=
   if terminal : config.cut.Terminal then
-    value (initialState setup.program (setup.graphReadout deps ⟨config, terminal⟩).state)
+    value (initialState setup.program (setup.graphSourceConfig deps ⟨config, terminal⟩).state)
   else 0
 
 include timely in
@@ -86,7 +86,7 @@ private theorem expect_ledger_initialState
     subst same
     unfold initialReading
     rw [dite_eq_left terminal]
-    exact congrArg value (setup.initialState_graphReadout deps initial
+    exact congrArg value (setup.initialState_graphSourceConfig deps initial
       ⟨final.application.config, terminal⟩ valid.reachable)
   have law : ((app.roundsFrom (ledgerInitialDistribution setup deps) builder players
       horizon).map fun final => final.application.config).map (initialReading setup deps value) =
@@ -131,7 +131,8 @@ private theorem prefixClients_congr (turns : Nat) {first last : Profile (setup.d
 
 include relaxed wellFormed timely meets agrees in
 /-- Supported play of the clients is terminal with neither disqualifications nor failed reveals, and
-the ranked readout and declared payoffs have the abstract joint law. No payoff condition is needed.
+the ranked terminal configuration and declared payoffs have the abstract joint law. No payoff
+condition is needed.
 -/
 theorem ledger_compileAbstractExtension_payoff_distribution (turns : Nat) :
     let app := ledgerApplication setup deps duration leaks
@@ -139,12 +140,13 @@ theorem ledger_compileAbstractExtension_payoff_distribution (turns : Nat) :
       (prefixClients setup deps duration leaks bound turns target) horizon
     (∀ final ∈ onLedger.support,
       final.application.config.cut.Terminal ∧ final.application.config.disqualified = ∅ ∧
-        ∃ terminal, rankedReadout setup deps duration leaks (app.finished final) =
+        ∃ terminal, rankedSourceConfig? setup deps duration leaks (app.finished final) =
           some terminal ∧ ∀ who,
             failedReveals setup.program who (publicOutcome setup.program terminal) = 0) ∧
-      onLedger.map (fun final => (rankedReadout setup deps duration leaks (app.finished final),
+      onLedger.map (fun final => (rankedSourceConfig? setup deps duration leaks
+          (app.finished final),
         setup.graphConfigPayoff deps parameter utility final.application.config)) =
-        setup.abstractReadoutPayoffLaw parameter utility abstract := by
+        setup.abstractConfigPayoffLaw parameter utility abstract := by
   intro app onLedger
   have distribution := ledger_compileAbstractExtension_distribution (turns := turns) setup deps
     relaxed wellFormed parameter utility (fun _ => 0) abstract target agrees duration leaks
@@ -153,9 +155,10 @@ theorem ledger_compileAbstractExtension_payoff_distribution (turns : Nat) :
   apply map_congr_on_support _
   intro final supported
   obtain ⟨terminal, clear, source, read, clean⟩ := distribution.1 final supported
-  have sourceClear := (graphReadout_of_ledger_clean setup deps duration leaks final terminal clear
+  have sourceClear := (graphSourceConfig_of_ledger_clean setup deps duration leaks final terminal
+      clear
     source read clean).1
-  refine Prod.ext (graphObservation_read_eq_rankedReadout setup deps duration leaks
+  refine Prod.ext (graphObservation_read_eq_rankedSourceConfig setup deps duration leaks
     parameter utility (fun _ => 0) final).symm (funext fun who => ?_)
   refine (congrFun (setup.graphConfigPayoff_terminal deps parameter utility _ terminal)
     who).trans ?_
@@ -164,8 +167,9 @@ theorem ledger_compileAbstractExtension_payoff_distribution (turns : Nat) :
   rw [dite_eq_left terminal]
   exact (disqualificationUtility_of_not_disqualified setup.program (fun _ => 0) utility
     (outcome := setup.parameterOutcome parameter
-      (setup.graphReadout deps ⟨final.application.config, terminal⟩))
-      (by change who ∉ (setup.graphReadout deps ⟨final.application.config, terminal⟩).disqualified
+      (setup.graphSourceConfig deps ⟨final.application.config, terminal⟩))
+      (by change who ∉ (setup.graphSourceConfig deps
+          ⟨final.application.config, terminal⟩).disqualified
           rw [sourceClear]
           exact Finset.notMem_empty _)).symm
 
@@ -189,7 +193,7 @@ theorem isεNash_of_ledger_compileAbstractExtension (turns : Nat) (ε : ℝ)
       (setup.graphConfigPayoff deps parameter utility) ε
       (prefixClients setup deps duration leaks bound turns target)) :
     IsεNash (setup.abstractModel.toBehavioralGameForm (instructionCount setup.program + 1))
-      (fun final who => (setup.protocolReadout final.state).elim 0
+      (fun final who => (setup.terminalConfig? final.state).elim 0
         (fun terminal => utility (setup.parameterOutcome parameter terminal) who)) ε abstract := by
   classical
   let admission := AdmissionRules.full setup.program
@@ -209,12 +213,12 @@ theorem isεNash_of_ledger_compileAbstractExtension (turns : Nat) (ε : ℝ)
       (who : Player) :
       expect (game.play (clients last)) (setup.graphConfigPayoff deps parameter utility · who) =
         expect (setup.abstractModel.runBehavioral first (instructionCount setup.program + 1))
-          (fun final => (setup.protocolReadout final.state).elim 0
+          (fun final => (setup.terminalConfig? final.state).elim 0
             (fun terminal => utility (setup.parameterOutcome parameter terminal) who)) := by
     have law := congrArg (fun law => expect law (fun observed => observed.2 who))
       (ledger_compileAbstractExtension_payoff_distribution setup deps duration leaks builder bound
         timely relaxed wellFormed meets parameter utility first last extending turns).2
-    simp only [Setup.abstractReadoutPayoffLaw, expect_map, Function.comp_def] at law
+    simp only [Setup.abstractConfigPayoffLaw, expect_map, Function.comp_def] at law
     change expect (((ledgerApplication setup deps duration leaks).roundsFrom _ _ _ _).map _) _ = _
     rw [expect_map]
     exact law
@@ -246,7 +250,7 @@ ledger policy, for the same declared payoffs. -/
 theorem ledger_compileAbstractExtension_isεNash_iff
     (unprofitable : setup.FailuresUnprofitable parameter utility) (turns : Nat) (ε : ℝ) :
     IsεNash (setup.abstractModel.toBehavioralGameForm (instructionCount setup.program + 1))
-        (fun final who => (setup.protocolReadout final.state).elim 0
+        (fun final who => (setup.terminalConfig? final.state).elim 0
           (fun terminal => utility (setup.parameterOutcome parameter terminal) who)) ε abstract ↔
       IsεNash (ledgerGame setup deps duration leaks builder horizon)
         (setup.graphConfigPayoff deps parameter utility) ε
@@ -287,44 +291,44 @@ theorem ledger_compileAbstractExtension_isεNash_iff
 
 omit initialFinite in
 include wellFormed in
-/-- The forfeit changes no abstract readout and payoff law. -/
-theorem abstractReadoutPayoffLaw_forfeit (forfeit : ℝ) :
-    setup.abstractReadoutPayoffLaw parameter (forfeitUtility setup.program forfeit utility)
-        abstract = setup.abstractReadoutPayoffLaw parameter utility abstract :=
+/-- The forfeit changes no abstract law of terminal configuration and payoffs. -/
+theorem abstractConfigPayoffLaw_forfeit (forfeit : ℝ) :
+    setup.abstractConfigPayoffLaw parameter (forfeitUtility setup.program forfeit utility)
+        abstract = setup.abstractConfigPayoffLaw parameter utility abstract :=
   congrArg (fun payoff : setup.abstractProtocol.History → Player → ℝ =>
     (setup.abstractModel.runBehavioral abstract (instructionCount setup.program + 1)).map
       (fun final : setup.abstractProtocol.History =>
-        (setup.protocolReadout final.state, payoff final)))
-    (setup.forfeitUtility_of_abstract_readout wellFormed parameter utility forfeit)
+        (setup.terminalConfig? final.state, payoff final)))
+    (setup.forfeitUtility_of_abstract_terminalConfig wellFormed parameter utility forfeit)
 
 include relaxed wellFormed timely meets agrees finite in
 /-- With a forfeit covering the utility spread, the clients keep the abstract Nash error against all
 raw ledger policies, finish without disqualifications or failed reveals, and keep the abstract joint
-law of the ranked readout and payoffs. -/
+law of the ranked terminal configuration and payoffs. -/
 theorem ledger_compileAbstractExtension_implements (turns : Nat) (forfeit : ℝ)
     (range : ∀ high low who, utility high who - utility low who ≤ forfeit) (ε : ℝ)
     (equilibrium : IsεNash (setup.abstractModel.toBehavioralGameForm
       (instructionCount setup.program + 1))
-      (fun final who => (setup.protocolReadout final.state).elim 0
+      (fun final who => (setup.terminalConfig? final.state).elim 0
         (fun state => utility (setup.parameterOutcome parameter state) who)) ε abstract) :
     let app := ledgerApplication setup deps duration leaks
     (ledgerNashProblem setup deps parameter (forfeitUtility setup.program forfeit utility) duration
       leaks builder horizon ε).Implements
-        (setup.abstractReadoutPayoffLaw parameter utility abstract)
+        (setup.abstractConfigPayoffLaw parameter utility abstract)
         (fun candidate => candidate = prefixClients setup deps duration leaks bound turns target ∧
           ∀ final ∈ (app.roundsFrom (ledgerInitialDistribution setup deps) builder candidate
             horizon).support,
             final.application.config.cut.Terminal ∧ final.application.config.disqualified = ∅ ∧
-              ∃ terminal, rankedReadout setup deps duration leaks (app.finished final) =
+              ∃ terminal, rankedSourceConfig? setup deps duration leaks (app.finished final) =
                 some terminal ∧ ∀ who,
                   failedReveals setup.program who (publicOutcome setup.program terminal) = 0) := by
   intro app
-  have same := setup.forfeitUtility_of_abstract_readout wellFormed parameter utility forfeit
+  have same := setup.forfeitUtility_of_abstract_terminalConfig wellFormed parameter utility forfeit
   have distribution := ledger_compileAbstractExtension_payoff_distribution setup deps duration leaks
     builder bound timely relaxed wellFormed meets parameter
     (forfeitUtility setup.program forfeit utility) abstract target agrees turns
   exact ⟨_, ⟨rfl, distribution.1⟩, distribution.2.trans
-      (abstractReadoutPayoffLaw_forfeit setup wellFormed parameter utility abstract forfeit),
+      (abstractConfigPayoffLaw_forfeit setup wellFormed parameter utility abstract forfeit),
     (ledger_compileAbstractExtension_isεNash_iff setup deps duration leaks builder bound timely
       relaxed wellFormed meets parameter _ abstract target agrees finite
       (setup.forfeitUtility_bounded range) (setup.failuresUnprofitable_of_forfeit parameter range)

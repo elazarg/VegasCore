@@ -9,7 +9,7 @@ public import Vegas.Ledger.Contract.Invariant
 
 /-! # Invariants of automatic graph completion
 
-Automatic completion preserves the same ledger invariant, typed cells and
+Automatic completion preserves the same ledger invariant, typed variables and
 relative deadlines as inclusion, samples and expiry.
 -/
 
@@ -67,7 +67,7 @@ theorem Invariant.drain {inputs : graph.Inputs} {state : State graph}
     (invariant : state.Invariant inputs) : state.drain.Invariant inputs :=
   invariant.drainFuel state.config.remaining
 
-/-- Automatic completion retains every existing typed cell without reachability assumptions. -/
+/-- Automatic completion retains every existing typed variable without reachability assumptions. -/
 theorem completeAutomatic_store_of_some (state : State graph) (event : graph.EventId)
     (eligible : state.AutomaticReady event) (field : graph.Field)
     (value : (graph.layout field).Value) (stored : state.config.store field = some value) :
@@ -75,7 +75,7 @@ theorem completeAutomatic_store_of_some (state : State graph) (event : graph.Eve
   obtain ⟨action, supported⟩ := state.completeAutomatic_step event eligible
   exact state.config.step_store_of_some _ event eligible.1 action supported field value stored
 
-/-- The bounded automatic trace retains every existing typed cell. -/
+/-- The bounded automatic trace retains every existing typed variable. -/
 theorem drainFuel_store_of_some (fuel : Nat) (state : State graph) (field : graph.Field)
     (value : (graph.layout field).Value) (stored : state.config.store field = some value) :
     (drainFuel fuel state).config.store field = some value := by
@@ -84,7 +84,7 @@ theorem drainFuel_store_of_some (fuel : Nat) (state : State graph) (field : grap
       before.completeAutomatic_store_of_some event eligible field value current)
     fuel state stored
 
-/-- Fully draining automatic events retains every existing typed cell. -/
+/-- Fully draining automatic events retains every existing typed variable. -/
 theorem drain_store_of_some (state : State graph) (field : graph.Field)
     (value : (graph.layout field).Value) (stored : state.config.store field = some value) :
     state.drain.config.store field = some value :=

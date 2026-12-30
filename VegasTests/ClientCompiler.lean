@@ -73,7 +73,7 @@ example (abstract : Vegas.Examples.OddsEvens.setup.abstractModel.BehavioralAsses
       (specification.game.observation) =
     (Vegas.Examples.OddsEvens.setup.abstractModel.runBehavioral abstract.strategy
       (instructionCount Vegas.Examples.OddsEvens.setup.program + 1)).map
-      (Vegas.programReadoutDisqualification Vegas.Examples.OddsEvens.setup (fun _ => ())
+      (Vegas.programConfigAndPayoffs Vegas.Examples.OddsEvens.setup (fun _ => ())
         Vegas.Examples.OddsEvens.sourceUtility (fun _ => 0)) :=
   (compiled abstract equilibrium).ledgerClients_outcomeDistribution (by intro _ _; rfl)
 

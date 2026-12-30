@@ -71,7 +71,7 @@ the settled-payoff vector of a ledger state. -/
 def observation (state : (app).ProtocolState) :
     PMF (Option (Config Player L setup.program.terminalCtx) × (Player → ℝ)) :=
   (game.settlement state).map fun payoffs =>
-    (sourceReadout setup deadlines leaks state, payoffs)
+    (sourceConfig? setup deadlines leaks state, payoffs)
 
 /-- A player's expected audited utility at a ledger protocol state. -/
 def payoff (who : Player) (state : (app).ProtocolState) : ℝ :=
@@ -123,7 +123,7 @@ so one specification serves every abstract equilibrium of the game. -/
 structure ClientSpec extends LedgerSpec setup deadlines leaks bounds horizon builder parameter
     utility disqualifiedPayoff where
   disqualifiedPayoff_le : ∀ (final : setup.abstractProtocol.History) terminal,
-    setup.protocolReadout final.state = some terminal →
+    setup.terminalConfig? final.state = some terminal →
       ∀ who, disqualifiedPayoff who ≤ utility (setup.parameterOutcome parameter terminal) who
   /-- Every value of each initial binding input type belongs to the catalogue. -/
   inputValues : bounds.CoversInputValues
@@ -164,7 +164,7 @@ variable {setup deadlines leaks bounds horizon builder}
 
 /-- Actual settled continuations of one assessment refinement. Matching legal
 histories retain their complete normalized terminal-history/payoff law without
-charges. Clean regular boundaries also retain source readout, ordinary payoff
+charges. Clean regular boundaries also retain terminal configuration, ordinary payoff
 and freedom from disqualifications and failed reveals. -/
 def ClientContinuationCorrectness
     (game : ClientGame setup deadlines leaks bounds horizon builder
@@ -198,7 +198,7 @@ def ClientContinuationCorrectness
       (∀ final ∈ ((raw).runFrom Initial horizon builder assessment.strategy rawStart).support,
         ∃ (control : (app).Control) (terminal : Config Player L setup.program.terminalCtx),
           final.state = some control ∧
-          sourceReadout setup deadlines leaks final.state = some terminal ∧
+          sourceConfig? setup deadlines leaks final.state = some terminal ∧
           control.execution.application.config.disqualified = ∅ ∧
           ∀ who, failedReveals setup.program who (publicOutcome setup.program terminal) = 0) ∧
       ((raw).runFrom Initial horizon builder assessment.strategy rawStart).bind
@@ -209,7 +209,7 @@ def ClientContinuationCorrectness
 
 /-- A semantic artifact retaining the abstract assessment at source decisions,
 certifying equilibrium in the bounded raw response-menu game, and preserving
-the complete source readout and settled payoff law. -/
+the complete terminal configuration and settled payoff law. -/
 structure ClientCompilation (abstract : setup.abstractModel.BehavioralAssessment) where
   assessment : (model).BehavioralAssessment
   refinement : ClientAssessmentRefinement setup deadlines leaks bounds horizon builder
@@ -233,6 +233,6 @@ structure ClientCompilation (abstract : setup.abstractModel.BehavioralAssessment
       (fun final => spec.game.observation final.state) =
     (setup.abstractModel.runBehavioral abstract.strategy
       (instructionCount setup.program + 1)).map
-      (programReadoutDisqualification setup parameter utility disqualifiedPayoff)
+      (programConfigAndPayoffs setup parameter utility disqualifiedPayoff)
 
 end Vegas

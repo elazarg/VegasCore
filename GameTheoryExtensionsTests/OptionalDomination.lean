@@ -75,7 +75,7 @@ theorem no_attained_minimum (number : ℕ) :
 /-- The actual generic comparison applies to the infinite supported laws and
 their integrability certificates, without selecting a minimum or floor. -/
 theorem failure_does_not_improve : expect outcomeDistribution value ≤ expect reference payoff := by
-  exact expect_le_of_dominated_readout outcomeDistribution reference id (by
+  exact expect_le_of_dominated_result outcomeDistribution reference id (by
     intro number
     rw [PMF.map_id, outcomeDistribution, mix_apply,
       pmf_map_apply_of_injective _ (Option.some_injective ℕ)]

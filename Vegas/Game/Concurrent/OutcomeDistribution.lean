@@ -91,8 +91,8 @@ private theorem ledger_abstract_distribution_of_attempting (setup : Setup (Playe
       onLedger.map (fun final => setup.graphObservation deps parameter utility disqualifiedPayoff
         final.application.config) =
         (setup.abstractModel.runBehavioral abstract (instructionCount setup.program + 1)).map
-          (fun final => (setup.protocolReadout final.state, fun who =>
-            (setup.protocolReadout final.state).elim 0
+          (fun final => (setup.terminalConfig? final.state, fun who =>
+            (setup.terminalConfig? final.state).elim 0
               (fun terminal => utility (setup.parameterOutcome parameter terminal) who))) := by
   classical
   intro app source reference clients onLedger
@@ -150,7 +150,7 @@ private theorem ledger_abstract_distribution_of_attempting (setup : Setup (Playe
           simp only [read, Config.erase_erase]
     _ = graphPlay.map (fun outcome => read outcome.1) :=
       (play_outcomeDistribution setup deps ordinary read).symm
-    _ = graphPlay.map (fun outcome => (some (setup.graphReadout deps outcome), fun who =>
+    _ = graphPlay.map (fun outcome => (some (setup.graphSourceConfig deps outcome), fun who =>
         setup.graphPayoff deps parameter utility disqualifiedPayoff who outcome.1)) := by
       apply map_congr_on_support
       intro outcome selected
@@ -161,7 +161,8 @@ private theorem ledger_abstract_distribution_of_attempting (setup : Setup (Playe
       rfl
     _ = _ := sourceDistribution
 
-/-- Exact abstract ledger observation laws certify completion and successful ranked readout. -/
+/-- Exact abstract ledger observation laws certify completion and successful ranked terminal
+configuration. -/
 private theorem ledger_clean_of_abstract_distribution (setup : Setup (Player := Player) (L := L))
     [Finite Player] (deps : setup.dataflowGraph.Dependencies) (wellFormed : setup.WellFormed)
     {Parameter : Type} (parameter : State L setup.context → Parameter)
@@ -180,14 +181,14 @@ private theorem ledger_clean_of_abstract_distribution (setup : Setup (Player := 
       (ledgerInitialDistribution setup deps) builder clients horizon).map (fun final =>
         setup.graphObservation deps parameter utility disqualifiedPayoff final.application.config) =
           (setup.abstractModel.runBehavioral abstract (instructionCount setup.program + 1)).map
-            (fun final => (setup.protocolReadout final.state, fun who =>
-              (setup.protocolReadout final.state).elim 0
+            (fun final => (setup.terminalConfig? final.state, fun who =>
+              (setup.terminalConfig? final.state).elim 0
                 (fun terminal => utility (setup.parameterOutcome parameter terminal) who))))
     (final : (ledgerApplication setup deps duration leaks).Execution)
     (selected : final ∈ ((ledgerApplication setup deps duration leaks).roundsFrom
       (ledgerInitialDistribution setup deps) builder clients horizon).support) :
     final.application.config.cut.Terminal ∧ final.application.config.disqualified = ∅ ∧
-      ∃ terminal, rankedReadout setup deps duration leaks
+      ∃ terminal, rankedSourceConfig? setup deps duration leaks
         ((ledgerApplication setup deps duration leaks).finished final) = some terminal ∧
           ∀ who, failedReveals setup.program who (publicOutcome setup.program terminal) = 0 := by
   classical
@@ -199,22 +200,22 @@ private theorem ledger_clean_of_abstract_distribution (setup : Setup (Player := 
     horizon le_rfl final selected
   have complete : final.application.config.cut.Terminal := timely.completes _ trace
     (by exact ⟨Nat.sub_self _, rfl⟩)
-  let terminal := setup.graphReadout deps ⟨final.application.config, complete⟩
+  let terminal := setup.graphSourceConfig deps ⟨final.application.config, complete⟩
   have observed : setup.graphObservation deps parameter utility disqualifiedPayoff
       final.application.config ∈
       ((setup.abstractModel.runBehavioral abstract (instructionCount setup.program + 1)).map
-        (fun final => (setup.protocolReadout final.state, fun who =>
-          (setup.protocolReadout final.state).elim 0
+        (fun final => (setup.terminalConfig? final.state, fun who =>
+          (setup.terminalConfig? final.state).elim 0
             (fun terminal => utility (setup.parameterOutcome parameter terminal) who)))).support
               := by
     rw [← law, PMF.mem_support_map_iff]
     exact ⟨final, selected, rfl⟩
   obtain ⟨history, _, same⟩ := (PMF.mem_support_map_iff _ _ _).mp observed
-  have sourceRead : setup.protocolReadout history.state = some terminal := by
+  have sourceRead : setup.terminalConfig? history.state = some terminal := by
     have read := congrArg Prod.fst same
-    change setup.protocolReadout history.state =
+    change setup.terminalConfig? history.state =
       (if stopped : final.application.config.cut.Terminal then
-        some (setup.graphReadout deps ⟨final.application.config, stopped⟩) else none) at read
+        some (setup.graphSourceConfig deps ⟨final.application.config, stopped⟩) else none) at read
     simpa only [dite_eq_left complete] using read
   have regularState := setup.regularState_trace wellFormed history.trace
   have sourceClear : terminal.disqualified = ∅ := Finset.eq_empty_iff_forall_notMem.mpr
@@ -225,7 +226,7 @@ private theorem ledger_clean_of_abstract_distribution (setup : Setup (Player := 
     rwa [disqualified_rankedConfig] at sourceClear
   refine ⟨complete, ledgerClear, terminal, ?_, fun who =>
     setup.failedReveals_eq_zero_of_regularState regularState who sourceRead⟩
-  unfold rankedReadout ReactiveApplication.finished
+  unfold rankedSourceConfig? ReactiveApplication.finished
   simp only [Option.bind_some]
   rw [ite_eq_left complete]
   have storeEq : (rankedConfig (graph := G) final.application.config complete).store =
@@ -274,14 +275,14 @@ theorem ledger_compileAbstractExtension_distribution (setup : Setup (Player := P
     let onLedger := app.roundsFrom (ledgerInitialDistribution setup deps) builder clients horizon
     (∀ final ∈ onLedger.support,
       final.application.config.cut.Terminal ∧ final.application.config.disqualified = ∅ ∧
-        ∃ terminal, rankedReadout setup deps duration leaks (app.finished final) =
+        ∃ terminal, rankedSourceConfig? setup deps duration leaks (app.finished final) =
           some terminal ∧ ∀ who,
             failedReveals setup.program who (publicOutcome setup.program terminal) = 0) ∧
       onLedger.map (fun final => setup.graphObservation deps parameter utility disqualifiedPayoff
         final.application.config) =
         (setup.abstractModel.runBehavioral abstract (instructionCount setup.program + 1)).map
-          (fun final => (setup.protocolReadout final.state, fun who =>
-            (setup.protocolReadout final.state).elim 0
+          (fun final => (setup.terminalConfig? final.state, fun who =>
+            (setup.terminalConfig? final.state).elim 0
               (fun terminal => utility (setup.parameterOutcome parameter terminal) who))) := by
   classical
   intro app source reference clients onLedger

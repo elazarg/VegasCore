@@ -56,7 +56,7 @@ def answerGuard : SourceGuard simpleExpr ((2, .publication .bool) :: initialCtx)
     schemaNames := by decide
     subjectFresh := by decide
     code := .constBool true
-    reads := fun cell => nomatch cell }
+    reads := fun var => nomatch var }
 
 def program : SourceProgram Player simpleExpr initialCtx {0} :=
   .reveal 2 alice 0 (by decide) .here (by decide) <|
@@ -140,12 +140,12 @@ theorem answerGuard_predicts
 
 theorem wellFormed : setup.WellFormed where
   initialValues := by
-    intro initial supported name owner payload cell
+    intro initial supported name owner payload var
     obtain ⟨bit, label, rfl⟩ := (initialDistribution_support initial).mp supported
-    cases cell with
+    cases var with
     | here => exact ⟨bit, rfl⟩
-    | there cell => cases cell with
-      | there cell => cases cell
+    | there var => cases var with
+      | there var => cases var
   guardsSatisfiable := by
     intro initial supported
     change (∃ answer, answerGuard.predicts _ answer = true) ∧ _
@@ -341,24 +341,24 @@ theorem abstract_forfeit (reward forfeit : ℝ) (bit : Bool) (label : Fin 3) :
         2 / 5 := by
   have success : Successful (finalState bit label true safe true) := by
     constructor
-    · intro name owner payload cell
-      cases cell with
-      | there cell => cases cell with
+    · intro name owner payload var
+      cases var with
+      | there var => cases var with
         | here => exact ⟨safe, rfl⟩
-        | there cell => cases cell with
-          | there cell => cases cell with
+        | there var => cases var with
+          | there var => cases var with
             | here => exact ⟨bit, rfl⟩
-            | there cell => cases cell with
-              | there cell => cases cell
-    · intro name payload cell
-      cases cell with
+            | there var => cases var with
+              | there var => cases var
+    · intro name payload var
+      cases var with
       | here => exact ⟨safe, rfl⟩
-      | there cell => cases cell with
-        | there cell => cases cell with
+      | there var => cases var with
+        | there var => cases var with
           | here => exact ⟨bit, rfl⟩
-          | there cell => cases cell with
-            | there cell => cases cell with
-              | there cell => cases cell
+          | there var => cases var with
+            | there var => cases var with
+              | there var => cases var
   rw [forfeitUtility_of_successful program forfeit (grossUtility reward) _ _ success alice,
     forfeitUtility_of_successful program forfeit (grossUtility reward) _ _ success bob]
   exact abstract_gross reward bit label
@@ -401,7 +401,7 @@ theorem abstract_decisionRecall : setup.abstractModel.DecisionRecall :=
 
 def abstractPayoff (reward : ℝ) (who : Player)
     (history : setup.abstractProtocol.History) : ℝ :=
-  (setup.protocolReadout history.state).elim 0 (fun terminal =>
+  (setup.terminalConfig? history.state).elim 0 (fun terminal =>
     grossUtility reward (setup.parameterOutcome parameter terminal) who)
 
 /-- The actual initialized three-instruction game with disqualification has a sequential
@@ -459,7 +459,7 @@ theorem bob_afterAlice_observation (bit : Bool) (label other : Fin 3) :
     sourceObserve bob (afterAliceState bit label) =
       sourceObserve bob (afterAliceState bit other) := by
   apply congrArg SourceObservation.mk
-  funext name cell member
+  funext name kind member
   cases member with
   | here => rfl
   | there member => cases member with
@@ -470,7 +470,7 @@ theorem bob_afterAlice_observation (bit : Bool) (label other : Fin 3) :
 
 def randomizedAnswerProfile (answers : Bool → PMF Answer) : BehavioralProfile program :=
   fun _ => ⟨fun _ _ _ => PMF.pure true,
-    ⟨fun _ view _ => (answers ((view.observation.cells.get .here).getD false)).map
+    ⟨fun _ view _ => (answers ((view.observation.vars.get .here).getD false)).map
       (some ∘ PublicationResult.success),
       ⟨fun _ _ _ => PMF.pure true, PUnit.unit⟩⟩⟩
 
@@ -698,13 +698,13 @@ theorem openedHistory_injective : Function.Injective
   have initialEq : sourceInitial first.1 first.2 = sourceInitial second.1 second.2 := by
     have configs := Sum.inl.inj (Sum.inr.inj (Option.some.inj states))
     have envs := congrArg (fun config => config.state) configs
-    change Env.cons (Val := CellVal (Player := Player) simpleExpr)
+    change Env.cons (Val := VarVal (Player := Player) simpleExpr)
         (x := 2) (τ := .publication .bool) (.success first.1)
         (sourceInitial first.1 first.2) =
-      Env.cons (Val := CellVal (Player := Player) simpleExpr)
+      Env.cons (Val := VarVal (Player := Player) simpleExpr)
         (x := 2) (τ := .publication .bool) (.success second.1)
         (sourceInitial second.1 second.2) at envs
-    funext name cell member
+    funext name kind member
     exact congrArg (fun state => state.get (.there member)) envs
   exact sourceInitial_injective initialEq
 

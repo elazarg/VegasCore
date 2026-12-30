@@ -11,7 +11,7 @@ public import GameTheory.Math.Probability.Expectation
 
 The disqualification utility is a rule of the game, rather than a hypothesis on an arbitrary
 valuation. A disqualified owner receives its declared disqualification utility under every
-continuation; the ordinary utility reads typed cells and the record of disqualifications.
+continuation; the ordinary utility reads typed variables and the record of disqualifications.
 -/
 
 noncomputable section

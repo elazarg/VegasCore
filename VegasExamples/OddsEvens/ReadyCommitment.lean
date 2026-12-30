@@ -491,8 +491,8 @@ theorem periodic_ready_odd_activation_posterior
     intro boundary supported
     obtain ⟨cursor, config, _⟩ := oddReadyCommitmentRun_support fixed_boundary_metadata
       bit boundary supported
-    obtain ⟨activated, _, law, readout, _, _⟩ := oddReadyActivation bit boundary cursor config
-    rw [law, PMF.pure_map, readout]
+    obtain ⟨activated, _, law, read, _, _⟩ := oddReadyActivation bit boundary cursor config
+    rw [law, PMF.pure_map, read]
     rfl
   have stored (bit : Bool) (execution : app.Execution)
       (supported : execution ∈ (branch bit).support) :

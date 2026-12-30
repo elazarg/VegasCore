@@ -35,9 +35,9 @@ theorem preserving_requires_mismatch_mass (deposit : Player → ℝ) (funded : 0
       (bound).wellFoundedHistories
       (fun i h => TerminalAudit.utility (base) app.stateTraffic (audit) deposit h.state i))
     (preserves : ((raw).run initial horizon builder a.strategy).map
-      (fun h => sourceReadout setup rt leaks h.state) =
+      (fun h => sourceConfig? setup rt leaks h.state) =
       (setup.abstractModel.runBehavioral assessment.strategy (instructionCount program + 1)).map
-        (fun h => setup.protocolReadout h.state)) :
+        (fun h => setup.terminalConfig? h.state)) :
     let p := (raw).decodeProfile initial horizon builder a.strategy
     let run := app.roundsFrom initial builder (discloseAtFirst true p) horizon
     (50 - deposit even) / 60 ≤ (run.toOuterMeasure

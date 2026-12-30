@@ -24,7 +24,7 @@ open CommitRevealAuction
 abbrev graph := (toProgramOrderGraph program).relaxReveals
 instance : NeZero (toProgramOrderGraph program).order.eventCount := ⟨by decide⟩
 instance : NeZero graph.order.eventCount := ⟨by decide⟩
-abbrev initial : graph.Config := Config.initial (encodeInputs (Env.empty (CellVal simpleExpr)))
+abbrev initial : graph.Config := Config.initial (encodeInputs (Env.empty (VarVal simpleExpr)))
 theorem first_ready : initial.cut.Ready 0 := by decide
 abbrev first : graph.Config := initial.complete 0 first_ready (some (.success 6)) (.success 6)
 theorem second_ready : first.cut.Ready 1 := by

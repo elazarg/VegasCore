@@ -23,7 +23,7 @@ theorem abstract_equilibrium_exists :
     ∃ assessment : setup.abstractModel.BehavioralAssessment,
       assessment.IsSequentialEquilibrium setup.abstract_decision_antichain
         setup.abstract_bounded.wellFoundedHistories
-        (fun who final => (setup.protocolReadout final.state).elim 0
+        (fun who final => (setup.terminalConfig? final.state).elim 0
           (fun terminal => sourceUtility (setup.parameterOutcome (fun _ => ()) terminal) who)) := by
   exact setup.exists_abstractSequentialEquilibrium (fun _ => ()) sourceUtility
 

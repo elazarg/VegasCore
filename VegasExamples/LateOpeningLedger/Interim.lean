@@ -51,9 +51,9 @@ private def base (reward forfeit : ℝ) :=
 
 private theorem bob_base (reward forfeit : ℝ) (penalty : 0 ≤ forfeit) (s : app.ProtocolState) :
     -forfeit ≤ base reward forfeit s bob ∧ base reward forfeit s bob ≤ 1 := by
-  change -forfeit ≤ (sourceReadout setup deadlines leaks s).elim 0 _ ∧
-    (sourceReadout setup deadlines leaks s).elim 0 _ ≤ 1
-  cases sourceReadout setup deadlines leaks s with
+  change -forfeit ≤ (sourceConfig? setup deadlines leaks s).elim 0 _ ∧
+    (sourceConfig? setup deadlines leaks s).elim 0 _ ≤ 1
+  cases sourceConfig? setup deadlines leaks s with
   | none => exact ⟨neg_nonpos.mpr penalty, zero_le_one⟩
   | some source =>
     let outcome := setup.parameterOutcome parameter source
@@ -120,9 +120,9 @@ theorem sender_submission_permitted (q : Chance) (reward forfeit : ℝ) (deposit
     (by change reward - -(2 * forfeit) < 1 * 1 * deposit alice; linarith)
     a rational site past view info clean quiet material chosen
   intro s
-  change -(2 * forfeit) ≤ (sourceReadout setup deadlines leaks s).elim 0 _ ∧
-    (sourceReadout setup deadlines leaks s).elim 0 _ ≤ reward
-  cases sourceReadout setup deadlines leaks s with
+  change -(2 * forfeit) ≤ (sourceConfig? setup deadlines leaks s).elim 0 _ ∧
+    (sourceConfig? setup deadlines leaks s).elim 0 _ ≤ reward
+  cases sourceConfig? setup deadlines leaks s with
   | none =>
     change -(2 * forfeit) ≤ 0 ∧ 0 ≤ reward
     exact ⟨by linarith, positive⟩

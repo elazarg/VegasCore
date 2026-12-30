@@ -19,25 +19,25 @@ open GameTheory GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
 variable {Principal O : Type} [DecidableEq Principal] [Finite Principal]
   {app : ReactiveApplication Principal} (menu : app.ResponseMenu)
   (initial : PMF app.State) (horizon : Nat) (builder : app.Builder)
-  (payoff : app.ProtocolState → Principal → ℝ) (readout : app.ProtocolState → O)
+  (payoff : app.ProtocolState → Principal → ℝ) (result : app.ProtocolState → O)
 
 /-- Equilibrium against the menu, evaluated by the builder on decoded clients. -/
 def clientProblem :
     ImplementationProblem (menu.information initial horizon builder).BehavioralAssessment O where
   law a := (app.roundsFrom initial builder
     (menu.decodeProfile initial horizon builder a.strategy) horizon).map
-      (fun e => readout (app.finished e))
+      (fun e => result (app.finished e))
   equilibrium a := a.IsSequentialEquilibrium
     (menu.decisionInformationAntichain initial horizon builder)
     (menu.bounded initial horizon builder).wellFoundedHistories (fun i h => payoff h.state i)
 
-/-- The ledger readout agrees with observation of the menu's terminal history. -/
+/-- The ledger result agrees with observation of the menu's terminal history. -/
 theorem clientProblem_eq :
-    menu.clientProblem initial horizon builder payoff readout =
+    menu.clientProblem initial horizon builder payoff result =
       (menu.information initial horizon builder).sequentialProblem
         (menu.bounded initial horizon builder).wellFoundedHistories
         (menu.decisionInformationAntichain initial horizon builder)
-        (fun i h => payoff h.state i) (fun h => PMF.pure (readout h.state)) := by
+        (fun i h => payoff h.state i) (fun h => PMF.pure (result h.state)) := by
   unfold clientProblem InformationModel.sequentialProblem
   congr 1
   funext a
@@ -51,14 +51,14 @@ theorem clientProblem_eq :
     refine h.trans ?_
     simp only [finish, roundsFrom, PMF.map_bind]
     rfl
-  have projected := congrArg (PMF.map readout) states.symm
+  have projected := congrArg (PMF.map result) states.symm
   rw [PMF.map_comp, PMF.map_comp] at projected
   exact projected
 
 /-- A fixed finitely branching application has compact equilibrium laws,
 even if observations and application states range over infinite types. -/
 theorem clientProblem_compactLaws [app.FiniteNature initial builder] :
-    (menu.clientProblem initial horizon builder payoff readout).CompactLaws
+    (menu.clientProblem initial horizon builder payoff result).CompactLaws
       (fun _ => True) := by
   rw [clientProblem_eq]
   exact InformationModel.sequentialProblem_compactLaws _ _ _ _ _ _ (by intros; trivial)

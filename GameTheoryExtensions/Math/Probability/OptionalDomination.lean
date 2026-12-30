@@ -7,7 +7,7 @@ public import GameTheoryExtensions.Math.Probability.Support
 
 @[expose] public section
 
-/-! # Dominated optional readouts and integrable payoff comparisons
+/-! # Dominated optional results and integrable payoff comparisons
 
 A dominated present part can be completed by a residual law. This actual law
 identity supplies conditional integrability and a payoff comparison without a
@@ -93,7 +93,7 @@ theorem map_partialInv_apply {Source Target : Type*} (law : PMF Target)
   simp only [condition]
   simp
 
-/-- A failed partial-inverse readout means precisely that the point is outside
+/-- A failed partial-inverse result means precisely that the point is outside
 the embedding image; this supplies the protocol's debt-classification premise. -/
 theorem partialInv_eq_none_iff {Source Target : Type*} (embedding : Source ↪ Target)
     (point : Target) :
@@ -109,10 +109,10 @@ theorem partialInv_eq_none_iff {Source Target : Type*} (embedding : Source ↪ T
         exact (outside ⟨outcome,
           (embedding.injective.isPartialInv outcome point).mp reading⟩).elim
 
-/-- An integrable comparison through a partially defined readout. Successful
-readouts are atomwise dominated by the reference. Every failed supported point
+/-- An integrable comparison through a partially defined result. Successful
+results are atomwise dominated by the reference. Every failed supported point
 is worse than every supported reference outcome. No floor or minimum is needed. -/
-theorem expect_le_of_dominated_readout {Source Target : Type*}
+theorem expect_le_of_dominated_result {Source Target : Type*}
     (law : PMF Source) (reference : PMF Target) (decode : Source → Option Target)
     (dominated : ∀ outcome, (law.map decode) (some outcome) ≤ reference outcome)
     (value : Source → ℝ) (better : Target → ℝ)

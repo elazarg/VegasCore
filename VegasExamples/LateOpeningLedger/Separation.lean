@@ -29,7 +29,7 @@ theorem no_preserving_equilibrium_of_late_inclusion (q : Chance) (offers : 0 < q
       (fun who h => payoff reward forfeit deposit h.state who)) :
     (app.roundsFrom initial (builder q)
       (menu.decodeProfile initial horizon (builder q) a.strategy) horizon).map
-      (fun e => sourceReadout setup deadlines leaks (app.finished e)) ≠
+      (fun e => sourceConfig? setup deadlines leaks (app.finished e)) ≠
         prior.map fun d => some (finalConfig d.1 d.2 true safe true) := by
   intro law
   obtain ⟨bit, early, late, _, sends, waits, lastSend⟩ := equilibrium_timing_separates q offers
@@ -61,14 +61,14 @@ theorem triple_forfeit_separation (deposit : Player → ℝ)
         (fun who h => payoff 2 6 deposit h.state who) →
       (app.roundsFrom initial (builder q)
         (menu.decodeProfile initial horizon (builder q) a.strategy) horizon).map
-        (fun e => sourceReadout setup deadlines leaks (app.finished e)) ≠
+        (fun e => sourceConfig? setup deadlines leaks (app.finished e)) ≠
           prior.map fun d => some (finalConfig d.1 d.2 true safe true) := by
   intro q a eq
   apply no_preserving_equilibrium_of_late_inclusion q (by norm_num [q]) (by norm_num [q]) 2 6
     (by norm_num) (by norm_num) (by norm_num [q]) (by norm_num [q]) deposit
     (by linarith) (by linarith) a eq
 
-/-- No raw sequential equilibrium reproduces the typed readout of any abstract
+/-- No raw sequential equilibrium reproduces the terminal configuration of any abstract
 sequential equilibrium at the triple-range forfeit and the stated rate. -/
 theorem triple_forfeit_excludes_abstract_distribution (deposit : Player → ℝ)
     (fund : 14 < deposit alice) (strict : 7 < deposit bob)
@@ -81,12 +81,12 @@ theorem triple_forfeit_excludes_abstract_distribution (deposit : Player → ℝ)
         (fun who h => payoff 2 6 deposit h.state who) →
       (app.roundsFrom initial (builder q)
         (menu.decodeProfile initial horizon (builder q) a.strategy) horizon).map
-        (fun e => sourceReadout setup deadlines leaks (app.finished e)) ≠
+        (fun e => sourceConfig? setup deadlines leaks (app.finished e)) ≠
       (setup.abstractModel.runBehavioralTerminalFrom setup.abstract_bounded.wellFoundedHistories
-        source.strategy setup.abstractProtocol.initHistory).map (fun h => setup.protocolReadout
+        source.strategy setup.abstractProtocol.initHistory).map (fun h => setup.terminalConfig?
           h.state) := by
   intro _ a eq
-  rw [abstract_safe_readout 2 source selected]
+  rw [abstract_safe_terminalConfig 2 source selected]
   exact triple_forfeit_separation deposit fund strict a eq
 
 /-- For each fixed forfeit above the reward, the same ledger game and same reward
@@ -102,7 +102,7 @@ theorem some_late_inclusion_defeats_forfeit (reward forfeit : ℝ)
           (fun who h => payoff reward forfeit deposit h.state who) →
         (app.roundsFrom initial (builder q)
           (menu.decodeProfile initial horizon (builder q) a.strategy) horizon).map
-          (fun e => sourceReadout setup deadlines leaks (app.finished e)) ≠
+          (fun e => sourceConfig? setup deadlines leaks (app.finished e)) ≠
             prior.map fun d => some (finalConfig d.1 d.2 true safe true) := by
   have paid := positive.trans large
   have sum : 0 < reward + forfeit := by linarith
@@ -130,7 +130,7 @@ theorem no_uniform_ledger_forfeit (forfeit : ℝ) (nonnegative : 0 ≤ forfeit) 
           (fun who h => payoff reward forfeit deposit h.state who) →
         (app.roundsFrom initial (builder q)
           (menu.decodeProfile initial horizon (builder q) a.strategy) horizon).map
-          (fun e => sourceReadout setup deadlines leaks (app.finished e)) ≠
+          (fun e => sourceConfig? setup deadlines leaks (app.finished e)) ≠
             prior.map fun d => some (finalConfig d.1 d.2 true safe true) := by
   by_cases small : forfeit < 1
   · let q : Chance := ⟨1 / 2, by constructor <;> norm_num⟩

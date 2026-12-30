@@ -426,7 +426,7 @@ theorem delivery_whole_fidelity [Finite setup.abstractProtocol.History]
     rw [ReactiveApplication.ResponseMenu.runFrom_eq_terminal]
     refine (laws.terminal_map setup.abstract_bounded.wellFoundedHistories _ follows.plays
       follows.prompt stands.placed onTime fun placed over =>
-        delivery_readout completes placed over).trans ?_
+        delivery_terminalConfig completes placed over).trans ?_
     rw [setup.abstractModel.runBehavioralTerminalFrom_eq_runBehavioralFrom_of_bounded _
       setup.abstract_bounded]
     refine (setup.abstractOpeningProfile_runFrom wellFormed abstract.strategy _ x ?_).trans ?_

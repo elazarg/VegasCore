@@ -16,7 +16,7 @@ public import Vegas.Source.Protocol.Setup
 /-! # The fixed ledger
 The specification packages setup, observation, message bounds and the
 public roster builder with their structural compiler conditions. Its basic
-information models and readout do not depend on continuation-comparison proofs.
+information models and terminal configuration do not depend on continuation-comparison proofs.
 -/
 
 noncomputable section

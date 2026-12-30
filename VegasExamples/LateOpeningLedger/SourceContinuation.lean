@@ -127,8 +127,8 @@ def finishedHistory (bit : Bool) (label : Fin 3) (answer : Answer) :
       rw [publication_step]
       exact (PMF.mem_support_pure_iff _ _).mpr rfl)
 
-theorem finishedHistory_readout (bit : Bool) (label : Fin 3) (answer : Answer) :
-    setup.protocolReadout (finishedHistory bit label answer).state =
+theorem finishedHistory_terminalConfig (bit : Bool) (label : Fin 3) (answer : Answer) :
+    setup.terminalConfig? (finishedHistory bit label answer).state =
       some (finalConfig bit label true answer true) := by
   rfl
 
@@ -261,12 +261,12 @@ theorem bobContinuation_rounds
 
 /-- From Bob's binding decision, an arbitrary abstract policy draws its answer
 and publishes it. No later strategic choice changes the terminal store. -/
-theorem bobContinuation_readout
+theorem bobContinuation_terminalConfig
     (profile : ∀ who, setup.abstractModel.BehavioralPolicy who)
     (bit : Bool) (label : Fin 3) :
     (setup.abstractModel.runBehavioralTerminalFrom
       setup.abstract_bounded.wellFoundedHistories profile (openedHistory bit label)).map
-        (fun final => setup.protocolReadout final.state) =
+        (fun final => setup.terminalConfig? final.state) =
       (bobAnswerDistribution profile bit).map
         (fun answer => some (finalConfig bit label true answer true)) := by
   rw [setup.abstractModel.runBehavioralTerminalFrom_eq_remaining
@@ -293,14 +293,14 @@ theorem abstractTerminal_histories
   rw [opening_prefix, PMF.bind_map]
   simp only [Function.comp_def, bobContinuation_rounds]
 
-theorem abstractTerminal_readout
+theorem abstractTerminal_terminalConfig
     (profile : ∀ who, setup.abstractModel.BehavioralPolicy who) :
     (setup.abstractModel.runBehavioralTerminalFrom
       setup.abstract_bounded.wellFoundedHistories profile setup.abstractProtocol.initHistory).map
-        (fun final => setup.protocolReadout final.state) =
+        (fun final => setup.terminalConfig? final.state) =
       prior.bind (fun parameter => (bobAnswerDistribution profile parameter.1).map
         (fun answer => some (finalConfig parameter.1 parameter.2 true answer true))) := by
   rw [abstractTerminal_histories, PMF.map_bind]
-  simp only [PMF.map_comp, Function.comp_def, finishedHistory_readout]
+  simp only [PMF.map_comp, Function.comp_def, finishedHistory_terminalConfig]
 
 end Vegas.Examples.LateOpeningSource

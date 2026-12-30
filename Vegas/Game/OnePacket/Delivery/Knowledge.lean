@@ -169,8 +169,8 @@ theorem agree {control' : (application setup deadlines leaks).Control}
       control'.execution.application.config.store field =
         control.execution.application.config.store field := fun field visible => by
     rw [decodedPoint_store turn'.decoded, decodedPoint_store turn.decoded]
-    refine pointStore_eq_of_cell?_eq (visibleCellsAgree_of_observe seen _ ?_)
-    rw [← layout_fieldCell]
+    refine pointStore_eq_of_lookup?_eq (visibleVarsAgree_of_observe seen _ ?_)
+    rw [← layout_fieldVar]
     exact visible
   refine ⟨store, fun slot => ?_⟩
   have now := OwnerEarlier.now turn.trace who

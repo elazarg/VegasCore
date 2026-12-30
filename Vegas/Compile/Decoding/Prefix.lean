@@ -2,9 +2,9 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Compile.Readout.Checkpoint
-public import Vegas.Compile.Readout.Basic
-public import Vegas.Compile.Readout.Parameter
+public import Vegas.Compile.Decoding.Checkpoint
+public import Vegas.Compile.Decoding.Basic
+public import Vegas.Compile.Decoding.Parameter
 public import Vegas.Compile.Policy.Basic
 public import Vegas.Source.Protocol.SetupEvaluation
 public import Vegas.Source.Protocol.Disqualification
@@ -482,7 +482,7 @@ theorem decodeSourcePrefix?_disqualifications {Field : Type} [DecidableEq Field]
       obtain ⟨point, read, rfl⟩ := Option.map_eq_some_iff.mp decoded
       exact decodeSourcePrefix?_disqualifications count next _ _ _ _ _ _ _ point read
 
-/-- The deterministic readout of a compiled graph configuration for any
+/-- The deterministic terminal configuration of a compiled graph configuration for any
 dependency choice into the original initialized source protocol. Each owner's
 completions keep source rank in every dependency choice, so the chronological completions
 decode to the source history. -/
@@ -495,7 +495,7 @@ def decodedPrefix? (setup : Setup (Player := Player) (L := L))
     (Revelations.initial setup.context) (outputRef setup.program) rank config.store
     (decodeHistory setup.program (config.history)) config.disqualifications
 
-/-- The readout on the graph in program order. -/
+/-- The terminal configuration on the graph in program order. -/
 abbrev orderedPrefix? (setup : Setup (Player := Player) (L := L)) :
     Nat → setup.programOrderGraph.Config → setup.ProtocolState :=
   decodedPrefix? setup setup.programOrderDependencies
@@ -508,7 +508,7 @@ def sourceContinuation (setup : Setup (Player := Player) (L := L))
     PMF (Option (Config Player L setup.program.terminalCtx)) :=
   (setup.continuationDistribution profile (decodedPrefix? setup deps rank config)).map some
 
-/-- A semantic ledger checkpoint supplies the readout identity directly;
+/-- A semantic ledger checkpoint supplies the terminal configuration identity directly;
 there is no additional posterior or source-state equality premise. -/
 theorem SourceCheckpoint.decode
     {setup : Setup (Player := Player) (L := L)} {deps : setup.dataflowGraph.Dependencies}
@@ -529,8 +529,8 @@ theorem SourceCheckpoint.decode
     checkpoint.agrees
 
 /-- Reading a complete instruction prefix returns the same full configuration
-as terminal cell decoding, with the actual private and public histories retained. -/
-theorem decodeSourcePrefix?_terminal_readout
+as terminal variable decoding, with the actual private and public histories retained. -/
+theorem decodeSourcePrefix?_terminalConfig
     {Field : Type} [DecidableEq Field] {layout : Field → EventGraph.EventField Player L}
     {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames) (refs : ContextRefs layout Γ)
@@ -539,7 +539,7 @@ theorem decodeSourcePrefix?_terminal_readout
     (store : EventGraph.Store layout) (history : SourceProgram.History Player L)
     (disqualifications : Disqualifications Player) :
     (decodeSourcePrefix? program refs registry revelations outputs (eventCount program)
-      store history disqualifications).bind (ProtocolState.readout program) =
+      store history disqualifications).bind (ProtocolState.terminalConfig? program) =
         (decodeState? (terminalRefsWith program refs outputs) store).map fun state =>
           ⟨state, finalRegistry program registry, finalRevelations program revelations,
             history, disqualifications⟩ := by
@@ -559,29 +559,29 @@ theorem decodeSourcePrefix?_terminal_readout
 
 /-- A complete ledger prefix and terminal compilation use the same full source
 configuration decoder in every dependency choice. -/
-theorem decodedPrefix?_terminal_readout
+theorem decodedPrefix?_terminalConfig
     (setup : Setup (Player := Player) (L := L)) (deps : setup.dataflowGraph.Dependencies)
     (config : (setup.dataflowGraph.withDependencies deps).Config) :
-    setup.protocolReadout (decodedPrefix? setup deps (eventCount setup.program) config) =
+    setup.terminalConfig? (decodedPrefix? setup deps (eventCount setup.program) config) =
       decodeConfig? setup.program setup.program
         (ContextRefs.initial setup.context (outputLayout setup.program))
         (Revelations.initial setup.context) [] (outputEmbedding setup.program) config.store
         (config.history) := by
-  rw [decodedPrefix?, Setup.protocolReadout]
-  rw [decodeSourcePrefix?_terminal_readout]
+  rw [decodedPrefix?, Setup.terminalConfig?]
+  rw [decodeSourcePrefix?_terminalConfig]
   simp only [decodeConfig?, EventGraph.Config.disqualifications, EventCompletion.disqualifications]
   rfl
 
 /-- The sequential ledger prefix reader agrees with the full terminal compiler
-readout, retaining all source configuration fields. -/
-theorem orderedPrefix?_terminal_readout
+terminal configuration, retaining all source configuration fields. -/
+theorem orderedPrefix?_terminalConfig
     (setup : Setup (Player := Player) (L := L)) (config : setup.programOrderGraph.Config) :
-    setup.protocolReadout (orderedPrefix? setup (eventCount setup.program) config) =
+    setup.terminalConfig? (orderedPrefix? setup (eventCount setup.program) config) =
       decodeConfig? setup.program setup.program
         (ContextRefs.initial setup.context (outputLayout setup.program))
         (Revelations.initial setup.context) [] (outputEmbedding setup.program) config.store
         (config.history) :=
-  decodedPrefix?_terminal_readout setup setup.programOrderDependencies config
+  decodedPrefix?_terminalConfig setup setup.programOrderDependencies config
 
 /-- Every completed ledger cut decodes to a terminal source position. Field
 availability suffices; no execution provenance or premise on the builder is needed. -/
@@ -592,14 +592,14 @@ theorem decodedPrefix?_terminal
       ProtocolState.terminal setup.program point := by
   obtain ⟨source, decoded, _⟩ := exists_decodeState_agrees (terminalRefs setup.program)
     config.store (config.store_available_of_terminal terminal)
-  have readout := decodedPrefix?_terminal_readout setup deps config
-  change setup.protocolReadout (decodedPrefix? setup deps (eventCount setup.program)
-    config) = (decodeState? (terminalRefs setup.program) config.store).map _ at readout
-  rw [decoded] at readout
+  have read := decodedPrefix?_terminalConfig setup deps config
+  change setup.terminalConfig? (decodedPrefix? setup deps (eventCount setup.program)
+    config) = (decodeState? (terminalRefs setup.program) config.store).map _ at read
+  rw [decoded] at read
   cases decodedPoint : decodedPrefix? setup deps (eventCount setup.program) config with
   | none =>
-      simp only [decodedPoint, Setup.protocolReadout, Option.bind_none, Option.map_some] at readout
-      cases readout
+      simp only [decodedPoint, Setup.terminalConfig?, Option.bind_none, Option.map_some] at read
+      cases read
   | some point =>
       exact ⟨point, rfl,
         decodeSourcePrefix?_terminal setup.program _ _ _ _ _ _ _ point decodedPoint⟩
@@ -622,17 +622,17 @@ theorem decodeSourcePrefix?_terminal_state
   let decoded := decodeSourcePrefix? program refs registry revelations outputs (eventCount program)
     store history disqualifications
   calc
-    _ = decoded.bind (fun point => (ProtocolState.readout program point).map
+    _ = decoded.bind (fun point => (ProtocolState.terminalConfig? program point).map
         (ProtocolState.terminalState program)) := by
       change decoded = _
       cases result : decoded with
       | none => rfl
       | some point =>
-          exact (ProtocolState.terminalState_readout program point
+          exact (ProtocolState.terminalState_terminalConfig? program point
             (decodeSourcePrefix?_terminal program refs registry revelations outputs store
               history disqualifications point result)).symm
-    _ = (decoded.bind (ProtocolState.readout program)).map
+    _ = (decoded.bind (ProtocolState.terminalConfig? program)).map
         (ProtocolState.terminalState program) := by cases decoded <;> rfl
     _ = _ := by
-      rw [decodeSourcePrefix?_terminal_readout]
+      rw [decodeSourcePrefix?_terminalConfig]
 end Vegas

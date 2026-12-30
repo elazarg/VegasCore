@@ -29,7 +29,7 @@ commitment, even if players may not omit actions. A well-formed setup
 (`Vegas.SourceProgram.Setup.WellFormed`) never reaches such a commit: every
 guard is satisfiable at every commit the abstract game reaches, given its
 author's observation, and the initial law binds a value in every commitment
-cell.
+variable.
 -/
 
 noncomputable section
@@ -217,13 +217,13 @@ namespace Setup
 
 variable (setup : Setup (Player := Player) (L := L))
 
-/-- A well-formed setup: the initial law binds a value in every commitment cell,
+/-- A well-formed setup: the initial law binds a value in every commitment variable,
 and every guard is satisfiable at every commit the abstract game reaches. -/
 structure WellFormed : Prop where
   initialValues : ∀ initial ∈ setup.initialDistribution.support,
     ∀ {x : VarId} {owner : Player} {payload : L.Ty}
-      (cell : HasVar setup.context x (.commitment owner payload)),
-      ∃ value, initial.get cell = .success value
+      (var : HasVar setup.context x (.commitment owner payload)),
+      ∃ value, initial.get var = .success value
   guardsSatisfiable : ∀ initial ∈ setup.initialDistribution.support,
     GuardsSatisfiableFrom setup.program (Config.initial initial)
 

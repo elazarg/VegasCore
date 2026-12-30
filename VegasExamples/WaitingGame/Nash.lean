@@ -29,7 +29,7 @@ variable {leaks : Leaks} {loss reward : ℝ}
 theorem failedReveals_eq (outcome : PublicOutcome program) (who : Player) :
     failedReveals program who outcome = if (published outcome who).isFailure then 1 else 0 := by
   unfold failedReveals
-  change (List.filter (fun cell => _) [_, _]).length = _
+  change (List.filter (fun var => _) [_, _]).length = _
   rw [List.filter_cons, List.filter_cons, List.filter_nil]
   change (if (decide (alice = who) && !(published outcome alice).isSuccess) = true then
       _ :: (if (decide (bob = who) && !(published outcome bob).isSuccess) = true then [_] else [])
@@ -85,13 +85,13 @@ theorem utility_bounded (who : Player) :
 
 /-- What a history of the program is worth. -/
 def programPayoff (loss reward : ℝ) (final : setup.abstractProtocol.History) (who : Player) : ℝ :=
-  (setup.protocolReadout final.state).elim 0 fun terminal =>
+  (setup.terminalConfig? final.state).elim 0 fun terminal =>
     utility loss reward (setup.parameterOutcome (fun _ => ()) terminal) who
 
 theorem programPayoff_eq (final : setup.abstractProtocol.History) (who : Player) :
     programPayoff loss reward final who = 0 := by
   unfold programPayoff
-  cases read : setup.protocolReadout final.state with
+  cases read : setup.terminalConfig? final.state with
   | none => rfl
   | some terminal => exact worth_clean (setup.abstract_no_failed_reveals wellFormed final read) who
 

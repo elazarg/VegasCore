@@ -13,7 +13,7 @@ public import Vegas.Source.Abstract.AuthenticOpening
 Whether a player owes a failed reveal is a function of its own view, among the
 source points that carry the registry and publication status of their program
 point (`Vegas.SourceProgram.ProtocolState.owesFailure_iff_of_observe_eq`). A
-failed binding of the player sits in one of its own commitment cells
+failed binding of the player sits in one of its own commitment variables
 (`Vegas.SourceProgram.ProtocolState.failedBinding_iff_of_observe_eq`). A debt to a
 guard reads the player's own binding, its own observation, and the registry
 and publication status, which the program point fixes
@@ -39,7 +39,7 @@ theorem Revelation.result_eq_of_sourceObserve_eq {who : Player} {left right : St
     (revelation : Revelation Γ payload) : revelation.result left = revelation.result right := by
   cases revelation with
   | unrevealed => rfl
-  | revealed cell => exact sourceObserve_publication_eq same cell
+  | revealed var => exact sourceObserve_publication_eq same var
 
 omit [IExpr.ResultTypes L] in
 /-- Whether `who`'s revealed commitments publish their bindings is visible to
@@ -48,11 +48,11 @@ theorem publishesBindings_iff_of_sourceObserve_eq {who : Player}
     {revelations : Revelations Γ} {left right : State L Γ}
     (same : sourceObserve who left = sourceObserve who right) :
     PublishesBindings who revelations left ↔ PublishesBindings who revelations right := by
-  constructor <;> intro publishes x payload cell revealed <;> have kept := publishes cell revealed
-  · rwa [Revelation.result_eq_of_sourceObserve_eq same, sourceObserve_ownCommitment_eq same cell]
+  constructor <;> intro publishes x payload var revealed <;> have kept := publishes var revealed
+  · rwa [Revelation.result_eq_of_sourceObserve_eq same, sourceObserve_ownCommitment_eq same var]
       at kept
   · rwa [← Revelation.result_eq_of_sourceObserve_eq same,
-      ← sourceObserve_ownCommitment_eq same cell] at kept
+      ← sourceObserve_ownCommitment_eq same var] at kept
 
 end Observation
 

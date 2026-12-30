@@ -4,7 +4,7 @@ module
 
 public import Interaction.Recall.Basic
 public import Interaction.Recall.History
-public import Interaction.Recall.MessageReadout
+public import Interaction.Recall.MessageRecord
 public import Interaction.Recall.Invariant
 public import Interaction.Recall.ObservedInvariant
 public import Interaction.Recall.SubmissionSerial

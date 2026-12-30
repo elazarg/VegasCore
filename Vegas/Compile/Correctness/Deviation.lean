@@ -54,7 +54,7 @@ theorem canonical_deviation_runPolicies_distribution
   · simp only [Profile.update_of_ne _ _ same]
 
 /-- One backtranslated policy implements a canonical graph deviation exactly,
-including every typed cell, original choice and the record of disqualifications. -/
+including every typed variable, original choice and the record of disqualifications. -/
 theorem canonical_deviation_terminalConfig_distribution
     {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames) (profile : BehavioralProfile program)

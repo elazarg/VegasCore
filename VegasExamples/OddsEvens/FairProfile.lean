@@ -30,7 +30,7 @@ private theorem bit_predicted {Γ : SourceCtx Player simpleExpr}
     (acceptGuard who name).clauses.head (List.cons_ne_nil _ _)
   let env : Env simpleExpr.Val [(name, .bool)] := Env.cons bit (Env.empty _)
   exact (SourceGuard.predicts_single clause _ _).trans
-    (GuardCode.accepts_eval clause.toGuardCode env _ fun cell _ => nomatch cell)
+    (GuardCode.accepts_eval clause.toGuardCode env _ fun var _ => nomatch var)
 
 def abstractBitAction (bit : Bool) (who : Player) (view : setup.ProtocolView who) :
     Option (OwnAction Player simpleExpr) :=

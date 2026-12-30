@@ -115,8 +115,8 @@ theorem timely : TimelyBuilder deadlines leaks (initialDistribution setup) horiz
     PMF.map_comp, Function.comp_def] using result
 
 theorem state_eq (a b : State simpleExpr setup.context) : a = b := by
-  funext _ _ cell
-  cases cell
+  funext _ _ var
+  cases var
 
 def specification (collector : EvidenceCollector (CountEvidence graph))
     (obs del : Player → ℝ) (hobs : ∀ i, 0 ≤ obs i) (hdel : ∀ i, 0 ≤ del i)
@@ -139,12 +139,12 @@ def specification (collector : EvidenceCollector (CountEvidence graph))
     simpa only [builder, rosterInitialDistribution, initialDistribution, ledgerInitialDistribution,
       PMF.map_comp, Function.comp_def] using inst
   · constructor
-    · intro _ _ _ _ _ cell; cases cell
+    · intro _ _ _ _ _ var; cases var
     · intro _ _ _ _; trivial
   · intro e; fin_cases e; trivial
   · intro who; cases who <;> decide
   · intro h k i
-    have le := ClientSpec.basePayoffGap_le_of_readoutBounds
+    have le := ClientSpec.basePayoffGap_le_of_payoffBounds
       (setup := setup) (deadlines := deadlines) (parameter := fun _ => ())
       (utility := fun _ _ => 0) (disqualifiedPayoff := fun _ => 0) (leaks := leaks)
       (fun _ => 0) (fun _ => 0) (fun _ _ => ⟨le_rfl, le_rfl⟩) h.1.state k.1.state i

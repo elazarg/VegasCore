@@ -73,7 +73,7 @@ private theorem sameView (bit : Bool) : firstView bit = firstView false := by
   suffices equal : sourceObserve receiver (draw bit) = sourceObserve receiver (draw false) by
     exact congrArg (fun observation => DecisionView.mk observation ⟨[]⟩ []) equal
   apply congrArg SourceObservation.mk
-  funext name cell member
+  funext name kind member
   cases member with
   | here => rfl
   | there member =>

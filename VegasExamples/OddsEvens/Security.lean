@@ -139,7 +139,7 @@ private def secondLaw (profile : BehavioralProfile program) (e : Binding) : PMF 
 private theorem run_bindings (profile : BehavioralProfile program) :
     setup.run profile = (firstLaw profile).bind fun e =>
       (secondLaw profile e).bind fun o => publicationRun profile e o := by
-  change (PMF.pure (Env.empty (CellVal simpleExpr))).bind
+  change (PMF.pure (Env.empty (VarVal simpleExpr))).bind
     (fun initial => SourceProgram.run program profile initial) = _
   rw [PMF.pure_bind]
   change runFrom program profile firstConfig = _

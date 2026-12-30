@@ -10,7 +10,7 @@ public import Vegas.Source.Abstract.Game
 
 /-! # A state of the game with disqualification determines its history
 
-The state of a program contains every cell, the actions of every player and the record of
+The state of a program contains every variable, the actions of every player and the record of
 failures. So it determines the previous state and what was done there, and by induction the
 whole history (`Vegas.SourceProgram.Setup.state_injective`).
 -/
@@ -42,21 +42,21 @@ theorem eq_of_step {Γ : SourceCtx Player L} {O : Finset VarId}
       (static : first.registry = registry ∧ @first.revelations = @revelations)
       (static' : second.registry = registry ∧ @second.revelations = @revelations)
       (histories : ∀ who, first.history who = second.history who)
-      (cells : first.state = second.state)
+      (vars : first.state = second.state)
       (failures : first.disqualifications = second.disqualifications) : first = second := by
     obtain ⟨_, _, _, history, _⟩ := first
     obtain ⟨_, _, _, history', _⟩ := second
     obtain ⟨rfl, rfl⟩ := static
     obtain ⟨rfl, rfl⟩ := static'
     obtain rfl : history = history' := funext histories
-    cases cells
+    cases vars
     cases failures
     rfl
-  have tail {Γ : SourceCtx Player L} {x : VarId} {cell : CellTy Player L}
-      {value value' : CellVal L cell} {first second : State L Γ}
-      (same : (Env.cons value first : State L ((x, cell) :: Γ)) = Env.cons value' second) :
+  have tail {Γ : SourceCtx Player L} {x : VarId} {kind : VarTy Player L}
+      {value value' : VarVal L kind} {first second : State L Γ}
+      (same : (Env.cons value first : State L ((x, kind) :: Γ)) = Env.cons value' second) :
       first = second := funext fun _ => funext fun _ => funext fun member =>
-    congrArg (fun env : State L ((x, cell) :: Γ) => env.get (.there member)) same
+    congrArg (fun env : State L ((x, kind) :: Γ) => env.get (.there member)) same
   have records {first second : Disqualifications Player} {event event' : Option Player}
       (same : first.record event = second.record event') : first = second :=
     congrArg Disqualifications.back same

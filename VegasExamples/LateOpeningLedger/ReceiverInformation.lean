@@ -53,23 +53,23 @@ theorem observed_expiry_terminal_bit (q : Chance) (control : app.Control)
     (players : Player → app.Policy) (count : Nat) (final : app.Execution)
     (continued : final ∈ (app.runRounds (builder q) players count control.execution).support)
     (source : SourceProgram.Config Player simpleExpr program.terminalCtx)
-    (decoded : sourceReadout setup deadlines leaks (app.finished final) = some source) :
+    (decoded : sourceConfig? setup deadlines leaks (app.finished final) = some source) :
     (setup.parameterOutcome parameter source).1.1 = bit := by
   have stored := observed_bit_stored q control trace bit (sameView ▸ omitted_view_leak bit label)
     (by rw [sameView]; rfl)
   have finalBit := EventGraph.Config.Step.path_store_of_some
     (reactive_runRounds_graph_steps deadlines leaks (builder q) players count _ final continued)
     _ _ stored
-  change ledgerReadout _ _ _ _ (some _) = _ at decoded
-  rw [ledgerReadout_eq_decode, decodeConfig?] at decoded
-  obtain ⟨cells, read, rfl⟩ := Option.map_eq_some_iff.mp decoded
-  have bitCell := decodeState?_agrees (terminalRefs program) final.application.config.store _
+  change ledgerSourceConfig? _ _ _ _ (some _) = _ at decoded
+  rw [ledgerSourceConfig?_eq_decode, decodeConfig?] at decoded
+  obtain ⟨vars, read, rfl⟩ := Option.map_eq_some_iff.mp decoded
+  have bitVar := decodeState?_agrees (terminalRefs program) final.application.config.store _
     read (.there (.there (.there .here)))
   change final.application.config.store (.inl aliceInput) =
-    some (cells.get (.there (.there (.there .here)))) at bitCell
-  rw [finalBit] at bitCell
-  change (cells.get (.there (.there (.there .here)))).getD false = bit
-  rw [← Option.some.inj bitCell]
+    some (vars.get (.there (.there (.there .here)))) at bitVar
+  rw [finalBit] at bitVar
+  change (vars.get (.there (.there (.there .here)))).getD false = bit
+  rw [← Option.some.inj bitVar]
   rfl
 
 /-- At every compatible raw history an omitted first-late opening fixes the unique
@@ -82,14 +82,14 @@ theorem observed_expiry_wrong_guess_payoff (q : Chance) (control : app.Control)
     (continued : final ∈ (app.runRounds (builder q) players count control.execution).support)
     (reward forfeit : ℝ) (deposit : Player → ℝ)
     (penalty : 0 ≤ forfeit) (funded : 0 ≤ deposit bob)
-    (wrong : ∀ source, sourceReadout setup deadlines leaks (app.finished final) = some source →
+    (wrong : ∀ source, sourceConfig? setup deadlines leaks (app.finished final) = some source →
       bobResult (publicOutcome program source) ≠
         .success (answerValue (if bit then 5 else 4))) :
     payoff reward forfeit deposit (app.finished final) bob ≤ 0 := by
   unfold payoff TerminalAudit.utility
   apply le_trans (sub_le_self _ (mul_nonneg (TerminalAudit.charge_mem_Icc _ _ _ _).1 funded))
-  change (sourceReadout setup deadlines leaks (app.finished final)).elim 0 _ ≤ 0
-  cases decoded : sourceReadout setup deadlines leaks (app.finished final) with
+  change (sourceConfig? setup deadlines leaks (app.finished final)).elim 0 _ ≤ 0
+  cases decoded : sourceConfig? setup deadlines leaks (app.finished final) with
   | none => exact le_rfl
   | some source =>
     apply le_trans (sub_le_self _ (mul_nonneg penalty (Nat.cast_nonneg _)))
@@ -105,28 +105,28 @@ theorem observed_expiry_wrong_guess_payoff (q : Chance) (control : app.Control)
       (reactive_runRounds_graph_steps deadlines leaks (builder q) players count _ final continued)
       _ _ (publicFailure.trans (expiry_publication bit label 0 false))
     have invalid := wrong source decoded
-    change ledgerReadout _ _ _ _ (some _) = _ at decoded
-    rw [ledgerReadout_eq_decode, decodeConfig?] at decoded
-    obtain ⟨cells, read, rfl⟩ := Option.map_eq_some_iff.mp decoded
+    change ledgerSourceConfig? _ _ _ _ (some _) = _ at decoded
+    rw [ledgerSourceConfig?_eq_decode, decodeConfig?] at decoded
+    obtain ⟨vars, read, rfl⟩ := Option.map_eq_some_iff.mp decoded
     have image := decodeState?_agrees (terminalRefs program) final.application.config.store _
       read alicePublication
     change final.application.config.store (.inr aliceEvent) =
-      some (cells.get alicePublication) at image
+      some (vars.get alicePublication) at image
     have failed := Option.some.inj (image.symm.trans stored)
     unfold grossUtility
     split
     · exact le_rfl
     · rename_i answer answerRead
       simp only [show bob ≠ alice by decide, ↓reduceIte]
-      change (if (cells.get alicePublication).isSuccess then _ else _) ≤ 0
+      change (if (vars.get alicePublication).isSuccess then _ else _) ≤ 0
       rw [failed]
       change (if answer.val = (if _ then 5 else 4) then (1 : ℝ) else 0) ≤ 0
       rw [known]
       apply le_of_eq (ite_eq_right _)
       intro same
       apply invalid
-      change cells.get bobPublication = .success answer at answerRead
-      change cells.get bobPublication = _
+      change vars.get bobPublication = .success answer at answerRead
+      change vars.get bobPublication = _
       rw [answerRead]
       apply congrArg PublicationResult.success
       apply Subtype.ext

@@ -69,7 +69,7 @@ theorem firstTurnClientProfile_outcome_distribution {Outcome : Type*}
     (ledger.run ledger.rawMenu
       (ledger.clientProfile admission ledger.rawMenu
         (firstTurnTiming (turns := turns)) source)).map
-        (fun final => (ledgerReadout ledger.setup ledger.setup.programOrderDependencies
+        (fun final => (ledgerSourceConfig? ledger.setup ledger.setup.programOrderDependencies
           ledger.duration
           ledger.leaks final.state).map fun terminal =>
             observe (terminal.state, terminal.disqualifications)) =
@@ -87,7 +87,7 @@ theorem firstTurnClientProfile_outcome_distribution {Outcome : Type*}
     ledger.builder clients (ledger.rawMenu_admits admission
       firstTurnTiming source)
   have projected := congrArg (PMF.map (fun final : app.ProtocolState =>
-    (ledgerReadout ledger.setup ledger.setup.programOrderDependencies ledger.duration
+    (ledgerSourceConfig? ledger.setup ledger.setup.programOrderDependencies ledger.duration
       ledger.leaks final).map
       fun terminal => observe (terminal.state, terminal.disqualifications))) states
   simp only [PMF.map_comp, Function.comp_def] at projected
@@ -104,7 +104,7 @@ theorem firstTurnClientProfile_graph_distribution {Outcome : Type*}
     (ledger.run ledger.rawMenu
       (ledger.clientProfile admission ledger.rawMenu
         (firstTurnTiming (turns := turns)) source)).map
-        (fun final => (ledgerReadout ledger.setup ledger.setup.programOrderDependencies
+        (fun final => (ledgerSourceConfig? ledger.setup ledger.setup.programOrderDependencies
           ledger.duration
           ledger.leaks final.state).map fun terminal =>
             observe (terminal.state, terminal.disqualifications)) =

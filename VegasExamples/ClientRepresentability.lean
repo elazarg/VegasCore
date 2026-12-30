@@ -25,7 +25,7 @@ open SourceProgram Interaction Ledger GameTheory GameTheory.Protocol
 def specification := OddsEvensRaw.boundedSpecification (fun _ _ => 0) 0 0
   (by norm_num) (by norm_num) (by simp)
 
-/-- Read the second published bit, with a fixed fallback at a failed readout. -/
+/-- Read the second published bit, with a fixed fallback if there is none. -/
 def publishedBit (terminal : Option (Config Player simpleExpr program.terminalCtx)) : Bool :=
   terminal.elim false fun c => ((publicOutcome program c).values.get .here).getD false
 
@@ -37,7 +37,7 @@ def binaryAssessment (μ : PMF Bool) (full : ∀ b, b ∈ μ.support) :=
 
 def sourceBitLaw (a : setup.abstractModel.BehavioralAssessment) : PMF Bool :=
   (setup.abstractModel.runBehavioral a.strategy (instructionCount program + 1)).map
-    (fun final => publishedBit (setup.protocolReadout final.state))
+    (fun final => publishedBit (setup.terminalConfig? final.state))
 
 /-- Every fully supported binary law occurs at equilibrium in this fixed game with disqualification.
 -/
@@ -52,7 +52,7 @@ theorem binaryAssessment_correct (μ : PMF Bool) (full : ∀ b, b ∈ μ.support
     have zero (h : setup.abstractProtocol.History) :
         CoordinationLedger.publicationReward (fun _ _ _ => 0) h who = 0 := by
       unfold CoordinationLedger.publicationReward
-      cases setup.protocolReadout h.state <;> rfl
+      cases setup.terminalConfig? h.state <;> rfl
     simp only [zero, expect_constant]
   · have read := congrArg (PMF.map publishedBit) (sourceDecoded_run profile)
     simp only [PMF.map_comp, Function.comp_def] at read
@@ -107,11 +107,11 @@ theorem ledgerBitLaw_finiteRational {players : Player → app.Policy}
     (fun _ _ => FiniteRational.pure _) ?_ (fun _ _ => FiniteRational.pure _) responses none
   · have read (state : app.ProtocolState) :
         (specification.game.observation state).map (fun out => publishedBit out.1) =
-        PMF.pure (publishedBit (sourceReadout setup OddsEvensLedger.deadlines leaks state)) := by
+        PMF.pure (publishedBit (sourceConfig? setup OddsEvensLedger.deadlines leaks state)) := by
       unfold ClientGame.observation
       rw [PMF.map_comp]
       exact PMF.map_const (specification.game.settlement state)
-        (publishedBit (sourceReadout setup OddsEvensLedger.deadlines leaks state))
+        (publishedBit (sourceConfig? setup OddsEvensLedger.deadlines leaks state))
     exact run.bind fun s _ => read s ▸ FiniteRational.pure _
   · intro state cmd
     change FiniteRational ((environmentStep OddsEvensLedger.deadlines state cmd).map _)

@@ -18,7 +18,7 @@ equilibrium under stated penalty hypotheses.
 | Source profile to graph client | `Vegas.compileEventProfile_realizable` | A source profile with authentic attempts supplies graph-realizable actions at every reachable, ready event. Attempt normalization supplies authenticity for arbitrary source profiles. |
 | Source to ledger | `Vegas.compiledClient_source_observation_distribution_eq` | The same clients preserve the joint typed-state/default source law for every source profile, without a finite wire catalogue, equilibrium, audit, utility-bound or independent-prior premise. |
 | Original compiled profile to ledger | `Vegas.compiledClient_graph_observation_distribution_eq` | The clients and canonical execution of the original profile's compiled policy have the same law through every total reader of typed state and disqualifications. |
-| Raw unilateral deviation to source | `Vegas.asyncClientDeviation_prefix_and_readout_distributions_eq` | One source deviation against the original opponents matches the typed cells and the record of disqualifications at every event boundary and at completion. The terminal-only form `Vegas.asyncClientDeviation_readout_distribution` also covers infinite player types. |
+| Raw unilateral deviation to source | `Vegas.asyncClientDeviation_prefix_and_finalState_distributions_eq` | One source deviation against the original opponents matches the typed variables and the record of disqualifications at every event boundary and at completion. The terminal-only form `Vegas.asyncClientDeviation_finalState_distribution` also covers infinite player types. |
 
 The owners are [graph compilation](../Vegas/Compile/Correctness/Scheduling.lean),
 [operational refinement](../Vegas/Ledger/Execution/Refinement.lean) and
@@ -58,7 +58,7 @@ prefix under the setup's joint prior.
 
 [Correctness/Deviation](../Vegas/Compile/Correctness/Deviation.lean) backtranslates
 every graph deviation to one source policy chosen before initialization,
-retaining the full terminal configuration law under arbitrary correlated priors.
+retaining the full law of the terminal configuration under arbitrary correlated priors.
 [Graph/Compilation](../Vegas/Game/Graph/Compilation.lean) derives approximate
 Nash equivalence from the same correspondence.
 
@@ -73,7 +73,7 @@ deadline. Traffic authored after disqualification is rejected.
 [Automatic completion](../Vegas/Ledger/Contract/AutomaticCompletion.lean) implements
 bounded automatic completion directly on that state
 (`Vegas.Ledger.State.completeAutomatic_step`). Each completion is a
-supported step of the graph executor. It preserves existing cells, handles,
+supported step of the graph executor. It preserves existing variables, handles,
 candidates, clocks and the set of disqualified players, and appends a silent completion
 record. The drain terminates with no ready event owned by a disqualified player.
 
@@ -97,10 +97,10 @@ profile, then uses the source-to-graph theorem. The graph history comparison use
 the normalized profile because normalization can change a player's recorded action.
 
 Against fixed compiled opponents, the
-[unilateral readout theorem](../Vegas/Game/Nash/DeviationReadout.lean)
-`Vegas.asyncClientDeviation_readout_range_eq` gives equality of the sets of
-terminal typed-cell and disqualification laws attainable under the full rule by one
-source replacement or one unrestricted ledger policy. A readout that includes
+[theorem on unilateral deviations](../Vegas/Game/Nash/DeviationFinalState.lean)
+`Vegas.asyncClientDeviation_finalState_range_eq` gives equality of the sets of
+terminal typed-variable and disqualification laws attainable under the full rule by one
+source replacement or one unrestricted ledger policy. An observable that includes
 traffic fees or the audit verdict requires its own payoff comparison.
 
 ## Equilibria
@@ -117,7 +117,7 @@ assessment and its ledger clients uniformly.
 
 [Client/Payouts](../Vegas/Game/Client/Payouts.lean) applies to every
 supplied compilation. Its assessment and ledger clients preserve the joint
-initial cells, typed terminal state, disqualifications, public result and executable
+initial variables, typed terminal state, disqualifications, public result and executable
 cash law, with the declared disqualification transfer and the separately supplied disqualification
 valuation. The count audit charges protocol violations. Permitted source omission
 and authentic guard rejection retain their declared game payoffs without an extra
@@ -180,7 +180,7 @@ events of active owners need checking.
 | Observation or property | Exact test for preservation under all builders |
 | --- | --- |
 | [Full key law](../Vegas/Ledger/Outcome/KeyPublication.lean) | No active publication is due. The recorded decision distinguishes withholding from opening even if both fail. |
-| [Key-determined readout ignoring the decisions of disqualified players](../Vegas/Ledger/Outcome/Accepted.lean) | For each due active publication whose opening would succeed, mechanical failure must give the same outcome law as the reference. If the readout distinguishes success from failure, even one such event gives disjoint supports. |
+| [Key-determined observable ignoring the decisions of disqualified players](../Vegas/Ledger/Outcome/Accepted.lean) | For each due active publication whose opening would succeed, mechanical failure must give the same outcome law as the reference. If the terminal configuration distinguishes success from failure, even one such event gives disjoint supports. |
 | [Full key law outside specified disqualifications](../Vegas/Ledger/Outcome/Publication.lean) | If the reference never disqualifies a player, each due owner's singleton set of disqualified players must be an allowed exception. |
 | [Property of the set of disqualified players at a binding frontier](../Vegas/Ledger/Execution/GraphSteps.lean) | A property that holds now must still hold after adding each due binding's owner separately. |
 

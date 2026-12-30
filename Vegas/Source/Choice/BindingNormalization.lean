@@ -47,9 +47,9 @@ def ViewMap.afterSample {who : Player} {Γ : SourceCtx Player L} (unpatch : View
     (name : VarId) (payload : L.Ty) : ViewMap who ((name, .publicData payload) :: Γ) :=
   fun view =>
     let earlier := unpatch (view.back false)
-    (⟨fun _ cell selected => match selected with
-      | .here => view.observation.cells name (.publicData payload) .here
-      | .there prior => earlier.1.cells _ cell prior⟩, earlier.2)
+    (⟨fun _ kind selected => match selected with
+      | .here => view.observation.vars name (.publicData payload) .here
+      | .there prior => earlier.1.vars _ kind prior⟩, earlier.2)
 
 /-- Samples introduce no patched binding. -/
 def PatchMap.afterSample {who : Player} {Γ : SourceCtx Player L} (patched : PatchMap who Γ)
@@ -65,9 +65,9 @@ def ViewMap.afterCommit {who : Player} {Γ : SourceCtx Player L} (unpatch : View
   let prior := view.back ownStep
   let earlier := unpatch prior
   let replaced := match original prior with | some (some .failure) => true | _ => false
-  (⟨fun _ cell selected => match selected with
-    | .here => if replaced then some .failure else view.observation.cells name _ .here
-    | .there previous => earlier.1.cells _ cell previous⟩,
+  (⟨fun _ kind selected => match selected with
+    | .here => if replaced then some .failure else view.observation.vars name _ .here
+    | .there previous => earlier.1.vars _ kind previous⟩,
     earlier.2 ++ (original prior).toList.map (OwnAction.commit owner name payload))
 
 /-- A fresh binding is patched precisely for an accepted unusable original choice. -/
@@ -88,9 +88,9 @@ def ViewMap.afterReveal {who : Player} {Γ : SourceCtx Player L} (unpatch : View
     ViewMap who ((published, .publication payload) :: Γ) := fun view =>
   let prior := view.back ownStep
   let earlier := unpatch prior
-  (⟨fun _ cell selected => match selected with
-    | .here => view.observation.cells published (.publication payload) .here
-    | .there previous => earlier.1.cells _ cell previous⟩,
+  (⟨fun _ kind selected => match selected with
+    | .here => view.observation.vars published (.publication payload) .here
+    | .there previous => earlier.1.vars _ kind previous⟩,
     earlier.2 ++ (original prior).toList.map (OwnAction.reveal owner name))
 
 /-- Revelations introduce no new patched binding. -/
@@ -296,10 +296,10 @@ theorem Patched.sample {who : Player} {Γ : SourceCtx Player L} {unpatch : ViewM
         congrArg DecisionView.observation valid.unpatchEq
       rw [previous]
       apply congrArg SourceObservation.mk
-      funext cellName cell selected
+      funext varName kind selected
       cases selected with
       | here => rfl
-      | there prior => cases cell <;> rfl
+      | there prior => cases kind <;> rfl
     · exact congrArg (fun disqualifications => disqualifications.record none)
         valid.disqualifications
     · change (unpatch.afterSample name payload ((sampleSuccessor name right value).view who)).2 =
@@ -390,7 +390,7 @@ theorem Patched.commit_own {who : Player} {Γ : SourceCtx Player L}
         congrArg DecisionView.observation valid.unpatchEq
       rw [previous]
       apply congrArg SourceObservation.mk
-      funext cellName cell selected
+      funext varName kind selected
       cases selected with
       | here =>
           rw [activation]
@@ -406,7 +406,7 @@ theorem Patched.commit_own {who : Player} {Γ : SourceCtx Player L}
             | some result => cases result <;>
                 simp [Config.view, sourceObserve, Env.get, Env.cons, normalizeBindingChoice,
                   commitSuccessor, inactive, leftActive]
-      | there prior => cases cell <;> rfl
+      | there prior => cases kind <;> rfl
     · change (commitSuccessor name guard right _).disqualifications =
         (commitSuccessor name guard left choice).disqualifications
       by_cases inactive : who ∈ right.disqualified
@@ -492,10 +492,10 @@ theorem Patched.commit_foreign {who : Player} {Γ : SourceCtx Player L}
         congrArg DecisionView.observation valid.unpatchEq
       rw [previous]
       apply congrArg SourceObservation.mk
-      funext cellName cell selected
+      funext varName kind selected
       cases selected with
       | here => simp [Config.view, sourceObserve, different]
-      | there prior => cases cell <;> rfl
+      | there prior => cases kind <;> rfl
     · change (commitSuccessor name guard right choice).disqualifications =
         (commitSuccessor name guard left choice).disqualifications
       simp only [commitSuccessor, valid.disqualified, valid.disqualifications]
@@ -544,10 +544,10 @@ theorem Patched.reveal_result {who : Player} {Γ : SourceCtx Player L}
   apply congrArg (List.all (left.registry.completedBy left.revelations selected))
   funext obligation
   apply Obligation.accepts_congr
-  · intro cellName cellPayload cell
-    cases cell with | there prior => exact valid.publicEq prior
-  · intro cellName cellPayload cell
-    cases cell with
+  · intro varName varPayload var
+    cases var with | there prior => exact valid.publicEq prior
+  · intro varName varPayload var
+    cases var with
     | here => rfl
     | there prior => exact valid.publicationEq prior
 
@@ -570,20 +570,20 @@ theorem Patched.reveal {who : Player} {Γ : SourceCtx Player L}
       (revealSuccessor published selected right repaired) where
   registryEq := by simp only [revealSuccessor_registry, valid.registryEq]
   revelationsEq := by simp only [revealSuccessor_revelations, valid.revelationsEq]
-  publicEq cell := match cell with | .there prior => valid.publicEq prior
-  inputEq cell := match cell with | .there prior => valid.inputEq prior
-  publicationEq cell := by
-    cases cell with
+  publicEq var := match var with | .there prior => valid.publicEq prior
+  inputEq var := match var with | .there prior => valid.inputEq prior
+  publicationEq var := by
+    cases var with
     | here => exact resultEq
     | there prior => exact valid.publicationEq prior
-  foreignEq cell different := match cell with | .there prior => valid.foreignEq prior different
-  replacedEq cell replaced := by
-    cases cell with
+  foreignEq var different := match var with | .there prior => valid.foreignEq prior different
+  replacedEq var replaced := by
+    cases var with
     | there prior =>
         simp only [PatchMap.afterReveal, back_reveal_view] at replaced
         exact valid.replacedEq prior replaced
-  keptEq cell kept := by
-    cases cell with
+  keptEq var kept := by
+    cases var with
     | there prior =>
         simp only [PatchMap.afterReveal, back_reveal_view] at kept
         exact valid.keptEq prior kept
@@ -608,10 +608,10 @@ theorem Patched.reveal {who : Player} {Γ : SourceCtx Player L}
         congrArg DecisionView.observation valid.unpatchEq
       rw [previous]
       apply congrArg SourceObservation.mk
-      funext cellName cellKind cell
-      cases cell with
+      funext varName varKind var
+      cases var with
       | here => exact resultEq
-      | there prior => cases cellKind <;> rfl
+      | there prior => cases varKind <;> rfl
     · change (revealSuccessor published selected right repaired).disqualifications =
         (revealSuccessor published selected left attempt).disqualifications
       rw [revealSuccessor_disqualifications, revealSuccessor_disqualifications, resultEq,

@@ -28,7 +28,7 @@ def acceptGuard {Γ : SourceCtx Player simpleExpr} (who : Player) (name : VarId)
     schemaNames := by decide
     subjectFresh := by simp
     code := .constBool true
-    reads := fun cell => nomatch cell }
+    reads := fun var => nomatch var }
 
 def cash (re ro : PublicationResult Bool) (who : Player) : Int :=
   match re, ro with
@@ -57,7 +57,7 @@ def program : SourceProgram Player simpleExpr [] ∅ :=
 def setup : Setup (Player := Player) (L := simpleExpr) where
   context := []
   namesNodup := by decide
-  initialDistribution := PMF.pure (Env.empty (CellVal simpleExpr))
+  initialDistribution := PMF.pure (Env.empty (VarVal simpleExpr))
   sealedInputs := ∅
   program := program
   sealedInputs_eq := rfl
@@ -119,7 +119,7 @@ theorem finiteBindingTypes : program.FiniteBindingTypes :=
 instance : Finite setup.abstractProtocol.History := setup.abstract_finite_history finiteBindingTypes
 
 theorem wellFormed : setup.WellFormed where
-  initialValues := by intro initial _ name actor payload cell; cases cell
+  initialValues := by intro initial _ name actor payload var; cases var
   guardsSatisfiable := by
     intro initial _
     exact ⟨⟨false, rfl⟩, fun _ _ => ⟨⟨false, rfl⟩, fun _ _ => trivial⟩⟩

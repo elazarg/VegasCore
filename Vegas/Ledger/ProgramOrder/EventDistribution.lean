@@ -28,7 +28,7 @@ local notation "app" => reactiveApplication deadlines leaks
 
 /-- Local step laws above a minimum rank determine a graph continuation from
 every reached boundary in that suffix. -/
-theorem eventCompletionPreservesReadout_of_event_steps (inputs : PMF graph.sequentialize.Inputs)
+theorem eventCompletionPreservesOutcome_of_event_steps (inputs : PMF graph.sequentialize.Inputs)
     (reference : graph.sequentialize.BehavioralProfile) (minimum : Nat)
     (localStep : ∀ (event : graph.EventId) (before : (app).Execution)
       (boundary : PrefixBoundary (inputs.map State.initial) builder players event.val before),
@@ -38,7 +38,7 @@ theorem eventCompletionPreservesReadout_of_event_steps (inputs : PMF graph.seque
           (fun final => final.application.config) =
         (EventGraph.eventStep reference before.application.config event
           (boundary.ordered.ready event.isLt)).map State.drainConfig) :
-    EventCompletionPreservesReadout
+    EventCompletionPreservesOutcome
       (graph.sequentialize.policyPlan reference graph.sequentialize.canonicalScheduler)
       id builder players horizon
       (fun before => ∃ rank, minimum ≤ rank ∧
@@ -87,7 +87,7 @@ theorem config_distribution_of_event_steps (inputs : PMF graph.sequentialize.Inp
       (fun final => final.application.config) =
       ((graph.sequentialize.canonicalGame inputs).play reference).map Subtype.val := by
   let plan := graph.sequentialize.policyPlan reference graph.sequentialize.canonicalScheduler
-  have localLaw := eventCompletionPreservesReadout_of_event_steps inputs reference 0
+  have localLaw := eventCompletionPreservesOutcome_of_event_steps inputs reference 0
     (fun event before boundary _ within => localStep event before boundary within)
   have starts : ∀ state ∈ (inputs.map State.initial).support,
       ∃ rank, 0 ≤ rank ∧ PrefixBoundary (inputs.map State.initial) builder players rank

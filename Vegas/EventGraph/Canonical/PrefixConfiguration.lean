@@ -105,7 +105,7 @@ open GameTheory.Math.Probability
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {graph : Vegas.EventGraph Player L}
 
-/-- The rank readout of a complete canonical game has exactly the law of its
+/-- The terminal configuration, by rank, of a complete canonical game has exactly the law of its
 bounded runner stopped at that rank. -/
 theorem runPolicies_rankPrefix (profile : graph.BehavioralProfile) (inputs : graph.Inputs)
     (rank : Nat) (bounded : rank ≤ graph.order.eventCount) :

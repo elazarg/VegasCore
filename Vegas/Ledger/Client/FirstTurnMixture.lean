@@ -5,7 +5,7 @@ module
 public import Vegas.Ledger.Response.ActivationRecall
 public import Vegas.Ledger.Client.FixedAction
 public import Vegas.Ledger.Execution.GraphSteps
-public import Interaction.Recall.MessageReadout
+public import Interaction.Recall.MessageRecord
 public import Interaction.Trace.MixtureRounds
 
 @[expose] public section

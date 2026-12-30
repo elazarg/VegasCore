@@ -158,38 +158,38 @@ theorem ClientAssessmentRefinement.continuation_source_settlement
         (fun terminal => (some terminal, utility (setup.parameterOutcome parameter terminal))) := by
   have settled := (refinement.continuation_settlement spec ledgerStart rawStart same).2
   have projected := congrArg (PMF.map (fun output =>
-    (sourceReadout setup deadlines leaks output.1.state, output.2))) settled
+    (sourceConfig? setup deadlines leaks output.1.state, output.2))) settled
   have normalRead (history : (RP).History) :
-      sourceReadout setup deadlines leaks
+      sourceConfig? setup deadlines leaks
         ((reactiveNormalization deadlines leaks).history (raw)
           (bounds.rawMenu_recall deadlines leaks) Initial horizon builder history).state =
-      sourceReadout setup deadlines leaks history.state := by
-    change sourceReadout setup deadlines leaks
+      sourceConfig? setup deadlines leaks history.state := by
+    change sourceConfig? setup deadlines leaks
       ((reactiveNormalization deadlines leaks).state history.state) = _
     cases history.state <;> rfl
   have retainedRead (history : (EP).History) :
-      sourceReadout setup deadlines leaks
+      sourceConfig? setup deadlines leaks
         ((bounds.onePacketRestriction deadlines leaks Initial horizon builder).history
-          history).state = sourceReadout setup deadlines leaks history.state := rfl
+          history).state = sourceConfig? setup deadlines leaks history.state := rfl
   have ledgerDistribution := refinement.fidelity.continuation_jointDistribution parameter utility
     disqualifiedPayoff
     rank ledgerStart anchor state boundary point decoded valid
-  have readoutJoint :
+  have jointConfig :
       ((raw).runFrom Initial horizon builder target.strategy rawStart).bind
         (fun final => spec.game.observation final.state) =
       ((one).runFrom Initial horizon builder refinement.onLedger.strategy ledgerStart).map
-        (readoutDisqualification setup deadlines leaks bounds Initial horizon builder parameter
+        (ledgerConfigAndPayoffs setup deadlines leaks bounds Initial horizon builder parameter
           utility disqualifiedPayoff) := by
     change ((raw).runFrom Initial horizon builder target.strategy rawStart).bind
         (fun final => (spec.game.settlement final.state).map
-          (fun payoffs => (sourceReadout setup deadlines leaks final.state, payoffs))) =
+          (fun payoffs => (sourceConfig? setup deadlines leaks final.state, payoffs))) =
       ((one).runFrom Initial horizon builder refinement.onLedger.strategy ledgerStart).map
-        (fun final => (sourceReadout setup deadlines leaks final.state,
+        (fun final => (sourceConfig? setup deadlines leaks final.state,
           disqualificationBase setup deadlines parameter utility disqualifiedPayoff leaks
             final.state))
     simpa only [PMF.map_bind, PMF.map_comp, Function.comp_def, normalRead,
       retainedRead] using projected
-  refine readoutJoint.trans (ledgerDistribution.trans ?_)
+  refine jointConfig.trans (ledgerDistribution.trans ?_)
   apply map_congr_on_support
   intro terminal supported
   have reached := abstractReached_of_reachedBoundary spec.wellFormed rank ledgerStart anchor
@@ -204,7 +204,7 @@ theorem ClientAssessmentRefinement.continuation_source_settlement
       (by rw [clean.1]; exact Finset.notMem_empty who)
 
 /-- Every supported raw continuation from a represented clean source boundary
-finishes with a complete source readout, no disqualifications and no failed reveal. -/
+finishes with a complete terminal configuration, no disqualifications and no failed reveal. -/
 theorem ClientAssessmentRefinement.continuation_source_clean
     (spec : ClientSpec setup deadlines leaks bounds horizon builder
       parameter utility disqualifiedPayoff)
@@ -224,52 +224,52 @@ theorem ClientAssessmentRefinement.continuation_source_clean
     ∀ final ∈ ((raw).runFrom Initial horizon builder target.strategy rawStart).support,
       ∃ (control : (app).Control) (terminal : Config Player L setup.program.terminalCtx),
         final.state = some control ∧
-        sourceReadout setup deadlines leaks final.state = some terminal ∧
+        sourceConfig? setup deadlines leaks final.state = some terminal ∧
         control.execution.application.config.disqualified = ∅ ∧
         (∀ who, failedReveals setup.program who (publicOutcome setup.program terminal) = 0) := by
   have settled := refinement.continuation_source_settlement spec ledgerStart rawStart same rank
     anchor state boundary point decoded valid
-  have readoutLaw :
+  have configLaw :
       ((raw).runFrom Initial horizon builder target.strategy rawStart).map
-        (fun final => sourceReadout setup deadlines leaks final.state) =
+        (fun final => sourceConfig? setup deadlines leaks final.state) =
       (setup.continuationDistribution (setup.abstractOpeningProfile abstract.strategy)
         (some point)).map
         some := by
     have projected := congrArg (PMF.map Prod.fst) settled
     have forgetSettlement (final : (RP).History) :
         (spec.game.observation final.state).map Prod.fst =
-          PMF.pure (sourceReadout setup deadlines leaks final.state) := by
+          PMF.pure (sourceConfig? setup deadlines leaks final.state) := by
       rw [ClientGame.observation, PMF.map_comp]
       exact PMF.map_const _ _
     have forgetLaw :
         ((raw).runFrom Initial horizon builder target.strategy rawStart).bind
-          (fun final => PMF.pure (sourceReadout setup deadlines leaks final.state)) =
+          (fun final => PMF.pure (sourceConfig? setup deadlines leaks final.state)) =
         ((raw).runFrom Initial horizon builder target.strategy rawStart).map
-          (fun final => sourceReadout setup deadlines leaks final.state) :=
+          (fun final => sourceConfig? setup deadlines leaks final.state) :=
       PMF.bind_pure_comp _ _
     apply forgetLaw.symm.trans
     simpa only [PMF.map_bind, forgetSettlement, PMF.map_comp, Function.comp_def] using projected
   have reached := abstractReached_of_reachedBoundary spec.wellFormed rank ledgerStart anchor
     state boundary point decoded valid
   intro final supported
-  have observed : sourceReadout setup deadlines leaks final.state ∈
+  have observed : sourceConfig? setup deadlines leaks final.state ∈
       ((setup.continuationDistribution (setup.abstractOpeningProfile abstract.strategy)
         (some point)).map some).support := by
-    rw [← readoutLaw]
+    rw [← configLaw]
     exact (PMF.mem_support_map_iff _ _ _).mpr ⟨final, supported, rfl⟩
   obtain ⟨terminal, sourceSupport, decodedFinal⟩ := (PMF.mem_support_map_iff _ _ _).mp observed
   have sourceClean := abstractOpening_continuation_clean spec.wellFormed abstract.strategy point
     reached terminal sourceSupport
-  have read : sourceReadout setup deadlines leaks final.state = some terminal := decodedFinal.symm
+  have read : sourceConfig? setup deadlines leaks final.state = some terminal := decodedFinal.symm
   cases current : final.state with
   | none =>
       rw [current] at read
       cases read
   | some control =>
-      have readAt : sourceReadout setup deadlines leaks (some control) = some terminal := by
+      have readAt : sourceConfig? setup deadlines leaks (some control) = some terminal := by
         rw [← current]
         exact read
-      have disqualifications := ledgerReadout_disqualifications setup
+      have disqualifications := ledgerSourceConfig?_disqualifications setup
           setup.programOrderDependencies
         deadlines.duration leaks
         control terminal readAt
@@ -331,7 +331,7 @@ theorem ClientAssessmentRefinement.ledger_continuation_noCharges
   exact (refinement.continuation_settlement spec ledgerStart rawStart same).1 final member who
 
 /-- Every supported decoded ledger continuation from a represented clean
-source boundary has a complete readout, no disqualification and no failed reveal. -/
+source boundary has a complete terminal configuration, no disqualification and no failed reveal. -/
 theorem ClientAssessmentRefinement.ledger_continuation_source_clean
     (spec : ClientSpec setup deadlines leaks bounds horizon builder
       parameter utility disqualifiedPayoff)
@@ -353,7 +353,7 @@ theorem ClientAssessmentRefinement.ledger_continuation_source_clean
       ((raw).decodeProfile Initial horizon builder target.strategy) rawStart.state).support) :
     ∃ (control : (app).Control) (terminal : Config Player L setup.program.terminalCtx),
       outcome = some control ∧
-      sourceReadout setup deadlines leaks outcome = some terminal ∧
+      sourceConfig? setup deadlines leaks outcome = some terminal ∧
       control.execution.application.config.disqualified = ∅ ∧
       (∀ who, failedReveals setup.program who (publicOutcome setup.program terminal) = 0) := by
   rw [← (raw).runFrom_stateDistribution Initial horizon builder target.strategy rawStart]

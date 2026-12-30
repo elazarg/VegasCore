@@ -78,7 +78,7 @@ question in the [open-problems guide](sequential-se-open-problems.md) remains.
 
 [The raw equilibrium](../VegasExamples/OddsEvens/RawEquilibrium.lean)
 combines the source assessment, actual builder and imperfect audit funding.
-Every abstract source SE has a raw-ledger SE preserving its readout/payoff
+Every abstract source SE has a raw-ledger SE preserving its terminal configuration/payoff
 joint law, with nobody disqualified or charged on the supported paths. The ledger
 and evidence collector are fixed before the source equilibrium is chosen.
 Specializing to the explicit fair assessment gives its exact joint law and
@@ -92,7 +92,7 @@ hypotheses require their own argument.
 ## Bounded private-values auction
 
 The [auction](../VegasExamples/Auction/BoundedPrivateValueAuction.lean) stores values
-from zero through six in owner-private initial cells and computes second-price
+from zero through six in owner-private initial variables and computes second-price
 cash receipts, with ties favoring Alice and a six-unit failure charge.
 Its [truthful abstract assessment](../VegasExamples/Auction/BoundedPrivateValueAuctionSequential.lean)
 is a sequential equilibrium for every joint prior over those values.

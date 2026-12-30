@@ -10,7 +10,7 @@ public import GameTheory.Math.Probability.Convergence
 /-! # Play regular for one player
 
 A configuration is regular for a player (`Vegas.SourceProgram.Config.RegularFor`)
-when names are unique, revelations are accounted, every commitment cell of the
+when names are unique, revelations are accounted, every commitment variable of the
 player holds a value, the player's revealed commitments publish their bindings,
 and every retained guard of the player is predicted to accept its subject's
 binding. A regular configuration is regular for every player
@@ -41,7 +41,7 @@ variable {Γ : SourceCtx Player L}
 
 omit [IExpr.ResultTypes L] in
 /-- **A configuration regular for one player.** Unique names, accounted
-revelations, a value in every commitment cell of the player, the player's
+revelations, a value in every commitment variable of the player, the player's
 revealed commitments publishing their bindings, and every retained guard of the
 player predicted to accept its subject's binding. -/
 structure RegularFor (who : Player) (unresolved : Finset VarId) (config : Config Player L Γ) :
@@ -49,8 +49,8 @@ structure RegularFor (who : Player) (unresolved : Finset VarId) (config : Config
   active : who ∉ config.disqualified
   unique : (Γ.map Prod.fst).Nodup
   accounted : Accounted config.revelations unresolved
-  bound : ∀ {x : VarId} {payload : L.Ty} (cell : HasVar Γ x (.commitment who payload)),
-    ∃ value, config.state.get cell = .success value
+  bound : ∀ {x : VarId} {payload : L.Ty} (var : HasVar Γ x (.commitment who payload)),
+    ∃ value, config.state.get var = .success value
   publishes : PublishesBindings who config.revelations config.state
   predicted : ∀ obligation ∈ config.registry, obligation.owner = who → ∀ value,
     config.state.get obligation.source = .success value →
@@ -65,20 +65,20 @@ theorem Regular.regularFor (regular : config.Regular unresolved) (who : Player) 
   active := regular.not_disqualified who
   unique := regular.unique
   accounted := regular.accounted
-  bound cell := regular.bound cell
+  bound var := regular.bound var
   publishes := regular.publishes who
   predicted obligation member _ value bound := regular.predicted obligation member value bound
 
 omit [DecidableEq Player] [IExpr.ResultTypes L] in
-private theorem unique_cons' {name : VarId} {cell : CellTy Player L}
+private theorem unique_cons' {name : VarId} {kind : VarTy Player L}
     (fresh : name ∉ Γ.map Prod.fst) (unique : (Γ.map Prod.fst).Nodup) :
-    (((name, cell) :: Γ).map Prod.fst).Nodup := by
+    (((name, kind) :: Γ).map Prod.fst).Nodup := by
   simp [fresh, unique]
 
 omit [IExpr.ResultTypes L] in
-private theorem RegularFor.predicted_weaken {name : VarId} {cell : CellTy Player L}
-    (regular : config.RegularFor who unresolved) (head : CellVal L cell) :
-    ∀ obligation ∈ (config.registry.weaken (x := name) (c := cell)), obligation.owner = who →
+private theorem RegularFor.predicted_weaken {name : VarId} {kind : VarTy Player L}
+    (regular : config.RegularFor who unresolved) (head : VarVal L kind) :
+    ∀ obligation ∈ (config.registry.weaken (x := name) (c := kind)), obligation.owner = who →
       ∀ value, (Env.cons head config.state).get obligation.source = .success value →
         obligation.clause.predicts
           (sourceObserve obligation.owner (Env.cons head config.state)) value = true := by
@@ -96,9 +96,9 @@ theorem RegularFor.sample {name : VarId} {payload : L.Ty}
   unique := unique_cons' fresh regular.unique
   accounted :=
     Accounted.weaken_noncommitment (by intro _ _ equal; cases equal) regular.accounted
-  bound cell := by
-    cases cell with
-    | there cell => exact regular.bound cell
+  bound var := by
+    cases var with
+    | there var => exact regular.bound var
   publishes := PublishesBindings.weaken _ regular.publishes
   predicted := regular.predicted_weaken _
 
@@ -120,10 +120,10 @@ theorem RegularFor.commit_other {name : VarId} {owner : Player} {payload : L.Ty}
         exact regular.active
   unique := unique_cons' fresh regular.unique
   accounted := Accounted.commit fresh regular.accounted
-  bound cell := by
-    cases cell with
+  bound var := by
+    cases var with
     | here => exact (different rfl).elim
-    | there cell => exact regular.bound cell
+    | there var => exact regular.bound var
   publishes := PublishesBindings.weaken _ regular.publishes
   predicted := by
     intro obligation member own bound bindsBound
@@ -144,10 +144,10 @@ theorem RegularFor.commit_own {name : VarId} {payload : L.Ty}
   active := by rw [commitSuccessor_disqualified_of_accepted]; exact regular.active
   unique := unique_cons' fresh regular.unique
   accounted := Accounted.commit fresh regular.accounted
-  bound cell := by
-    cases cell with
+  bound var := by
+    cases var with
     | here => exact ⟨value, by simp [commitSuccessor, regular.active]⟩
-    | there cell => exact regular.bound cell
+    | there var => exact regular.bound var
   publishes := PublishesBindings.weaken _ regular.publishes
   predicted := by
     intro obligation member own bound bindsBound
@@ -187,7 +187,7 @@ theorem RegularFor.completed_accept {payload : L.Ty} {name published : VarId}
     (Registry.completedBy (published := published) config.registry config.revelations
         source).all
       (·.accepts (Revelations.reveal (published := published) config.revelations source)
-        (Env.cons (Val := CellVal (Player := Player) L) (x := published)
+        (Env.cons (Val := VarVal (Player := Player) L) (x := published)
           (τ := .publication payload) (bindingOf config source) config.state)) = true := by
   refine List.all_eq_true.mpr fun completed member => ?_
   obtain ⟨original, filtered, rfl⟩ := List.mem_map.mp member
@@ -214,7 +214,7 @@ theorem RegularFor.reveal_own {payload : L.Ty} {name published : VarId}
         .success value := by
   obtain ⟨value, bound⟩ := regular.bound source
   have state : (revealSuccessor published source config true).state =
-      Env.cons (Val := CellVal (Player := Player) L) (x := published)
+      Env.cons (Val := VarVal (Player := Player) L) (x := published)
         (τ := .publication payload) (bindingOf config source) config.state := by
     simp only [revealSuccessor, regular.active, ite_false, ite_true,
       regular.completed_accept source]
@@ -230,11 +230,11 @@ theorem RegularFor.reveal_own {payload : L.Ty} {name published : VarId}
     rw [revealSuccessor_disqualifications, opened]
     simpa only [PublicationResult.isFailure, Bool.false_eq_true, ite_false, ite_self,
       Disqualifications.disqualified_record_none, Config.disqualified] using regular.active
-  · intro x σ cell
-    cases cell with
-    | there cell =>
+  · intro x σ var
+    cases var with
+    | there var =>
         rw [state]
-        exact regular.bound cell
+        exact regular.bound var
   · rw [state]
     exact PublishesBindings.reveal regular.unique source _ (fun _ => rfl) regular.publishes
   · rw [state]
@@ -259,9 +259,9 @@ theorem RegularFor.reveal_other {owner : Player} {payload : L.Ty} {name publishe
     all_goals first | exact active | exact ⟨Ne.symm different, active⟩
   unique := unique_cons' fresh regular.unique
   accounted := Accounted.reveal source regular.unique regular.accounted
-  bound cell := by
-    cases cell with
-    | there cell => exact regular.bound cell
+  bound var := by
+    cases var with
+    | there var => exact regular.bound var
   publishes := PublishesBindings.reveal regular.unique source _
     (fun same => (different same).elim) regular.publishes
   predicted := regular.predicted_weaken _

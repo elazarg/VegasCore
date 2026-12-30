@@ -32,10 +32,10 @@ theorem mem_commitmentNames {Γ : SourceCtx Player L} {owner : Player} {payload 
   induction Γ with
   | nil => nomatch h
   | cons entry tail ih =>
-      obtain ⟨head, cell⟩ := entry
+      obtain ⟨head, kind⟩ := entry
       cases h with
       | here => simp [commitmentNames]
-      | there h => cases cell <;> simp [commitmentNames, ih h]
+      | there h => cases kind <;> simp [commitmentNames, ih h]
 
 namespace Accounted
 
@@ -50,10 +50,10 @@ theorem initial (Γ : SourceCtx Player L) :
 
 theorem weaken_noncommitment {Γ : SourceCtx Player L} {O : Finset VarId}
     {revelations : Revelations Γ}
-    {name : VarId} {cell : CellTy Player L} (nonCommitment : ∀ owner payload,
-      cell ≠ .commitment owner payload)
+    {name : VarId} {kind : VarTy Player L} (nonCommitment : ∀ owner payload,
+      kind ≠ .commitment owner payload)
     (accounted : Accounted revelations O) :
-    Accounted (revelations.weaken (name := name) (cell := cell)) O := by
+    Accounted (revelations.weaken (name := name) (kind := kind)) O := by
   intro owner payload private_ h
   cases h with
   | here => exact absurd rfl (nonCommitment owner payload)
@@ -62,7 +62,7 @@ theorem weaken_noncommitment {Γ : SourceCtx Player L} {O : Finset VarId}
 theorem commit {Γ : SourceCtx Player L} {O : Finset VarId} {revelations : Revelations Γ}
     {name : VarId} {owner : Player} {payload : L.Ty} (fresh : name ∉ Γ.map Prod.fst)
     (accounted : Accounted revelations O) :
-    Accounted (revelations.weaken (name := name) (cell := .commitment owner payload))
+    Accounted (revelations.weaken (name := name) (kind := .commitment owner payload))
       (insert name O) := by
   intro readOwner readPayload readName h
   cases h with
@@ -81,8 +81,8 @@ theorem reveal {Γ : SourceCtx Player L} {O : Finset VarId} {revelations : Revel
   | there h =>
       by_cases same : readName = name
       · subst readName
-        have cellEq := HasVar.type_unique unique h source
-        cases cellEq
+        have varEq := HasVar.type_unique unique h source
+        cases varEq
         cases HasVar.eq_of_nodup unique h source
         simp [Revelation.isRevealed]
       · simp only [Revelations.reveal_of_ne revelations source h same,

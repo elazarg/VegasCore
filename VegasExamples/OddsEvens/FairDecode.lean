@@ -20,11 +20,11 @@ open SourceProgram GameTheory GameTheory.Protocol
   GameTheory.Protocol.InformationModel GameTheory.Math.Probability
 
 def firstCommitView : DecisionView (L := simpleExpr) even [] :=
-  (Config.initial (Env.empty (CellVal simpleExpr))).view even
+  (Config.initial (Env.empty (VarVal simpleExpr))).view even
 
 def secondCommitView : DecisionView (L := simpleExpr) odd [(0, .commitment even .bool)] :=
   (commitSuccessor 0 (acceptGuard even 0)
-    (Config.initial (Env.empty (CellVal simpleExpr))) (some (.success false))).view odd
+    (Config.initial (Env.empty (VarVal simpleExpr))) (some (.success false))).view odd
 
 def firstInfo : setup.ProtocolView even := some (.inl firstCommitView)
 
@@ -68,7 +68,7 @@ theorem sourceDecoded_admitted
 same complete source-configuration law. -/
 theorem sourceDecoded_run (profile : ∀ who, setup.abstractModel.BehavioralPolicy who) :
     (setup.abstractModel.runBehavioral profile (instructionCount setup.program + 1)).map
-        (fun final => setup.protocolReadout final.state) =
+        (fun final => setup.terminalConfig? final.state) =
       (setup.run (sourceDecoded profile)).map some := by
   let admission := AdmissionRules.values setup.program
   let restriction := setup.abstractRestriction admission

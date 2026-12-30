@@ -22,31 +22,32 @@ local notation "ledgerModel" =>
 local notation "pay" => disqualificationBase setup rt (fun _ => ()) sourceUtility (fun _ => 0) leaks
 
 private theorem paid_publications (s : app.ProtocolState) (floor : ∀ who, 74 ≤ pay s who) :
-    ∃ t e o, sourceReadout setup rt leaks s = some t ∧ t.disqualified = ∅ ∧
+    ∃ t e o, sourceConfig? setup rt leaks s = some t ∧ t.disqualified = ∅ ∧
       (publicOutcome program t).values.get (.there .here) = .success e ∧
       (publicOutcome program t).values.get .here = .success o ∧
       pay s = fun who => (cash (.success e) (.success o) who : ℝ) := by
-  have readout (who : Bool) := unauditedLedger.zeroDisqualifiedPayoff_eq_readout (fun _ => ())
+  have decoded (who : Bool) := unauditedLedger.zeroDisqualifiedPayoff_eq_terminalConfig
+      (fun _ => ())
     sourceUtility s who
-  change ∀ who, pay s who = (sourceReadout setup rt leaks s).elim 0 (fun t =>
-    disqualificationTerminalUtility setup (fun _ => ()) sourceUtility (fun _ => 0) t who) at readout
-  cases read : sourceReadout setup rt leaks s with
+  change ∀ who, pay s who = (sourceConfig? setup rt leaks s).elim 0 (fun t =>
+    disqualificationTerminalUtility setup (fun _ => ()) sourceUtility (fun _ => 0) t who) at decoded
+  cases read : sourceConfig? setup rt leaks s with
   | none =>
     have := floor even
-    rw [readout even, read] at this
+    rw [decoded even, read] at this
     norm_num at this
   | some t =>
-    simp only [read, Option.elim_some] at readout
+    simp only [read, Option.elim_some] at decoded
     have active (who : Bool) : who ∉ t.disqualified := by
       intro stopped
       have lo := floor who
-      rw [readout, disqualificationTerminalUtility_of_disqualified setup (fun _ => ()) sourceUtility
+      rw [decoded, disqualificationTerminalUtility_of_disqualified setup (fun _ => ()) sourceUtility
         (fun _ => 0) stopped] at lo
       norm_num at lo
     have cashEq (who : Bool) : pay s who =
         (cash ((publicOutcome program t).values.get (.there .here))
           ((publicOutcome program t).values.get .here) who : ℝ) :=
-      (readout who).trans (disqualificationTerminalUtility_of_not_disqualified setup (fun _ => ())
+      (decoded who).trans (disqualificationTerminalUtility_of_not_disqualified setup (fun _ => ())
         sourceUtility (fun _ => 0) (active who))
     generalize he : (publicOutcome program t).values.get (.there .here) = re at cashEq ⊢
     generalize ho : (publicOutcome program t).values.get .here = ro at cashEq ⊢
@@ -116,7 +117,7 @@ theorem exists_fair_settlement_without_disqualification :
       ((raw).run initial horizon wire assessment.strategy).map (fun h => pay h.state) =
         uniformJointDistribution.map Prod.snd ∧
       ∀ h ∈ ((raw).run initial horizon wire assessment.strategy).support,
-        ∃ t e o, sourceReadout setup rt leaks h.state = some t ∧ t.disqualified = ∅ ∧
+        ∃ t e o, sourceConfig? setup rt leaks h.state = some t ∧ t.disqualified = ∅ ∧
           (publicOutcome program t).values.get (.there .here) = .success e ∧
           (publicOutcome program t).values.get .here = .success o := by
   classical

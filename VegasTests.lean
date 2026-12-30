@@ -11,7 +11,7 @@ public import VegasTests.AttemptNormalization
 public import VegasTests.EventCompilation
 public import VegasTests.EventGraph
 public import VegasTests.EventGraphDisqualification
-public import VegasTests.EventGraphReadout
+public import VegasTests.EventGraphPayouts
 public import VegasTests.GuardRejectedTraffic
 public import VegasTests.EventMessages
 public import VegasTests.EventStrategies

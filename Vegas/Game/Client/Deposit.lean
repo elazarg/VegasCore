@@ -52,30 +52,30 @@ def ClientSpec.ImplementsAtDeposit (spec : ClientSpec setup deadlines leaks boun
           (app).stateTraffic (countAudit deadlines leaks spec.game.evidenceCollector.sample)
           deposit h.state who) ∧
     ((raw).run Initial horizon builder a.strategy).map
-      (fun h => sourceReadout setup deadlines leaks h.state) =
+      (fun h => sourceConfig? setup deadlines leaks h.state) =
       (setup.abstractModel.runBehavioral abstract.strategy (instructionCount setup.program + 1)).map
-        (fun h => setup.protocolReadout h.state)
+        (fun h => setup.terminalConfig? h.state)
 
 /-- The compiler's joint distribution guarantee entails exact preservation of
-the typed source readout. -/
-theorem ClientCompilation.typedReadout_eq {abstract : setup.abstractModel.BehavioralAssessment}
+the terminal configuration. -/
+theorem ClientCompilation.terminalConfig_eq {abstract : setup.abstractModel.BehavioralAssessment}
     (compiled : ClientCompilation spec abstract) :
     ((raw).run Initial horizon builder compiled.assessment.strategy).map
-      (fun h => sourceReadout setup deadlines leaks h.state) =
+      (fun h => sourceConfig? setup deadlines leaks h.state) =
       (setup.abstractModel.runBehavioral abstract.strategy (instructionCount setup.program + 1)).map
-        (fun h => setup.protocolReadout h.state) := by
+        (fun h => setup.terminalConfig? h.state) := by
   have projection := congrArg (PMF.map Prod.fst) compiled.outcomeDistribution_eq
   simp only [PMF.map_bind, ClientGame.observation, PMF.map_comp, Function.comp_def] at projection
   have fixed (s : (app).ProtocolState) :
-      (spec.game.settlement s).map (fun _ => sourceReadout setup deadlines leaks s) =
-        PMF.pure (sourceReadout setup deadlines leaks s) := PMF.map_const ..
+      (spec.game.settlement s).map (fun _ => sourceConfig? setup deadlines leaks s) =
+        PMF.pure (sourceConfig? setup deadlines leaks s) := PMF.map_const ..
   simp only [fixed] at projection
   exact projection
 
 theorem ClientCompilation.implementsAtDeposit {abstract : setup.abstractModel.BehavioralAssessment}
     (compiled : ClientCompilation spec abstract) :
     spec.ImplementsAtDeposit abstract spec.game.deposit :=
-  ⟨compiled.assessment, compiled.equilibrium, compiled.typedReadout_eq⟩
+  ⟨compiled.assessment, compiled.equilibrium, compiled.terminalConfig_eq⟩
 
 /-- A budget rule caps each player's collateral in terms of that player's
 certified deposit. It must work for every certified source and ledger and
@@ -108,11 +108,11 @@ theorem disqualificationBase_scale (scale : Player → ℝ) (s : (app).ProtocolS
   cases s with
   | none => exact (mul_zero _).symm
   | some c =>
-    simp only [disqualificationBase, disqualificationReadoutUtility,
+    simp only [disqualificationBase, disqualificationConfigUtility,
       disqualificationTerminalUtility, disqualificationUtility]
     split
     · rfl
-    · cases sourceReadout setup deadlines leaks (some c) with
+    · cases sourceConfig? setup deadlines leaks (some c) with
       | none => exact (mul_zero _).symm
       | some t =>
         simp only [Option.elim_some]
@@ -143,7 +143,7 @@ theorem ClientSpec.sourceEquilibrium_scale (spec : ClientSpec setup deadlines le
   let := spec.finiteSource false
   apply BehavioralAssessment.isSequentialEquilibrium_of_scale eq scale pos
   intro i h
-  cases setup.protocolReadout h.state <;> simp
+  cases setup.terminalConfig? h.state <;> simp
 
 /-- Any implementing deposit in the new units yields an implementing deposit
 in the original units. The ledger assessment and typed law are preserved. -/

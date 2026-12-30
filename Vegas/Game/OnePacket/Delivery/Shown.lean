@@ -2,11 +2,11 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.Replay.Cells
+public import Vegas.Game.Replay.Variables
 public import Vegas.Game.RecordForm.ProgramOutline
-public import Vegas.Game.Graph.PublicCells
-public import Vegas.Game.Graph.FieldCells
-public import Vegas.Game.Graph.VisibleCells
+public import Vegas.Game.Graph.PublicVars
+public import Vegas.Game.Graph.FieldVars
+public import Vegas.Game.Graph.VisibleVars
 public import Vegas.EventGraph.Canonical.Normalization
 public import Vegas.Game.OnePacket.Replay
 public import Vegas.Game.Ledger.Basic
@@ -36,22 +36,22 @@ open SourceProgram GameTheory.Protocol GameTheory.Protocol.ExecutionProtocol
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
-/-- A revealed cell is a commitment, and its reveal writes a publication of its type. -/
-theorem SourceProgram.revealedCell_eq_some : ∀ {Γ : SourceCtx Player L} {O : Finset VarId}
+/-- A revealed variable is a commitment, and its reveal writes a publication of its type. -/
+theorem SourceProgram.revealedVar_eq_some : ∀ {Γ : SourceCtx Player L} {O : Finset VarId}
     (program : SourceProgram Player L Γ O) {event : Fin (eventCount program)}
-    {cell : VarId × CellTy Player L}, revealedCell program event = some cell →
-      ∃ owner payload, cell = (cell.1, .commitment owner payload) ∧
-        (eventCell program event).2 = .publication payload
+    {var : VarId × VarTy Player L}, revealedVar program event = some var →
+      ∃ owner payload, var = (var.1, .commitment owner payload) ∧
+        (eventVar program event).2 = .publication payload
   | _, _, .ret _, event, _, _ => Fin.elim0 event
   | _, _, .sample _ _ _ next, event, _, revealed
   | _, _, .commit _ _ _ _ next, event, _, revealed => by
       cases event using Fin.cases with
       | zero => cases revealed
-      | succ event => exact revealedCell_eq_some next revealed
+      | succ event => exact revealedVar_eq_some next revealed
   | _, _, .reveal _ _ _ _ _ _ next, event, _, revealed => by
       cases event using Fin.cases with
       | zero => cases revealed; exact ⟨_, _, rfl, rfl⟩
-      | succ event => exact revealedCell_eq_some next revealed
+      | succ event => exact revealedVar_eq_some next revealed
 
 /-- A step past a reveal records the revealed commitment. -/
 theorem SourceProgram.ProtocolState.revealedInto_of_step : ∀ {Γ : SourceCtx Player L}
@@ -60,8 +60,8 @@ theorem SourceProgram.ProtocolState.revealedInto_of_step : ∀ {Γ : SourceCtx P
     {name : VarId} {owner : Player} {payload : L.Ty},
     after ∈ (step program before joint).support →
     event.val + remaining program before = instructionCount program →
-    revealedCell program event = some (name, .commitment owner payload) →
-      RevealedInto program after owner payload name (eventCell program event).1 := by
+    revealedVar program event = some (name, .commitment owner payload) →
+      RevealedInto program after owner payload name (eventVar program event).1 := by
   intro Γ O program
   induction program with
   | ret => exact fun {_ _ _ event} => Fin.elim0 event
@@ -180,15 +180,15 @@ theorem SourceProgram.ProtocolState.exists_event_of_actor {Γ : SourceCtx Player
           obtain ⟨event, place, owns⟩ := ih acts
           exact ⟨event.succ, (Nat.add_right_comm _ _ _).trans (congrArg (· + 1) place), owns⟩
 
-section Cells
+section Vars
 
-variable [DecidableEq (CellTy Player L)]
+variable [DecidableEq (VarTy Player L)]
 
-/-- The cell of an instruction is found once the instruction is executed. -/
-theorem SourceProgram.ProtocolState.cell?_eventCell_isSome {Γ : SourceCtx Player L}
+/-- The variable of an instruction is found once the instruction is executed. -/
+theorem SourceProgram.ProtocolState.lookup?_eventVar_isSome {Γ : SourceCtx Player L}
     {O : Finset VarId} (program : SourceProgram Player L Γ O) (state : ProtocolState program)
     (distinct : (Γ.map Prod.fst).Nodup) (event : Fin (eventCount program)) :
-    (cell? program state (eventCell program event).1 (eventCell program event).2).isSome ↔
+    (lookup? program state (eventVar program event).1 (eventVar program event).2).isSome ↔
       event.val + remaining program state < instructionCount program := by
   induction program with
   | ret => exact Fin.elim0 event
@@ -198,14 +198,14 @@ theorem SourceProgram.ProtocolState.cell?_eventCell_isSome {Γ : SourceCtx Playe
           refine iff_of_false (fun found => ?_) fun (below : event.val +
             (instructionCount next + 1) < instructionCount next + 1) => by omega
           obtain ⟨_, found⟩ := Option.isSome_iff_exists.mp found
-          exact eventCell_fresh _ event (State.mem_of_cell?_eq_some found)
+          exact eventVar_fresh _ event (State.mem_of_lookup?_eq_some found)
       | inr rest =>
           have distinctNext := List.nodup_cons.mpr ⟨fresh, distinct⟩
           cases event using Fin.cases with
           | zero =>
               have bound := remaining_le next rest
               refine iff_of_true (Option.isSome_iff_exists.mpr
-                ⟨_, cell?_eq_of_base _ _ next rest distinctNext .here⟩) ?_
+                ⟨_, lookup?_eq_of_base _ _ next rest distinctNext .here⟩) ?_
               change 0 + remaining next rest < instructionCount next + 1
               omega
           | succ event =>
@@ -223,17 +223,17 @@ theorem pointStore_isSome_iff (point : ProtocolState setup.program)
         event.val + ProtocolState.remaining setup.program point <
           instructionCount setup.program := by
   have general : (pointStore setup point field).isSome =
-      (ProtocolState.cell? setup.program point (fieldCell setup field).1
-        (fieldCell setup field).2).isSome := Option.isSome_map
+      (ProtocolState.lookup? setup.program point (fieldVar setup field).1
+        (fieldVar setup field).2).isSome := Option.isSome_map
   rw [general]
   cases field with
   | inl input =>
       obtain ⟨name, kind, source, rfl⟩ := exists_hasVar_of_inputId setup.context input
-      rw [show fieldCell setup (.inl (inputId source)) = (name, kind) from inputId_get source,
-        ProtocolState.cell?_eq_of_base name kind setup.program point setup.namesNodup source]
+      rw [show fieldVar setup (.inl (inputId source)) = (name, kind) from inputId_get source,
+        ProtocolState.lookup?_eq_of_base name kind setup.program point setup.namesNodup source]
       exact iff_of_true rfl fun _ same => by cases same
   | inr event =>
-      refine (ProtocolState.cell?_eventCell_isSome setup.program point setup.namesNodup
+      refine (ProtocolState.lookup?_eventVar_isSome setup.program point setup.namesNodup
         event).trans ⟨fun executed other same => ?_, fun all => all event rfl⟩
       cases same
       exact executed
@@ -251,12 +251,12 @@ theorem pointStore_step {p q : ProtocolState setup.program}
     (reached : q ∈ (ProtocolState.step setup.program p joint).support)
     {field : setup.programOrderGraph.Field} (stored : (pointStore setup p field).isSome) :
     pointStore setup q field = pointStore setup p field := by
-  refine pointStore_eq_of_cell?_eq ?_
+  refine pointStore_eq_of_lookup?_eq ?_
   obtain ⟨value, found⟩ := Option.isSome_iff_exists.mp (Option.isSome_map.symm.trans stored)
   rw [found]
-  exact ProtocolState.cell?_step setup.program reached found
+  exact ProtocolState.lookup?_step setup.program reached found
 
-end Cells
+end Vars
 
 section Definitions
 
@@ -456,13 +456,13 @@ theorem opened_public {event : setup.programOrderGraph.EventId}
     {field : setup.programOrderGraph.Field}
     (opens : (setup.programOrderGraph.nodes event).resolutionField? = some field) :
     setup.programOrderGraph.fieldPublic (.inr event) := by
-  have revealed : revealedCell setup.program event = some (fieldCell setup field) := by
-    rw [← nodes_revealedCell setup event, opens]
+  have revealed : revealedVar setup.program event = some (fieldVar setup field) := by
+    rw [← nodes_revealedVar setup event, opens]
     rfl
-  obtain ⟨owner, payload, cell, output⟩ := revealedCell_eq_some setup.program revealed
+  obtain ⟨owner, payload, var, output⟩ := revealedVar_eq_some setup.program revealed
   unfold EventGraph.fieldPublic
-  rw [layout_fieldCell, show fieldCell setup (.inr event) =
-    ((eventCell setup.program event).1, .publication payload) from Prod.ext rfl output]
+  rw [layout_fieldVar, show fieldVar setup (.inr event) =
+    ((eventVar setup.program event).1, .publication payload) from Prod.ext rfl output]
   trivial
 
 open Classical in
@@ -482,25 +482,25 @@ theorem pointStore_opened {p q : ProtocolState setup.program}
     (regular' : ProtocolState.RegularFor who setup.program q')
     (same : pointStore setup q (.inr event) = pointStore setup q' (.inr event)) :
     pointStore setup q field = pointStore setup q' field := by
-  have revealed : revealedCell setup.program event = some (fieldCell setup field) := by
-    rw [← nodes_revealedCell setup event, opens]
+  have revealed : revealedVar setup.program event = some (fieldVar setup field) := by
+    rw [← nodes_revealedVar setup event, opens]
     rfl
-  obtain ⟨owner, payload, cell, output⟩ := revealedCell_eq_some setup.program revealed
+  obtain ⟨owner, payload, var, output⟩ := revealedVar_eq_some setup.program revealed
   obtain rfl : owner = who := by
     have visible := visible_of_opens owned opens
     unfold EventGraph.fieldVisibleTo at visible
-    rw [layout_fieldCell, cell] at visible
+    rw [layout_fieldVar, var] at visible
     exact visible
-  rw [cell] at revealed
-  have value := ProtocolState.cell?_eq_of_revealedInto regular
+  rw [var] at revealed
+  have value := ProtocolState.lookup?_eq_of_revealedInto regular
     (ProtocolState.revealedInto_of_step setup.program reached place revealed)
-  have value' := ProtocolState.cell?_eq_of_revealedInto regular'
+  have value' := ProtocolState.lookup?_eq_of_revealedInto regular'
     (ProtocolState.revealedInto_of_step setup.program reached' place' revealed)
-  have published := cell?_eq_of_pointStore_eq same
-  rw [show fieldCell setup (.inr event) =
-    ((eventCell setup.program event).1, .publication payload) from Prod.ext rfl output] at published
-  refine pointStore_eq_of_cell?_eq ?_
-  rw [cell]
+  have published := lookup?_eq_of_pointStore_eq same
+  rw [show fieldVar setup (.inr event) =
+    ((eventVar setup.program event).1, .publication payload) from Prod.ext rfl output] at published
+  refine pointStore_eq_of_lookup?_eq ?_
+  rw [var]
   exact value.trans (published.trans value'.symm)
 
 /-- What everyone sees of a program point is what the contract shows the public there. -/
@@ -515,19 +515,19 @@ theorem pointObservation_eq_iff {p q : ProtocolState setup.program} :
         pointStore setup p field = pointStore setup q field := by
       have here := congrFun (congrArg EventPublicObservation.store same) field
       exact (ite_eq_left isPublic).symm.trans (here.trans (ite_eq_left isPublic))
-    refine ProtocolState.shown_eq_of_cells setup.namesNodup
+    refine ProtocolState.shown_eq_of_vars setup.namesNodup
       (remaining_eq_of_order (congrArg EventPublicObservation.completionOrder same))
       (congrArg EventPublicObservation.disqualifications same)
         (fun {name kind} source isPublic => ?_)
-      fun event isPublic => cell?_eq_of_pointStore_eq (stored (field := .inr event) ?_)
-    · have cell : fieldCell setup (.inl (inputId source)) = (name, kind) := inputId_get source
-      have here := cell?_eq_of_pointStore_eq (stored (field := .inl (inputId source)) (by
+      fun event isPublic => lookup?_eq_of_pointStore_eq (stored (field := .inr event) ?_)
+    · have var : fieldVar setup (.inl (inputId source)) = (name, kind) := inputId_get source
+      have here := lookup?_eq_of_pointStore_eq (stored (field := .inl (inputId source)) (by
         unfold EventGraph.fieldPublic
-        rw [layout_fieldCell, cell]
+        rw [layout_fieldVar, var]
         exact isPublic))
-      rwa [cell] at here
+      rwa [var] at here
     · unfold EventGraph.fieldPublic
-      rw [layout_fieldCell]
+      rw [layout_fieldVar]
       exact isPublic
   · intro same
     refine EventPublicObservation.ext ?_ ?_ (ProtocolState.disqualifications_shown same)
@@ -537,8 +537,8 @@ theorem pointObservation_eq_iff {p q : ProtocolState setup.program} :
       split
       · rename_i isPublic
         unfold EventGraph.fieldPublic at isPublic
-        rw [layout_fieldCell] at isPublic
-        exact pointStore_eq_of_cell?_eq (ProtocolState.cell?_eq_of_shown isPublic same)
+        rw [layout_fieldVar] at isPublic
+        exact pointStore_eq_of_lookup?_eq (ProtocolState.lookup?_eq_of_shown isPublic same)
       · rfl
 
 theorem shown_eq_iff {first second : setup.ProtocolState} :
@@ -679,10 +679,10 @@ theorem shown_eq_of_observe {who : Player} {p q : ProtocolState setup.program}
   have shows := (ProtocolState.parts_of_observe same).1
   refine shown_eq_iff.mpr ⟨congrArg some shows, ?_⟩
   refine toOpen_congr shows fun {event' other} place' owned' _ =>
-    openedBy_congr fun field opens => pointStore_eq_of_cell?_eq
-      (visibleCellsAgree_of_observe same _ ?_)
+    openedBy_congr fun field opens => pointStore_eq_of_lookup?_eq
+      (visibleVarsAgree_of_observe same _ ?_)
   obtain rfl : event' = event := Fin.ext (by omega)
-  rw [← layout_fieldCell]
+  rw [← layout_fieldVar]
   exact visible_of_opens owned opens
 
 /-- Whoever acts knows what the program shows. -/
@@ -736,9 +736,9 @@ theorem shown_eq (same : O.outline.spot x = O.outline.spot y) :
           have observes := O.observe_congr same (who := who)
             (by rwa [here, Setup.mem_out])
           rw [here, there] at observes
-          refine openedBy_congr fun field opens => pointStore_eq_of_cell?_eq
-            (visibleCellsAgree_of_observe (Option.some.inj observes) _ ?_)
-          rw [← layout_fieldCell]
+          refine openedBy_congr fun field opens => pointStore_eq_of_lookup?_eq
+            (visibleVarsAgree_of_observe (Option.some.inj observes) _ ?_)
+          rw [← layout_fieldVar]
           exact visible_of_opens owned opens
 
 include O in

@@ -269,7 +269,7 @@ theorem decoded_drawn (bit : Bool) (label : Fin 3) :
   exact decodeSourcePrefix?_zero_of_agrees program
     (ContextRefs.initial setup.context (outputLayout setup.program)) (outputRef setup.program)
     (Config.initial (sourceInitial bit label)) (initialLedger bit label).config.store (by
-      intro name cell member
+      intro name kind member
       cases member with
       | here => rfl
       | there member => cases member with
@@ -289,7 +289,7 @@ theorem decoded_bet (bit : Bool) (label : Fin 3) (published : Bool) :
     ((ContextRefs.initial setup.context (outputLayout setup.program)).cons
       (outputRef setup.program ⟨0, by decide⟩)) (fun tail => outputRef setup.program tail.succ)
     (afterAliceConfig bit label published) (postLotteryState bit label published).config.store (by
-      intro name cell member
+      intro name kind member
       cases member with
       | here => cases published <;> rfl
       | there member => cases member with

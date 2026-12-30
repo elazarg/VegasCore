@@ -44,9 +44,9 @@ def anyDoor {Γ : SourceCtx Player simpleExpr} (n : Nat) (who : Player) (name : 
     schemaNames := by simp
     subjectFresh := by simp
     code := .constBool true
-    reads := fun cell => nomatch cell }
+    reads := fun var => nomatch var }
 
-/-- The door in cell `name` differs from the door in cell `other`. -/
+/-- The door in variable `name` differs from the door in variable `other`. -/
 def differs {Γ : SourceCtx Player simpleExpr} (n : Nat) (who : Player) (name other : VarId)
     (fresh : name ∉ [other]) (read : SourceGuardRead Γ who (door n)) :
     SourceClause simpleExpr Γ who name (door n) where
@@ -98,9 +98,9 @@ def hostCash {Γ : CtxSimple} {n : Nat} (car annFinal bobFinal : Expr Γ (.resul
     (.addInt (.ite (.eq annFinal car) (.constInt 0) (.constInt 100))
       (.ite (.eq bobFinal car) (.constInt 0) (.constInt 100)))
 
-/-- Cells `0`, `1`, `2` bind the car and the picks, `3`, `4` publish the picks, `5`, `6` bind and
-publish the open door, `7`, `8` bind and `9`, `10` publish the final doors, and `11` publishes the
-car. -/
+/-- Variables `0`, `1`, `2` bind the car and the picks, `3`, `4` publish the picks, `5`, `6` bind
+and publish the open door, `7`, `8` bind and `9`, `10` publish the final doors, and `11` publishes
+the car. -/
 def program (n : Nat) : SourceProgram Player simpleExpr [] ∅ :=
   .commit 0 host (by simp) (anyDoor n host 0) <|
   .commit 1 ann (by simp) (anyDoor n ann 1) <|
@@ -124,7 +124,7 @@ def program (n : Nat) : SourceProgram Player simpleExpr [] ∅ :=
 def setup (n : Nat) : Setup (Player := Player) (L := simpleExpr) where
   context := []
   namesNodup := by simp
-  initialDistribution := PMF.pure (Env.empty (CellVal simpleExpr))
+  initialDistribution := PMF.pure (Env.empty (VarVal simpleExpr))
   sealedInputs := ∅
   program := program n
   sealedInputs_eq := rfl

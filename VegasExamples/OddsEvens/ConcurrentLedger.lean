@@ -70,11 +70,11 @@ theorem ledger_equilibrium :
     (∀ final ∈ onLedger.support,
       final.application.config.cut.Terminal ∧ final.application.config.disqualified = ∅ ∧
         ∃ terminal,
-          rankedReadout setup dependencies duration leaks (app.finished final) =
+          rankedSourceConfig? setup dependencies duration leaks (app.finished final) =
             some terminal ∧ ∀ who,
               failedReveals program who (publicOutcome program terminal) = 0) ∧
     onLedger.map (fun final =>
-      (rankedReadout setup dependencies duration leaks (app.finished final),
+      (rankedSourceConfig? setup dependencies duration leaks (app.finished final),
         setup.graphConfigPayoff dependencies (fun _ => ()) sourceUtility
           final.application.config)) = uniformJointDistribution ∧
     ∀ who, expect onLedger (fun final => setup.graphConfigPayoff dependencies (fun _ => ())

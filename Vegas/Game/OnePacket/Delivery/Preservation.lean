@@ -59,10 +59,10 @@ theorem delivery_client_distribution [Finite (setup.offeredProtocol omits).Histo
     (unplanned : (who : Player) → (N).BehavioralPolicy who) :
     ((N).runBehavioral ((delivery O deadlines leaks bounds horizon builder).client strategy late
         unplanned) (2 * horizon + 1)).map
-      (readoutDisqualification setup deadlines leaks bounds Initial horizon builder parameter
+      (ledgerConfigAndPayoffs setup deadlines leaks bounds Initial horizon builder parameter
         utility disqualifiedPayoff) =
       ((setup.offeredModel omits).runBehavioral strategy (instructionCount setup.program + 1)).map
-        (programReadoutDisqualification setup parameter utility disqualifiedPayoff) := by
+        (programConfigAndPayoffs setup parameter utility disqualifiedPayoff) := by
   classical
   have : Finite ((Menu).protocol Initial horizon builder).History :=
     (Menu).finite_history Initial horizon builder
@@ -72,7 +72,7 @@ theorem delivery_client_distribution [Finite (setup.offeredProtocol omits).Histo
       (setup.offered_bounded omits).wellFoundedHistories _ (setup.offered_bounded omits)]
   exact laws.terminal_map _ _ Delivery.client_plays
     (fun _ _ first => Delivery.timing_of_first first) delivery_start rfl
-    fun placed over => Prod.ext (delivery_readout completes placed over)
+    fun placed over => Prod.ext (delivery_terminalConfig completes placed over)
       (funext fun who => delivery_pays parameter utility disqualifiedPayoff completes placed over)
 
 /-- If the ledger delivers the program, then every sequential equilibrium of the program is played
@@ -98,12 +98,12 @@ theorem delivery_sequentialEquilibrium [Finite (setup.offeredProtocol omits).His
             leaks
             final.state who) (2 * horizon + 1)) ∧
       ((N).runBehavioral onLedger.strategy (2 * horizon + 1)).map
-        (readoutDisqualification setup deadlines leaks bounds Initial horizon builder parameter
+        (ledgerConfigAndPayoffs setup deadlines leaks bounds Initial horizon builder parameter
           utility
           disqualifiedPayoff) =
         ((setup.offeredModel omits).runBehavioral assessment.strategy
           (instructionCount setup.program + 1)).map
-            (programReadoutDisqualification setup parameter utility disqualifiedPayoff) := by
+            (programConfigAndPayoffs setup parameter utility disqualifiedPayoff) := by
   classical
   have : Finite ((Menu).protocol Initial horizon builder).History :=
     (Menu).finite_history Initial horizon builder
@@ -150,12 +150,12 @@ theorem offered_onePacket_sequentialEquilibrium_preserved
             leaks
             final.state who) (2 * horizon + 1)) ∧
       ((N).runBehavioral onLedger.strategy (2 * horizon + 1)).map
-        (readoutDisqualification setup deadlines leaks bounds Initial horizon builder parameter
+        (ledgerConfigAndPayoffs setup deadlines leaks bounds Initial horizon builder parameter
           utility
           disqualifiedPayoff) =
         (setup.omissionModel.runBehavioral assessment.strategy
           (instructionCount setup.program + 1)).map
-            (programReadoutDisqualification setup parameter utility disqualifiedPayoff) := by
+            (programConfigAndPayoffs setup parameter utility disqualifiedPayoff) := by
   have laws := delivery_laws (O := .omissions independent finite wellFormed) covers capacity
     reaction inclusion completes meets
   obtain ⟨onLedger, _, _, follows, optimal, same⟩ := delivery_sequentialEquilibrium parameter
@@ -175,7 +175,7 @@ theorem abstract_onePacket_sequentialEquilibrium_preserved [Finite setup.abstrac
     (completes : CompletesPlay deadlines leaks Initial horizon builder)
     (meets : MeetsDeadlines deadlines delay bound)
     (below : ∀ (final : setup.abstractProtocol.History) terminal,
-      setup.protocolReadout final.state = some terminal →
+      setup.terminalConfig? final.state = some terminal →
         ∀ who, disqualifiedPayoff who ≤ utility (setup.parameterOutcome parameter terminal) who)
     (abstract : setup.abstractModel.BehavioralAssessment)
     (equilibrium : setup.AbstractSequentialEquilibrium parameter utility abstract)
@@ -193,28 +193,28 @@ theorem abstract_onePacket_sequentialEquilibrium_preserved [Finite setup.abstrac
         ∀ control, final.state = some control →
           control.execution.application.config.disqualified = ∅) ∧
       ((N).runBehavioral onLedger.strategy (2 * horizon + 1)).map
-        (readoutDisqualification setup deadlines leaks bounds Initial horizon builder parameter
+        (ledgerConfigAndPayoffs setup deadlines leaks bounds Initial horizon builder parameter
           utility
           disqualifiedPayoff) =
         (setup.abstractModel.runBehavioral abstract.strategy
           (instructionCount setup.program + 1)).map
-          (programReadoutDisqualification setup parameter utility disqualifiedPayoff) := by
+          (programConfigAndPayoffs setup parameter utility disqualifiedPayoff) := by
   classical
   have laws := delivery_laws (O := .whole wellFormed) covers capacity reaction inclusion
     completes meets
   have pays : programPayoff parameter utility disqualifiedPayoff =
-      fun who (final : setup.abstractProtocol.History) => (setup.protocolReadout final.state).elim 0
+      fun who (final : setup.abstractProtocol.History) => (setup.terminalConfig? final.state).elim 0
         fun terminal => utility (setup.parameterOutcome parameter terminal) who :=
     funext fun who => funext fun final =>
-      setup.abstract_disqualificationReadoutUtility wellFormed parameter utility disqualifiedPayoff
+      setup.abstract_disqualificationConfigUtility wellFormed parameter utility disqualifiedPayoff
         final who
   obtain ⟨onLedger, _, _, follows, optimal, same⟩ := delivery_sequentialEquilibrium parameter
       utility
     disqualifiedPayoff laws completes nofun (fun _ final over who => by
-      obtain ⟨terminal, read⟩ := setup.exists_protocolReadout_of_terminal
+      obtain ⟨terminal, read⟩ := setup.exists_terminalConfig_of_terminal
         (AdmissionRules.values setup.program) over
       exact (below final terminal read who).trans_eq ((congrFun (congrFun pays who) final).trans
-        (congrArg (fun readout => readout.elim 0 fun terminal =>
+        (congrArg (fun decoded => decoded.elim 0 fun terminal =>
           utility (setup.parameterOutcome parameter terminal) who) read)).symm)
     (by rw [pays]; exact equilibrium)
   obtain ⟨_, regular, -⟩ := equilibrium.2

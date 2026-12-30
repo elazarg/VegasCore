@@ -498,7 +498,7 @@ private theorem rejected_known (bit : Bool) : Vegas.Examples.OddsEvensLedgerClie
       first_application]
   all_goals decide
 
-/-- Coordination payouts read from the two actual terminal publication cells. -/
+/-- Coordination payouts read from the two actual terminal publication variables. -/
 private def venueCash (e o who : Bool) : Option ℝ := do
   let state ← decodeState? (terminalRefs program) (finished e o).config.store
   return Vegas.Examples.CoordinationLedger.publicationCash

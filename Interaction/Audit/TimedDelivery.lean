@@ -4,7 +4,7 @@ module
 
 public import Interaction.Audit.TrafficState
 public import Interaction.Packet.Identity
-public import Interaction.Recall.MessageReadout
+public import Interaction.Recall.MessageRecord
 
 @[expose] public section
 

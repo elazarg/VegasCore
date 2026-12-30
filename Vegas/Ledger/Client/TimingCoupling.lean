@@ -183,13 +183,13 @@ theorem overriddenTurnProfile_fix_roundsFrom_bind_lower {β : Type}
     (timing : TurnTiming graph turns) (profile : graph.BehavioralProfile)
     (override : Player → Option (app).Policy)
     (event : graph.EventId)
-    (readout : (app).Execution → PMF β) :
+    (read : (app).Execution → PMF β) :
     ∀ outcome, (1 - timing.deferral event) *
       ((((app).roundsFrom initial builder
         (overriddenTurnProfile bound turns (timing.fix event 0) profile override) horizon).bind
-          readout) outcome).toReal ≤
+          read) outcome).toReal ≤
       ((((app).roundsFrom initial builder
-        (overriddenTurnProfile bound turns timing profile override) horizon).bind readout)
+        (overriddenTurnProfile bound turns timing profile override) horizon).bind read)
           outcome).toReal := by
   intro outcome
   have nonneg := TurnTiming.deferral_nonneg timing event
@@ -250,8 +250,8 @@ theorem overriddenTurnProfile_fix_roundsFrom_bind_lower {β : Type}
           rw [fixed 0]
           change (1 - timing.deferral event) *
             ((((app).roundsFrom initial builder (Function.update base owner (member 0))
-              horizon).bind readout) outcome).toReal ≤
-            ((((app).roundsFrom initial builder base horizon).bind readout) outcome).toReal
+              horizon).bind read) outcome).toReal ≤
+            ((((app).roundsFrom initial builder base horizon).bind read) outcome).toReal
           unfold ReactiveApplication.roundsFrom
           rw [PMF.bind_bind, PMF.bind_bind]
           apply bind_same_initial_domination
@@ -280,7 +280,7 @@ theorem overriddenTurnProfile_fix_roundsFrom_bind_lower {β : Type}
           rw [factor]
           exact bind_branch_lower (timing event owner owned) 0
             (fun slot => ((app).runRounds builder (Function.update base owner (member slot))
-              horizon (ReactiveApplication.Execution.initial app state)).bind readout) value
+              horizon (ReactiveApplication.Execution.initial app state)).bind read) value
 
 omit [DecidableEq Player] in
 private theorem retention_nonneg {turns : Nat} (timing : TurnTiming graph turns)
@@ -297,22 +297,22 @@ theorem overriddenTurnProfile_roundsFrom_bind_lower {β : Type}
     (bound : graph.EventId → Nat) {turns : Nat}
     (timing : TurnTiming graph turns) (profile : graph.BehavioralProfile)
     (override : Player → Option (app).Policy)
-    (readout : (app).Execution → PMF β) :
+    (read : (app).Execution → PMF β) :
     ∀ outcome, (∏ event, (1 - timing.deferral event)) *
       ((((app).roundsFrom initial builder
         (overriddenTurnProfile bound turns firstTurnTiming profile override)
-          horizon).bind readout) outcome).toReal ≤
+          horizon).bind read) outcome).toReal ≤
       ((((app).roundsFrom initial builder
-        (overriddenTurnProfile bound turns timing profile override) horizon).bind readout)
+        (overriddenTurnProfile bound turns timing profile override) horizon).bind read)
           outcome).toReal := by
   have general : ∀ (events : List graph.EventId), events.Nodup →
       ∀ current : TurnTiming graph turns, ∀ outcome,
       ((events.map fun event => 1 - current.deferral event).prod) *
         ((((app).roundsFrom initial builder
           (overriddenTurnProfile bound turns (current.fixFirst events) profile override)
-            horizon).bind readout) outcome).toReal ≤
+            horizon).bind read) outcome).toReal ≤
         ((((app).roundsFrom initial builder
-          (overriddenTurnProfile bound turns current profile override) horizon).bind readout)
+          (overriddenTurnProfile bound turns current profile override) horizon).bind read)
             outcome).toReal := by
     intro events
     induction events with
@@ -321,7 +321,7 @@ theorem overriddenTurnProfile_roundsFrom_bind_lower {β : Type}
         intro distinct current outcome
         obtain ⟨absent, restDistinct⟩ := List.nodup_cons.mp distinct
         have step := overriddenTurnProfile_fix_roundsFrom_bind_lower initial builder horizon
-          bound current profile override event readout outcome
+          bound current profile override event read outcome
         have later := ih restDistinct (current.fix event 0) outcome
         have sameWeights :
             (rest.map fun other => 1 - (current.fix event 0).deferral other).prod =
@@ -344,19 +344,19 @@ theorem overriddenTurnProfile_roundsFrom_bind_within {β : Type}
     (bound : graph.EventId → Nat) {turns : Nat}
     (timing : TurnTiming graph turns) (profile : graph.BehavioralProfile)
     (override : Player → Option (app).Policy)
-    (readout : (app).Execution → PMF β) :
+    (read : (app).Execution → PMF β) :
     PMF.WithinTV timing.deferralError
       (((app).roundsFrom initial builder
-        (overriddenTurnProfile bound turns timing profile override) horizon).bind readout)
+        (overriddenTurnProfile bound turns timing profile override) horizon).bind read)
       (((app).roundsFrom initial builder
         (overriddenTurnProfile bound turns firstTurnTiming profile override)
-          horizon).bind readout) := by
+          horizon).bind read) := by
   apply PMF.WithinTV.symm
   apply PMF.WithinTV.of_domination
   · exact Finset.prod_le_one₀ (fun event _ => retention_nonneg timing event)
       (fun event _ => by linarith [TurnTiming.deferral_nonneg timing event])
   · exact overriddenTurnProfile_roundsFrom_bind_lower initial builder horizon
-      bound timing profile override readout
+      bound timing profile override read
 
 /-- **Honest timing coupling.** For every initial law and builder, the
 turn-counted clients of a timing, run from initialization and followed by any
@@ -367,15 +367,15 @@ theorem turnPolicy_roundsFrom_bind_within {β : Type}
     (builder : (app).Builder) (horizon : Nat)
     (bound : graph.EventId → Nat) {turns : Nat}
     (timing : TurnTiming graph turns) (profile : graph.BehavioralProfile)
-    (readout : (app).Execution → PMF β) :
+    (read : (app).Execution → PMF β) :
     PMF.WithinTV timing.deferralError
       (((app).roundsFrom initial builder
         (graphClients bound turns timing profile) horizon).bind
-          readout)
+          read)
       (((app).roundsFrom initial builder
-        (graphClients bound turns firstTurnTiming profile) horizon).bind readout) :=
+        (graphClients bound turns firstTurnTiming profile) horizon).bind read) :=
   overriddenTurnProfile_roundsFrom_bind_within initial builder horizon bound timing profile
-    (fun _ => none) readout
+    (fun _ => none) read
 
 /-- **Deviated timing coupling.** For every initial law, builder and policy
 of one deviating player, the deviated turn-counted clients of a timing, run
@@ -387,14 +387,14 @@ theorem turnPolicy_update_roundsFrom_bind_within {β : Type}
     (bound : graph.EventId → Nat) {turns : Nat}
     (timing : TurnTiming graph turns) (profile : graph.BehavioralProfile)
     (who : Player) (alternative : (app).Policy)
-    (readout : (app).Execution → PMF β) :
+    (read : (app).Execution → PMF β) :
     PMF.WithinTV timing.deferralError
       (((app).roundsFrom initial builder
         (Function.update (graphClients bound turns timing profile) who alternative) horizon).bind
-          readout)
+          read)
       (((app).roundsFrom initial builder
         (Function.update (graphClients bound turns firstTurnTiming profile)
-          who alternative) horizon).bind readout) := by
+          who alternative) horizon).bind read) := by
   have shape (current : TurnTiming graph turns) :
       Function.update (graphClients bound turns current profile) who alternative =
         overriddenTurnProfile (leaks := leaks) bound turns current profile
@@ -406,6 +406,6 @@ theorem turnPolicy_update_roundsFrom_bind_within {β : Type}
     · simp [overriddenTurnProfile, same]
   rw [shape, shape]
   exact overriddenTurnProfile_roundsFrom_bind_within initial builder horizon bound timing profile
-    _ readout
+    _ read
 
 end Vegas

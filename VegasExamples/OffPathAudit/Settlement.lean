@@ -133,7 +133,7 @@ private theorem responses_of_support (p : Player → app.Policy) (ex : app.Execu
 /-- On the marked continuation the terminal traffic contains four forbidden markers
 and the exact four send bits. Any settlement rule reading those data factors through
 the same product law. -/
-theorem marked_readout_law (p : Player → app.Policy) (i : Player)
+theorem marked_terminalConfig_law (p : Player → app.Policy) (i : Player)
     (utility : app.ProtocolState → ℝ) (table : (Player → Bool) → ℝ)
     (reads : ∀ state : app.ProtocolState, (∃ r ∈ app.stateTraffic state,
       r.envelope.sender = i ∧ r.envelope.payload.packet = marker i) →
@@ -159,7 +159,7 @@ theorem marked_settlement_law (p : Player → app.Policy) (i : Player) :
         (auditedSpec.game.payoff i) =
       ((app.runRounds builder p 4 markedRoot).map sentBits).map
         (fun b => ((score b i : ℝ) - 2) / 4) :=
-  marked_readout_law p i _ _ (fun state => marked_payoff state i)
+  marked_terminalConfig_law p i _ _ (fun state => marked_payoff state i)
 
 open SourceProgram in
 def ledgerValue (p : Player → app.Policy) (i : Player) : ℝ :=

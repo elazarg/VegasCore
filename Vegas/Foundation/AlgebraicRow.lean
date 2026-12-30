@@ -30,7 +30,7 @@ def Row.ofCumulative (cuts : Array Cut) : Row (Fin (cuts.size + 1)) where
 def Row.contains (row : Row A) (lo hi : ℚ) (a : A) : Bool :=
   !(row.lower a).below lo && ((row.upper a).below hi || (row.upper a).equal hi)
 
-/-- The ticket specifies a uniform cell of width one over the denominator.
+/-- The ticket specifies a uniform variable of width one over the denominator.
 At fair-bit depth n the denominator is two to the power n. -/
 def Row.readTicket (row : Row A) (denominator ticket : Nat) : Option A :=
   (FinEnum.toList A).find? (row.contains ((ticket : ℚ) / denominator)
@@ -78,7 +78,7 @@ theorem Row.ticketCount {row : Row A} {l u : A → ℝ} (rep : row.Represents l 
   have cap : ⌊u a * n⌋₊ ≤ n := by
     apply Nat.floor_le_of_le
     simpa using mul_le_mul_of_nonneg_right (rep.unit a).2.2 (show (0 : ℝ) ≤ n by positivity)
-  have cells : (Finset.range n).filter (fun k => row.readTicket n k = some a) =
+  have vars : (Finset.range n).filter (fun k => row.readTicket n k = some a) =
       Finset.Ico ⌈l a * n⌉₊ ⌊u a * n⌋₊ := by
     ext k
     have upper : k < ⌊u a * n⌋₊ ↔ (k : ℝ) + 1 ≤ u a * n := by
@@ -86,7 +86,7 @@ theorem Row.ticketCount {row : Row A} {l u : A → ℝ} (rep : row.Represents l 
     rw [Finset.mem_filter, Finset.mem_range, Finset.mem_Ico, Nat.ceil_le, upper,
       row.readTicket_iff rep pos]
     exact ⟨And.right, fun h => ⟨(upper.mpr h.2).trans_le cap, h⟩⟩
-  rw [cells, Nat.card_Ico]
+  rw [vars, Nat.card_Ico]
 
 /-- Uniform ticket frequencies converge to the prescribed action probability.
 The same statement applies along the dyadic subsequence used by fair bits. -/

@@ -56,7 +56,7 @@ private theorem root_value (reward : ℝ)
       abstractPayoff reward bob (finishedHistory bit label answer) =
         grossUtility reward ((bit, label),
           publicOutcome program (finalConfig bit label true answer true)) bob := by
-    simp only [abstractPayoff, finishedHistory_readout, Option.elim_some, parameter_final]
+    simp only [abstractPayoff, finishedHistory_terminalConfig, Option.elim_some, parameter_final]
   simp only [result]
   exact expect_comm_of_support_finite _ _ (Set.toFinite _) (Set.toFinite _) _
 
@@ -104,13 +104,14 @@ theorem equilibrium_safe_answer (reward : ℝ) (assessment : setup.abstractModel
   exact (not_lt_of_ge optimal) loss
 
 /-- The abstract equilibrium's entire terminal configuration retains the initial draw. -/
-theorem abstract_safe_readout (reward : ℝ) (assessment : setup.abstractModel.BehavioralAssessment)
+theorem abstract_safe_terminalConfig (reward : ℝ)
+    (assessment : setup.abstractModel.BehavioralAssessment)
     (equilibrium : setup.AbstractSequentialEquilibrium parameter (grossUtility reward) assessment) :
     (setup.abstractModel.runBehavioralTerminalFrom setup.abstract_bounded.wellFoundedHistories
       assessment.strategy setup.abstractProtocol.initHistory).map
-        (fun h => setup.protocolReadout h.state) =
+        (fun h => setup.terminalConfig? h.state) =
       prior.map (fun draw => some (finalConfig draw.1 draw.2 true safe true)) := by
-  rw [abstractTerminal_readout]
+  rw [abstractTerminal_terminalConfig]
   simp only [equilibrium_safe_answer reward assessment equilibrium, PMF.pure_map]
   rfl
 

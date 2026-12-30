@@ -63,13 +63,14 @@ theorem fairOpening_security (who : Bool) (alternative : app.Policy) :
   exact lower.trans_eq expected.symm
 
 theorem pot_ceiling (s : app.ProtocolState) : pay s even + pay s odd ≤ 200 := by
-  have readout (who : Bool) := unauditedLedger.zeroDisqualifiedPayoff_eq_readout (fun _ => ())
+  have decoded (who : Bool) := unauditedLedger.zeroDisqualifiedPayoff_eq_terminalConfig
+      (fun _ => ())
     sourceUtility s who
-  change ∀ who, pay s who = (sourceReadout setup rt leaks s).elim 0 (fun terminal =>
+  change ∀ who, pay s who = (sourceConfig? setup rt leaks s).elim 0 (fun terminal =>
     disqualificationTerminalUtility setup
-      (fun _ => ()) sourceUtility (fun _ => 0) terminal who) at readout
-  rw [readout, readout]
-  cases read : sourceReadout setup rt leaks s with
+      (fun _ => ()) sourceUtility (fun _ => 0) terminal who) at decoded
+  rw [decoded, decoded]
+  cases read : sourceConfig? setup rt leaks s with
   | none => norm_num
   | some terminal =>
     let outcome := setup.parameterOutcome (fun _ => ()) terminal

@@ -28,20 +28,20 @@ theorem terminal_label (q : Chance) (players : Player → app.Policy)
     (count : Nat) (e final : app.Execution)
     (reached : final ∈ (app.runRounds (builder q) players count e).support)
     (source : SourceProgram.Config Player simpleExpr program.terminalCtx)
-    (decoded : sourceReadout setup deadlines leaks (app.finished final) = some source) :
+    (decoded : sourceConfig? setup deadlines leaks (app.finished final) = some source) :
     (setup.parameterOutcome parameter source).1.2 = executionLabel e := by
   have input := Config.Step.path_store_of_some
     (reactive_runRounds_graph_steps deadlines leaks (builder q) players count e final reached)
     (.inl labelInput) (e.application.config.inputs labelInput) rfl
-  change ledgerReadout _ _ _ _ (some _) = _ at decoded
-  rw [ledgerReadout_eq_decode, decodeConfig?] at decoded
-  obtain ⟨cells, read, rfl⟩ := Option.map_eq_some_iff.mp decoded
-  have cell := decodeState?_agrees (terminalRefs program) final.application.config.store _
+  change ledgerSourceConfig? _ _ _ _ (some _) = _ at decoded
+  rw [ledgerSourceConfig?_eq_decode, decodeConfig?] at decoded
+  obtain ⟨vars, read, rfl⟩ := Option.map_eq_some_iff.mp decoded
+  have var := decodeState?_agrees (terminalRefs program) final.application.config.store _
     read (.there (.there (.there (.there .here))))
   change final.application.config.store (.inl labelInput) =
-    some (cells.get (.there (.there (.there (.there .here))))) at cell
+    some (vars.get (.there (.there (.there (.there .here))))) at var
   apply Fin.ext
-  exact congrArg (fun x : Label => x.val.toNat) (Option.some.inj (cell.symm.trans input))
+  exact congrArg (fun x : Label => x.val.toNat) (Option.some.inj (var.symm.trans input))
 
 private def labelGuess (label : Fin 3) : Fin 6 :=
   ⟨label.val + 1, by have := label.isLt; omega⟩
@@ -185,7 +185,7 @@ theorem equilibrium_missing_label_excludes_sure_safe (q : Chance) (bit : Bool)
     let law := (assessment.belief bob site).bind fun h =>
       app.finish initial horizon (builder q) players h.1.state
     1 / 2 ≤ expect law (fun s => payoff reward forfeit deposit s bob) ∧
-      ∃ s ∈ law.support, ∃ source, sourceReadout setup deadlines leaks s = some source ∧
+      ∃ s ∈ law.support, ∃ source, sourceConfig? setup deadlines leaks s = some source ∧
         bobResult (publicOutcome program source) ≠ .success safe := by
   intro players law
   obtain ⟨guess, mass⟩ := half_mass_of_missing_label _ missing absent
@@ -203,8 +203,8 @@ theorem equilibrium_missing_label_excludes_sure_safe (q : Chance) (bit : Bool)
   have ceiling := expect_le_const law value integrable (2 / 5) fun s member => by
     unfold value payoff TerminalAudit.utility
     apply le_trans (sub_le_self _ (mul_nonneg (TerminalAudit.charge_mem_Icc _ _ _ _).1 funded))
-    change (sourceReadout setup deadlines leaks s).elim 0 _ ≤ _
-    cases read : sourceReadout setup deadlines leaks s with
+    change (sourceConfig? setup deadlines leaks s).elim 0 _ ≤ _
+    cases read : sourceConfig? setup deadlines leaks s with
     | none => norm_num
     | some source =>
       apply le_trans (sub_le_self _ (mul_nonneg penalty (Nat.cast_nonneg _)))

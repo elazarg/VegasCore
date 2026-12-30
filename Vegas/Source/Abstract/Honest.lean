@@ -20,7 +20,7 @@ every failure-free state either — a state binding a value the guard rejects is
 failure-free, and no profile need ever produce it, so that reading would be
 false for every guard that rejects anything.
 
-Under both, no cell of a completed run records a failure.
+Under both, no variable of a completed run records a failure.
 -/
 
 noncomputable section
@@ -42,10 +42,10 @@ def Honest {who : Player} : {Γ : SourceCtx Player L} → {O : Finset VarId} →
   | _, _, .reveal _ _ _ _ _ _ next, policy =>
       (∀ own view active, false ∉ (policy.1 own view active).support) ∧ Honest next policy.2
 
-/-- No cell records a failure: every binding holds a value, and every
+/-- No variable records a failure: every binding holds a value, and every
 publication carries one. -/
 structure Successful {Γ : SourceCtx Player L} (state : State L Γ) : Prop where
-  /-- Every private cell is bound to a value. -/
+  /-- Every private variable is bound to a value. -/
   bindings : ∀ {x o τ} (h : HasVar Γ x (.commitment o τ)),
     ∃ value, state.get h = .success value
   /-- Every publication carries a value. -/
@@ -70,10 +70,10 @@ def GuardsAcceptFrom : {Γ : SourceCtx Player L} → {O : Finset VarId} →
   | _, _, .sample sampleName _ law k, profile, config =>
       ∀ value ∈ (L.evalDist law (sourcePublicEnv config.state)).support,
         GuardsAcceptFrom k (afterSample profile) (sampleSuccessor sampleName config value)
-  | _, _, .commit cellName owner _ guard k, profile, config =>
+  | _, _, .commit varName owner _ guard k, profile, config =>
       ∀ choice ∈ (if inactive : owner ∈ config.disqualified then PMF.pure none
           else commitKernel profile (config.view owner) inactive).support,
-        GuardsAcceptFrom k (afterCommit profile) (commitSuccessor cellName guard config choice)
+        GuardsAcceptFrom k (afterCommit profile) (commitSuccessor varName guard config choice)
   | _, _, .reveal published owner _ _ source _ k, profile, config =>
       (∀ value, config.state.get source = .success value →
         (Registry.completedBy (published := published) config.registry config.revelations
@@ -153,7 +153,7 @@ private theorem runFrom_successful :
         simpa only [PublicationResult.isFailure, Bool.false_eq_true, ite_false, ite_self,
           Disqualifications.disqualified_record_none, Config.disqualified] using clear
 
-/-- Honest play with accepting guards preserves every successful typed cell
+/-- Honest play with accepting guards preserves every successful typed variable
 and keeps every player active throughout initialized execution. -/
 theorem run_successful {Γ : SourceCtx Player L} {O : Finset VarId}
     (program : SourceProgram Player L Γ O) (profile : BehavioralProfile program)

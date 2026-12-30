@@ -11,7 +11,7 @@ public import Vegas.Ledger.Outcome.EffectiveOpening
 
 A client that opens a publication only when the opening would be accepted stays silent at a rejected
 one, and the publication may expire. The expiry publishes a failure and disqualifies the owner,
-exactly as the rejected opening of a reference that always opens. A readout that ignores the
+exactly as the rejected opening of a reference that always opens. An observable that ignores the
 decisions of disqualified players therefore keeps its law, and only accepted openings remain to be
 checked.
 -/
@@ -67,8 +67,8 @@ theorem outcomeDistribution_of_rejected_expiry {Outcome : Type*} {profile : grap
   exact runPlan_map_of_failed_publication profile graph.canonicalScheduler read invariant _
     config event ready outputEq codeEq active action opening
 
-/-- On erasure-invariant readouts, the only possible obstructions to preserving
-the outcome law are due publications that would actually succeed. The readout
+/-- On erasure-invariant observables, the only possible obstructions to preserving
+the outcome law are due publications that would actually succeed. The observable
 may give failure and opening the same law. -/
 theorem reactive_round_outcome_iff {Outcome : Type*} {profile : graph.BehavioralProfile}
     (independent : ReadyIndependent profile) (opens : graph.OpensPublications profile)

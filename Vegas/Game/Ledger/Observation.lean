@@ -5,7 +5,7 @@ module
 public import Vegas.Game.Ledger.Basic
 public import Vegas.Compile.Policy.History
 public import Vegas.EventGraph.Canonical.Distribution
-public import Vegas.Compile.Readout.Checkpoint
+public import Vegas.Compile.Decoding.Checkpoint
 public import Vegas.EventGraph.Canonical.PrefixRestriction
 public import Vegas.EventGraph.Canonical.Normalization
 public import Vegas.EventGraph.Canonical.RunKey
@@ -46,21 +46,21 @@ theorem checkpoint_visible_coverage {Γ : SourceCtx Player L}
   · rw [(compiledGraph setup deps).playerStore_of_visible who config.store field visible]
     cases field with
     | inl input =>
-        obtain ⟨name, cell, source, found⟩ := covered.1 input
+        obtain ⟨name, var, source, found⟩ := covered.1 input
         exfalso
         apply absent
-        refine ⟨name, cell, source, ?_, found⟩
-        rw [cellVisibleTo_iff_fieldVisibleTo]
+        refine ⟨name, var, source, ?_, found⟩
+        rw [varVisibleTo_iff_fieldVisibleTo]
         change ((graphLayout setup.program) (.inl input)).VisibleTo who at visible
         rw [← found, (refs.get source).layout_eq] at visible
         exact visible
     | inr event =>
         by_cases earlier : event.val < offset
-        · obtain ⟨name, cell, source, found⟩ := covered.2 event earlier
+        · obtain ⟨name, var, source, found⟩ := covered.2 event earlier
           exfalso
           apply absent
-          refine ⟨name, cell, source, ?_, found⟩
-          rw [cellVisibleTo_iff_fieldVisibleTo]
+          refine ⟨name, var, source, ?_, found⟩
+          rw [varVisibleTo_iff_fieldVisibleTo]
           change ((graphLayout setup.program) (.inr event)).VisibleTo who at visible
           rw [← found, (refs.get source).layout_eq] at visible
           exact visible

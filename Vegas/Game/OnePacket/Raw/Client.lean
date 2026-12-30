@@ -87,9 +87,9 @@ theorem rawClient_settlement [Finite (setup.offeredProtocol omits).History]
     law.bind (fun final => (TerminalAudit.settlement
         (disqualificationBase setup deadlines parameter utility disqualifiedPayoff leaks) observe
         audit deposit final.state).map fun payoffs =>
-          (sourceReadout setup deadlines leaks final.state, payoffs)) =
+          (sourceConfig? setup deadlines leaks final.state, payoffs)) =
       ((setup.offeredModel omits).runBehavioral strategy (instructionCount setup.program + 1)).map
-        (programReadoutDisqualification setup parameter utility disqualifiedPayoff) := by
+        (programConfigAndPayoffs setup parameter utility disqualifiedPayoff) := by
   classical
   intro audit observe law
   let restriction := bounds.onePacketRestriction deadlines leaks (initialDistribution setup) horizon
@@ -130,10 +130,10 @@ theorem rawClient_settlement [Finite (setup.offeredProtocol omits).History]
     rw [PMF.support_map]
     exact ⟨final, reached, rfl⟩), ?_⟩
   have read (state : (application setup deadlines leaks).ProtocolState) :
-      sourceReadout setup deadlines leaks ((reactiveNormalization deadlines leaks).state state) =
-        sourceReadout setup deadlines leaks state := by
+      sourceConfig? setup deadlines leaks ((reactiveNormalization deadlines leaks).state state) =
+        sourceConfig? setup deadlines leaks state := by
     cases state <;> rfl
-  have pairs := congrArg (PMF.map (Prod.map (sourceReadout setup deadlines leaks) id)) settled
+  have pairs := congrArg (PMF.map (Prod.map (sourceConfig? setup deadlines leaks) id)) settled
   simp only [PMF.bind_map, PMF.map_bind, PMF.map_comp, Function.comp_def, Prod.map_apply, id_eq,
     read] at pairs
   exact pairs.trans (delivery_client_distribution parameter utility disqualifiedPayoff laws

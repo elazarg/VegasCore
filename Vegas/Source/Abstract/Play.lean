@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Source.Protocol.CellLookup
+public import Vegas.Source.Protocol.VariableLookup
 public import Vegas.Source.Abstract.Forfeit
 public import Vegas.Source.Abstract.Game
 public import Vegas.Source.Language.Accounting
@@ -12,7 +12,7 @@ public import Vegas.Source.Language.Accounting
 /-! # Play of the abstract game and departures from it
 
 Every configuration the abstract game reaches keeps an invariant
-(`Vegas.SourceProgram.Config.Regular`): commitment cells hold values, revealed
+(`Vegas.SourceProgram.Config.Regular`): commitment variables hold values, revealed
 commitments publish their bindings, and every retained guard is predicted to
 accept its subject's binding. Prediction is then exact
 (`Vegas.SourceProgram.Obligation.accepts_eq_predicts`), so every reveal of the
@@ -40,8 +40,8 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 /-- The revealed commitments of `who` publish their bindings. -/
 def PublishesBindings {Γ : SourceCtx Player L} (who : Player) (revelations : Revelations Γ)
     (state : State L Γ) : Prop :=
-  ∀ {x : VarId} {payload : L.Ty} (cell : HasVar Γ x (.commitment who payload)),
-    (revelations cell).isRevealed = true → (revelations cell).result state = state.get cell
+  ∀ {x : VarId} {payload : L.Ty} (var : HasVar Γ x (.commitment who payload)),
+    (revelations var).isRevealed = true → (revelations var).result state = state.get var
 
 section Revelations
 
@@ -49,9 +49,9 @@ variable {Γ : SourceCtx Player L}
 
 omit [DecidableEq Player] [IExpr.ResultTypes L] in
 theorem PublishesBindings.weaken {who : Player} {revelations : Revelations Γ}
-    {state : State L Γ} {name : VarId} {cell : CellTy Player L} (head : CellVal L cell)
+    {state : State L Γ} {name : VarId} {kind : VarTy Player L} (head : VarVal L kind)
     (publishes : PublishesBindings who revelations state) :
-    PublishesBindings who (revelations.weaken (name := name) (cell := cell))
+    PublishesBindings who (revelations.weaken (name := name) (kind := kind))
       (Env.cons head state) := by
   intro x payload member revealed
   cases member with
@@ -67,12 +67,12 @@ were. -/
 theorem Revelations.reveal_there_of_ne_owner {owner other : Player} {payload τ : L.Ty}
     {name x published : VarId} (revelations : Revelations Γ)
     (source : HasVar Γ name (.commitment owner payload))
-    (cell : HasVar Γ x (.commitment other τ)) (different : other ≠ owner) :
-    revelations.reveal (published := published) source (.there cell) =
-      (revelations cell).weaken := by
-  cases found : cell.sameCell? source with
+    (var : HasVar Γ x (.commitment other τ)) (different : other ≠ owner) :
+    revelations.reveal (published := published) source (.there var) =
+      (revelations var).weaken := by
+  cases found : var.sameVar? source with
   | none => simp only [Revelations.reveal, HasVar.tail?_there, found]
-  | some same => exact absurd (CellTy.commitment.inj same.down.2).1 different
+  | some same => exact absurd (VarTy.commitment.inj same.down.2).1 different
 
 omit [DecidableEq Player] [IExpr.ResultTypes L] in
 /-- A reveal keeps `who`'s commitments publishing their bindings when the new
@@ -83,15 +83,15 @@ theorem PublishesBindings.reveal {who owner : Player} {payload : L.Ty} {name pub
     (head : PublicationResult (L.Val payload)) (opens : owner = who → head = state.get source)
     (publishes : PublishesBindings who revelations state) :
     PublishesBindings who (revelations.reveal (published := published) source)
-      (Env.cons (Val := CellVal (Player := Player) L) (x := published)
+      (Env.cons (Val := VarVal (Player := Player) L) (x := published)
         (τ := .publication payload) head state) := by
   intro x σ member revealed
   cases member with
   | there member =>
       by_cases same : x = name
       · subst same
-        have cellEq := HasVar.type_unique unique member source
-        cases cellEq
+        have varEq := HasVar.type_unique unique member source
+        cases varEq
         cases HasVar.eq_of_nodup unique member source
         simp only [Revelations.reveal_source, Revelation.result, Env.cons_get_here,
           Env.cons_get_there]
@@ -127,7 +127,7 @@ theorem Obligation.owner_eq_of_completedBy {owner : Player} {payload : L.Ty}
       cases obligation.clause.reads member with
       | publicData _ => exact fun _ => rfl
       | publication _ => exact fun _ => rfl
-      | commitment cell =>
+      | commitment var =>
           simp [SourceGuardRead.weaken, SourceGuardRead.revealed,
             Revelations.reveal_there_of_ne_owner _ _ _ different]
   rw [revealed] at before
@@ -142,7 +142,7 @@ omit [IExpr.ResultTypes L]
 variable {Γ : SourceCtx Player L}
 
 /-- A configuration the abstract game can be in: unique names, accounted
-revelations, a value in every commitment cell, revealed commitments publishing
+revelations, a value in every commitment variable, revealed commitments publishing
 their bindings, and every retained guard predicted to accept its subject's
 binding. -/
 structure Regular (unresolved : Finset VarId) (config : Config Player L Γ) : Prop where
@@ -150,8 +150,8 @@ structure Regular (unresolved : Finset VarId) (config : Config Player L Γ) : Pr
   unique : (Γ.map Prod.fst).Nodup
   accounted : Accounted config.revelations unresolved
   bound : ∀ {x : VarId} {owner : Player} {payload : L.Ty}
-    (cell : HasVar Γ x (.commitment owner payload)),
-    ∃ value, config.state.get cell = .success value
+    (var : HasVar Γ x (.commitment owner payload)),
+    ∃ value, config.state.get var = .success value
   publishes : ∀ who, PublishesBindings who config.revelations config.state
   predicted : ∀ obligation ∈ config.registry, ∀ value,
     config.state.get obligation.source = .success value →
@@ -178,9 +178,9 @@ structure Indebted (who : Player) (unresolved : Finset VarId) (config : Config P
 
 variable {config : Config Player L Γ} {unresolved : Finset VarId}
 
-private theorem Regular.predicted_weaken {name : VarId} {cell : CellTy Player L}
-    (regular : config.Regular unresolved) (head : CellVal L cell) :
-    ∀ obligation ∈ (config.registry.weaken (x := name) (c := cell)), ∀ value,
+private theorem Regular.predicted_weaken {name : VarId} {kind : VarTy Player L}
+    (regular : config.Regular unresolved) (head : VarVal L kind) :
+    ∀ obligation ∈ (config.registry.weaken (x := name) (c := kind)), ∀ value,
       (Env.cons head config.state).get obligation.source = .success value →
         obligation.clause.predicts
           (sourceObserve obligation.owner (Env.cons head config.state)) value = true := by
@@ -189,15 +189,15 @@ private theorem Regular.predicted_weaken {name : VarId} {cell : CellTy Player L}
   exact (SourceClause.predicts_weaken _ _ _ _).trans
     (regular.predicted original kept value bound)
 
-/-- The binding of a commitment cell, as the result its opening would publish. -/
+/-- The binding of a commitment variable, as the result its opening would publish. -/
 abbrev bindingOf {owner : Player} {payload : L.Ty} {name : VarId} (config : Config Player L Γ)
     (source : HasVar Γ name (.commitment owner payload)) : PublicationResult (L.Val payload) :=
   config.state.get source
 
 omit [DecidableEq Player] in
-private theorem unique_cons {name : VarId} {cell : CellTy Player L}
+private theorem unique_cons {name : VarId} {kind : VarTy Player L}
     (fresh : name ∉ Γ.map Prod.fst) (unique : (Γ.map Prod.fst).Nodup) :
-    (((name, cell) :: Γ).map Prod.fst).Nodup := by
+    (((name, kind) :: Γ).map Prod.fst).Nodup := by
   simp [fresh, unique]
 
 theorem Regular.sample {name : VarId} {payload : L.Ty} (regular : config.Regular unresolved)
@@ -207,9 +207,9 @@ theorem Regular.sample {name : VarId} {payload : L.Ty} (regular : config.Regular
   unique := unique_cons fresh regular.unique
   accounted :=
     Accounted.weaken_noncommitment (by intro _ _ equal; cases equal) regular.accounted
-  bound cell := by
-    cases cell with
-    | there cell => exact regular.bound cell
+  bound var := by
+    cases var with
+    | there var => exact regular.bound var
   publishes who := PublishesBindings.weaken _ (regular.publishes who)
   predicted := regular.predicted_weaken _
 
@@ -223,10 +223,10 @@ theorem Regular.commit {name : VarId} {owner : Player} {payload : L.Ty}
     regular.clear
   unique := unique_cons fresh regular.unique
   accounted := Accounted.commit fresh regular.accounted
-  bound cell := by
-    cases cell with
+  bound var := by
+    cases var with
     | here => exact ⟨value, by simp [commitSuccessor, regular.not_disqualified owner]⟩
-    | there cell => exact regular.bound cell
+    | there var => exact regular.bound var
   publishes who := PublishesBindings.weaken _ (regular.publishes who)
   predicted := by
     intro obligation member bound bindsBound
@@ -244,7 +244,7 @@ theorem Regular.completed_accept {owner : Player} {payload : L.Ty} {name publish
     (Registry.completedBy (published := published) config.registry config.revelations
         source).all
       (·.accepts (Revelations.reveal (published := published) config.revelations source)
-        (Env.cons (Val := CellVal (Player := Player) L) (x := published)
+        (Env.cons (Val := VarVal (Player := Player) L) (x := published)
           (τ := .publication payload) (bindingOf config source) config.state)) = true := by
   refine List.all_eq_true.mpr fun completed member => ?_
   obtain ⟨original, filtered, rfl⟩ := List.mem_map.mp member
@@ -259,7 +259,7 @@ theorem Regular.completed_accept {owner : Player} {payload : L.Ty} {name publish
 theorem Regular.reveal_state {owner : Player} {payload : L.Ty} {name published : VarId}
     (regular : config.Regular unresolved) (source : HasVar Γ name (.commitment owner payload)) :
     (revealSuccessor published source config true).state =
-      Env.cons (Val := CellVal (Player := Player) L) (x := published)
+      Env.cons (Val := VarVal (Player := Player) L) (x := published)
         (τ := .publication payload) (bindingOf config source) config.state := by
   simp only [revealSuccessor, regular.not_disqualified owner, ite_false, ite_true,
     regular.completed_accept source]
@@ -285,11 +285,11 @@ theorem Regular.reveal {owner : Player} {payload : L.Ty} {name published : VarId
     rw [revealSuccessor_disqualifications, opened]
     simpa only [PublicationResult.isFailure, Bool.false_eq_true, ite_false, ite_self,
       Disqualifications.disqualified_record_none, Config.disqualified] using regular.clear
-  · intro x other τ cell
-    cases cell with
-    | there cell =>
+  · intro x other τ var
+    cases var with
+    | there var =>
         rw [state]
-        exact regular.bound cell
+        exact regular.bound var
   · rw [state]
     exact PublishesBindings.reveal regular.unique source _ (fun _ => rfl)
       (regular.publishes who)
@@ -383,7 +383,7 @@ theorem Indebted.reveal {who owner : Player} {payload : L.Ty} {name published : 
       | true =>
           have accepts := Obligation.accepts_eq_predicts obligation.weaken
             (Revelations.reveal (published := published) config.revelations source)
-            (Env.cons (Val := CellVal (Player := Player) L) (x := published)
+            (Env.cons (Val := VarVal (Player := Player) L) (x := published)
               (τ := .publication payload) (bindingOf config source) config.state)
             (Registry.revealed_of_mem_completedBy _ _ _
               (List.mem_map_of_mem (List.mem_filter.mpr ⟨member, completed⟩)))
@@ -394,7 +394,7 @@ theorem Indebted.reveal {who owner : Player} {payload : L.Ty} {name published : 
           have rejects : (Registry.completedBy (published := published) config.registry
               config.revelations source).all
                 (·.accepts (Revelations.reveal (published := published) config.revelations source)
-                  (Env.cons (Val := CellVal (Player := Player) L) (x := published)
+                  (Env.cons (Val := VarVal (Player := Player) L) (x := published)
                     (τ := .publication payload) (bindingOf config source) config.state)) =
                 false := by
             rw [List.all_eq_false]
@@ -423,7 +423,7 @@ theorem Indebted.not_resolved {who : Player} (indebted : config.Indebted who ∅
     cases obligation.clause.reads member with
     | publicData _ => rfl
     | publication _ => rfl
-    | commitment cell => exact (indebted.accounted cell).mpr (Finset.notMem_empty _)
+    | commitment var => exact (indebted.accounted var).mpr (Finset.notMem_empty _)
   rw [revealed] at unrevealed
   exact absurd unrevealed (by decide)
 
@@ -433,12 +433,12 @@ section Count
 
 variable {Γ : SourceCtx Player L} {O : Finset VarId}
 
-/-- The reveal cell a reveal instruction writes. -/
-abbrev headRevealCell {published name : VarId} {owner : Player} {payload : L.Ty}
+/-- The reveal variable a reveal instruction writes. -/
+abbrev headRevealVar {published name : VarId} {owner : Player} {payload : L.Ty}
     {fresh : published ∉ Γ.map Prod.fst} {source : HasVar Γ name (.commitment owner payload)}
     {unresolved : name ∈ O}
     (next : SourceProgram Player L ((published, .publication payload) :: Γ) (O.erase name)) :
-    RevealCell
+    RevealVar
       (SourceProgram.reveal published owner name fresh source unresolved next).terminalCtx :=
   ⟨owner, payload, published, terminalRef next .here⟩
 
@@ -447,13 +447,13 @@ theorem failedReveals_reveal_of_not_failed {published name : VarId} {owner : Pla
     {source : HasVar Γ name (.commitment owner payload)} {unresolved : name ∈ O}
     {next : SourceProgram Player L ((published, .publication payload) :: Γ) (O.erase name)}
     (who : Player) (terminal : Config Player L next.terminalCtx)
-    (kept : (headRevealCell (fresh := fresh) (source := source) (unresolved := unresolved)
+    (kept : (headRevealVar (fresh := fresh) (source := source) (unresolved := unresolved)
       next).failed (publicOutcome next terminal).values = false) :
     failedReveals (.reveal published owner name fresh source unresolved next) who
         (publicOutcome _ terminal) =
       failedReveals next who (publicOutcome next terminal) := by
-  simp only [headRevealCell, publicOutcome] at kept
-  simp [failedReveals, revealCells, publicOutcome, kept]
+  simp only [headRevealVar, publicOutcome] at kept
+  simp [failedReveals, revealVars, publicOutcome, kept]
 
 theorem failedReveals_reveal_le {published name : VarId} {owner : Player}
     {payload : L.Ty} {fresh : published ∉ Γ.map Prod.fst}
@@ -463,7 +463,7 @@ theorem failedReveals_reveal_le {published name : VarId} {owner : Player}
     failedReveals next who (publicOutcome next terminal) ≤
       failedReveals (.reveal published owner name fresh source unresolved next) who
         (publicOutcome _ terminal) := by
-  simp only [failedReveals, revealCells, publicOutcome, List.filter_cons]
+  simp only [failedReveals, revealVars, publicOutcome, List.filter_cons]
   split <;> simp
 
 theorem failedReveals_reveal_pos {published name : VarId} {owner : Player}
@@ -471,62 +471,62 @@ theorem failedReveals_reveal_pos {published name : VarId} {owner : Player}
     {source : HasVar Γ name (.commitment owner payload)} {unresolved : name ∈ O}
     {next : SourceProgram Player L ((published, .publication payload) :: Γ) (O.erase name)}
     (terminal : Config Player L next.terminalCtx)
-    (failed : (headRevealCell (fresh := fresh) (source := source) (unresolved := unresolved)
+    (failed : (headRevealVar (fresh := fresh) (source := source) (unresolved := unresolved)
       next).failed (publicOutcome next terminal).values = true) :
     1 ≤ failedReveals (.reveal published owner name fresh source unresolved next) owner
       (publicOutcome _ terminal) := by
-  simp only [headRevealCell, publicOutcome] at failed
-  simp [failedReveals, revealCells, publicOutcome, failed]
+  simp only [headRevealVar, publicOutcome] at failed
+  simp [failedReveals, revealVars, publicOutcome, failed]
 
 end Count
 
 namespace ProtocolState
 
-/-- The cells of a program's entry context at one of its program points. -/
+/-- The variables of a program's entry context at one of its program points. -/
 def base : {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → ProtocolState program → State L Γ
   | _, _, .ret _ => fun config => config.state
   | _, _, .sample _ _ _ next => Sum.elim (fun config => config.state)
-      (fun rest _ _ cell => (base next rest).get (.there cell))
+      (fun rest _ _ var => (base next rest).get (.there var))
   | _, _, .commit _ _ _ _ next => Sum.elim (fun config => config.state)
-      (fun rest _ _ cell => (base next rest).get (.there cell))
+      (fun rest _ _ var => (base next rest).get (.there var))
   | _, _, .reveal _ _ _ _ _ _ next => Sum.elim (fun config => config.state)
-      (fun rest _ _ cell => (base next rest).get (.there cell))
+      (fun rest _ _ var => (base next rest).get (.there var))
 
 @[simp] theorem base_entry {Γ : SourceCtx Player L} {O : Finset VarId}
     (program : SourceProgram Player L Γ O) (config : Config Player L Γ) :
     base program (entry program config) = config.state := by
   cases program <;> rfl
 
-/-- Lookup of a residual entry cell reads its value in the point's base. -/
-theorem cell?_eq_of_base [DecidableEq (CellTy Player L)] (name : VarId) (kind : CellTy Player L) :
+/-- Lookup of a residual entry variable reads its value in the point's base. -/
+theorem lookup?_eq_of_base [DecidableEq (VarTy Player L)] (name : VarId) (kind : VarTy Player L) :
     ∀ {Γ : SourceCtx Player L} {O : Finset VarId}
       (program : SourceProgram Player L Γ O) (point : ProtocolState program),
-      (Γ.map Prod.fst).Nodup → ∀ (cell : HasVar Γ name kind),
-      ProtocolState.cell? program point name kind =
-        some ((ProtocolState.base program point).get cell) := by
+      (Γ.map Prod.fst).Nodup → ∀ (var : HasVar Γ name kind),
+      ProtocolState.lookup? program point name kind =
+        some ((ProtocolState.base program point).get var) := by
   intro Γ O program
   induction program with
   | ret payoffs =>
-      intro point unique cell
-      exact SourceProgram.State.cell?_eq_of_hasVar cell unique point.state
+      intro point unique var
+      exact SourceProgram.State.lookup?_eq_of_hasVar var unique point.state
   | sample _ fresh _ _ ih =>
-      intro point unique cell
+      intro point unique var
       cases point with
-      | inl config => exact SourceProgram.State.cell?_eq_of_hasVar cell unique config.state
-      | inr point => exact ih point (List.nodup_cons.mpr ⟨fresh, unique⟩) (.there cell)
+      | inl config => exact SourceProgram.State.lookup?_eq_of_hasVar var unique config.state
+      | inr point => exact ih point (List.nodup_cons.mpr ⟨fresh, unique⟩) (.there var)
   | commit _ _ fresh _ _ ih =>
-      intro point unique cell
+      intro point unique var
       cases point with
-      | inl config => exact SourceProgram.State.cell?_eq_of_hasVar cell unique config.state
-      | inr point => exact ih point (List.nodup_cons.mpr ⟨fresh, unique⟩) (.there cell)
+      | inl config => exact SourceProgram.State.lookup?_eq_of_hasVar var unique config.state
+      | inr point => exact ih point (List.nodup_cons.mpr ⟨fresh, unique⟩) (.there var)
   | reveal _ _ _ fresh _ _ _ ih =>
-      intro point unique cell
+      intro point unique var
       cases point with
-      | inl config => exact SourceProgram.State.cell?_eq_of_hasVar cell unique config.state
-      | inr point => exact ih point (List.nodup_cons.mpr ⟨fresh, unique⟩) (.there cell)
+      | inl config => exact SourceProgram.State.lookup?_eq_of_hasVar var unique config.state
+      | inr point => exact ih point (List.nodup_cons.mpr ⟨fresh, unique⟩) (.there var)
 
-/-- A step never changes a cell that already exists. -/
+/-- A step never changes a variable that already exists. -/
 theorem base_step : {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → (state : ProtocolState program) →
     (joint : Player → Option (OwnAction Player L)) → (target : ProtocolState program) →
@@ -539,7 +539,7 @@ theorem base_step : {Γ : SourceCtx Player L} → {O : Finset VarId} →
       | inl config =>
           simp only [step, Sum.elim_inl, PMF.support_map, Set.mem_image] at reached
           obtain ⟨value, _, rfl⟩ := reached
-          change (fun _ _ cell => (base next (entry next _)).get (.there cell)) = config.state
+          change (fun _ _ var => (base next (entry next _)).get (.there var)) = config.state
           rw [base_entry]
           rfl
       | inr rest =>
@@ -551,7 +551,7 @@ theorem base_step : {Γ : SourceCtx Player L} → {O : Finset VarId} →
       | inl config =>
           simp only [step, Sum.elim_inl, PMF.mem_support_pure_iff] at reached
           subst reached
-          change (fun _ _ cell => (base next (entry next _)).get (.there cell)) = config.state
+          change (fun _ _ var => (base next (entry next _)).get (.there var)) = config.state
           rw [base_entry]
           rfl
       | inr rest =>
@@ -563,7 +563,7 @@ theorem base_step : {Γ : SourceCtx Player L} → {O : Finset VarId} →
       | inl config =>
           simp only [step, Sum.elim_inl, PMF.mem_support_pure_iff] at reached
           subst reached
-          change (fun _ _ cell => (base next (entry next _)).get (.there cell)) = config.state
+          change (fun _ _ var => (base next (entry next _)).get (.there var)) = config.state
           rw [base_entry]
           rfl
       | inr rest =>
@@ -571,11 +571,12 @@ theorem base_step : {Γ : SourceCtx Player L} → {O : Finset VarId} →
           obtain ⟨after, supported, rfl⟩ := reached
           simp only [base, Sum.elim_inr, base_step next rest joint after supported]
 
-/-- A terminal store extends the entry cells of every program point it was read
+/-- A terminal store extends the entry variables of every program point it was read
 from. -/
-theorem initialState_of_readout : {Γ : SourceCtx Player L} → {O : Finset VarId} →
+theorem initialState_of_terminalConfig : {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → (state : ProtocolState program) →
-    {terminal : Config Player L program.terminalCtx} → readout program state = some terminal →
+    {terminal : Config Player L program.terminalCtx} → terminalConfig? program state = some
+        terminal →
     initialState program terminal.state = base program state
   | _, _, .ret _, _, _, read => by
       cases read
@@ -584,38 +585,41 @@ theorem initialState_of_readout : {Γ : SourceCtx Player L} → {O : Finset VarI
       cases state with
       | inl _ => cases read
       | inr rest =>
-          simp only [initialState, base, Sum.elim_inr, initialState_of_readout next rest read]
+          simp only [initialState, base, Sum.elim_inr, initialState_of_terminalConfig next rest
+              read]
   | _, _, .commit _ _ _ _ next, state, terminal, read => by
       cases state with
       | inl _ => cases read
       | inr rest =>
-          simp only [initialState, base, Sum.elim_inr, initialState_of_readout next rest read]
+          simp only [initialState, base, Sum.elim_inr, initialState_of_terminalConfig next rest
+              read]
   | _, _, .reveal _ _ _ _ _ _ next, state, terminal, read => by
       cases state with
       | inl _ => cases read
       | inr rest =>
-          simp only [initialState, base, Sum.elim_inr, initialState_of_readout next rest read]
+          simp only [initialState, base, Sum.elim_inr, initialState_of_terminalConfig next rest
+              read]
 
 /-- A terminal program point has a terminal store. -/
-theorem exists_readout_of_terminal : {Γ : SourceCtx Player L} → {O : Finset VarId} →
+theorem exists_terminalConfig_of_terminal : {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → (state : ProtocolState program) →
-    terminal program state → ∃ terminal, readout program state = some terminal
+    terminal program state → ∃ terminal, terminalConfig? program state = some terminal
   | _, _, .ret _, config, _ => ⟨config, rfl⟩
   | _, _, .sample _ _ _ next, state, stopped => by
       cases state with
       | inl _ => exact stopped.elim
-      | inr rest => exact exists_readout_of_terminal next rest stopped
+      | inr rest => exact exists_terminalConfig_of_terminal next rest stopped
   | _, _, .commit _ _ _ _ next, state, stopped => by
       cases state with
       | inl _ => exact stopped.elim
-      | inr rest => exact exists_readout_of_terminal next rest stopped
+      | inr rest => exact exists_terminalConfig_of_terminal next rest stopped
   | _, _, .reveal _ _ _ _ _ _ next, state, stopped => by
       cases state with
       | inl _ => exact stopped.elim
-      | inr rest => exact exists_readout_of_terminal next rest stopped
+      | inr rest => exact exists_terminalConfig_of_terminal next rest stopped
 
 /-- A program point the abstract game can be at: a regular configuration whose
-remaining guards are satisfiable, and an opened value in every reveal cell
+remaining guards are satisfiable, and an opened value in every reveal variable
 already written. -/
 def Regular : {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → ProtocolState program → Prop
@@ -785,7 +789,7 @@ theorem failedReveals_eq_zero_of_regular (who : Player) :
     {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → (state : ProtocolState program) →
     Regular program state → {terminal : Config Player L program.terminalCtx} →
-    readout program state = some terminal →
+    terminalConfig? program state = some terminal →
       failedReveals program who (publicOutcome program terminal) = 0
   | _, _, .ret _, _, _, _, _ => rfl
   | _, _, .sample _ _ _ next, state, regular, terminal, read => by
@@ -804,10 +808,10 @@ theorem failedReveals_eq_zero_of_regular (who : Player) :
           have holds : terminal.state.get (terminalRef next .here) = .success value :=
             (terminalRef_get next terminal.state .here).trans
               ((congrArg (fun state => state.get .here)
-                (initialState_of_readout next rest read)).trans opened)
+                (initialState_of_terminalConfig next rest read)).trans opened)
           rw [failedReveals_reveal_of_not_failed who _ ?_]
           · exact failedReveals_eq_zero_of_regular who next rest rest_regular read
-          · exact RevealCell.failed_publicOutcome_of_success next _ terminal holds
+          · exact RevealVar.failed_publicOutcome_of_success next _ terminal holds
 
 /-- **A debt is paid.** Every terminal store read from a point at which `who` is
 indebted records a failed reveal of `who`. -/
@@ -815,7 +819,7 @@ theorem failedReveals_pos_of_indebted (who : Player) :
     {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → (state : ProtocolState program) →
     Indebted who program state → {terminal : Config Player L program.terminalCtx} →
-    readout program state = some terminal →
+    terminalConfig? program state = some terminal →
       1 ≤ failedReveals program who (publicOutcome program terminal)
   | _, _, .ret _, _, indebted, _, _ => (Config.Indebted.not_resolved indebted).elim
   | _, _, .sample _ _ _ next, state, indebted, terminal, read => by
@@ -834,10 +838,10 @@ theorem failedReveals_pos_of_indebted (who : Player) :
           · have holds : terminal.state.get (terminalRef next .here) = .failure :=
               (terminalRef_get next terminal.state .here).trans
                 ((congrArg (fun state => state.get .here)
-                  (initialState_of_readout next rest read)).trans failed)
+                  (initialState_of_terminalConfig next rest read)).trans failed)
             subst own
             refine failedReveals_reveal_pos terminal ?_
-            simp [RevealCell.failed, publicOutcome, sourcePublicEnv_get_publicRef, holds,
+            simp [RevealVar.failed, publicOutcome, sourcePublicEnv_get_publicRef, holds,
               PublicationResult.isSuccess]
           · exact (failedReveals_pos_of_indebted who next rest indebted read).trans
               (failedReveals_reveal_le who _)
@@ -848,8 +852,8 @@ end ProtocolState
 theorem Setup.initialConfig_regular (setup : Setup (Player := Player) (L := L))
     {initial : State L setup.context}
     (bound : ∀ {x : VarId} {owner : Player} {payload : L.Ty}
-      (cell : HasVar setup.context x (.commitment owner payload)),
-      ∃ value, initial.get cell = .success value) :
+      (var : HasVar setup.context x (.commitment owner payload)),
+      ∃ value, initial.get var = .success value) :
     (Config.initial initial).Regular setup.sealedInputs where
   clear := rfl
   unique := setup.namesNodup

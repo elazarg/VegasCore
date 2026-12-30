@@ -12,7 +12,7 @@ public import Vegas.Source.Protocol.SetupRecall
 
 /-! # The public part of a source state
 
-Everyone sees the instruction that comes next, the public cells and the record of failures
+Everyone sees the instruction that comes next, the public variables and the record of failures
 (`Vegas.SourceProgram.ProtocolState.shown`). Everything else that a player knows follows from
 what it did itself. A step changes the public part by a law that depends on the public part
 and on what its actor knows.
@@ -28,7 +28,7 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 /-! ## Configurations -/
 
-/-- The public cells and the record of failures. -/
+/-- The public variables and the record of failures. -/
 abbrev PublicView (Γ : SourceCtx Player L) :=
   Env L.Val (SourcePublicCtx L Γ) × Disqualifications Player
 
@@ -42,12 +42,12 @@ def Config.shown (config : Config Player L Γ) : PublicView Γ :=
 theorem Config.shown_eq {who : Player} {first second : Config Player L Γ}
     (same : first.view who = second.view who) : first.shown = second.shown := by
   have observed := congrArg DecisionView.observation same
-  refine Prod.ext (sourcePublicEnv_congr _ _ (fun cell => ?_) fun cell =>
-    sourceObserve_publication_eq observed cell) (congrArg DecisionView.disqualifications same)
-  exact congrArg (fun observation => observation.cells _ _ cell) observed
+  refine Prod.ext (sourcePublicEnv_congr _ _ (fun var => ?_) fun var =>
+    sourceObserve_publication_eq observed var) (congrArg DecisionView.disqualifications same)
+  exact congrArg (fun observation => observation.vars _ _ var) observed
 
 /-- A player cannot tell the configurations apart. The checks that are still due and the
-published cells depend on the instruction only. -/
+published variables depend on the instruction only. -/
 def Config.Alike (who : Player) (first second : Config Player L Γ) : Prop :=
   first.view who = second.view who ∧
     (first.registry, @first.revelations) = (second.registry, @second.revelations)
@@ -62,18 +62,18 @@ private theorem cons_eq {Ty : Type} {Val : Ty → Type} {Δ : Ctx Ty} {x : VarId
       congrArg (fun env : Env Val ((x, τ) :: Δ) => env.get (.there member)) same⟩
 
 omit [IExpr.ResultTypes L] in
-private theorem observe_cons {who : Player} {cell : CellTy Player L}
-    {value value' : CellVal L cell} {first second : State L Γ}
+private theorem observe_cons {who : Player} {varKind : VarTy Player L}
+    {value value' : VarVal L varKind} {first second : State L Γ}
     (rest : sourceObserve who first = sourceObserve who second)
-    (here : (sourceObserve who (Env.cons (x := name) value first)).cells name cell .here =
-      (sourceObserve who (Env.cons (x := name) value' second)).cells name cell .here) :
+    (here : (sourceObserve who (Env.cons (x := name) value first)).vars name varKind .here =
+      (sourceObserve who (Env.cons (x := name) value' second)).vars name varKind .here) :
     sourceObserve who (Env.cons (x := name) value first) =
       sourceObserve who (Env.cons (x := name) value' second) := by
   refine congrArg SourceObservation.mk (funext fun x => funext fun kind => funext fun member => ?_)
   cases member with
   | here => exact here
   | there member =>
-      have seen := congrArg (fun observation => observation.cells x kind member) rest
+      have seen := congrArg (fun observation => observation.vars x kind member) rest
       cases kind <;> exact seen
 
 omit [DecidableEq Player] in
@@ -129,13 +129,13 @@ private theorem outcome_eq {published : VarId} (source : HasVar Γ name (.commit
         obligation.accepts (Revelations.reveal revelations source) (Env.cons proposal state) =
           obligation.accepts (Revelations.reveal revelations source)
             (Env.cons proposal state') := by
-      refine Obligation.accepts_congr _ _ _ _ (fun cell => ?_) fun cell => ?_
-      · cases cell with
-        | there cell =>
-            exact congrArg (fun observation => observation.cells _ (.publicData _) cell) observed
-      · cases cell with
+      refine Obligation.accepts_congr _ _ _ _ (fun var => ?_) fun var => ?_
+      · cases var with
+        | there var =>
+            exact congrArg (fun observation => observation.vars _ (.publicData _) var) observed
+      · cases var with
         | here => rfl
-        | there cell => exact sourceObserve_publication_eq observed cell
+        | there var => exact sourceObserve_publication_eq observed var
     simp only [outcome, revealSuccessor, Config.disqualified, ← disqualified, ite_eq_right inactive,
       sourceObserve_ownCommitment_eq observed source, accepts]
     rfl
@@ -374,9 +374,10 @@ theorem terminal_shown {first second : ProtocolState program}
     ((remaining_shown same).symm.trans ((remaining_zero_iff_terminal _ _).mpr stopped))
 
 /-- The public part of the final configuration. -/
-theorem readout_shown {first second : ProtocolState program}
+theorem terminalConfig_shown {first second : ProtocolState program}
     (same : shown program first = shown program second) :
-    (readout program first).map Config.shown = (readout program second).map Config.shown := by
+    (terminalConfig? program first).map Config.shown = (terminalConfig? program second).map
+        Config.shown := by
   induction program with
   | ret => exact congrArg some same
   | sample _ _ _ _ ih | commit _ _ _ _ _ ih | reveal _ _ _ _ _ _ _ ih =>
@@ -464,8 +465,8 @@ theorem back {before before' after after' : ProtocolState program}
           (PMF.mem_support_pure_iff _ _).mp reached'] at same
         have views := shown_entry_injective next (Sum.inr.inj same)
         rw [shown_commit, shown_commit] at views
-        have cells := congrArg Prod.fst views
-        exact congrArg Sum.inl (Prod.ext cells (congrArg (fun view => view.2.back) views))
+        have vars := congrArg Prod.fst views
+        exact congrArg Sum.inl (Prod.ext vars (congrArg (fun view => view.2.back) views))
       · exact absurd level (Nat.lt_succ_of_le (remaining_le next _)).ne'
       · exact absurd level (Nat.lt_succ_of_le (remaining_le next _)).ne
       · obtain ⟨_, possible, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp reached

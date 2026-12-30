@@ -200,12 +200,12 @@ def BehavioralPolicy.AuthenticAttempts {who : Player} :
   | _, _, .commit _ _ _ _ next, policy => AuthenticAttempts next policy.2
   | _, _, .reveal _ _ _ _ selected _ next, policy =>
       (∀ own view active attempt, attempt ∈ (policy.1 own view active).support →
-        (attempt && ((view.observation.cells.get (own ▸ selected)).getD .failure).isSuccess) =
+        (attempt && ((view.observation.vars.get (own ▸ selected)).getD .failure).isSuccess) =
           attempt) ∧
       AuthenticAttempts next policy.2
 
 /-- A supported attempt publishes successfully, using the static
-obligations and the owner's view rather than hidden foreign cells. -/
+obligations and the owner's view rather than hidden foreign variables. -/
 def BehavioralPolicy.EffectiveAttempts {who : Player} :
     {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → Registry Γ → Revelations Γ →
@@ -271,11 +271,11 @@ theorem BehavioralPolicy.EffectiveAttempts.authentic {who : Player}
       cases own
       have fixed := effective.1 rfl view active attempt supported
       calc
-        (attempt && ((view.observation.cells.get selected).getD .failure).isSuccess) =
+        (attempt && ((view.observation.vars.get selected).getD .failure).isSuccess) =
             (effectiveAttemptView published selected registry revelations view attempt &&
-              ((view.observation.cells.get selected).getD .failure).isSuccess) :=
+              ((view.observation.vars.get selected).getD .failure).isSuccess) :=
           congrArg (fun choice => choice &&
-            ((view.observation.cells.get selected).getD .failure).isSuccess) fixed.symm
+            ((view.observation.vars.get selected).getD .failure).isSuccess) fixed.symm
         _ = effectiveAttemptView published selected registry revelations view attempt :=
           effectiveAttemptView_authentic published selected registry revelations view attempt
         _ = attempt := fixed
@@ -302,7 +302,7 @@ private theorem revealKernel_normalizeAttemptsFrom
     BehavioralPolicy.normalizeAttemptsFrom, effectiveAttemptView_observe]
 
 /-- Normalization from actual static metadata preserves the joint law of every
-cell and the complete record of disqualifications under the sole source evaluator. -/
+variable and the complete record of disqualifications under the sole source evaluator. -/
 theorem runFrom_normalizeAttempts_eq
     {Γ : SourceCtx Player L} {O : Finset VarId} (program : SourceProgram Player L Γ O) :
     ∀ (profile : BehavioralProfile program) (config : Config Player L Γ),
@@ -400,7 +400,7 @@ theorem Setup.run_normalizeAttempts_eq (setup : Setup (Player := Player) (L := L
   intro initial _
   exact SourceProgram.run_normalizeAttempts_eq setup.program profile initial
 
-/-- Normalizing only the opponents preserves every typed cell and the complete
+/-- Normalizing only the opponents preserves every typed variable and the complete
 record of disqualifications against an arbitrary unchanged replacement policy. -/
 theorem Setup.run_update_normalizeAttempts_eq
     (setup : Setup (Player := Player) (L := L)) (profile : BehavioralProfile setup.program)

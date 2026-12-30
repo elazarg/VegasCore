@@ -54,7 +54,7 @@ theorem fair_unaudited_nash :
     ∃ profile : Profile unauditedLedger.unrestrictedGame.sig,
       IsεNash unauditedLedger.unrestrictedGame (pay) 0 profile ∧
       (unauditedLedger.unrestrictedGame.play profile).map
-        (fun final => (sourceReadout setup rt leaks final, pay final)) =
+        (fun final => (sourceConfig? setup rt leaks final, pay final)) =
         uniformJointDistribution := by
   let admission := AdmissionRules.values program
   let source := setup.abstractSourceProfile admission uniformAssessment.strategy
@@ -75,7 +75,7 @@ theorem fair_unaudited_nash :
   have onLedger := unauditedLedger.run_restrict (one) players
     (fun who => (onePacketMenu_admits_compiledClient outputValues candidateCapacity _ _
       who).admitsPlay)
-  have mapped := congrArg (PMF.map (readoutDisqualification setup rt leaks OddsEvens.bounds
+  have mapped := congrArg (PMF.map (ledgerConfigAndPayoffs setup rt leaks OddsEvens.bounds
     initial horizon wire (fun _ => ()) sourceUtility (fun _ => 0))) histories
   let reference := firstTurnOnePacketProfile (deadlines := rt) (leaks := leaks)
     (bounds := OddsEvens.bounds) (horizon := horizon) (builder := wire)
@@ -83,7 +83,7 @@ theorem fair_unaudited_nash :
   have same : (fun who => (one).restrictPolicy initial horizon wire who (players who)) =
       reference := rfl
   have carried : ((one).run initial horizon wire reference).map
-      (readoutDisqualification setup rt leaks OddsEvens.bounds initial horizon wire (fun _ => ())
+      (ledgerConfigAndPayoffs setup rt leaks OddsEvens.bounds initial horizon wire (fun _ => ())
         sourceUtility (fun _ => 0)) = uniformJointDistribution :=
     mapped.trans (law.trans uniform_source_joint_distribution)
   rw [← same] at carried

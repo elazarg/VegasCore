@@ -85,7 +85,7 @@ theorem parameterProtocol_isεNash_iff {Parameter : Type} [Finite Player]
     (profile : Profile (setup.disqualificationModel admission).behavioralSignature) :
     IsεNash ((setup.disqualificationModel admission).toBehavioralGameForm
         (instructionCount setup.program + 1))
-      (fun final who => (setup.protocolReadout final.state).elim 0
+      (fun final who => (setup.terminalConfig? final.state).elim 0
         (fun terminal => utility (setup.parameterOutcome parameter terminal) who)) ε profile ↔
     IsεNash (setup.parameterGameForm parameter) utility ε
       (setup.decodeBehavioralProfile admission profile) := by
@@ -142,7 +142,7 @@ def parameterEventSimulation {Parameter : Type}
 
 /-- Arbitrary utility of the correlated initial parameter and public result has
 the same Nash error before and after compilation. The parameterized source form
-is solely an analysis readout of the existing source execution. -/
+is solely a quantity of the analysis, read from the existing source execution. -/
 theorem parameterEventGame_approximate_nash_iff {Parameter : Type}
     (setup : Setup (Player := Player) (L := L))
     (parameter : State L setup.context → Parameter)

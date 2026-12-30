@@ -48,7 +48,7 @@ def program : SourceProgram Player simpleExpr [] ∅ :=
 def setup : Setup (Player := Player) (L := simpleExpr) where
   context := []
   namesNodup := by decide
-  initialDistribution := PMF.pure (Env.empty (CellVal simpleExpr))
+  initialDistribution := PMF.pure (Env.empty (VarVal simpleExpr))
   sealedInputs := ∅
   program := program
   sealedInputs_eq := rfl
@@ -65,7 +65,7 @@ def bobPolicy : BehavioralPolicy Player.bob program :=
   ((fun h => nomatch h),
     (fun _ _ _ => PMF.pure (some (.success 4)),
       ((fun h => nomatch h),
-        (fun _ view _ => PMF.pure (match view.observation.cells.get .here with
+        (fun _ view _ => PMF.pure (match view.observation.vars.get .here with
           | .failure => false
           | .success bid => decide (bid = (5 : Int))),
           PUnit.unit))))
@@ -104,7 +104,7 @@ def utility (values : Player → ℝ) (full : ℝ)
 abbrev bound (report : Int) :=
   commitSuccessor 1 (acceptGuard Player.bob 1)
     (commitSuccessor 0 (acceptGuard Player.alice 0)
-      (Config.initial (Env.empty (CellVal simpleExpr))) (some (.success report)))
+      (Config.initial (Env.empty (VarVal simpleExpr))) (some (.success report)))
     (some (.success 4))
 
 abbrev attempted (report : Int) :=

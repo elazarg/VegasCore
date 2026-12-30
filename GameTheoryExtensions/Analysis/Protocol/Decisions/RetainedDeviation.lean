@@ -331,7 +331,7 @@ theorem expect_deviation_le_retained {fuel : ℕ}
   let deviated := N.runBehavioral (Function.update target who deviation) fuel
   let retained := M.runBehavioral (Function.update source who
     (restriction.retainedPolicy who deviation fallback)) fuel
-  apply expect_le_of_dominated_readout deviated retained (Function.partialInv restriction.history)
+  apply expect_le_of_dominated_result deviated retained (Function.partialInv restriction.history)
     (fun history => by
       rw [map_partialInv_apply]
       exact runBehavioral_embedded_le reflecting source target agrees who deviation fallback fuel

@@ -136,7 +136,7 @@ theorem eventInputs_injective :
   change cast _ (setup.eventInputs first (inputId source)) = _ at firstValue
   change cast _ (setup.eventInputs second (inputId source)) = _ at secondValue
   rw [same, secondValue] at firstValue
-  change cellValue (second name kind source) = cellValue (first name kind source) at firstValue
+  change varValue (second name kind source) = varValue (first name kind source) at firstValue
   cases kind <;> exact firstValue.symm
 
 end Vegas

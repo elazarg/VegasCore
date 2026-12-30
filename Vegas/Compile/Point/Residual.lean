@@ -9,7 +9,7 @@ public import Vegas.Compile.Point.Basic
 /-! # Source residuals of actual graph configurations
 
 A residual records the remaining source suffix at an existing graph prefix,
-with its typed cells, disqualifications and original action histories. The
+with its typed variables, disqualifications and original action histories. The
 whole-program prefix decoder factors through that residual without running
 another evaluator. Fixed actions preserve residuals and exact source-step
 mass. Mixing over the compiled action law gives the original source behavioral

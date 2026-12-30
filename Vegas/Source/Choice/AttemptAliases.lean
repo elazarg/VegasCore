@@ -8,7 +8,7 @@ public import Vegas.Source.Language.PublicObservation
 
 /-! # Ineffective attempt choices are private action aliases
 
-A rejected attempt and withholding have the same typed cells, obligations,
+A rejected attempt and withholding have the same typed variables, obligations,
 and publication status. Only the owner's action history differs. Whether a
 attempt would be effective is determined by that owner's observation and
 the registry and publication status fixed at the program point.
@@ -23,14 +23,14 @@ namespace Vegas
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr}
 
-/-- Complete an observation to evaluate guards. Hidden cells receive arbitrary
+/-- Complete an observation to evaluate guards. Hidden variables receive arbitrary
 values; the completed state is never supplied to a strategic activation. -/
 def SourceObservation.guardState {who : Player} {Γ : SourceCtx Player L}
-    (view : SourceObservation L who Γ) : State L Γ := fun _ cell selected =>
-  match cell with
-  | .publicData _ | .publication _ => view.cells.get selected
-  | .commitment _ _ => (view.cells.get selected).getD .failure
-  | .privateInput _ payload => (view.cells.get selected).getD (L.someValue payload)
+    (view : SourceObservation L who Γ) : State L Γ := fun _ kind selected =>
+  match kind with
+  | .publicData _ | .publication _ => view.vars.get selected
+  | .commitment _ _ => (view.vars.get selected).getD .failure
+  | .privateInput _ payload => (view.vars.get selected).getD (L.someValue payload)
 
 theorem SourceObservation.observe_guardState {who : Player} {Γ : SourceCtx Player L}
     (state : State L Γ) :
@@ -80,29 +80,29 @@ theorem attemptResult_observation_congr (published : VarId)
   have disqualifications := congrArg DecisionView.disqualified sameView
   change left.disqualified = right.disqualified at disqualifications
   have own : left.state.get source = right.state.get source := by
-    have same := congrArg (fun view => view.cells.get source) observed
+    have same := congrArg (fun view => view.vars.get source) observed
     change (if owner = owner then some (left.state.get source) else none) =
       (if owner = owner then some (right.state.get source) else none) at same
     simpa only [ite_true, Option.some.injEq] using same
-  have publicEq {x τ} (cell : HasVar Γ x (.publicData τ)) :
-      left.state.get cell = right.state.get cell :=
-    congrArg (fun view => view.cells.get cell) observed
-  have publicationEq {x τ} (cell : HasVar Γ x (.publication τ)) :
-      left.state.get cell = right.state.get cell :=
-    congrArg (fun view => view.cells.get cell) observed
+  have publicEq {x τ} (var : HasVar Γ x (.publicData τ)) :
+      left.state.get var = right.state.get var :=
+    congrArg (fun view => view.vars.get var) observed
+  have publicationEq {x τ} (var : HasVar Γ x (.publication τ)) :
+      left.state.get var = right.state.get var :=
+    congrArg (fun view => view.vars.get var) observed
   have accepted (proposal : PublicationResult (L.Val payload)) :
       (right.registry.completedBy (published := published) right.revelations source).all
           (·.accepts (Revelations.reveal (published := published) right.revelations source)
-            (Env.cons (Val := CellVal (Player := Player) L) (x := published)
+            (Env.cons (Val := VarVal (Player := Player) L) (x := published)
               (τ := .publication payload) proposal left.state)) =
         (right.registry.completedBy (published := published) right.revelations source).all
           (·.accepts (Revelations.reveal (published := published) right.revelations source)
-            (Env.cons (Val := CellVal (Player := Player) L) (x := published)
+            (Env.cons (Val := VarVal (Player := Player) L) (x := published)
               (τ := .publication payload) proposal right.state)) := by
     refine congrArg (List.all _) (funext fun obligation => ?_)
     exact Obligation.accepts_congr obligation _ _ _
-      (fun cell => match cell with | .there prior => publicEq prior)
-      (fun cell => match cell with
+      (fun var => match var with | .there prior => publicEq prior)
+      (fun var => match var with
         | .here => rfl
         | .there prior => publicationEq prior)
   simp only [attemptResult, revealSuccessor, Env.cons_get_here, registry, revelations, own,
@@ -206,9 +206,9 @@ theorem effectiveAttemptView_authentic (published : VarId)
     (registry : Registry Γ) (revelations : Revelations Γ)
     (view : DecisionView owner Γ) (attempt : Bool) :
     (effectiveAttemptView published source registry revelations view attempt &&
-        ((view.observation.cells.get source).getD .failure).isSuccess) =
+        ((view.observation.vars.get source).getD .failure).isSuccess) =
       effectiveAttemptView published source registry revelations view attempt := by
-  cases binding : (view.observation.cells.get source).getD .failure with
+  cases binding : (view.observation.vars.get source).getD .failure with
   | success value => simp only [PublicationResult.isSuccess, Bool.and_true]
   | failure =>
       let config : Config Player L Γ :=

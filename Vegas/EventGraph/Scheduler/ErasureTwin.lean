@@ -12,7 +12,7 @@ Two profiles are twins up to erasure when, at every configuration and ready
 event, their event steps have the same law of erased successors: they act alike,
 or both disqualify the owner with the same output. Twins have the same law of the
 erased final configuration from every configuration under every public
-scheduler, so every readout that ignores the decisions of disqualified players has
+scheduler, so every observable that ignores the decisions of disqualified players has
 the same law under both.
 -/
 
@@ -59,7 +59,7 @@ theorem ErasureTwins.runPlan_map_erase {left right : graph.BehavioralProfile}
             rw [graph.runPlan_map_erase right scheduler fuel first,
               graph.runPlan_map_erase right scheduler fuel second, same]
 
-/-- Twins give every erasure-invariant readout one run law. -/
+/-- Twins give every erasure-invariant observable one run law. -/
 theorem ErasureTwins.runPlan_map_of_erase_invariant {left right : graph.BehavioralProfile}
     (twins : ErasureTwins left right) (scheduler : graph.PublicScheduler) {Outcome : Type*}
     (read : graph.Config → Outcome) (invariant : ∀ config, read config.erase = read config)

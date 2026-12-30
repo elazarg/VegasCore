@@ -18,9 +18,9 @@ public import Vegas.Game.Ledger.Payoffs
 /-! # Full source continuations at compiled graph checkpoints
 
 The suffix correspondence and source-position embedding identify the ordinary
-graph runner's full terminal readout with the source continuation. Disqualifications,
+graph runner's terminal configuration with the source continuation. Disqualifications,
 actual own choices and source metadata travel through the same configuration reader.
-No additional source transition system or readout is introduced.
+No additional source transition system or decoding is introduced.
 -/
 
 noncomputable section
@@ -34,19 +34,19 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 /-- The result of the whole program can be read at any point: read the rest of the program,
 and take the result of the state of the whole. -/
-theorem ProgramPoint.terminal_readout {Γ : SourceCtx Player L} {names : Finset VarId}
+theorem ProgramPoint.terminal_terminalConfig {Γ : SourceCtx Player L} {names : Finset VarId}
     {rest : SourceProgram Player L Γ names} {rank : Nat}
     (point : ProgramPoint setup profile rest rank) (final : setup.programOrderGraph.Config) :
-    setup.protocolReadout (orderedPrefix? setup (eventCount setup.program) final) =
+    setup.terminalConfig? (orderedPrefix? setup (eventCount setup.program) final) =
       (decodeConfig? setup.program rest point.refs point.revelations point.registry
         point.embedding final.store final.history).bind fun terminal =>
-          ProtocolState.readout setup.program
+          ProtocolState.terminalConfig? setup.program
             (point.lift (ProtocolState.terminalState rest terminal)) := by
   have count := point.aligned.graphSuffix.countEq
   have transport := point.transport (eventCount rest) final.store
     (decodeHistory setup.program final.history) final.disqualifications
   rw [count] at transport
-  unfold Setup.protocolReadout orderedPrefix? decodedPrefix?
+  unfold Setup.terminalConfig? orderedPrefix? decodedPrefix?
   rw [transport,
     decodeSourcePrefix?_terminal_state, Option.bind_map, Option.bind_map]
   rfl
@@ -57,7 +57,7 @@ variable [Finite Player]
 
 /-- Finishing the ordinary compiled graph has exactly the full source
 continuation law at its actual decoded source position. -/
-theorem SourceResidual.runPlan_readout_distribution {rank : Nat}
+theorem SourceResidual.runPlan_terminalConfig_distribution {rank : Nat}
     {config : setup.programOrderGraph.Config}
     (residual : SourceResidual setup profile rank config) :
     (setup.programOrderGraph.runPlan
@@ -111,17 +111,17 @@ theorem SourceResidual.runPlan_readout_distribution {rank : Nat}
     residual.reads.checkpoint.ordered
     residual.reads.checkpoint.agrees history residual.reads.checkpoint.disqualifications
   have terminalEq (terminal : SourceProgram.Config Player L residual.program.terminalCtx) :
-      terminalLaw terminal = PMF.pure (ProtocolState.readout setup.program
+      terminalLaw terminal = PMF.pure (ProtocolState.terminalConfig? setup.program
         (residual.point.lift (ProtocolState.terminalState residual.program terminal))) :=
     ProtocolState.continuationDistribution_terminal setup.program profile _
       (residual.lift_terminal _ (ProtocolState.terminal_terminalState _ terminal))
   have readEq (final : setup.programOrderGraph.Config) : read final = (tailRead final).bind fun
     terminal =>
-      ProtocolState.readout setup.program
+      ProtocolState.terminalConfig? setup.program
         (residual.point.lift (ProtocolState.terminalState residual.program terminal)) := by
-    have decoded := residual.point.terminal_readout final
+    have decoded := residual.point.terminal_terminalConfig final
     rw [← residual.reads.registry, ← residual.reads.revelations] at decoded
-    rw [orderedPrefix?_terminal_readout] at decoded
+    rw [orderedPrefix?_terminalConfig] at decoded
     exact decoded
   change run.map read = _
   calc
@@ -210,8 +210,8 @@ theorem SourceResidual.abstractHistory_of_legal_step {rank : Nat}
 
 /-! ## From first-turn play to the source law
 
-An equality of graph configuration laws gives one of typed readouts
-(`Vegas.sourceReadout_distribution_of_config_distribution`).
+An equality of graph configuration laws gives one of terminal configurations
+(`Vegas.sourceConfig?_distribution_of_config_distribution`).
 -/
 
 variable (setup) (deadlines : EventDeadlines setup.programOrderGraph)
@@ -219,7 +219,7 @@ variable (setup) (deadlines : EventDeadlines setup.programOrderGraph)
 
 /-- Project a full ledger-to-graph configuration law through the typed terminal decoder.
 The ledger clients and the reference graph profile can be arbitrary. -/
-theorem sourceReadout_distribution_of_config_distribution
+theorem sourceConfig?_distribution_of_config_distribution
     {horizon : Nat} {builder : (application setup deadlines leaks).Builder}
     {players : Player → (application setup deadlines leaks).Policy}
     (reference : setup.programOrderGraph.BehavioralProfile)
@@ -231,7 +231,7 @@ theorem sourceReadout_distribution_of_config_distribution
           reference).map Subtype.val) :
     ((application setup deadlines leaks).roundsFrom (initialDistribution setup) builder players
       horizon).map
-        (fun final => sourceReadout setup deadlines leaks
+        (fun final => sourceConfig? setup deadlines leaks
           ((application setup deadlines leaks).finished final)) =
       ((setup.programOrderGraph.canonicalGame (setup.initialDistribution.map
         setup.eventInputs)).play reference).map (fun final => some (terminalConfig setup.program
@@ -241,11 +241,11 @@ theorem sourceReadout_distribution_of_config_distribution
     (Revelations.initial setup.context) [] (outputEmbedding setup.program) config.store
     config.history
   have onLedger (final : (application setup deadlines leaks).Execution) :
-      sourceReadout setup deadlines leaks ((application setup deadlines leaks).finished final) =
+      sourceConfig? setup deadlines leaks ((application setup deadlines leaks).finished final) =
         read final.application.config := by
-    change ledgerReadout setup setup.programOrderDependencies deadlines.duration leaks (some
+    change ledgerSourceConfig? setup setup.programOrderDependencies deadlines.duration leaks (some
       ⟨0, none, final⟩) = _
-    rw [ledgerReadout_eq_decode]
+    rw [ledgerSourceConfig?_eq_decode]
   have mapped := (PMF.map_comp _ _ _).symm.trans
     ((congrArg (PMF.map read) law).trans (PMF.map_comp _ _ _))
   refine (map_congr_on_support _ fun final _ => onLedger final).trans (mapped.trans ?_)

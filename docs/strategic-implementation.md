@@ -29,8 +29,8 @@ In the opposite direction, ruling out even outcome-only implementation rules
 out every more restrictive implementation of that law.
 
 The [Nash and SE adapters](../GameTheoryExtensions/Analysis/Protocol/Transfer/Implementation.lean)
-allow stochastic observations and separate the payoff from the readout.
-For a deterministic readout use a point mass at the observed value.
+allow stochastic observations and separate the payoff from the observation.
+For a deterministic observation use a point mass at the observed value.
 `GameForm.preserves_of_gain_coverage` uses a source response to bound each
 target deviation. `InformationModel.preserves_of_rootOrUnreached` uses
 consistent target beliefs and comparisons at the root and unreached sites.
@@ -80,13 +80,13 @@ observation kernel may have an arbitrary discrete output type.
 with finite nature. A restriction such as rationality needs its own analysis
 because limits of rational rows can be irrational.
 
-The [ledger readout theorem](../Interaction/Equilibrium/ImplementationDistance.lean)
+The [theorem on ledger outcomes](../Interaction/Equilibrium/ImplementationDistance.lean)
 uses the decoded clients' actual execution. In the
-[late-opening ledger](../VegasExamples/LateOpeningLedger/ReadoutDistance.lean),
+[late-opening ledger](../VegasExamples/LateOpeningLedger/OutcomeDistance.lean),
 for every fixed nonnegative forfeit there is a reward in {2, 1/2} and a
 builder probability strictly between zero and one that work for **all**
 strictly funded deposits. For each such deposit a nearest ledger SE exists
-and has strictly positive distance from the abstract typed readout. The
+and has strictly positive distance from the abstract terminal configuration. The
 distance may depend on the deposit.
 
 ## When a single choice must meet many comparisons
@@ -129,7 +129,7 @@ unreached decision, so only the assessment prescribing reward passes.
 
 For a given abstract law, `exists_clean_implementation_iff` eliminates the
 unknown charge from the implementation question. A faithful, consistent
-assessment must realize the joint readout and base-payoff law and pass the
+assessment must realize the joint terminal configuration and base-payoff law and pass the
 aggregate tests after exempting every observation on its initialized
 support. These conditions are also sufficient. The exemption depends on
 the same assessment used to compute the gains. Observations at an unreached

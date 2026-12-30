@@ -235,7 +235,7 @@ theorem ledgerPrefix_supported (builder : (app).Builder) (players : Player → (
         rw [recovery, completed, onLedger.drain_config_eq]
 
 /-- Every supported continuation of an actual stop preserves the stop's rank
-readout. The equality also holds when automatic completion has passed that rank. -/
+terminal configuration. The equality also holds when automatic completion has passed that rank. -/
 theorem ledgerPrefix_rankPrefix_eq_runToHorizon
     (builder : (app).Builder) (players : Player → (app).Policy)
     (inputs : PMF graph.sequentialize.Inputs) (horizon : Nat)

@@ -38,7 +38,7 @@ avoid disqualification against any opponent, including early certified traffic. 
 theorem fixedVenue_publication (bit who : Bool) (p : Player → app.Policy)
     (honest : p who = fixedVenueClients bit who) (e : app.Execution)
     (member : e ∈ (app.roundsFrom initial builder p horizon).support) :
-    ∃ t, sourceReadout setup rt leaks (app.finished e) = some t ∧ who ∉ t.disqualified ∧
+    ∃ t, sourceConfig? setup rt leaks (app.finished e) = some t ∧ who ∉ t.disqualified ∧
       (if who then t.state.get .here else t.state.get (.there .here)) = .success bit := by
   let orig := sourceBitProfile (PMF.pure bit) (PMF.pure bit)
   have same : Function.update (fixedVenueClients bit) (!who) (p (!who)) = p := by
@@ -57,19 +57,19 @@ theorem fixedVenue_publication (bit who : Bool) (p : Player → app.Policy)
       program.terminalCtx) (src : s ∈ (setup.run (Function.update orig (!who) policy)).support) :
       good s.state s.disqualifications :=
     fixed_bit_publication bit who _ (Function.update_of_ne (by cases who <;> decide) _ _) s src
-  obtain ⟨policy, law⟩ := asyncClientDeviation_readout_distribution setup leaks timely
+  obtain ⟨policy, law⟩ := asyncClientDeviation_finalState_distribution setup leaks timely
     OddsEvensRaw.specification.meets horizon orig (!who) (p (!who))
   let run := fun q => app.roundsFrom initial builder q horizon
-  let read := fun x : app.Execution => sourceReadout setup rt leaks (app.finished x)
+  let read := fun x : app.Execution => sourceConfig? setup rt leaks (app.finished x)
   let source := setup.run (Function.update orig (!who) policy)
   change (run (Function.update (fixedVenueClients bit) (!who) (p (!who)))).map
     (fun x => (read x).map (fun t => (t.state, t.disqualifications))) = source.map _ at law
   rw [same] at law
-  exact sourceReadout_support_of_map (run p) source read law good (closed policy) e member
+  exact sourceConfig?_support_of_map (run p) source read law good (closed policy) e member
 
-/-- Whether Alice successfully published in the terminal typed readout. -/
+/-- Whether Alice successfully published in the terminal configuration. -/
 def senderOpened (e : app.Execution) : Bool :=
-  (sourceReadout setup rt leaks (app.finished e)).any fun s =>
+  (sourceConfig? setup rt leaks (app.finished e)).any fun s =>
     (s.state.get (.there .here) : PublicationResult Bool).isSuccess
 
 /-- After a certified opera binding, a fixed receiver opening earns twenty
@@ -85,9 +85,9 @@ theorem receiver_settlement (bit : Bool) (p : Player → app.Policy)
     change (if odd = even ∧ past = [] then _ else p odd past view) = _
     rw [ite_eq_right (fun h => (by decide : odd ≠ even) h.1), honest]
   obtain ⟨s, read, active, bob⟩ := fixedVenue_publication bit odd _ follows e member
-  have settle := disqualificationBase_eq_readout_of_readout setup rt (fun _ => ()) utility
+  have settle := disqualificationBase_eq_of_sourceConfig setup rt (fun _ => ()) utility
     (fun _ => 0) leaks (app.finished e) s read odd
-  rw [read, disqualificationReadoutUtility, Option.elim_some,
+  rw [read, disqualificationConfigUtility, Option.elim_some,
     disqualificationTerminalUtility_of_not_disqualified setup (fun _ => ()) utility (fun _ => 0)
       active]
     at settle
@@ -103,12 +103,12 @@ theorem receiver_settlement (bit : Bool) (p : Player → app.Policy)
   | success other =>
     have output : e.application.config.outputs (OddsEvensLedgerClient.eventId 2) =
         some (.success other) := by
-      change ledgerReadout _ _ _ _ (some _) = _ at read
-      rw [ledgerReadout_eq_decode, decodeConfig?] at read
-      obtain ⟨cells, decoded, rfl⟩ := Option.map_eq_some_iff.mp read
-      have cell := decodeState?_agrees (terminalRefs program) e.application.config.store _
+      change ledgerSourceConfig? _ _ _ _ (some _) = _ at read
+      rw [ledgerSourceConfig?_eq_decode, decodeConfig?] at read
+      obtain ⟨vars, decoded, rfl⟩ := Option.map_eq_some_iff.mp read
+      have var := decodeState?_agrees (terminalRefs program) e.application.config.store _
         decoded (.there .here)
-      exact cell.trans (congrArg some alice)
+      exact var.trans (congrArg some alice)
     obtain rfl := disclosed_publication true p e member other output
     rw [alice] at settle
     cases bit <;> norm_num [senderOpened, read, alice, publicationCash, CoordinationDisclosure.cash,

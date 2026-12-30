@@ -197,7 +197,7 @@ theorem equilibrium_observed_expiry_reply (q : Chance) (bit : Bool) (label : Fin
     let law := (assessment.belief bob site).bind fun h =>
       app.finish initial horizon (builder q) players h.1.state
     ∀ state ∈ law.support, payoff reward forfeit deposit state bob = 1 ∧
-      ∃ source, sourceReadout setup deadlines leaks state = some source ∧
+      ∃ source, sourceConfig? setup deadlines leaks state = some source ∧
         bobResult (publicOutcome program source) =
           .success (answerValue (if bit then 5 else 4)) := by
   intro players law

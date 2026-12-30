@@ -18,7 +18,7 @@ open SourceProgram GameTheory GameTheory.Protocol
   GameTheory.Protocol.InformationModel GameTheory.Math.Probability
 
 def terminalUtility (who : Player) (final : setup.abstractProtocol.History) : ℝ :=
-  (setup.protocolReadout final.state).elim 0
+  (setup.terminalConfig? final.state).elim 0
     (fun terminal => sourceUtility (setup.parameterOutcome (fun _ => ()) terminal) who)
 
 /-- A fully supported profile in the two-binding source reaches every decision site.

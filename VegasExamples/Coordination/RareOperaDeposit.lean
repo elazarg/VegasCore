@@ -52,8 +52,8 @@ theorem rareOpera_deposit_le (t : Set.Ioo (0 : ℝ) 1) (deposit : Player → ℝ
     cases s with
     | none => rfl
     | some c =>
-      unfold disqualificationBase disqualificationReadoutUtility
-      cases sourceReadout setup rt leaks (some c) <;> rfl
+      unfold disqualificationBase disqualificationConfigUtility
+      cases sourceConfig? setup rt leaks (some c) <;> rfl
   have gap := certified_match_gain_le_charge (rareOperaCash t) (rareOpera_default t)
     (rareOperaOpening t) receiver (rareOperaAssessment t) deposit funded a eq read
   rw [rareOpera_sender_mean] at gap

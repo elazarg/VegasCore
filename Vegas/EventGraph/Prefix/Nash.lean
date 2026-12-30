@@ -261,7 +261,7 @@ theorem RevealRelaxedOrdered.isεNash_prefixProfile (relaxed : graph.RevealRelax
       (atDisqualified who) inputs
     finiteInputs _ (canonical who) scheduler deviation
 
-/-- Honest prefix play has the canonical law of every readout of its final
+/-- Honest prefix play has the canonical law of every observable of its final
 order-free state, for any distribution of initial inputs. -/
 theorem RevealRelaxedOrdered.runPolicies_prefixProfile_map_eq_canonical
     (relaxed : graph.RevealRelaxedOrdered) (profile : graph.BehavioralProfile)

@@ -6,7 +6,7 @@ public import Vegas.Game.OnePacket.Choice.CanonicalPermits
 public import Vegas.Game.OnePacket.History.OwnerView
 public import Vegas.Game.OnePacket.History.SentPackets
 public import Vegas.Game.OnePacket.Protocol
-public import Vegas.Game.Replay.Cells
+public import Vegas.Game.Replay.Variables
 
 @[expose] public section
 

@@ -47,13 +47,13 @@ example (who : Player) (payload : simpleExpr.Ty)
         | there h => cases h
 
 example (types : Player → Int) :
-    (sourceObserve Player.alice (initial types)).cells.get .here = some (types .alice) := rfl
+    (sourceObserve Player.alice (initial types)).vars.get .here = some (types .alice) := rfl
 
 example (types : Player → Int) :
-    (sourceObserve Player.bob (initial types)).cells.get .here = none := rfl
+    (sourceObserve Player.bob (initial types)).vars.get .here = none := rfl
 
 example (types : Player → Int) :
-    (sourceObserve Player.bob (initial types)).cells.get (.there .here) = some (types .bob) := rfl
+    (sourceObserve Player.bob (initial types)).vars.get (.there .here) = some (types .bob) := rfl
 
 /-- Every source profile retains both ordinary inputs, including after disqualification. -/
 example (types : Player → Int) (profile : BehavioralProfile program)
@@ -115,7 +115,7 @@ abbrev openableInput : bindingGraph.InputId := ⟨0, by decide⟩
 abbrev unopenableInput : bindingGraph.InputId := ⟨1, by decide⟩
 
 def initialBindings : State simpleExpr bindingContext :=
-  Env.cons (.success true) (Env.cons .failure (Env.empty (CellVal simpleExpr)))
+  Env.cons (.success true) (Env.cons .failure (Env.empty (VarVal simpleExpr)))
 
 def ledgerBindings : Ledger.State bindingGraph :=
   Ledger.State.initial (Vegas.encodeInputs initialBindings)

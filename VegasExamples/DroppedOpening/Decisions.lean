@@ -68,10 +68,10 @@ theorem drawn_of_alice {h : (P).History}
       sourceObserve_ownCommitment_eq view .here
     have labels : some ((sourceInitial other mark).get (.there .here)) =
         some ((sourceInitial bit label).get (.there .here)) :=
-      congrArg (fun observation => observation.cells 1 (.privateInput alice (.range 0 2))
+      congrArg (fun observation => observation.vars 1 (.privateInput alice (.range 0 2))
         (.there .here)) view
     have equal : sourceInitial other mark = sourceInitial bit label := by
-      funext name cell member
+      funext name kind member
       cases member with
       | here => exact bits
       | there member => cases member with
@@ -111,7 +111,7 @@ theorem bob_view {other : Bool} (mark : Fin 3) (known : opens = true → bit = o
   · unfold Config.view
     congr 1
     apply congrArg SourceObservation.mk
-    funext name cell member
+    funext name kind member
     cases member with
     | here => rfl
     | there member => cases member with

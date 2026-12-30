@@ -37,7 +37,7 @@ def withholdThenOpen : BehavioralProfile twoOpenings :=
   fun _ => (fun _ _ _ => PMF.pure false, fun _ _ _ => PMF.pure true, PUnit.unit)
 
 def initialBindings : State simpleExpr sourceBindings :=
-  Env.cons (.success true) (Env.cons (.success false) (Env.empty (CellVal simpleExpr)))
+  Env.cons (.success true) (Env.cons (.success false) (Env.empty (VarVal simpleExpr)))
 
 def openingSummary (final : Config Unit simpleExpr twoOpenings.terminalCtx) :=
   (final.state.get (.there .here), final.state.get .here, final.disqualified, final.history ())
@@ -73,7 +73,7 @@ def bindingSummary (final : Config Unit simpleExpr twoBindings.terminalCtx) :=
 
 /-- Binding omission suppresses every later own binding and opening activation. -/
 private theorem omission_run :
-    (twoBindings.run omitThenBind (Env.empty (CellVal simpleExpr))).map bindingSummary =
+    (twoBindings.run omitThenBind (Env.empty (VarVal simpleExpr))).map bindingSummary =
     PMF.pure (PublicationResult.failure, PublicationResult.failure,
       PublicationResult.failure, PublicationResult.failure, ({()} : Finset Unit),
       [OwnAction.commit (L := simpleExpr) () 0 .bool none]) := by
@@ -91,7 +91,7 @@ def unusableThenBind : BehavioralProfile twoBindings :=
 
 /-- An accepted unusable binding permits a later binding before its failed opening. -/
 private theorem unusable_run :
-    (twoBindings.run unusableThenBind (Env.empty (CellVal simpleExpr))).map bindingSummary =
+    (twoBindings.run unusableThenBind (Env.empty (VarVal simpleExpr))).map bindingSummary =
     PMF.pure (PublicationResult.failure, PublicationResult.success true,
       PublicationResult.failure, PublicationResult.failure, ({()} : Finset Unit),
       [OwnAction.commit (L := simpleExpr) () 0 .bool (some .failure),
@@ -109,12 +109,12 @@ private theorem unusable_run :
 /-- Hidden setup bindings do not publish an initial disqualification. -/
 example : (Config.initial (Env.cons (.success true)
       (Env.cons (PublicationResult.failure : PublicationResult Bool)
-        (Env.empty (CellVal simpleExpr))) : State simpleExpr sourceBindings)).disqualified = ∅ :=
+        (Env.empty (VarVal simpleExpr))) : State simpleExpr sourceBindings)).disqualified = ∅ :=
   rfl
 
 /-- Admitting an unusable binding has no immediate disqualification effect. -/
 example : (commitSuccessor 0 (openGuard 0)
-      (Config.initial (Env.empty (CellVal simpleExpr))) (some .failure)).disqualified = ∅ := by
+      (Config.initial (Env.empty (VarVal simpleExpr))) (some .failure)).disqualified = ∅ := by
   exact commitSuccessor_unopenable_opaque 0 (openGuard 0) _
 
 /-- Every public schedule of the compiled program suppresses the later opening
@@ -135,13 +135,13 @@ under every public scheduler. -/
 example (scheduler : (toProgramOrderGraph twoBindings).PublicScheduler) :
     ((toProgramOrderGraph twoBindings).terminalOutcomes scheduler
       (compileEventProfile twoBindings omitThenBind)
-      (encodeInputs (Env.empty (CellVal simpleExpr)))).map
+      (encodeInputs (Env.empty (VarVal simpleExpr)))).map
         (bindingSummary ∘ terminalConfig twoBindings) =
       PMF.pure (PublicationResult.failure, PublicationResult.failure,
         PublicationResult.failure, PublicationResult.failure, ({()} : Finset Unit),
         [OwnAction.commit (L := simpleExpr) () 0 .bool none]) := by
   calc
-    _ = (twoBindings.run omitThenBind (Env.empty (CellVal simpleExpr))).map bindingSummary := by
+    _ = (twoBindings.run omitThenBind (Env.empty (VarVal simpleExpr))).map bindingSummary := by
       rw [← PMF.map_comp, scheduled_terminalConfig_distribution_eq]
     _ = _ := omission_run
 
@@ -150,7 +150,7 @@ binding, and disqualifications only at its failed opening. -/
 example (scheduler : (toProgramOrderGraph twoBindings).PublicScheduler) :
     ((toProgramOrderGraph twoBindings).terminalOutcomes scheduler
       (compileEventProfile twoBindings unusableThenBind)
-      (encodeInputs (Env.empty (CellVal simpleExpr)))).map
+      (encodeInputs (Env.empty (VarVal simpleExpr)))).map
         (bindingSummary ∘ terminalConfig twoBindings) =
       PMF.pure (PublicationResult.failure, PublicationResult.success true,
         PublicationResult.failure, PublicationResult.failure, ({()} : Finset Unit),
@@ -158,7 +158,7 @@ example (scheduler : (toProgramOrderGraph twoBindings).PublicScheduler) :
           OwnAction.commit (L := simpleExpr) () 1 .bool (some (.success true)),
           OwnAction.reveal () 0 true]) := by
   calc
-    _ = (twoBindings.run unusableThenBind (Env.empty (CellVal simpleExpr))).map
+    _ = (twoBindings.run unusableThenBind (Env.empty (VarVal simpleExpr))).map
         bindingSummary := by
       rw [← PMF.map_comp, scheduled_terminalConfig_distribution_eq]
     _ = _ := unusable_run
@@ -187,7 +187,7 @@ abbrev OpenCtx : SourceCtx Bool simpleExpr :=
 def aliceBinding (choice : Option (PublicationResult Bool)) :
     Config Bool simpleExpr AliceCtx :=
   commitSuccessor 0 (acceptGuard false 0)
-    (Config.initial (Env.empty (CellVal simpleExpr))) choice
+    (Config.initial (Env.empty (VarVal simpleExpr))) choice
 
 def bobBinding (choice : Option (PublicationResult Bool)) :
     Config Bool simpleExpr BobCtx :=
@@ -261,7 +261,7 @@ def bobChosenBinding (final : Config Bool simpleExpr foreignOmission.terminalCtx
 
 /-- Bob's binding records Alice's earlier public omission. -/
 private theorem source_bob_observes_omission :
-    (foreignOmission.run respondToOmission (Env.empty (CellVal simpleExpr))).map
+    (foreignOmission.run respondToOmission (Env.empty (VarVal simpleExpr))).map
       bobChosenBinding = PMF.pure (.success true) := by
   simp only [SourceProgram.run, runFrom, foreignOmission, respondToOmission,
     afterCommit, afterReveal, commitKernel, revealKernel, Config.initial, Config.view,
@@ -276,7 +276,7 @@ example :
     ((toProgramOrderGraph foreignOmission).terminalOutcomes
         (toProgramOrderGraph foreignOmission).greatestScheduler
         (compileEventProfile foreignOmission respondToOmission)
-        (encodeInputs (Env.empty (CellVal simpleExpr)))).map
+        (encodeInputs (Env.empty (VarVal simpleExpr)))).map
       (bobChosenBinding ∘ terminalConfig foreignOmission) =
       PMF.pure (.success true) := by
   rw [← PMF.map_comp, scheduled_terminalConfig_distribution_eq]

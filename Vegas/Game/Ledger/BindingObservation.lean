@@ -31,7 +31,8 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
   {duration : (compiledGraph setup deps).EventId → Nat}
   {leaks : MessageNetwork.LeakRule Player (EnvelopeContent (compiledGraph setup deps))}
 
-/-- Visible source cells remain readable after the activation, even after later visible events. -/
+/-- Visible source variables remain readable after the activation, even after later visible events.
+-/
 private theorem checkpoint_observation_at_path_end
     {Γ : SourceCtx Player L} (source : Config Player L Γ)
     (refs : ContextRefs (graphLayout setup.program) Γ)
@@ -47,12 +48,12 @@ private theorem checkpoint_observation_at_path_end
       some (sourceObserve who source.state) := by
   rw [decodeObservation?_playerStore (graph := compiledGraph setup deps) who refs after.store]
   apply decodeObservation?_eq_some_of_visible
-  intro name cell ref visible
-  have fieldVisible : (cellField cell).VisibleTo who := by cases cell <;> exact visible
+  intro name kind ref visible
+  have fieldVisible : (varField kind).VisibleTo who := by cases kind <;> exact visible
   have stores := congrArg EventPlayerObservation.store same
   change (compiledGraph setup deps).playerStore who before.store =
     setup.programOrderGraph.playerStore who ghost.store at stores
-  have beforeRead : (refs.get ref).get? before.store = some (cellValue (source.state.get ref)) := by
+  have beforeRead : (refs.get ref).get? before.store = some (varValue (source.state.get ref)) := by
     rw [← (refs.get ref).get?_playerStore (graph := compiledGraph setup deps)
       who before.store fieldVisible, stores,
       (refs.get ref).get?_playerStore (graph := setup.programOrderGraph)
@@ -83,11 +84,11 @@ private theorem commit_view_eq_of_view_eq
       sourceObserve who (Env.cons (x := name) (τ := .commitment who payload) (choice.getD .failure)
         right.state) := by
     apply congrArg SourceObservation.mk
-    funext readName readCell ref
+    funext readName readVar ref
     cases ref with
     | here => rfl
     | there ref =>
-        cases readCell <;> exact congrArg (fun observation => observation.cells.get ref)
+        cases readVar <;> exact congrArg (fun observation => observation.vars.get ref)
           observations
   change DecisionView.mk _ _ _ = DecisionView.mk _ _ _
   simp only [commitSuccessor, leftActive, rightActive, ite_false,
@@ -96,7 +97,7 @@ private theorem commit_view_eq_of_view_eq
 
 /-- Equal final graph observations determine the complete reconstructed own binding view.
 Historical pre-target witnesses suffice even after later own events or chance samples:
-visible source cells persist, and own choices and empty slots are cropped at source rank. -/
+visible source variables persist, and own choices and empty slots are cropped at source rank. -/
 theorem source_commit_view_eq_of_playerObserve
     (relaxed : (compiledGraph setup deps).RevealRelaxedOrdered)
     {Γ : SourceCtx Player L} {who : Player} {name : VarId} {payload : L.Ty}

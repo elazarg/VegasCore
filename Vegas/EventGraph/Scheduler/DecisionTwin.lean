@@ -17,7 +17,7 @@ through the erasure, is the same from a configuration and from its erasure.
 
 In particular two completions of an event of an active owner that store the
 same value and disqualify that owner yield configurations with one erasure, and
-so the same law of every erasure-invariant readout.
+so the same law of every erasure-invariant observable.
 -/
 
 noncomputable section
@@ -294,7 +294,7 @@ theorem runPlan_map_erase (profile : graph.BehavioralProfile) (scheduler : graph
         rw [ih, ih (config.erase.complete selected.1 ready action value),
           Config.erase_complete_erase]
 
-/-- A readout that ignores the decisions of disqualified players has the same run
+/-- An observable that ignores the decisions of disqualified players has the same run
 law from a configuration and from its erasure. -/
 theorem runPlan_map_of_erase_invariant {Outcome : Type*} (profile : graph.BehavioralProfile)
     (scheduler : graph.PublicScheduler) (read : graph.Config → Outcome)
@@ -381,7 +381,7 @@ theorem newlyDisqualified_of_failed_publication (event : graph.EventId) {owner :
   rfl
 
 /-- After a publication fails, the two recorded decisions have identical continuation
-laws for every readout that ignores the decisions of disqualified owners. -/
+laws for every observable that ignores the decisions of disqualified owners. -/
 theorem runPlan_map_of_failed_publication {Outcome : Type*} (profile : graph.BehavioralProfile)
     (scheduler : graph.PublicScheduler) (read : graph.Config → Outcome)
     (invariant : ∀ config, read config.erase = read config) (fuel : Nat)

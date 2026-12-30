@@ -10,7 +10,7 @@ public import Vegas.Source.Language.Setup
 /-! # Independent private inputs
 
 The private inputs of the players are independent, given the public ones, if two initial states with
-the same public part are as likely as the two in which a player has exchanged its private cells
+the same public part are as likely as the two in which a player has exchanged its private variables
 (`Vegas.SourceProgram.Setup.IndependentInputs`). This holds if the initial state is known.
 
 If a player fails, the others may never learn what it knew. Its inputs are irrelevant from then on
@@ -27,9 +27,9 @@ open GameTheory.Math.Probability
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} {Γ : SourceCtx Player L}
 
-/-- The private cells of `who` in one state, and all other cells in another. -/
-def State.join (who : Player) (own rest : State L Γ) : State L Γ := fun _ cell member =>
-  match cell with
+/-- The private variables of `who` in one state, and all other variables in another. -/
+def State.join (who : Player) (own rest : State L Γ) : State L Γ := fun _ kind member =>
+  match kind with
   | .publicData _ => rest.get member
   | .publication _ => rest.get member
   | .commitment owner _ => if owner = who then own.get member else rest.get member
@@ -37,14 +37,14 @@ def State.join (who : Player) (own rest : State L Γ) : State L Γ := fun _ cell
 
 theorem State.join_self (who : Player) (state : State L Γ) :
     State.join who state state = state := by
-  funext _ cell member
-  cases cell <;> first | rfl | exact ite_self _
+  funext _ kind member
+  cases kind <;> first | rfl | exact ite_self _
 
-/-- To exchange the private cells of a player twice changes nothing. -/
+/-- To exchange the private variables of a player twice changes nothing. -/
 theorem State.join_join (who : Player) (own rest : State L Γ) :
     State.join who (State.join who own rest) (State.join who rest own) = own := by
-  funext _ cell member
-  cases cell with
+  funext _ kind member
+  cases kind with
   | publicData | publication => rfl
   | commitment owner | privateInput owner =>
       by_cases mine : owner = who <;> simp [State.join, Env.get, mine]
@@ -62,11 +62,11 @@ theorem State.publicEnv_join (who : Player) (own rest : State L Γ) :
   sourcePublicEnv_congr _ _ (fun _ => rfl) fun _ => rfl
 
 omit [DecidableEq Player] in
-/-- The public part of a state contains its public cells. -/
+/-- The public part of a state contains its public variables. -/
 theorem State.get_eq_of_publicEnv : {Γ : SourceCtx Player L} → {first second : State L Γ} →
     sourcePublicEnv first = sourcePublicEnv second →
-      (∀ {x payload} (cell : HasVar Γ x (.publicData payload)), first.get cell = second.get cell) ∧
-        ∀ {x payload} (cell : HasVar Γ x (.publication payload)), first.get cell = second.get cell
+      (∀ {x payload} (var : HasVar Γ x (.publicData payload)), first.get var = second.get var) ∧
+        ∀ {x payload} (var : HasVar Γ x (.publication payload)), first.get var = second.get var
   | [], _, _, _ => ⟨nofun, nofun⟩
   | (_, kind) :: tail, first, second, same => by
       have rest : sourcePublicEnv (fun _ _ member => first.get (.there member) : State L tail) =
@@ -78,32 +78,32 @@ theorem State.get_eq_of_publicEnv : {Γ : SourceCtx Player L} → {first second 
               congrArg (fun env : Env L.Val (_ :: _) => env.get (.there member)) same
       obtain ⟨data, published⟩ := State.get_eq_of_publicEnv rest
       constructor
-      · intro _ _ cell
-        cases cell with
+      · intro _ _ var
+        cases var with
         | here => exact congrArg (fun env : Env L.Val (_ :: _) => env.get .here) same
-        | there cell => exact data cell
-      · intro _ _ cell
-        cases cell with
+        | there var => exact data var
+      · intro _ _ var
+        cases var with
         | here =>
             exact (IExpr.ResultTypes.valueEquiv _).symm.injective
               (congrArg (fun env : Env L.Val (_ :: _) => env.get .here) same)
-        | there cell => exact published cell
+        | there var => exact published var
 
 theorem State.observe_join {who : Player} {own rest : State L Γ}
     (same : sourcePublicEnv own = sourcePublicEnv rest) :
     sourceObserve who (State.join who own rest) = sourceObserve who own :=
-  sourceObserve_congr who _ _ (fun cell => ((State.get_eq_of_publicEnv same).1 cell).symm)
-    (fun cell => ((State.get_eq_of_publicEnv same).2 cell).symm) (fun _ => ite_eq_left rfl)
+  sourceObserve_congr who _ _ (fun var => ((State.get_eq_of_publicEnv same).1 var).symm)
+    (fun var => ((State.get_eq_of_publicEnv same).2 var).symm) (fun _ => ite_eq_left rfl)
       fun _ => ite_eq_left rfl
 
 /-- What everyone sees and what each player sees determine the state. -/
 theorem State.eq_of_observe {first second : State L Γ}
     (same : sourcePublicEnv first = sourcePublicEnv second)
     (observed : ∀ who, sourceObserve who first = sourceObserve who second) : first = second := by
-  funext name cell member
+  funext name kind member
   have seen (who : Player) :=
-    congrArg (fun observation => observation.cells name cell member) (observed who)
-  cases cell with
+    congrArg (fun observation => observation.vars name kind member) (observed who)
+  cases kind with
   | publicData => exact (State.get_eq_of_publicEnv same).1 member
   | publication => exact (State.get_eq_of_publicEnv same).2 member
   | commitment owner | privateInput owner =>
@@ -116,7 +116,7 @@ namespace Setup
 variable (setup : Setup (Player := Player) (L := L))
 
 /-- **The private inputs are independent**, given the public ones: two states are as likely as the
-two in which a player has exchanged its private cells. -/
+two in which a player has exchanged its private variables. -/
 def IndependentInputs : Prop :=
   ∀ (who : Player) (first second : State L setup.context),
     sourcePublicEnv first = sourcePublicEnv second →

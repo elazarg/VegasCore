@@ -94,7 +94,7 @@ theorem BehavioralAssessment.exists_charges_iff [Finite E.History] [Finite O]
     exact a.continuation_value_le_of_pureChoices M memory ends s _
       (fun choice => (net i (charge i) ⟨s, choice⟩).mp (covers i _)) law
 
-/-- A bounded terminal charge implements the joint readout and payoff law
+/-- A bounded terminal charge implements the joint result and payoff law
 without charging supported play iff some faithful, consistent assessment
 realizes that law before charges and passes the conditional gain tests
 outside its initialized observation support. -/

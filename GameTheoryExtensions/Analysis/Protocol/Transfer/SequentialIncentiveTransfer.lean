@@ -13,7 +13,7 @@ Root deviations and conditional deviations at unreached sites generate the
 same incentive constraints as all conditional deviations. A compilation may
 therefore use different proofs for root and unreached decisions, and compare
 either kind of target deviation with any valid source incentive. Only the
-readout type and player identities are shared across the protocols.
+result type and player identities are shared across the protocols.
 -/
 
 noncomputable section
@@ -32,7 +32,7 @@ abbrev RootOrUnreachedDeviation (assessment : M.BehavioralAssessment) (who : Pla
     { deviation : M.AssessmentDeviation who //
       M.informationMass assessment.strategy who deviation.1 = 0 }
 
-/-- The readout laws for both kinds of deviation. -/
+/-- The result laws for both kinds of deviation. -/
 def rootOrUnreachedComparison (certificate : E.WellFoundedHistories)
     (observe : E.History → Outcome) (assessment : M.BehavioralAssessment) (who : Player) :
     M.RootOrUnreachedDeviation assessment who → IncentiveComparison Outcome
@@ -112,7 +112,7 @@ theorem sequentialEquilibrium_iff_holds_rootOrUnreached [Finite Outcome]
 variable {T : ExecutionProtocol Player} (N : InformationModel T) [T.FiniteMovers]
 
 /-- Exact preservation of a fixed, consistent source assessment for every
-utility on the common readout. The target needs a consistent assessment and
+utility on the common result. The target needs a consistent assessment and
 each of its hybrid comparisons must lie in the source hybrid cone. -/
 theorem sequentialEquilibrium_preservation_iff_rootOrUnreached [Finite Outcome]
     [∀ who (site : M.InformationSite who), Finite (M.InformationHistory who site.1)]

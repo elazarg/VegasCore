@@ -44,8 +44,8 @@ private theorem score_upper (q : Chance) (bit : Bool) (representative : Fin 3) (
   obtain ⟨final, visited, rfl⟩ := (PMF.mem_support_map_iff ..).mp reached
   unfold payoff TerminalAudit.utility
   apply le_trans (sub_le_self _ (mul_nonneg (TerminalAudit.charge_mem_Icc _ _ _ _).1 funded))
-  change (sourceReadout setup deadlines leaks (app.finished final)).elim 0 _ ≤ _
-  cases read : sourceReadout setup deadlines leaks (app.finished final) with
+  change (sourceConfig? setup deadlines leaks (app.finished final)).elim 0 _ ≤ _
+  cases read : sourceConfig? setup deadlines leaks (app.finished final) with
   | none => exact (bounded ..).1
   | some source =>
     apply le_trans (sub_le_self _ (mul_nonneg penalty (Nat.cast_nonneg _)))

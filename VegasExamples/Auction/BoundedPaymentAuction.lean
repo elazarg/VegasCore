@@ -132,7 +132,7 @@ def program (penalty : Int) : SourceProgram Player simpleExpr [] ∅ :=
 def setup (penalty : Int) : Setup (Player := Player) (L := simpleExpr) where
   context := []
   namesNodup := by decide
-  initialDistribution := PMF.pure (Env.empty (CellVal simpleExpr))
+  initialDistribution := PMF.pure (Env.empty (VarVal simpleExpr))
   sealedInputs := ∅
   program := program penalty
   sealedInputs_eq := rfl
@@ -230,7 +230,7 @@ def bobPolicy (penalty : Int) : BehavioralPolicy Player.bob (program penalty) :=
   ((fun h => nomatch h),
     (fun _ _ _ => PMF.pure (some (.success (bid 4))),
       ((fun h => nomatch h),
-        (fun _ view _ => PMF.pure (match view.observation.cells.get .here with
+        (fun _ view _ => PMF.pure (match view.observation.vars.get .here with
           | .failure => false
           | .success report => decide (report = bid 5)), PUnit.unit))))
 

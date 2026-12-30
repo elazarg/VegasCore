@@ -34,7 +34,7 @@ theorem owesFailure_step (who : Player) {Γ : SourceCtx Player L} {O : Finset Va
 theorem failedReveals_pos_of_owesFailure (who : Player) {Γ : SourceCtx Player L}
     {O : Finset VarId} (program : SourceProgram Player L Γ O) (state : ProtocolState program)
     (owed : OwesFailure who program state) {terminal : Config Player L program.terminalCtx}
-    (read : readout program state = some terminal) :
+    (read : terminalConfig? program state = some terminal) :
     1 ≤ failedReveals program who (publicOutcome program terminal) :=
   owed.elim (fun indebted => failedReveals_pos_of_indebted who program state indebted read)
     (fun failed => failedReveals_pos_of_failedBinding who program state failed read)

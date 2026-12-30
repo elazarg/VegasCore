@@ -106,7 +106,7 @@ theorem offered_raw_sequentialEquilibrium_preserved
           (fun final => spec.game.observation final.state) =
         (setup.omissionModel.runBehavioral assessment.strategy
           (instructionCount setup.program + 1)).map
-          (programReadoutDisqualification setup parameter utility disqualifiedPayoff) := by
+          (programConfigAndPayoffs setup parameter utility disqualifiedPayoff) := by
   have := spec.finiteNature
   have := spec.finiteSource true
   obtain ⟨onLedger, client, fidelity, rational, law⟩ :=

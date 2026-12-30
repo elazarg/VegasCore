@@ -97,7 +97,7 @@ theorem SourceCheckpoint.sample
     (eventRank : event.val = rank) (ready : onLedger.cut.Ready event)
     (outputEq : (setup.dataflowGraph.withDependencies deps).outputLayout event =
       .publicData payload)
-    (before : ∀ {readName cell} (ref : HasVar Γ readName cell),
+    (before : ∀ {readName kind} (ref : HasVar Γ readName kind),
       FieldBefore event (refs.get ref).field)
     (decoded : decodeEventAction setup.program event
       (cast (congrArg EventGraph.EventField.Action outputEq.symm) PUnit.unit) = none)
@@ -143,7 +143,7 @@ theorem SourceCheckpoint.commit
     (ready : onLedger.cut.Ready event)
     (outputEq : (setup.dataflowGraph.withDependencies deps).outputLayout event =
       .binding owner payload)
-    (before : ∀ {readName cell} (ref : HasVar Γ readName cell),
+    (before : ∀ {readName kind} (ref : HasVar Γ readName kind),
       FieldBefore event (refs.get ref).field)
     (choice : Option (PublicationResult (L.Val payload)))
     (decoded : decodeEventAction setup.program event
@@ -196,7 +196,7 @@ theorem SourceCheckpoint.reveal
     (ready : onLedger.cut.Ready event)
     (outputEq : (setup.dataflowGraph.withDependencies deps).outputLayout event =
       .publication payload)
-    (before : ∀ {readName cell} (ref : HasVar Γ readName cell),
+    (before : ∀ {readName kind} (ref : HasVar Γ readName kind),
       FieldBefore event (refs.get ref).field)
     (attempt : Bool)
     (decoded : decodeEventAction setup.program event

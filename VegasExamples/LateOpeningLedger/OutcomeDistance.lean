@@ -7,7 +7,7 @@ public import VegasExamples.LateOpeningLedger.Separation
 
 @[expose] public section
 
-/-! # Positive distance from the abstract late-opening readout -/
+/-! # Positive distance from the abstract late-opening terminal configuration -/
 
 noncomputable section
 
@@ -22,7 +22,7 @@ theorem no_uniform_forfeit_positive_distance (forfeit : ℝ) (nonnegative : 0 �
     ∃ (reward : ℝ) (q : Chance), (reward = 2 ∨ reward = 1 / 2) ∧ 0 < q.1 ∧ q.1 < 1 ∧
       ∀ deposit : Player → ℝ, reward + 2 * forfeit < deposit alice → 1 + forfeit < deposit bob →
       let game := menu.clientProblem initial horizon (builder q) (payoff reward forfeit deposit)
-        (sourceReadout setup deadlines leaks)
+        (sourceConfig? setup deadlines leaks)
       let abstract := prior.map fun d => some (finalConfig d.1 d.2 true safe true)
       ∃ a, game.equilibrium a ∧ 0 < statisticalDistance (game.law a) abstract ∧
         ∀ b, game.equilibrium b →
@@ -33,7 +33,7 @@ theorem no_uniform_forfeit_positive_distance (forfeit : ℝ) (nonnegative : 0 �
   refine ⟨reward, q, prizes, offers, drops, ?_⟩
   intro deposit fund strict game abstract
   have compact := menu.clientProblem_compactLaws initial horizon (builder q)
-    (payoff reward forfeit deposit) (sourceReadout setup deadlines leaks)
+    (payoff reward forfeit deposit) (sourceConfig? setup deadlines leaks)
   obtain ⟨candidate, eq⟩ := equilibrium_exists q reward forfeit deposit
   obtain ⟨a, -, optimal, best⟩ := compact.exists_nearest ⟨candidate, trivial, eq⟩ abstract
   refine ⟨a, optimal, lt_of_le_of_ne (statisticalDistance_nonneg ..) ?_, ?_⟩

@@ -25,7 +25,7 @@ commitments and reveals are concurrent.
 
 * In program order a deviation on the ledger has *the same* law of results as some
   deviation in the program
-  ([readout](../Vegas/Game/Nash/DeviationReadout.lean)).
+  ([terminal configuration](../Vegas/Game/Nash/DeviationFinalState.lean)).
 * With concurrency the deviating player only does *no better* than some deviation
   in the program
   ([correspondence](../Vegas/Game/Concurrent/Correspondence.lean)). An equality of

@@ -25,9 +25,9 @@ private theorem sender_payoff_bounds {reward forfeit : ℝ} (positive : 0 ≤ re
     ⟨mul_nonneg (TerminalAudit.charge_mem_Icc _ _ _ _).1 funded,
       (mul_le_mul_of_nonneg_right (TerminalAudit.charge_mem_Icc _ _ _ _).2 funded).trans_eq
         (one_mul _)⟩
-  change _ ≤ (sourceReadout setup deadlines leaks state).elim 0 _ - charge * deposit alice ∧
-    (sourceReadout setup deadlines leaks state).elim 0 _ - charge * deposit alice ≤ _
-  cases sourceReadout setup deadlines leaks state with
+  change _ ≤ (sourceConfig? setup deadlines leaks state).elim 0 _ - charge * deposit alice ∧
+    (sourceConfig? setup deadlines leaks state).elim 0 _ - charge * deposit alice ≤ _
+  cases sourceConfig? setup deadlines leaks state with
   | none => simp only [Option.elim_none]; constructor <;> linarith [cost.1, cost.2]
   | some source =>
     let outcome := setup.parameterOutcome parameter source
@@ -53,23 +53,23 @@ theorem sender_payoff_abs_bound {reward forfeit : ℝ} (positive : 0 ≤ reward)
 
 theorem sender_failed_count (final : app.Execution)
     (source : SourceProgram.Config Player simpleExpr program.terminalCtx)
-    (read : sourceReadout setup deadlines leaks (app.finished final) = some source)
+    (read : sourceConfig? setup deadlines leaks (app.finished final) = some source)
     (publication : PublicationResult Bool)
     (stored : final.application.config.store (.inr aliceEvent) = some publication) :
     failedReveals program alice (publicOutcome program source) =
       if publication.isSuccess then 0 else 1 := by
-  change ledgerReadout _ _ _ _ (some _) = _ at read
-  rw [ledgerReadout_eq_decode, decodeConfig?] at read
-  obtain ⟨cells, decoded, rfl⟩ := Option.map_eq_some_iff.mp read
+  change ledgerSourceConfig? _ _ _ _ (some _) = _ at read
+  rw [ledgerSourceConfig?_eq_decode, decodeConfig?] at read
+  obtain ⟨vars, decoded, rfl⟩ := Option.map_eq_some_iff.mp read
   have image := decodeState?_agrees (terminalRefs program) final.application.config.store _
     decoded alicePublication
-  change final.application.config.store (.inr aliceEvent) = some (cells.get alicePublication)
+  change final.application.config.store (.inr aliceEvent) = some (vars.get alicePublication)
     at image
   have result := Option.some.inj (image.symm.trans stored)
   unfold failedReveals
   change (List.filter _ [_, _]).length = _
   rw [List.filter_cons, List.filter_cons, List.filter_nil]
-  change (if !(cells.get alicePublication).isSuccess then [_] else []).length = _
+  change (if !(vars.get alicePublication).isSuccess then [_] else []).length = _
   rw [result]
   cases publication <;> rfl
 
@@ -80,10 +80,10 @@ theorem sender_failure_payoff {reward forfeit : ℝ} (positive : 0 ≤ reward)
     payoff reward forfeit deposit (app.finished final) alice ≤ reward - forfeit := by
   unfold payoff TerminalAudit.utility
   apply le_trans (sub_le_self _ (mul_nonneg (TerminalAudit.charge_mem_Icc _ _ _ _).1 funded))
-  obtain ⟨source, read⟩ := ledgerReadout_exists_of_terminal setup
+  obtain ⟨source, read⟩ := ledgerSourceConfig?_exists_of_terminal setup
     setup.programOrderDependencies deadlines.duration leaks ⟨0, none, final⟩ complete
-  change sourceReadout setup deadlines leaks (app.finished final) = some source at read
-  change (sourceReadout setup deadlines leaks (app.finished final)).elim 0 _ ≤ _
+  change sourceConfig? setup deadlines leaks (app.finished final) = some source at read
+  change (sourceConfig? setup deadlines leaks (app.finished final)).elim 0 _ ≤ _
   rw [read]
   let outcome := setup.parameterOutcome parameter source
   change grossUtility reward outcome alice - forfeit * (failedReveals program alice outcome.2) ≤ _

@@ -167,13 +167,14 @@ theorem answer_opening_accepts (bit : Bool) (label : Fin 3) (published : Bool)
   change Fin 3 at event
   fin_cases event <;> decide
 
-theorem reply_readout {execution : app.Execution} (bit : Bool) (label : Fin 3) (published : Bool)
+theorem reply_terminalConfig {execution : app.Execution} (bit : Bool) (label : Fin 3)
+    (published : Bool)
     (answer : Answer)
     (onLedger : execution.application.config = (settledAnswer bit label published answer).config) :
-    sourceReadout setup deadlines leaks (app.finished execution) =
+    sourceConfig? setup deadlines leaks (app.finished execution) =
       some (finalConfig bit label published answer true) := by
-  change ledgerReadout _ _ _ _ (some _) = _
-  rw [ledgerReadout_eq_decode]
+  change ledgerSourceConfig? _ _ _ _ (some _) = _
+  rw [ledgerSourceConfig?_eq_decode]
   change decodeConfig? program program _ _ _ _ execution.application.config.store
     execution.application.config.history = _
   rw [onLedger, decodeConfig?]
@@ -181,7 +182,7 @@ theorem reply_readout {execution : app.Execution} (bit : Bool) (label : Fin 3) (
       (settledAnswer bit label published answer).config.store =
         some (finalState bit label published answer true) := by
     apply decodeState?_eq_some
-    intro name cell member
+    intro name kind member
     cases member with
     | here => rfl
     | there member => cases member with
@@ -207,9 +208,9 @@ theorem reply_payoff_difference (reward forfeit : ℝ) (bit : Bool)
     payoff reward forfeit (fun _ => 0) (app.finished guessOne) alice -
       payoff reward forfeit (fun _ => 0) (app.finished guessZero) alice = reward := by
   simp only [payoff, GameTheory.Enforcement.TerminalAudit.utility, mul_zero, sub_zero]
-  change (sourceReadout setup deadlines leaks (app.finished guessOne)).elim _ _ -
-    (sourceReadout setup deadlines leaks (app.finished guessZero)).elim _ _ = _
-  rw [reply_readout _ _ _ _ one, reply_readout _ _ _ _ zero]
+  change (sourceConfig? setup deadlines leaks (app.finished guessOne)).elim _ _ -
+    (sourceConfig? setup deadlines leaks (app.finished guessZero)).elim _ _ = _
+  rw [reply_terminalConfig _ _ _ _ one, reply_terminalConfig _ _ _ _ zero]
   change (reward - forfeit * (1 : Nat)) - (0 - forfeit * (1 : Nat)) = reward
   ring
 

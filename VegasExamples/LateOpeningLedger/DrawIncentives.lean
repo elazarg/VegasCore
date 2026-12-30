@@ -89,7 +89,7 @@ theorem sender_deviation_le_on_draw (q : Chance)
     ((isNash_iff_isεNash_zero _ _).mp root) alt admitted (bit, label) (supported_draw _)
 
 /-- A preserving raw equilibrium caps every unilateral sender continuation at half the
-reward on each private draw. Matching just the typed readout suffices for this bound. -/
+reward on each private draw. Matching just the terminal configuration suffices for this bound. -/
 theorem preserving_deviation_le_half (q : Chance)
     {reward forfeit : ℝ} (positive : 0 ≤ reward) (penalty : 0 ≤ forfeit)
     (deposit : Player → ℝ) (funded : 0 ≤ deposit alice) (a : (model q).BehavioralAssessment)
@@ -98,7 +98,7 @@ theorem preserving_deviation_le_half (q : Chance)
       (fun who h => payoff reward forfeit deposit h.state who))
     (preserves : (app.roundsFrom initial (builder q)
       (menu.decodeProfile initial horizon (builder q) a.strategy) horizon).map
-      (fun e => sourceReadout setup deadlines leaks (app.finished e)) =
+      (fun e => sourceConfig? setup deadlines leaks (app.finished e)) =
         prior.map fun d => some (finalConfig d.1 d.2 true safe true))
     (alt : app.Policy) (admitted : menu.Admissible initial horizon (builder q) alice alt)
     (bit : Bool) (label : Fin 3) :
@@ -114,14 +114,14 @@ theorem preserving_deviation_le_half (q : Chance)
   intro e visited
   have played : e ∈ (app.roundsFrom initial (builder q) players horizon).support :=
     (PMF.mem_support_bind_iff ..).2 ⟨_, initialLedger_supported bit label, visited⟩
-  have read := (PMF.mem_support_map_iff (fun x => sourceReadout setup deadlines leaks
+  have read := (PMF.mem_support_map_iff (fun x => sourceConfig? setup deadlines leaks
     (app.finished x)) (app.roundsFrom initial (builder q) players horizon) _).2 ⟨e, played, rfl⟩
   rw [preserves] at read
   obtain ⟨d, _, decoded⟩ := (PMF.mem_support_map_iff ..).1 read
   unfold payoff GameTheory.Enforcement.TerminalAudit.utility
   apply le_trans (sub_le_self _ (mul_nonneg
     (GameTheory.Enforcement.TerminalAudit.charge_mem_Icc _ _ _ _).1 funded))
-  change (sourceReadout setup deadlines leaks (app.finished e)).elim 0 _ ≤ _
+  change (sourceConfig? setup deadlines leaks (app.finished e)).elim 0 _ ≤ _
   rw [← decoded]
   change forfeitUtility program forfeit (grossUtility reward)
     (setup.parameterOutcome parameter (finalConfig d.1 d.2 true safe true)) alice ≤ _

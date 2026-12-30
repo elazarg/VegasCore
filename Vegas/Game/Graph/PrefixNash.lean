@@ -169,18 +169,18 @@ theorem compilePrescribedProfile_distribution (setup : Setup (Player := Player) 
     (scheduler : (setup.dataflowGraph.withDependencies deps).PublicScheduler) :
     (((setup.dataflowGraph.withDependencies deps).gameForm (setup.graphInputs deps) scheduler).play
         (compilePrescribedProfile setup.program deps source)).map
-        (fun outcome => (some (setup.graphReadout deps outcome), fun who =>
+        (fun outcome => (some (setup.graphSourceConfig deps outcome), fun who =>
           setup.graphPayoff deps parameter utility disqualifiedPayoff who outcome.1)) =
       (setup.run source).map fun terminal =>
         (some terminal, fun who => disqualificationUtility setup.program disqualifiedPayoff utility
           (setup.parameterOutcome parameter terminal) who) := by
   let graph := setup.dataflowGraph.withDependencies deps
   have observed : (fun outcome : graph.gameSignature.Outcome =>
-      (some (setup.graphReadout deps outcome), fun who =>
+      (some (setup.graphSourceConfig deps outcome), fun who =>
         setup.graphPayoff deps parameter utility disqualifiedPayoff who outcome.1)) =
       setup.graphObservation deps parameter utility disqualifiedPayoff ∘ Subtype.val := by
     funext outcome
-    simp only [Function.comp_apply, graphObservation, dite_eq_left outcome.2, graphReadout]
+    simp only [Function.comp_apply, graphObservation, dite_eq_left outcome.2, graphSourceConfig]
   rw [observed, ← PMF.map_comp, gameForm_play_map_val]
   exact setup.compilePrescribedProfile_run_distribution deps relaxed parameter utility
     disqualifiedPayoff
@@ -208,7 +208,7 @@ theorem isεNash_compileAbstractExtension (setup : Setup (Player := Player) (L :
       (AdmissionRules.full setup.program) target who)) (ε : ℝ)
     (equilibrium : IsεNash (setup.abstractModel.toBehavioralGameForm
         (instructionCount setup.program + 1))
-      (fun final who => (setup.protocolReadout final.state).elim 0
+      (fun final who => (setup.terminalConfig? final.state).elim 0
         (fun state => utility (setup.parameterOutcome parameter state) who)) ε abstract)
     (scheduler : (setup.dataflowGraph.withDependencies deps).PublicScheduler) :
     IsεNash ((setup.dataflowGraph.withDependencies deps).gameForm (setup.graphInputs deps)
@@ -260,11 +260,11 @@ theorem compileAbstractExtension_distribution (setup : Setup (Player := Player) 
     (((setup.dataflowGraph.withDependencies deps).gameForm (setup.graphInputs deps) scheduler).play
         (compilePrescribedProfile setup.program deps (setup.decodeBehavioralProfile
           (AdmissionRules.full setup.program) target))).map
-        (fun outcome => (some (setup.graphReadout deps outcome), fun who =>
+        (fun outcome => (some (setup.graphSourceConfig deps outcome), fun who =>
           setup.graphPayoff deps parameter utility disqualifiedPayoff who outcome.1)) =
       (setup.abstractModel.runBehavioral abstract (instructionCount setup.program + 1)).map
-        (fun final => (setup.protocolReadout final.state, fun who =>
-          (setup.protocolReadout final.state).elim 0
+        (fun final => (setup.terminalConfig? final.state, fun who =>
+          (setup.terminalConfig? final.state).elim 0
             (fun terminal => utility (setup.parameterOutcome parameter terminal) who))) := by
   let admission := AdmissionRules.full setup.program
   let repaired := setup.submittedSourceProfile target
@@ -282,11 +282,11 @@ theorem compileAbstractExtension_distribution (setup : Setup (Player := Player) 
     (fun who => setup.submittedSourceProfile_attempting target who (attempting who)) scheduler
   rw [clientsEq] at sourceDistribution
   refine sourceDistribution.trans ?_
-  have protocolLaw := (setup.protocol_readout_distribution_eq admission).1 repaired
+  have protocolLaw := (setup.protocol_terminalConfig_distribution_eq admission).1 repaired
   have viaSome : (setup.run source).map (fun terminal => (some terminal, fun who =>
       disqualification (setup.parameterOutcome parameter terminal) who)) =
-      ((setup.run source).map some).map (fun readout => (readout, fun who =>
-        readout.elim 0 (fun terminal => disqualification (setup.parameterOutcome parameter terminal)
+      ((setup.run source).map some).map (fun decoded => (decoded, fun who =>
+        decoded.elim 0 (fun terminal => disqualification (setup.parameterOutcome parameter terminal)
           who))) := by
     rw [PMF.map_comp]
     rfl
@@ -298,9 +298,9 @@ theorem compileAbstractExtension_distribution (setup : Setup (Player := Player) 
   apply map_congr_on_support _
   intro final _
   refine Prod.ext rfl (funext fun who => ?_)
-  change (setup.protocolReadout final.state).elim 0
+  change (setup.terminalConfig? final.state).elim 0
     (fun terminal => disqualification (setup.parameterOutcome parameter terminal) who) = _
-  cases read : setup.protocolReadout final.state with
+  cases read : setup.terminalConfig? final.state with
   | none => rfl
   | some terminal =>
     simp only [Option.elim_some]
@@ -327,17 +327,17 @@ theorem compileAbstractExtension_clean (setup : Setup (Player := Player) (L := L
       (setup.graphInputs deps) scheduler).play (compilePrescribedProfile setup.program deps
         (setup.decodeBehavioralProfile (AdmissionRules.full setup.program)
           target))).support) :
-    (setup.graphReadout deps outcome).disqualified = ∅ ∧
+    (setup.graphSourceConfig deps outcome).disqualified = ∅ ∧
       ∀ who, failedReveals setup.program who (publicOutcome setup.program
-        (setup.graphReadout deps outcome)) = 0 := by
+        (setup.graphSourceConfig deps outcome)) = 0 := by
   have law := setup.compileAbstractExtension_distribution deps relaxed wellFormed (fun _ => ())
     (fun _ _ => (0 : ℝ)) (fun _ => 0) abstract target agrees attempting scheduler
-  have readoutLaw := congrArg (PMF.map Prod.fst) law
-  simp only [PMF.map_comp, Function.comp_def] at readoutLaw
-  have observed : some (setup.graphReadout deps outcome) ∈
+  have configLaw := congrArg (PMF.map Prod.fst) law
+  simp only [PMF.map_comp, Function.comp_def] at configLaw
+  have observed : some (setup.graphSourceConfig deps outcome) ∈
       ((setup.abstractModel.runBehavioral abstract (instructionCount setup.program + 1)).map
-        (fun final => setup.protocolReadout final.state)).support := by
-    rw [← readoutLaw, PMF.support_map]
+        (fun final => setup.terminalConfig? final.state)).support := by
+    rw [← configLaw, PMF.support_map]
     exact ⟨outcome, supported, rfl⟩
   obtain ⟨final, _, read⟩ := (PMF.mem_support_map_iff _ _ _).mp observed
   have known := setup.regularState_trace wellFormed final.trace

@@ -179,12 +179,13 @@ theorem clients_stateDistribution :
   (raw).runFrom_stateDistribution Initial horizon builder compiled.assessment.strategy
     ((raw).protocol Initial horizon builder).initHistory
 
-/-- Correctness of the ledger clients, including joint typed readout and settled payoff. -/
+/-- Correctness of the ledger clients, including the joint law of terminal configuration and settled
+payoff. -/
 theorem clients_outcomeDistribution :
     ((app).finish Initial horizon builder compiled.clients none).bind (spec.game.observation) =
     (setup.abstractModel.runBehavioral abstract.strategy
       (instructionCount setup.program + 1)).map
-      (programReadoutDisqualification setup parameter utility disqualifiedPayoff) := by
+      (programConfigAndPayoffs setup parameter utility disqualifiedPayoff) := by
   have same := congrArg (fun law => law.bind spec.game.observation)
     compiled.clients_stateDistribution
   rw [PMF.bind_map] at same
@@ -245,7 +246,7 @@ theorem ledgerClients_outcomeDistribution
       spec.game.observation =
     (setup.abstractModel.runBehavioral abstract.strategy
       (instructionCount setup.program + 1)).map
-      (programReadoutDisqualification setup parameter utility disqualifiedPayoff) := by
+      (programConfigAndPayoffs setup parameter utility disqualifiedPayoff) := by
   rw [compiled.ledgerClients_finish_eq_clients unobserved]
   exact compiled.clients_outcomeDistribution
 
@@ -269,7 +270,7 @@ theorem compile_correct (abstract : setup.abstractModel.BehavioralAssessment)
     ((app).finish Initial horizon builder compiled.clients none).bind (spec.game.observation) =
       (setup.abstractModel.runBehavioral abstract.strategy
         (instructionCount setup.program + 1)).map
-        (programReadoutDisqualification setup parameter utility disqualifiedPayoff) := by
+        (programConfigAndPayoffs setup parameter utility disqualifiedPayoff) := by
   intro compiled
   exact ⟨⟨compiled.refinement⟩, compiled.equilibrium, compiled.clients_strategy,
     compiled.clients_outcomeDistribution⟩
@@ -295,7 +296,7 @@ theorem compile_ledger_correct (abstract : setup.abstractModel.BehavioralAssessm
       spec.game.observation =
       (setup.abstractModel.runBehavioral abstract.strategy
         (instructionCount setup.program + 1)).map
-        (programReadoutDisqualification setup parameter utility disqualifiedPayoff) := by
+        (programConfigAndPayoffs setup parameter utility disqualifiedPayoff) := by
   intro compiled
   exact ⟨⟨compiled.refinement⟩, compiled.equilibrium, compiled.ledgerClients_ignoreLeakedFields,
     compiled.ledgerClients_strategy_at_history unobserved,

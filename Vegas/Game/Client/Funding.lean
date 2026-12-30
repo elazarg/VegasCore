@@ -60,9 +60,9 @@ def withDeposit (spec : ClientSpec setup deadlines leaks bounds horizon builder
           (mul_nonneg (le_max_left _ _) (spec.delivery_nonnegative who))
 
 omit [Fintype Player] in
-/-- An interval for the ordinary readout payoffs gives a sufficient bound on
+/-- An interval for the ordinary payoffs of terminal configurations gives a sufficient bound on
 the base-payoff gain after accounting for disqualification and unfinished play. -/
-theorem basePayoffGap_le_of_readoutBounds
+theorem basePayoffGap_le_of_payoffBounds
     (lower upper : Player → ℝ)
     (bounded : ∀ (source : Config Player L setup.program.terminalCtx) who,
       lower who ≤ utility (setup.parameterOutcome parameter source) who ∧
@@ -100,17 +100,17 @@ theorem terminal_base_add_constant
   | some control =>
       have trace := menu.toRawTrace (initialDistribution setup) horizon builder history.trace
       rw [state] at trace terminal
-      obtain ⟨source, read⟩ := ledgerReadout_exists_of_terminal setup
+      obtain ⟨source, read⟩ := ledgerSourceConfig?_exists_of_terminal setup
         setup.programOrderDependencies deadlines.duration leaks control
         (completes control trace terminal)
-      change sourceReadout setup deadlines leaks (some control) = some source at read
-      rw [disqualificationBase_eq_readout_of_readout setup deadlines parameter
+      change sourceConfig? setup deadlines leaks (some control) = some source at read
+      rw [disqualificationBase_eq_of_sourceConfig setup deadlines parameter
         (fun outcome i => utility outcome i + constant i)
         (fun i => disqualifiedPayoff i + constant i) leaks _ _ read who,
-        disqualificationBase_eq_readout_of_readout setup deadlines parameter utility
+        disqualificationBase_eq_of_sourceConfig setup deadlines parameter utility
           disqualifiedPayoff
           leaks _ _ read who, read]
-      simp only [disqualificationReadoutUtility, Option.elim_some, disqualificationTerminalUtility,
+      simp only [disqualificationConfigUtility, Option.elim_some, disqualificationTerminalUtility,
         disqualificationUtility]
       split <;> rfl
 

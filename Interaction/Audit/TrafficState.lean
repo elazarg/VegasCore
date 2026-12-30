@@ -15,7 +15,7 @@ Consecutive observations, followed by the final public view, recover exactly
 the transmission records of the complete protocol history. Activation changes
 only private knowledge; every other operation emits no network input.
 
-This is a readout of existing state, not extra memory or an observation exposed
+This is a result of existing state, not extra memory or an observation exposed
 to players. It allows terminal audit utilities to use the checked state-based
 private-alias equilibrium theorem. Implementing an authentic partial audit of
 this ideal record remains a separate obligation.

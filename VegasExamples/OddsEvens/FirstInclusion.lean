@@ -37,7 +37,7 @@ private theorem firstAction_recall (execution : app.Execution) (bit : Bool) :
 
 private theorem no_turn_odd_initial (state : Ledger.State compiled)
     (config : state.config =
-      Config.initial (graph := compiled) (setup.eventInputs (Env.empty (CellVal simpleExpr)))) :
+      Config.initial (graph := compiled) (setup.eventInputs (Env.empty (VarVal simpleExpr)))) :
     state.publicView.ownTurn? odd = none := by
   cases selected : state.publicView.ownTurn? odd with
   | none => rfl
@@ -61,7 +61,7 @@ private theorem no_turn_odd_initial (state : Ledger.State compiled)
 private theorem early_odd_round (execution : app.Execution)
     (cursor : execution.environmentRecall.length = 136)
     (config : execution.application.config =
-      Config.initial (graph := compiled) (setup.eventInputs (Env.empty (CellVal simpleExpr)))) :
+      Config.initial (graph := compiled) (setup.eventInputs (Env.empty (VarVal simpleExpr)))) :
     app.round schedule policy execution =
       PMF.pure ((withCommand execution (.activate odd)).respond app odd ⟨none⟩) := by
   have selected : schedule execution.environmentRecall (execution.observeEnvironment app) =
@@ -130,7 +130,7 @@ theorem periodic_first_odd_activation :
     rfl
 
 def startingApplication : Ledger.State compiled :=
-  State.initial (graph := compiled) (setup.eventInputs (Env.empty (CellVal simpleExpr)))
+  State.initial (graph := compiled) (setup.eventInputs (Env.empty (VarVal simpleExpr)))
 
 /-- The graph state after a successful first commitment. -/
 def afterFirstCommitment (bit : Bool) : compiled.Config :=

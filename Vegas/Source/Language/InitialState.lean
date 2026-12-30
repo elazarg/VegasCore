@@ -46,20 +46,20 @@ theorem initialState_runFrom {Γ : SourceCtx Player L} {O : Finset VarId}
       simp only [runFrom_sample, PMF.support_bind, Set.mem_iUnion] at supported
       obtain ⟨value, _, supported⟩ := supported
       have h := ih (afterSample profile) (sampleSuccessor name config value) outcome supported
-      funext x cell member
+      funext x kind member
       exact congrArg (fun env => env.get (.there member)) h
   | commit name owner fresh guard k ih =>
       simp only [runFrom_commit, PMF.support_bind, Set.mem_iUnion] at supported
       obtain ⟨value, _, supported⟩ := supported
       have h := ih (afterCommit profile) (commitSuccessor name guard config value) outcome supported
-      funext x cell member
+      funext x kind member
       exact congrArg (fun env => env.get (.there member)) h
   | reveal published owner name fresh source unresolved k ih =>
       simp only [runFrom_reveal, PMF.support_bind, Set.mem_iUnion] at supported
       obtain ⟨attempt, _, supported⟩ := supported
       have h := ih (afterReveal profile) (revealSuccessor published source config attempt)
         outcome supported
-      funext x cell member
+      funext x kind member
       exact congrArg (fun env => env.get (.there member)) h
 
 namespace Setup

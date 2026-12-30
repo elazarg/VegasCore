@@ -25,25 +25,26 @@ local notation "time" => EventDeadlines.mk ledger.duration
 local notation "admission" => AdmissionRules.values ledger.setup.program
 
 /-- A disqualification utility of zero agrees everywhere with disqualification applied to the
-readout: on an unfinished run both utilities are zero, even for an already disqualified player. -/
-theorem zeroDisqualifiedPayoff_eq_readout (state : ledger.unrestrictedGame.sig.Outcome)
+terminal configuration: on an unfinished run both utilities are zero, even for an already
+disqualified player. -/
+theorem zeroDisqualifiedPayoff_eq_terminalConfig (state : ledger.unrestrictedGame.sig.Outcome)
     (who : Player) : disqualificationBase ledger.setup time parameter utility (fun _ => 0)
       ledger.leaks state who = ledgerBaseUtility ledger.setup ledger.setup.programOrderDependencies
         ledger.duration ledger.leaks (fun terminal => disqualificationUtility ledger.setup.program
           (fun _ => 0) utility (ledger.setup.parameterOutcome parameter terminal)) state who := by
-  cases read : sourceReadout ledger.setup time ledger.leaks state with
+  cases read : sourceConfig? ledger.setup time ledger.leaks state with
   | some terminal =>
-    exact disqualificationBase_eq_readout_of_readout ledger.setup time parameter utility
+    exact disqualificationBase_eq_of_sourceConfig ledger.setup time parameter utility
       (fun _ => 0)
       ledger.leaks state terminal read who
   | none =>
     cases state with
     | none => rfl
     | some control =>
-      change (if _ then 0 else disqualificationReadoutUtility _ _ _ _ _ who) =
-        (sourceReadout ledger.setup time ledger.leaks (some control)).elim 0 _
+      change (if _ then 0 else disqualificationConfigUtility _ _ _ _ _ who) =
+        (sourceConfig? ledger.setup time ledger.leaks (some control)).elim 0 _
       rw [read]
-      simp [disqualificationReadoutUtility]
+      simp [disqualificationConfigUtility]
 
 variable [Finite Player]
 
@@ -52,13 +53,13 @@ zero against arbitrary ledger packet policies. -/
 theorem abstract_unaudited_nash
     (wellFormed : ledger.setup.WellFormed)
     (below : ∀ (final : ledger.setup.abstractProtocol.History) terminal,
-      ledger.setup.protocolReadout final.state = some terminal →
+      ledger.setup.terminalConfig? final.state = some terminal →
         ∀ who, 0 ≤ utility (ledger.setup.parameterOutcome parameter terminal) who)
     (abstract : Profile ledger.setup.abstractModel.behavioralSignature)
     (turns : Nat) (ε : ℝ)
     (equilibrium : IsεNash (ledger.setup.abstractModel.toBehavioralGameForm
       (instructionCount ledger.setup.program + 1))
-      (fun final who => (ledger.setup.protocolReadout final.state).elim 0
+      (fun final who => (ledger.setup.terminalConfig? final.state).elim 0
         (fun state => utility (ledger.setup.parameterOutcome parameter state) who)) ε abstract) :
     IsεNash ledger.unrestrictedGame
       (disqualificationBase ledger.setup time parameter utility (fun _ => 0) ledger.leaks) ε
@@ -69,7 +70,8 @@ theorem abstract_unaudited_nash
     (finiteBindingTypes_of_initialValues ledger.setup ledger.bounds ledger.values)
     wellFormed parameter utility (fun _ => 0) below abstract _
     (ledger.setup.abstractSourceProfile_extends admission abstract) ε equilibrium).1
-  have payoff := funext fun state => funext fun who => ledger.zeroDisqualifiedPayoff_eq_readout
+  have payoff := funext fun state => funext fun who =>
+      ledger.zeroDisqualifiedPayoff_eq_terminalConfig
     parameter utility state who
   rw [payoff]
   exact (ledger.isεNash_unaudited_unrestrictedClients_iff admission parameter

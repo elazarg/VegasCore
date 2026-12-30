@@ -27,15 +27,15 @@ def continuationDistribution (setup : Setup (Player := Player) (L := L))
   | none => setup.run profile
   | some state => SourceProgram.ProtocolState.continuationDistribution setup.program profile state
 
-def protocolReadout (setup : Setup (Player := Player) (L := L))
+def terminalConfig? (setup : Setup (Player := Player) (L := L))
     (state : setup.ProtocolState) : Option (Config Player L setup.program.terminalCtx) :=
-  state.bind (SourceProgram.ProtocolState.readout setup.program)
+  state.bind (SourceProgram.ProtocolState.terminalConfig? setup.program)
 
 theorem continuationDistribution_terminal (setup : Setup (Player := Player) (L := L))
     (profile : BehavioralProfile setup.program) (state : setup.ProtocolState)
     (stopped : state.elim False (SourceProgram.ProtocolState.terminal setup.program)) :
     (setup.continuationDistribution profile state).map some =
-      PMF.pure (setup.protocolReadout state) := by
+      PMF.pure (setup.terminalConfig? state) := by
   cases state with
   | none => exact stopped.elim
   | some state =>

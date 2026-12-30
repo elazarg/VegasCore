@@ -10,10 +10,10 @@ public import Vegas.EventGraph.Execution.Basic
 
 /-! # Source-state agreement across event-graph writes
 
-The lowering names every source cell by a typed `ContextRefs` reference. Source
-cells are immutable, so this one view suffices. This module proves that
+The lowering names every source variable by a typed `ContextRefs` reference. Source
+variables are immutable, so this one view suffices. This module proves that
 completing the current source-ranked event preserves the view of the earlier
-prefix, and that storing a new cell's value extends it.
+prefix, and that storing a new variable's value extends it.
 -/
 
 noncomputable section
@@ -47,10 +47,10 @@ theorem ContextRefs.Agrees.complete {graph : Vegas.EventGraph Player L}
     (value : (graph.outputLayout event).Value)
     {Γ : SourceCtx Player L} (refs : ContextRefs graph.layout Γ)
     (state : State L Γ) (agree : refs.Agrees state config.store)
-    (before : ∀ {name cell} (source : HasVar Γ name cell),
+    (before : ∀ {name kind} (source : HasVar Γ name kind),
       FieldBefore event (refs.get source).field) :
     refs.Agrees state (config.complete event ready action value).store := by
-  intro name cell source
+  intro name kind source
   rw [← agree source]
   apply (refs.get source).get?_congr
   rw [Vegas.EventGraph.store_complete]
@@ -60,19 +60,19 @@ namespace ContextRefs
 
 omit [DecidableEq Player] R in
 /-- Extending the reference environment preserves agreement when the new head
-reference stores the new source cell's exact typed value. -/
+reference stores the new source variable's exact typed value. -/
 theorem Agrees.cons {Field : Type}
     {layout : Field → Vegas.EventGraph.EventField Player L}
     {Γ : SourceCtx Player L} (refs : ContextRefs layout Γ)
     (state : State L Γ) (store : Vegas.EventGraph.Store layout)
     (agree : refs.Agrees state store)
-    {name : VarId} {cell : CellTy Player L}
-    (headRef : Vegas.EventGraph.FieldRef layout (cellField cell))
-    (headValue : CellVal L cell)
-    (headStored : headRef.get? store = some (cellValue headValue)) :
+    {name : VarId} {kind : VarTy Player L}
+    (headRef : Vegas.EventGraph.FieldRef layout (varField kind))
+    (headValue : VarVal L kind)
+    (headStored : headRef.get? store = some (varValue headValue)) :
     (refs.cons (name := name) headRef).Agrees
       (Env.cons (x := name) headValue state) store := by
-  intro readName readCell source
+  intro readName readVar source
   cases source with
   | here => exact headStored
   | there source => exact agree source

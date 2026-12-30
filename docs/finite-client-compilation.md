@@ -10,7 +10,7 @@ The synthesis command uses Python 3, SymPy and the QEPCAD B executable. On Ubunt
 python3 -m scripts.finite_clients scripts/finite_clients/examples/retained-row.json
 ```
 
-The result is `[["2/3"]]`. The prescribed source law gives its first action probability one third. The raw menu reverses the two action labels, so the first raw action has probability two thirds. The fixture checks the projected belief, boundary readout, both inclusion maps, and the initialized settlement. The default output order is the enumeration of raw decision sites. An optional `clients` list of pairs of game and row indices selects a projection of the same joint feasible set. [Example input](../scripts/finite_clients/examples/retained-row.json)
+The result is `[["2/3"]]`. The prescribed source law gives its first action probability one third. The raw menu reverses the two action labels, so the first raw action has probability two thirds. The fixture checks the projected belief, boundary terminal configuration, both inclusion maps, and the initialized settlement. The default output order is the enumeration of raw decision sites. An optional `clients` list of pairs of game and row indices selects a projection of the same joint feasible set. [Example input](../scripts/finite_clients/examples/retained-row.json)
 
 Pass the result text to `Tools.FiniteClientRows.load`. The executable Lean function `Tools.FiniteClientRows.read` takes the loaded rows, a site index and a list of fair bits. It returns an action index or an unresolved answer. The typed lookup checks table dimensions, finds a site from the observed information, and returns an actual legal menu choice. Outside the enumerated sites it uses the supplied legal fallback. Extending a resolved ticket preserves the selected action. A Python caller can pass an iterator of independent fair bits to the reference reader. Both readers require only exact rational arithmetic. [Lean loader](../Tools/FiniteClientRows.lean) · [Python reader](../scripts/finite_clients/cuts.py)
 
@@ -34,10 +34,10 @@ The `fidelity` object names the three games by index. Its remaining entries are 
 | --- | --- |
 | `prescribed` | For every applicable source decision, a ledger row and its complete prescribed action masses. |
 | `replay` | For every required posterior comparison, a ledger row, the replay label of each history in its fiber, and the prescribed source mass at each label. The label for failed replay must be retained whenever it occurs. |
-| `boundaries` | For each required clean boundary, its starting history, the source readout label of every endpoint, and the source continuation masses. |
+| `boundaries` | For each required clean boundary, its starting history, the terminal configuration label of every endpoint, and the source continuation masses. |
 | `inclusion` | For every one-packet row, its effective row, the action inclusion, and the posterior-history inclusion. |
 | `normalization` | For every raw row, its effective row, the canonical choice map from effective to raw, and the history map from raw to effective. History indices in these two maps are local to the named site's fiber. |
-| `root` | Initial raw history, forbidden endpoints carrying a disqualification or a possible charge, joint readout and base-payoff label of each endpoint, and the corresponding prescribed outcome masses. |
+| `root` | Initial raw history, forbidden endpoints carrying a disqualification or a possible charge, joint terminal configuration and base-payoff label of each endpoint, and the corresponding prescribed outcome masses. |
 
 The source comparisons and forbidden endpoints must be exhaustive for the specification. Two archived modules prove that finitely many equations between real numbers suffice, given that the source sites are covered and can be replayed, and build a client compilation from a solution. A concrete ledger supplies executable enumerations, source-law coefficients, the static decision and observation maps, and the correspondence between ledger views and row indices. Proofs that the semantic carriers are finite alone do not supply those programs. For the whole raw behavioral policy, its value at other observations comes from canonical normalization of the effective strategy with a chosen legal fallback. [FiniteFidelity and FiniteCompilation](archives.md#results-that-nothing-used)
 

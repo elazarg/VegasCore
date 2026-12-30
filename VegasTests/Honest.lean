@@ -49,7 +49,7 @@ def rejectedPolicy : BehavioralPolicy (who := ()) program :=
   (fun _ _ _ => PMF.pure (some (.success false)), fun _ _ _ => PMF.pure true, PUnit.unit)
 
 def start : Config Unit simpleExpr [] :=
-  Config.initial (Env.empty (CellVal simpleExpr))
+  Config.initial (Env.empty (VarVal simpleExpr))
 
 private theorem honestPolicy_honest : Honest program honestPolicy := by
   refine ⟨?_, ?_, trivial⟩
@@ -94,15 +94,15 @@ private theorem guardsAccept :
 
 /-- So the honest run records no failure anywhere. -/
 example : ∀ terminal ∈ (program.run (fun _ => honestPolicy)
-    (Env.empty (CellVal simpleExpr))).support, Successful terminal.state ∧ terminal.disqualified = ∅
+    (Env.empty (VarVal simpleExpr))).support, Successful terminal.state ∧ terminal.disqualified = ∅
       :=
   run_successful program (fun _ => honestPolicy)
     (fun _ => honestPolicy_honest)
-    (Env.empty (CellVal simpleExpr)) successful_empty guardsAccept
+    (Env.empty (VarVal simpleExpr)) successful_empty guardsAccept
 
 /-- And it pays, because the publication carries the value. -/
 example :
-    (program.run (fun _ => honestPolicy) (Env.empty (CellVal simpleExpr))).map
+    (program.run (fun _ => honestPolicy) (Env.empty (VarVal simpleExpr))).map
       (fun terminal => program.evaluatePayouts terminal.state) = PMF.pure [((), 1)] := by
   simp [SourceProgram.run, program, honestPolicy, SourceProgram.runFrom,
     SourceProgram.commitKernel, SourceProgram.revealKernel, SourceProgram.afterCommit,
@@ -120,7 +120,7 @@ example : ¬ GuardsAcceptFrom program (fun _ => rejectedPolicy) start := by
   simp +decide at applied
 
 example :
-    (program.run (fun _ => rejectedPolicy) (Env.empty (CellVal simpleExpr))).map
+    (program.run (fun _ => rejectedPolicy) (Env.empty (VarVal simpleExpr))).map
       (fun terminal => program.evaluatePayouts terminal.state) = PMF.pure [((), 0)] := by
   simp [SourceProgram.run, program, rejectedPolicy, SourceProgram.runFrom,
     SourceProgram.commitKernel, SourceProgram.revealKernel, SourceProgram.afterCommit,

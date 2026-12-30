@@ -31,7 +31,7 @@ declared payouts alone.
 For every abstract ε-Nash equilibrium and every supplied extension under the
 full admission rule, the ledger first-turn effective-opening source-prefix
 clients preserve the same ε against arbitrary raw ledger policies. The joint
-law uses the actual `Vegas.rankedReadout` and actual payoff vector. It equals the abstract law of the complete terminal source configuration
+law uses the actual `Vegas.rankedSourceConfig?` and actual payoff vector. It equals the abstract law of the complete terminal source configuration
 and ordinary payoff vector. Supported ledger runs terminate without public
 disqualifications or failed reveals.
 

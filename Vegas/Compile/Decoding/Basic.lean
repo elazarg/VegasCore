@@ -10,9 +10,9 @@ public import Vegas.Source.Language.Metadata
 
 @[expose] public section
 
-/-! # Typed source-state readout from event-graph stores
+/-! # Decoding the typed source state from event-graph stores
 
-Unlike player observations, terminal readout reconstructs every source cell.
+Unlike player observations, the decoded configuration contains every source variable.
 The decoder remains partial: it returns `none` whenever a referenced graph
 field is unavailable, and never invents a binding or publication result.
 -/
@@ -28,12 +28,12 @@ open GameTheory.Math.Probability
 variable {Player : Type} [DecidableEq Player]
 variable {L : IExpr} [R : IExpr.ResultTypes L]
 
-/-- Reconstruct a complete source prefix from its cell references. -/
+/-- Reconstruct a complete source prefix from its variable references. -/
 def decodeState? {Field : Type}
     {layout : Field → Vegas.EventGraph.EventField Player L} :
     {Γ : SourceCtx Player L} → ContextRefs layout Γ →
       Vegas.EventGraph.Store layout → Option (State L Γ)
-  | [], _, _ => some (Env.empty (CellVal L))
+  | [], _, _ => some (Env.empty (VarVal L))
   | (name, .publicData payload) :: Γ, refs, store => do
       let head ← (refs.get (HasVar.here :
         HasVar ((name, .publicData payload) :: Γ) name (.publicData payload))).get? store
@@ -58,7 +58,7 @@ def decodeState? {Field : Type}
       pure (Env.cons binding tail)
 
 omit [DecidableEq Player] R in
-/-- Context-reference agreement makes full-state readout exact. -/
+/-- Context-reference agreement makes decoding of the full state exact. -/
 theorem decodeState?_eq_some {Field : Type}
     {layout : Field → Vegas.EventGraph.EventField Player L}
     {Γ : SourceCtx Player L} (refs : ContextRefs layout Γ)
@@ -68,17 +68,17 @@ theorem decodeState?_eq_some {Field : Type}
   induction Γ with
   | nil =>
       apply congrArg some
-      funext name cell source
+      funext name kind source
       nomatch source
   | cons entry Γ ih =>
-      obtain ⟨name, cell⟩ := entry
+      obtain ⟨name, kind⟩ := entry
       have tail := ih refs.tail (fun _ _ source => state.get (.there source))
         fun source => refsAgree (.there source)
-      have head := refsAgree (HasVar.here : HasVar ((name, cell) :: Γ) name cell)
-      cases cell <;>
+      have head := refsAgree (HasVar.here : HasVar ((name, kind) :: Γ) name kind)
+      cases kind <;>
       · rw [decodeState?, head, tail]
         apply congrArg some
-        funext readName readCell source
+        funext readName readVar source
         cases source <;> rfl
 
 omit [DecidableEq Player] R in
@@ -89,21 +89,21 @@ theorem exists_decodeState_agrees {Field : Type}
     (∀ field, (store field).isSome = true) →
     ∃ state, decodeState? refs store = some state ∧ refs.Agrees state store
   | [], _, _, _ => by
-      refine ⟨Env.empty (CellVal L), rfl, ?_⟩
-      intro name cell source
+      refine ⟨Env.empty (VarVal L), rfl, ?_⟩
+      intro name kind source
       nomatch source
-  | (name, cell) :: Γ, refs, store, available => by
-      have headSome := (refs.get (HasVar.here : HasVar ((name, cell) :: Γ) name cell)).get?_isSome
+  | (name, kind) :: Γ, refs, store, available => by
+      have headSome := (refs.get (HasVar.here : HasVar ((name, kind) :: Γ) name kind)).get?_isSome
         store (available (refs.get HasVar.here).field)
       obtain ⟨tail, tailEq, tailAgree⟩ := exists_decodeState_agrees refs.tail store available
-      cases cell <;>
+      cases kind <;>
       · cases headEq : (refs.get HasVar.here).get? store with
         | none => simp [headEq] at headSome
         | some head =>
             refine ⟨Env.cons head tail, by simp [decodeState?, headEq, tailEq], ?_⟩
-            intro readName readCell source
+            intro readName readVar source
             cases source with
-            | here => simpa [cellValue] using headEq
+            | here => simpa [varValue] using headEq
             | there source => exact tailAgree source
 
 omit [DecidableEq Player] R in
@@ -129,7 +129,7 @@ def terminalState {Γ : SourceCtx Player L} {openNames : Finset VarId}
       (fun field => result.1.store_available_of_terminal result.2 field))
 
 /-- Decoding completed plays depends only on their store law, not on their
-completion order. The optional readout on the right succeeds on every play;
+completion order. The optional terminal configuration on the right succeeds on every play;
 the left side exposes this without introducing a default payload. -/
 theorem terminalOutcomes_map_decode
     {Γ : SourceCtx Player L} {openNames : Finset VarId}
@@ -164,8 +164,8 @@ theorem terminalState_eq {Γ : SourceCtx Player L} {openNames : Finset VarId}
   have decoded := decodeState?_eq_some (terminalRefs program) state result.1.store refsAgree
   simp [decoded]
 
-/-- Under terminal context-reference agreement, the compiled graph payoff
-readout is exactly the source terminal expression evaluation. -/
+/-- Under terminal context-reference agreement, the payoff computed from
+the compiled graph is exactly the source terminal expression evaluation. -/
 theorem payoutValues_eq_source {Γ : SourceCtx Player L}
     {openNames : Finset VarId} (program : SourceProgram Player L Γ openNames)
     (config : (toProgramOrderGraph program).Config)
@@ -186,14 +186,14 @@ theorem payoutValues_eq_source {Γ : SourceCtx Player L}
     agree expression
   simp [evaluated]
 
-/-- Integer payout readout of one completed compiled event execution. -/
+/-- Integer payouts of one completed compiled event execution. -/
 def terminalPayouts {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames)
     (result : {config : (toProgramOrderGraph program).Config //
       config.cut.Terminal}) : List (Player × Int) :=
   (result.1.payoutValues result.2).map fun payoff => (payoff.1, L.toInt payoff.2)
 
-/-- Executable compiled payout readout agrees pointwise with evaluating the
+/-- The executable compiled payout computation agrees pointwise with evaluating the
 source payout expressions on the decoded complete source state. -/
 theorem terminalPayouts_eq_source {Γ : SourceCtx Player L}
     {openNames : Finset VarId} (program : SourceProgram Player L Γ openNames)
@@ -239,8 +239,8 @@ def terminalConfig {Γ : SourceCtx Player L} {openNames : Finset VarId}
     finalRevelations program (Revelations.initial Γ),
     decodeHistory program result.1.history, result.1.disqualifications⟩
 
-/-- At a completed graph execution, the partial full-configuration readout is
-exactly the total terminal readout. -/
+/-- At a completed graph execution, the partially decoded configuration is
+exactly the total terminal configuration. -/
 theorem decodeConfig?_terminal {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames)
     (result : {config : (toProgramOrderGraph program).Config // config.cut.Terminal}) :
@@ -255,8 +255,8 @@ theorem decodeConfig?_terminal {Γ : SourceCtx Player L} {openNames : Finset Var
   rw [decoded]
   rfl
 
-/-- The total terminal configuration law is the partial readout of the actual
-graph execution law; the terminality certificate adds no semantic information. -/
+/-- The law of the total terminal configuration is that of the partially decoded configuration of
+the actual graph execution law; the terminality certificate adds no semantic information. -/
 theorem terminalOutcomes_map_decodeConfig
     {Γ : SourceCtx Player L} {openNames : Finset VarId}
     (program : SourceProgram Player L Γ openNames)

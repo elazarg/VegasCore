@@ -3,17 +3,17 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.Ledger.Basic
-public import Vegas.Compile.Readout.Complete
+public import Vegas.Compile.Decoding.Complete
 public import Vegas.EventGraph.Canonical.Distribution
 public import Vegas.EventGraph.Canonical.RankedConfig
 
 @[expose] public section
 
-/-! # Complete source readout and base utility
+/-! # Complete terminal configuration and base utility
 
 The ledger reader decodes the ledger graph's typed terminal store and history
 into a complete source configuration, retaining its record of disqualifications.
-The base utility evaluates a supplied payoff at that readout and is zero when
+The base utility evaluates a supplied payoff at that terminal configuration and is zero when
 no source configuration is available.
 -/
 
@@ -37,8 +37,8 @@ variable (setup : Setup (Player := Player) (L := L)) (deps : setup.dataflowGraph
   (leaks : MessageNetwork.LeakRule Player (EnvelopeContent (compiledGraph setup deps)))
 
 /-- Read the complete source configuration from the ledger terminal store and
-actual completion history. An unfinished execution has no readout. -/
-def ledgerReadout (state : (ledgerApplication setup deps duration leaks).ProtocolState) :
+actual completion history. An unfinished execution has no terminal configuration. -/
+def ledgerSourceConfig? (state : (ledgerApplication setup deps duration leaks).ProtocolState) :
     Option (Config Player L setup.program.terminalCtx) :=
   state.bind fun control =>
     let config := control.execution.application.config
@@ -50,16 +50,16 @@ def ledgerReadout (state : (ledgerApplication setup deps duration leaks).Protoco
     else none
 
 /-- Successful full decoding already certifies that every source event is
-complete. The explicit terminal guard adds no further readout condition. -/
-theorem ledgerReadout_eq_decode
+complete. The explicit terminal guard adds no further condition on decoding. -/
+theorem ledgerSourceConfig?_eq_decode
     (control : (ledgerApplication setup deps duration leaks).Control) :
-    ledgerReadout setup deps duration leaks (some control) =
+    ledgerSourceConfig? setup deps duration leaks (some control) =
       decodeConfig? setup.program setup.program
         (ContextRefs.initial setup.context (outputLayout setup.program))
         (Revelations.initial setup.context) [] (outputEmbedding setup.program)
         control.execution.application.config.store
         control.execution.application.config.history := by
-  unfold ledgerReadout
+  unfold ledgerSourceConfig?
   rw [Option.bind_some]
   change (if control.execution.application.config.cut.Terminal then
       (decodeState? (terminalRefs setup.program) control.execution.application.config.store).map _
@@ -73,38 +73,38 @@ theorem ledgerReadout_eq_decode
         control.execution.application.config (by rw [decoded]; rfl)
       rw [ite_eq_left complete]
 
-/-- The complete source readout retains precisely the ledger disqualification
+/-- The complete terminal configuration retains precisely the ledger disqualification
 history, in every dependency choice. -/
-theorem ledgerReadout_disqualifications
+theorem ledgerSourceConfig?_disqualifications
     (control : (ledgerApplication setup deps duration leaks).Control)
     (source : Config Player L setup.program.terminalCtx)
-    (read : ledgerReadout setup deps duration leaks (some control) = some source) :
+    (read : ledgerSourceConfig? setup deps duration leaks (some control) = some source) :
     source.disqualifications = control.execution.application.config.disqualifications := by
-  rw [ledgerReadout_eq_decode, decodeConfig?] at read
+  rw [ledgerSourceConfig?_eq_decode, decodeConfig?] at read
   obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp read
   simp only [EventGraph.Config.disqualifications, EventCompletion.disqualifications]
   rfl
 
-/-- Every complete ledger cut has a full source readout, without an execution
+/-- Every complete ledger cut has a terminal configuration, without an execution
 provenance or premise on the builder. -/
-theorem ledgerReadout_exists_of_terminal
+theorem ledgerSourceConfig?_exists_of_terminal
     (control : (ledgerApplication setup deps duration leaks).Control)
     (terminal : control.execution.application.config.cut.Terminal) :
-    ∃ source, ledgerReadout setup deps duration leaks (some control) = some source := by
+    ∃ source, ledgerSourceConfig? setup deps duration leaks (some control) = some source := by
   obtain ⟨source, decoded, _⟩ := exists_decodeState_agrees (terminalRefs setup.program)
     control.execution.application.config.store
     (control.execution.application.config.store_available_of_terminal terminal)
-  rw [ledgerReadout_eq_decode]
+  rw [ledgerSourceConfig?_eq_decode]
   change ∃ final, (decodeState? (terminalRefs setup.program)
     control.execution.application.config.store).map _ = some final
   rw [decoded]
   exact ⟨_, rfl⟩
 
-/-- Analysis utility of the actual terminal source readout, prior to a deposit
+/-- Analysis utility of the actual terminal configuration, prior to a deposit
 deduction. Initial private types may affect this utility. -/
 def ledgerBaseUtility (utility : Config Player L setup.program.terminalCtx → Player → ℝ)
     (state : (ledgerApplication setup deps duration leaks).ProtocolState) (who : Player) : ℝ :=
-  (ledgerReadout setup deps duration leaks state).elim 0 (fun source => utility source who)
+  (ledgerSourceConfig? setup deps duration leaks state).elim 0 (fun source => utility source who)
 
 end Configured
 
@@ -112,10 +112,10 @@ variable (setup : Setup (Player := Player) (L := L))
   (deadlines : EventDeadlines setup.programOrderGraph)
   (leaks : MessageNetwork.LeakRule Player (EnvelopeContent setup.programOrderGraph))
 
-/-- The terminal readout of the supplied ledger. -/
-abbrev sourceReadout : (application setup deadlines leaks).ProtocolState →
+/-- The terminal configuration of the supplied ledger. -/
+abbrev sourceConfig? : (application setup deadlines leaks).ProtocolState →
     Option (Config Player L setup.program.terminalCtx) :=
-  ledgerReadout setup setup.programOrderDependencies deadlines.duration leaks
+  ledgerSourceConfig? setup setup.programOrderDependencies deadlines.duration leaks
 
 /-- The base utility of the supplied ledger. -/
 abbrev baseUtility : (Config Player L setup.program.terminalCtx → Player → ℝ) →
@@ -148,7 +148,7 @@ variable (setup : Setup (Player := Player) (L := L)) (deps : setup.dataflowGraph
 
 /-- Read the complete source configuration from the ledger terminal store, with
 completions listed in instruction order. -/
-def rankedReadout (state : (ledgerApplication setup deps duration leaks).ProtocolState) :
+def rankedSourceConfig? (state : (ledgerApplication setup deps duration leaks).ProtocolState) :
     Option (Config Player L setup.program.terminalCtx) :=
   state.bind fun control =>
     let config := control.execution.application.config

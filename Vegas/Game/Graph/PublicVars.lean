@@ -2,17 +2,17 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.Graph.VisibleCells
+public import Vegas.Game.Graph.VisibleVars
 public import Vegas.Source.Protocol.PublicState
 
 @[expose] public section
 
-/-! # The public part of a program point and its public cells
+/-! # The public part of a program point and its public variables
 
 Two program points at the same instruction, with the same record of failures, have the same public
-part exactly if their public cells have the same values
-(`Vegas.SourceProgram.ProtocolState.cell?_eq_of_shown`,
-`Vegas.SourceProgram.ProtocolState.shown_eq_of_cells`).
+part exactly if their public variables have the same values
+(`Vegas.SourceProgram.ProtocolState.lookup?_eq_of_shown`,
+`Vegas.SourceProgram.ProtocolState.shown_eq_of_vars`).
 -/
 
 noncomputable section
@@ -22,10 +22,10 @@ namespace Vegas.SourceProgram
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 omit [DecidableEq Player] in
-/-- The public environment has the values of all public cells. -/
+/-- The public environment has the values of all public variables. -/
 theorem get_eq_of_sourcePublicEnv : ∀ {Γ : SourceCtx Player L} {left right : State L Γ},
-    sourcePublicEnv left = sourcePublicEnv right → ∀ {name : VarId} {kind : CellTy Player L},
-      (cellField kind).IsPublic → ∀ source : HasVar Γ name kind,
+    sourcePublicEnv left = sourcePublicEnv right → ∀ {name : VarId} {kind : VarTy Player L},
+      (varField kind).IsPublic → ∀ source : HasVar Γ name kind,
         left.get source = right.get source
   | (_, head) :: Γ, left, right, same, name, kind, isPublic, source => by
       have rest : sourcePublicEnv (Γ := Γ) (fun _ _ h => left.get (HasVar.there h)) =
@@ -45,20 +45,20 @@ theorem get_eq_of_sourcePublicEnv : ∀ {Γ : SourceCtx Player L} {left right : 
                 (congrArg (fun env => env.get .here) same)
           | commitment | privateInput => exact isPublic.elim
 
-section Cells
+section Vars
 
-variable [DecidableEq (CellTy Player L)]
+variable [DecidableEq (VarTy Player L)]
 
-/-- Points with the same public part have the same public cells. -/
-theorem ProtocolState.cell?_eq_of_shown {name : VarId} {kind : CellTy Player L}
-    (isPublic : (cellField kind).IsPublic) {Γ : SourceCtx Player L} {O : Finset VarId}
+/-- Points with the same public part have the same public variables. -/
+theorem ProtocolState.lookup?_eq_of_shown {name : VarId} {kind : VarTy Player L}
+    (isPublic : (varField kind).IsPublic) {Γ : SourceCtx Player L} {O : Finset VarId}
     {program : SourceProgram Player L Γ O} {p q : ProtocolState program}
     (same : shown program p = shown program q) :
-    cell? program p name kind = cell? program q name kind := by
+    lookup? program p name kind = lookup? program q name kind := by
   have entry {Γ : SourceCtx Player L} {first second : Config Player L Γ}
       (same : first.shown = second.shown) :
-      State.cell? first.state name kind = State.cell? second.state name kind :=
-    cell?_eq_of_get_eq (get_eq_of_sourcePublicEnv (congrArg Prod.fst same) isPublic)
+      State.lookup? first.state name kind = State.lookup? second.state name kind :=
+    lookup?_eq_of_get_eq (get_eq_of_sourcePublicEnv (congrArg Prod.fst same) isPublic)
   induction program with
   | ret => exact entry same
   | sample _ _ _ _ ih | commit _ _ _ _ _ ih | reveal _ _ _ _ _ _ _ ih =>
@@ -68,31 +68,31 @@ theorem ProtocolState.cell?_eq_of_shown {name : VarId} {kind : CellTy Player L}
       · cases same
       · exact ih (Sum.inr.inj same)
 
-/-- **The public part of a point can be read from its public cells.** -/
-theorem ProtocolState.shown_eq_of_cells {Γ : SourceCtx Player L} {O : Finset VarId}
+/-- **The public part of a point can be read from its public variables.** -/
+theorem ProtocolState.shown_eq_of_vars {Γ : SourceCtx Player L} {O : Finset VarId}
     {program : SourceProgram Player L Γ O} (distinct : (Γ.map Prod.fst).Nodup)
     {p q : ProtocolState program} (position : remaining program p = remaining program q)
     (fails : disqualifications program p = disqualifications program q)
-    (old : ∀ {name kind}, HasVar Γ name kind → (cellField kind).IsPublic →
-      cell? program p name kind = cell? program q name kind)
-    (new : ∀ event : Fin (eventCount program), (cellField (eventCell program event).2).IsPublic →
-      cell? program p (eventCell program event).1 (eventCell program event).2 =
-        cell? program q (eventCell program event).1 (eventCell program event).2) :
+    (old : ∀ {name kind}, HasVar Γ name kind → (varField kind).IsPublic →
+      lookup? program p name kind = lookup? program q name kind)
+    (new : ∀ event : Fin (eventCount program), (varField (eventVar program event).2).IsPublic →
+      lookup? program p (eventVar program event).1 (eventVar program event).2 =
+        lookup? program q (eventVar program event).1 (eventVar program event).2) :
     shown program p = shown program q := by
   have entry {Γ : SourceCtx Player L} (distinct : (Γ.map Prod.fst).Nodup)
       {first second : Config Player L Γ} (fails : first.disqualifications =
         second.disqualifications)
-      (old : ∀ {name kind}, HasVar Γ name kind → (cellField kind).IsPublic →
-        State.cell? first.state name kind = State.cell? second.state name kind) :
+      (old : ∀ {name kind}, HasVar Γ name kind → (varField kind).IsPublic →
+        State.lookup? first.state name kind = State.lookup? second.state name kind) :
       first.shown = second.shown := by
-    have cells {name kind} (source : HasVar Γ name kind) (isPublic : (cellField kind).IsPublic) :
+    have vars {name kind} (source : HasVar Γ name kind) (isPublic : (varField kind).IsPublic) :
         first.state.get source = second.state.get source := by
       have same := old source isPublic
-      rw [State.cell?_eq_of_hasVar source distinct,
-        State.cell?_eq_of_hasVar source distinct] at same
+      rw [State.lookup?_eq_of_hasVar source distinct,
+        State.lookup?_eq_of_hasVar source distinct] at same
       exact Option.some.inj same
-    exact Prod.ext (sourcePublicEnv_congr _ _ (fun source => cells source trivial)
-      fun source => cells source trivial) fails
+    exact Prod.ext (sourcePublicEnv_congr _ _ (fun source => vars source trivial)
+      fun source => vars source trivial) fails
   induction program with
   | ret => exact entry distinct fails old
   | sample _ fresh _ next ih | commit _ _ fresh _ next ih | reveal _ _ _ fresh _ _ next ih =>
@@ -117,6 +117,6 @@ theorem ProtocolState.shown_eq_of_cells {Γ : SourceCtx Player L} {O : Finset Va
               | here => exact new ⟨0, Nat.succ_pos _⟩ isPublic
               | there source => exact old source isPublic
 
-end Cells
+end Vars
 
 end Vegas.SourceProgram

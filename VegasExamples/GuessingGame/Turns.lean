@@ -125,7 +125,7 @@ theorem view_facts {first second : Ledger.State graph} {who : Player}
   have store : graph.playerStore who first.config.store =
       graph.playerStore who second.config.store :=
     congrArg EventPlayerObservation.store observed
-  have cells (field : graph.Field) (visible : graph.fieldVisibleTo who field) :
+  have vars (field : graph.Field) (visible : graph.fieldVisibleTo who field) :
       first.config.store field = second.config.store field :=
     (graph.playerStore_of_visible who first.config.store field visible).symm.trans
       ((congrFun store field).trans
@@ -133,13 +133,13 @@ theorem view_facts {first second : Ledger.State graph} {who : Player}
   have cut := cut_eq_of_completionOrder_eq first.config second.config
     (congrArg EventPlayerObservation.completionOrder observed)
   refine ⟨?_, fun p => ?_, fun event => ?_, ?_⟩
-  · exact congrArg (Option.map (cast (value_eq (commit who)))) (cells (.inr (commit who))
+  · exact congrArg (Option.map (cast (value_eq (commit who)))) (vars (.inr (commit who))
       (by cases who <;> decide))
-  · exact congrArg (Option.map (cast (value_eq (reveal p)))) (cells (.inr (reveal p))
+  · exact congrArg (Option.map (cast (value_eq (reveal p)))) (vars (.inr (reveal p))
       (by cases who <;> cases p <;> decide))
   · rw [result_eq_none, result_eq_none, cut]
   · rintro rfl
-    exact Option.some.inj (cells (.inl bitInput) (by decide))
+    exact Option.some.inj (vars (.inl bitInput) (by decide))
 
 /-! ## The histories of the ledger -/
 

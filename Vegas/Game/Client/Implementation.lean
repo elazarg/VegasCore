@@ -49,7 +49,7 @@ def SourceProgram.Setup.abstractImplementationProblem
       (Option (Config Player L setup.program.terminalCtx) × (Player → ℝ)) where
   law abstract := (setup.abstractModel.runBehavioral abstract.strategy
     (instructionCount setup.program + 1)).map
-    (programReadoutDisqualification setup parameter utility disqualifiedPayoff)
+    (programConfigAndPayoffs setup parameter utility disqualifiedPayoff)
   equilibrium := setup.AbstractSequentialEquilibrium parameter utility
 
 namespace ClientGame

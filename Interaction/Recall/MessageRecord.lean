@@ -8,11 +8,11 @@ public import GameTheory.Math.Probability.ExpectationConditioning
 
 @[expose] public section
 
-/-! # The message readout of a reactive execution
+/-! # The message result of a reactive execution
 
-The readout retains message observations, responses and emitted envelopes,
+The result retains message observations, responses and emitted envelopes,
 including unpublished ones. Private application fields are absent. It is an
-auxiliary proof readout, not a public observation or new state.
+auxiliary proof result, not a public observation or new state.
 -/
 
 noncomputable section

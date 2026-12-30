@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Compile.Readout.Prefix
+public import Vegas.Compile.Decoding.Prefix
 public import Vegas.Game.Ledger.TurnPolicy
 public import Vegas.EventGraph.Prefix.Policy
 public import Vegas.Compile.Point.Residual

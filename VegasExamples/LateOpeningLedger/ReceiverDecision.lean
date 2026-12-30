@@ -25,21 +25,21 @@ def stateParameter (s : app.ProtocolState) : Parameter :=
 private theorem terminal_parameter (q : Chance) (p : Player → app.Policy) (n : Nat)
     (e z : app.Execution) (reached : z ∈ (app.runRounds (builder q) p n e).support)
     (src : SourceProgram.Config Player simpleExpr program.terminalCtx)
-    (read : sourceReadout setup deadlines leaks (app.finished z) = some src) :
+    (read : sourceConfig? setup deadlines leaks (app.finished z) = some src) :
     (setup.parameterOutcome parameter src).1 = executionParameter e := by
   refine Prod.ext ?_ (terminal_label q p n e z reached src read)
   have kept := Config.Step.path_store_of_some
     (reactive_runRounds_graph_steps deadlines leaks (builder q) p n e z reached)
     (.inl aliceInput) (e.application.config.inputs aliceInput) rfl
-  change ledgerReadout _ _ _ _ (some _) = _ at read
-  rw [ledgerReadout_eq_decode, decodeConfig?] at read
-  obtain ⟨cells, decoded, rfl⟩ := Option.map_eq_some_iff.mp read
-  have cell := decodeState?_agrees (terminalRefs program) z.application.config.store _
+  change ledgerSourceConfig? _ _ _ _ (some _) = _ at read
+  rw [ledgerSourceConfig?_eq_decode, decodeConfig?] at read
+  obtain ⟨vars, decoded, rfl⟩ := Option.map_eq_some_iff.mp read
+  have var := decodeState?_agrees (terminalRefs program) z.application.config.store _
     decoded (.there (.there (.there .here)))
   change z.application.config.store (.inl aliceInput) =
-    some (cells.get (.there (.there (.there .here)))) at cell
+    some (vars.get (.there (.there (.there .here)))) at var
   exact congrArg (fun v : PublicationResult Bool => v.getD false)
-    (Option.some.inj (cell.symm.trans kept))
+    (Option.some.inj (var.symm.trans kept))
 
 /-- Gross reward of Bob's public answer conditional on Alice's publication and private draw. -/
 def receiptReward (published : Bool) (draw : Parameter) : PublicationResult Answer → ℝ
@@ -90,8 +90,8 @@ private theorem reply_upper (q : Chance) (bit : Bool) (label : Fin 3) (slot : Fi
   obtain ⟨z, continued, rfl⟩ := (PMF.mem_support_map_iff ..).mp reached
   unfold payoff TerminalAudit.utility
   apply le_trans (sub_le_self _ (mul_nonneg (TerminalAudit.charge_mem_Icc _ _ _ _).1 funded))
-  change (sourceReadout setup deadlines leaks (app.finished z)).elim 0 _ ≤ _
-  cases read : sourceReadout setup deadlines leaks (app.finished z) with
+  change (sourceConfig? setup deadlines leaks (app.finished z)).elim 0 _ ≤ _
+  cases read : sourceConfig? setup deadlines leaks (app.finished z) with
   | none => exact (reward_bounds ..).1
   | some src =>
     apply le_trans (sub_le_self _ (mul_nonneg penalty (Nat.cast_nonneg _)))

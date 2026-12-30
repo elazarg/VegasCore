@@ -20,6 +20,7 @@ which takes an [admission rule](../Vegas/Source/Language/AdmissionRules.lean). T
 | dependency graph | `EventGraph` | The name of the layer. |
 | program | `SourceProgram`, and `source` in other names | The name of the layer. |
 | initial state $\theta$ | also `parameter`, a function of it | Payoffs may depend on a part of the inputs only. |
+| variable `x` after its reveal | a new variable of kind `publication` beside `x` | The state in Lean keeps the committed value, so its theorems also cover values that were never published. |
 | information set | `InformationSite`, or an input of the player | A site is the information of a player at a decision, not a set of histories. |
 
 ## Layers
@@ -61,7 +62,7 @@ A layer may import only the layers above it.
 | [EventGraph/Failure](../Vegas/EventGraph/Failure.lean) | What omitting and withholding can bring. |
 | [EventGraph/Prefix](../Vegas/EventGraph/Prefix.lean) | Policies that see only what the program would show, on a graph that shows more. |
 | [Compile/Lowering](../Vegas/Compile/Lowering.lean) | Instructions become events. |
-| [Compile/State](../Vegas/Compile/State.lean), [Policy](../Vegas/Compile/Policy.lean), [Readout](../Vegas/Compile/Readout.lean) | States, views and policies in both directions, and the result that a state of the graph stands for. |
+| [Compile/State](../Vegas/Compile/State.lean), [Policy](../Vegas/Compile/Policy.lean), [Decoding](../Vegas/Compile/Decoding.lean) | States, views and policies in both directions, and the result that a state of the graph stands for. |
 | [Compile/Correctness](../Vegas/Compile/Correctness.lean) | Program and graph have the same law of results, also when players deviate. |
 | [Compile/Point](../Vegas/Compile/Point.lean) | The [point of the program](../Vegas/Compile/Point/Basic.lean) after some events, with the rest of the program and of the graph. |
 
@@ -144,7 +145,7 @@ with the same law, provided the others open only values that will be accepted. T
 goes event by event. An event of [another player](../Vegas/Ledger/ProgramOrder/ForeignEvent.lean)
 shows the client what it shows in the program. An event that the client
 [sees completely](../Vegas/Ledger/ProgramOrder/SeenEvent.lean) tells which action to copy.
-[Game/Nash](../Vegas/Game/Nash/DeviationReadout.lean) reads both laws in the program. The
+[Game/Nash](../Vegas/Game/Nash/DeviationFinalState.lean) reads both laws in the program. The
 result is a correspondence for
 [all ledger policies](../Vegas/Game/Nash/Unrestricted.lean). It gives the one for the
 [bounded raw ledger](../Vegas/Game/Nash/Menu.lean) and the one for the

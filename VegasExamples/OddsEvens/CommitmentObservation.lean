@@ -104,7 +104,7 @@ theorem firstReadyOddCommitment_posterior
       firstReadyOddObservation (some observed)).map
       (fun execution => evenBinding.get? execution.application.config.store) =
       (uniformLaw Bool).map (fun bit => some (.success bit)) :=
-  fiberPosterior_evenBinding_of_equal_readouts oddCommitmentWindow firstReadyOddObservation
+  fiberPosterior_evenBinding_of_equal_terminalConfigs oddCommitmentWindow firstReadyOddObservation
     oddCommitmentWindow_firstReadyOddObservation oddCommitmentWindow_stored
     (some observed) present
 

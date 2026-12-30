@@ -49,8 +49,8 @@ def chanceProfile : SourceProgram.BehavioralProfile chanceSource := fun _ => PUn
 /-- Adaptive public scheduling preserves the complete chance configuration law. -/
 example (scheduler : chanceGraph.PublicScheduler) :
     (chanceGraph.terminalOutcomes scheduler (compileEventProfile chanceSource chanceProfile)
-      (encodeInputs (Env.empty (CellVal simpleExpr)))).map (terminalConfig chanceSource) =
-      SourceProgram.run chanceSource chanceProfile (Env.empty (CellVal simpleExpr)) :=
+      (encodeInputs (Env.empty (VarVal simpleExpr)))).map (terminalConfig chanceSource) =
+      SourceProgram.run chanceSource chanceProfile (Env.empty (VarVal simpleExpr)) :=
   scheduled_terminalConfig_distribution_eq chanceSource scheduler chanceProfile _
 
 abbrev mixedOutputs : Fin 2 → EventField Bool simpleExpr :=

@@ -36,7 +36,7 @@ def report (terminal : Config Player simpleExpr program.terminalCtx) : Report :=
 theorem failedReveals_eq (outcome : PublicOutcome program) (who : Player) :
     failedReveals program who outcome = if (published outcome who).isFailure then 1 else 0 := by
   unfold failedReveals
-  change (List.filter (fun cell => _) [_, _]).length = _
+  change (List.filter (fun var => _) [_, _]).length = _
   rw [List.filter_cons, List.filter_cons, List.filter_nil]
   change (if (decide (alice = who) && !(published outcome alice).isSuccess) = true then
       _ :: (if (decide (bob = who) && !(published outcome bob).isSuccess) = true then [_] else [])
@@ -88,7 +88,7 @@ private theorem sameView (bit : Bool) : firstView bit = firstView false := by
   suffices equal : sourceObserve alice (draw bit) = sourceObserve alice (draw false) from
     congrArg (fun observation => DecisionView.mk observation ⟨[]⟩ []) equal
   apply congrArg SourceObservation.mk
-  funext name cell member
+  funext name kind member
   cases member with
   | here => rfl
   | there member => cases member
@@ -144,15 +144,15 @@ private theorem run_report (profile : BehavioralProfile program)
 
 /-- What a history of the program tells about the guess. -/
 def programReport (final : setup.abstractProtocol.History) : Option Report :=
-  (setup.protocolReadout final.state).map report
+  (setup.terminalConfig? final.state).map report
 
 /-- The histories that a profile of the program produces. -/
 abbrev programRun (profile : Profile setup.abstractModel.behavioralSignature) :
     PMF setup.abstractProtocol.History :=
   setup.abstractModel.runBehavioral profile (instructionCount setup.program + 1)
 
-theorem programRun_readout (profile : Profile setup.abstractModel.behavioralSignature) :
-    (programRun profile).map (fun final => setup.protocolReadout final.state) =
+theorem programRun_terminalConfig (profile : Profile setup.abstractModel.behavioralSignature) :
+    (programRun profile).map (fun final => setup.terminalConfig? final.state) =
       (setup.run (setup.decodeBehavioralProfile (AdmissionRules.values setup.program)
         (setup.abstractSourceProfile (AdmissionRules.values setup.program) profile))).map
         some := by
@@ -189,7 +189,7 @@ private theorem program_law (profile : Profile setup.abstractModel.behavioralSig
       (committed profile).map fun result_ => some (bit, result_) := by
   have attempting := setup.abstractSourceProfile_attempting
     (AdmissionRules.values setup.program) profile
-  have read := congrArg (PMF.map (Option.map report)) (programRun_readout profile)
+  have read := congrArg (PMF.map (Option.map report)) (programRun_terminalConfig profile)
   rw [PMF.map_comp, PMF.map_comp] at read
   refine read.trans ?_
   change PMF.map (some ∘ report) (((uniformLaw Bool).map draw).bind _) = _
@@ -281,7 +281,7 @@ theorem program_missed (profile : Profile setup.abstractModel.behavioralSignatur
 
 /-- What a history of the program is worth. -/
 def programPayoff (loss : ℝ) (final : setup.abstractProtocol.History) (who : Player) : ℝ :=
-  (setup.protocolReadout final.state).elim 0 fun terminal =>
+  (setup.terminalConfig? final.state).elim 0 fun terminal =>
     utility loss (setup.parameterOutcome secret terminal) who
 
 /-- Alice's payoff can be read from the report, and Bob gets nothing. -/
@@ -290,7 +290,7 @@ theorem programPayoff_eq (loss : ℝ) (final : setup.abstractProtocol.History) (
       (programReport final).elim 0 fun told => worth loss told.1 (fun _ => told.2) alice
         else 0 := by
   unfold programPayoff programReport
-  cases read : setup.protocolReadout final.state with
+  cases read : setup.terminalConfig? final.state with
   | none => cases who <;> rfl
   | some terminal =>
       cases who with
@@ -320,7 +320,7 @@ theorem program_nash (loss : ℝ) (profile : Profile setup.abstractModel.behavio
   have bounded (final : setup.abstractProtocol.History) (who : Player) :
       |programPayoff loss final who| ≤ 1 + |loss| := by
     unfold programPayoff
-    cases setup.protocolReadout final.state with
+    cases setup.terminalConfig? final.state with
     | none => exact abs_zero.trans_le (by positivity)
     | some terminal => exact worth_bounded _ _ _ _
   refine (isεNash_iff_expect_le_of_integrable _ fun who _ =>

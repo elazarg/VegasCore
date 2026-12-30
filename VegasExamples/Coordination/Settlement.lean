@@ -31,27 +31,27 @@ theorem publication_settlement
       c.execution.application.config.outputs (publicationEvent true) = some bob ∧
       ∀ who, disqualificationBase setup rt (fun _ => ()) (publicationUtility cash)
         (fun _ => 0) leaks (some c) who = cash alice bob who := by
-  obtain ⟨s, read⟩ := ledgerReadout_exists_of_terminal setup setup.programOrderDependencies
+  obtain ⟨s, read⟩ := ledgerSourceConfig?_exists_of_terminal setup setup.programOrderDependencies
     (rt).duration leaks c (timely.completes c trace terminal)
   have decoding := read
-  rw [ledgerReadout_eq_decode, decodeConfig?] at decoding
-  obtain ⟨cells, decoded, eq⟩ := Option.map_eq_some_iff.mp decoding
+  rw [ledgerSourceConfig?_eq_decode, decodeConfig?] at decoding
+  obtain ⟨vars, decoded, eq⟩ := Option.map_eq_some_iff.mp decoding
   cases eq
-  have agrees : (terminalRefs program).Agrees cells c.execution.application.config.store :=
-    decodeState?_agrees _ _ cells decoded
+  have agrees : (terminalRefs program).Agrees vars c.execution.application.config.store :=
+    decodeState?_agrees _ _ vars decoded
   have a := agrees (HasVar.there HasVar.here)
   have b := agrees HasVar.here
   change c.execution.application.config.outputs (publicationEvent false) =
-    some (cells.get (.there .here)) at a
+    some (vars.get (.there .here)) at a
   change c.execution.application.config.outputs (publicationEvent true) =
-    some (cells.get .here) at b
+    some (vars.get .here) at b
   refine ⟨_, _, a, b, ?_⟩
   intro who
-  have payout := disqualificationBase_eq_readout_of_readout setup rt (fun _ => ())
+  have payout := disqualificationBase_eq_of_sourceConfig setup rt (fun _ => ())
     (publicationUtility cash)
     (fun _ => 0) leaks (some c) _ read who
-  change sourceReadout setup rt leaks (some c) = some _ at read
-  rw [read, disqualificationReadoutUtility, Option.elim_some] at payout
+  change sourceConfig? setup rt leaks (some c) = some _ at read
+  rw [read, disqualificationConfigUtility, Option.elim_some] at payout
   by_cases live : who ∉ c.execution.application.config.disqualified
   · rw [disqualificationTerminalUtility_of_not_disqualified setup (fun _ => ())
       (publicationUtility cash)
@@ -62,12 +62,12 @@ theorem publication_settlement
       (Classical.not_not.mp live)]
     cases who with
     | false =>
-      generalize bitEq : cells.get (HasVar.there HasVar.here) = value at a ⊢
+      generalize bitEq : vars.get (HasVar.there HasVar.here) = value at a ⊢
       cases value with
       | success bit => exact (live (active_of_publication c trace false bit a)).elim
       | failure => exact (noPay _ _ false rfl).symm
     | true =>
-      generalize bitEq : cells.get HasVar.here =
+      generalize bitEq : vars.get HasVar.here =
         value at b ⊢
       cases value with
       | success bit => exact (live (active_of_publication c trace true bit b)).elim

@@ -15,7 +15,7 @@ public import GameTheoryExtensions.Math.Probability.TotalVariation
 
 /-! # Payoffs and settlement on the ledger of a program
 
-A run ends with a typed result: the final cells and the record of disqualifications. The
+A run ends with a typed result: the final variables and the record of disqualifications. The
 payoff of a result does not depend on the ledger. The audit then samples signed packets,
 checks each against the settled record of the contract, and charges a deposit for a packet
 that breaks the rules.
@@ -60,10 +60,11 @@ variable (ledger : LedgerSetup Player L)
 
 /-! ## Payoffs -/
 
-/-- The typed result of a finished run: the final cells and the disqualifications. -/
+/-- The typed result of a finished run: the final variables and the disqualifications. -/
 abbrev result (state : ledger.app.ProtocolState) :
     Option (State L ledger.setup.program.terminalCtx × Disqualifications Player) :=
-  (ledgerReadout ledger.setup ledger.setup.programOrderDependencies ledger.duration ledger.leaks
+  (ledgerSourceConfig? ledger.setup ledger.setup.programOrderDependencies ledger.duration
+      ledger.leaks
     state).map fun final => (final.state, final.disqualifications)
 
 /-- The payoff of the typed result, and zero for an unfinished run. -/
@@ -105,7 +106,7 @@ abbrev basePayoff : ledger.app.ProtocolState → Player → ℝ :=
 
 /-- The payoff in the game of the program, for the same utility. -/
 abbrev programPayoff (state : ledger.setup.ProtocolState) (who : Player) : ℝ :=
-  (ledger.setup.protocolReadout state).elim 0
+  (ledger.setup.terminalConfig? state).elim 0
     fun final => utility (ledger.setup.parameterOutcome parameter final) who
 
 /-- If a law on the ledger and one in the program have the same initial parameter and public
@@ -113,9 +114,9 @@ outcome, they give each player the same payoff. -/
 theorem basePayoff_of_outcome_eq {History : Type*} (onLedger : PMF ledger.app.ProtocolState)
     (inProgram : PMF History) (state : History → ledger.setup.ProtocolState)
     (same : onLedger.map (fun final =>
-        (sourceReadout ledger.setup ⟨ledger.duration⟩ ledger.leaks final).map
+        (sourceConfig? ledger.setup ⟨ledger.duration⟩ ledger.leaks final).map
           (ledger.setup.parameterOutcome parameter)) =
-      inProgram.map (fun final => (ledger.setup.protocolReadout (state final)).map
+      inProgram.map (fun final => (ledger.setup.terminalConfig? (state final)).map
         (ledger.setup.parameterOutcome parameter))) (who : Player) :
     (PayoffIntegrable onLedger (ledger.basePayoff parameter utility · who) ↔
       PayoffIntegrable inProgram fun final =>
@@ -125,13 +126,13 @@ theorem basePayoff_of_outcome_eq {History : Type*} (onLedger : PMF ledger.app.Pr
   let value := fun outcome : Option (Parameter × PublicOutcome ledger.setup.program) =>
     outcome.elim 0 (utility · who)
   have onRead : (ledger.basePayoff parameter utility · who) = value ∘ fun final =>
-      (sourceReadout ledger.setup ⟨ledger.duration⟩ ledger.leaks final).map
+      (sourceConfig? ledger.setup ⟨ledger.duration⟩ ledger.leaks final).map
         (ledger.setup.parameterOutcome parameter) := by
     funext final
     simp only [value, Function.comp_apply, Option.elim_map]
     rfl
   have inRead : (fun final => ledger.programPayoff parameter utility (state final) who) =
-      value ∘ fun final => (ledger.setup.protocolReadout (state final)).map
+      value ∘ fun final => (ledger.setup.terminalConfig? (state final)).map
         (ledger.setup.parameterOutcome parameter) := by
     funext final
     simp only [value, Function.comp_apply, Option.elim_map]

@@ -82,9 +82,9 @@ theorem raw_sequentialEquilibrium_of_onePacket {Parameter : Type}
           ((N).runBehavioral onePacket.strategy (2 * horizon + 1)).map History.state ∧
       ((R).runBehavioral target.strategy (2 * horizon + 1)).bind
         (fun final => (settle final.state).map fun payoffs =>
-          (sourceReadout setup deadlines leaks final.state, payoffs)) =
+          (sourceConfig? setup deadlines leaks final.state, payoffs)) =
         ((N).runBehavioral onePacket.strategy (2 * horizon + 1)).map
-          (readoutDisqualification setup deadlines leaks bounds initial horizon builder parameter
+          (ledgerConfigAndPayoffs setup deadlines leaks bounds initial horizon builder parameter
             utility
             disqualifiedPayoff) := by
   intro observe audit base payoff settle
@@ -101,7 +101,7 @@ theorem raw_sequentialEquilibrium_of_onePacket {Parameter : Type}
       deposit deposit_nonnegative sufficient onePacket ledgerSE
   refine ⟨target, refinement, targetSE, clean, states, ?_⟩
   let read := fun state : (reactiveApplication deadlines leaks).ProtocolState =>
-    sourceReadout setup deadlines leaks state
+    sourceConfig? setup deadlines leaks state
   have normalized (state : (reactiveApplication deadlines leaks).ProtocolState) :
       read ((reactiveNormalization deadlines leaks).state state) = read state := by
     cases state <;> rfl

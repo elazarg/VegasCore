@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import VegasExamples.CoalitionPrediction.Source
-public import Vegas.Game.Nash.DeviationReadout
+public import Vegas.Game.Nash.DeviationFinalState
 public import Vegas.Ledger.Roster.Timely
 public import Interaction.Network.Observation
 public import Interaction.Recall.RoundCongruence
@@ -212,7 +212,7 @@ private theorem execution_given_draw (bit : Bool) :
 
 /-- The draw, the prediction and the client’s publication at ledger settlement. -/
 def settlement (e : app.Execution) : Option Result :=
-  (sourceReadout fairSetup deadlines leaks (app.finished e)).map (fun z => result z.state)
+  (sourceConfig? fairSetup deadlines leaks (app.finished e)).map (fun z => result z.state)
 
 private theorem unilateral_result (prior : PMF Bool) (guess : Bool) (who : Player)
     (deviation : app.Policy) : ∃ policy : BehavioralPolicy who program,
@@ -220,7 +220,7 @@ private theorem unilateral_result (prior : PMF Bool) (guess : Bool) (who : Playe
       (Function.update (clients guess) who deviation) horizon).map settlement =
       ((setup prior).run (Function.update (instructions guess) who policy)).map
         (fun z => some (result z.state)) := by
-  obtain ⟨policy, matched⟩ := asyncClientDeviation_readout_distribution (setup prior) leaks
+  obtain ⟨policy, matched⟩ := asyncClientDeviation_finalState_distribution (setup prior) leaks
     (builder_timely _) builder_meets_deadlines 0 (instructions guess) who deviation
   refine ⟨policy, ?_⟩
   have projected := congrArg (PMF.map (Option.map

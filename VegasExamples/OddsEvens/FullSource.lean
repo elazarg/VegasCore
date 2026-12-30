@@ -28,12 +28,12 @@ theorem publicationOutcome_eta (outcome : PublicOutcome program) :
       Env.cons (outcome.values.get .here)
         (Env.cons (outcome.values.get (.there .here)) (Env.empty _)) by
     cases outcome
-    exact congrArg (fun cells => PublicOutcome.mk cells _) values
-  funext name kind cell
-  cases cell with
+    exact congrArg (fun vars => PublicOutcome.mk vars _) values
+  funext name kind var
+  cases var with
   | here => rfl
-  | there cell =>
-      cases cell with
+  | there var =>
+      cases var with
       | here => rfl
       | there absent => cases absent
 
@@ -63,13 +63,13 @@ theorem fullBounded : fullProtocol.BoundedHorizon (instructionCount program + 1)
   setup.protocol_bounded fullRules
 
 def fullPayoff (who : Player) (final : fullProtocol.History) : ℝ :=
-  (setup.protocolReadout final.state).elim 0
+  (setup.terminalConfig? final.state).elim 0
     (fun terminal => sourceUtility (setup.parameterOutcome (fun _ => ()) terminal) who)
 
 theorem terminalUtility_nonnegative (who : Player) (history : setup.abstractProtocol.History) :
     0 ≤ terminalUtility who history := by
   unfold terminalUtility
-  cases setup.protocolReadout history.state with
+  cases setup.terminalConfig? history.state with
   | none => exact le_rfl
   | some value => exact (sourceUtility_bounds _ who).1
 
@@ -105,7 +105,7 @@ theorem fair_full_source_equilibrium_exists :
       (setup.abstractRestriction fullRules).ExtendsProfile uniformProfile target.strategy ∧
       (fullModel.runBehavioralTerminalFrom fullBounded.wellFoundedHistories target.strategy
         fullProtocol.initHistory).map
-        (fun final => (setup.protocolReadout final.state, fun who => fullPayoff who final)) =
+        (fun final => (setup.terminalConfig? final.state, fun who => fullPayoff who final)) =
           uniformJointDistribution := by
   classical
   let restriction := setup.abstractRestriction fullRules
@@ -132,30 +132,30 @@ theorem fair_full_source_equilibrium_exists :
         exact expect_nonneg _ _ (fun reached _ => terminalUtility_nonnegative who reached))
       uniformAssessment uniformAssessment_equilibrium
   refine ⟨target, sequential, extends_, ?_⟩
-  have readouts := congrArg (PMF.map fun pair => (setup.protocolReadout pair.1.state, pair.2))
+  have reads := congrArg (PMF.map fun pair => (setup.terminalConfig? pair.1.state, pair.2))
     jointDistribution
-  simp only [PMF.map_comp] at readouts
+  simp only [PMF.map_comp] at reads
   change (setup.abstractModel.runBehavioralTerminalFrom sourceCertificate
     uniformProfile setup.abstractProtocol.initHistory).map
-      (fun final => (setup.protocolReadout final.state, fun who => terminalUtility who final)) =
+      (fun final => (setup.terminalConfig? final.state, fun who => terminalUtility who final)) =
     (fullModel.runBehavioralTerminalFrom fullBounded.wellFoundedHistories target.strategy
       fullProtocol.initHistory).map
-      (fun final => (setup.protocolReadout final.state,
-        fun who => fullPayoff who final)) at readouts
-  apply readouts.symm.trans
+      (fun final => (setup.terminalConfig? final.state,
+        fun who => fullPayoff who final)) at reads
+  apply reads.symm.trans
   rw [setup.abstractModel.runBehavioralTerminalFrom_eq_runBehavioralFrom_of_bounded
     sourceCertificate setup.abstract_bounded]
   have same : (fun final : setup.abstractProtocol.History =>
-      (setup.protocolReadout final.state, fun who => terminalUtility who final)) =
-      programReadoutDisqualification setup (fun _ => ()) sourceUtility (fun _ => 0) := by
+      (setup.terminalConfig? final.state, fun who => terminalUtility who final)) =
+      programConfigAndPayoffs setup (fun _ => ()) sourceUtility (fun _ => 0) := by
     funext final
     apply Prod.ext
     · rfl
     · funext who
       change terminalUtility who final =
-        disqualificationReadoutUtility setup (fun _ => ()) sourceUtility (fun _ => 0)
-          (setup.protocolReadout final.state) who
-      exact (setup.abstract_disqualificationReadoutUtility wellFormed (fun _ => ()) sourceUtility
+        disqualificationConfigUtility setup (fun _ => ()) sourceUtility (fun _ => 0)
+          (setup.terminalConfig? final.state) who
+      exact (setup.abstract_disqualificationConfigUtility wellFormed (fun _ => ()) sourceUtility
         (fun _ => 0) final who).symm
   rw [same]
   exact uniform_source_joint_distribution

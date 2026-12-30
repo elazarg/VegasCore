@@ -6,10 +6,10 @@ public import Vegas.Source.Language.Semantics
 
 @[expose] public section
 
-/-! # Public-cell congruence for source readouts and guards
+/-! # Public-variable congruence for terminal configurations and guards
 
-Public environment readout and completed guard inputs depend only on public
-data and publication cells. Hidden immutable bindings are not guard readouts.
+The public environment and completed guard inputs depend only on public
+data and publication variables. Hidden immutable bindings are not read by guards.
 -/
 
 noncomputable section
@@ -59,7 +59,7 @@ theorem Revelation.result_congr {payload : L.Ty} (revelation : Revelation Γ pay
     revelation.result left = revelation.result right := by
   cases revelation with
   | unrevealed => rfl
-  | revealed cell => exact publicationEq cell
+  | revealed var => exact publicationEq var
 
 omit [DecidableEq Player] [IExpr.ResultTypes L] in
 theorem SourceGuardRead.result_congr {author : Player} {τ : L.Ty}
@@ -92,29 +92,29 @@ variable {Γ : SourceCtx Player L}
 omit [IExpr.ResultTypes L] in
 theorem sourceObserve_publication_eq {who : Player} {left right : State L Γ}
     (same : sourceObserve who left = sourceObserve who right) {name : VarId} {payload : L.Ty}
-    (cell : HasVar Γ name (.publication payload)) : left.get cell = right.get cell :=
-  congrArg (fun observation => observation.cells name (.publication payload) cell) same
+    (var : HasVar Γ name (.publication payload)) : left.get var = right.get var :=
+  congrArg (fun observation => observation.vars name (.publication payload) var) same
 
 omit [IExpr.ResultTypes L] in
 theorem sourceObserve_ownCommitment_eq {who : Player} {left right : State L Γ}
     (same : sourceObserve who left = sourceObserve who right) {name : VarId} {payload : L.Ty}
-    (cell : HasVar Γ name (.commitment who payload)) : left.get cell = right.get cell := by
-  have seen := congrArg (fun observation => observation.cells name (.commitment who payload) cell)
+    (var : HasVar Γ name (.commitment who payload)) : left.get var = right.get var := by
+  have seen := congrArg (fun observation => observation.vars name (.commitment who payload) var)
     same
   simp only [sourceObserve_commitment, ite_true] at seen
   exact Option.some.inj seen
 
 omit [IExpr.ResultTypes L] in
-/-- Dropping the newest cell keeps observations equal. -/
-theorem sourceObserve_tail_eq {who : Player} {name : VarId} {cell : CellTy Player L}
-    {left right : State L ((name, cell) :: Γ)}
+/-- Dropping the newest variable keeps observations equal. -/
+theorem sourceObserve_tail_eq {who : Player} {name : VarId} {varKind : VarTy Player L}
+    {left right : State L ((name, varKind) :: Γ)}
     (same : sourceObserve who left = sourceObserve who right) :
     sourceObserve who (fun _ _ member => left.get (.there member) : State L Γ) =
       sourceObserve who (fun _ _ member => right.get (.there member) : State L Γ) := by
-  have cells := congrArg SourceObservation.cells same
+  have vars := congrArg SourceObservation.vars same
   apply congrArg SourceObservation.mk
   funext x kind member
-  have seen := congrFun (congrFun (congrFun cells x) kind) (.there member)
+  have seen := congrFun (congrFun (congrFun vars x) kind) (.there member)
   cases kind <;> exact seen
 
 end Observation

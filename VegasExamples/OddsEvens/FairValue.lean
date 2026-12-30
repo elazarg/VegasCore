@@ -71,7 +71,7 @@ theorem source_run_of_commitKernels (profile : BehavioralProfile program)
   have oddOpen (view) (active) :
       revealKernel (afterReveal (afterCommit (afterCommit profile))) view active = PMF.pure true :=
     eq_pure_true_of_false_not_mem ((attempting odd).2.1 rfl view active)
-  change (PMF.pure (Env.empty (CellVal simpleExpr))).bind
+  change (PMF.pure (Env.empty (VarVal simpleExpr))).bind
     (fun initial => SourceProgram.run program profile initial) = _
   rw [PMF.pure_bind]
   change runFrom program profile firstConfig = _

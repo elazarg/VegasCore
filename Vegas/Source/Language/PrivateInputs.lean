@@ -18,19 +18,19 @@ namespace Vegas.SourceProgram
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 /-- Carry an initial reference through the immutable extensions of a program. -/
-def terminalRef {name : VarId} {cell : CellTy Player L} :
+def terminalRef {name : VarId} {kind : VarTy Player L} :
     {Γ : SourceCtx Player L} → {O : Finset VarId} →
-    (p : SourceProgram Player L Γ O) → HasVar Γ name cell →
-      HasVar p.terminalCtx name cell
+    (p : SourceProgram Player L Γ O) → HasVar Γ name kind →
+      HasVar p.terminalCtx name kind
   | _, _, .ret _, input => input
   | _, _, .sample _ _ _ k, input => terminalRef k (.there input)
   | _, _, .commit _ _ _ _ k, input => terminalRef k (.there input)
   | _, _, .reveal _ _ _ _ _ _ k, input => terminalRef k (.there input)
 
-/-- A terminal lookup of an initial reference agrees with initial-state readout. -/
-theorem terminalRef_get {name : VarId} {cell : CellTy Player L}
+/-- A terminal lookup of an initial reference agrees with the lookup in the initial state. -/
+theorem terminalRef_get {name : VarId} {kind : VarTy Player L}
     {Γ : SourceCtx Player L} {O : Finset VarId} (p : SourceProgram Player L Γ O)
-    (terminal : State L p.terminalCtx) (input : HasVar Γ name cell) :
+    (terminal : State L p.terminalCtx) (input : HasVar Γ name kind) :
     terminal.get (terminalRef p input) = (initialState p terminal).get input := by
   induction p with
   | ret => rfl

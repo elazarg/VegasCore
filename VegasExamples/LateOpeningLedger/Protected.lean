@@ -177,12 +177,12 @@ theorem protected_payoff_nonnegative (q : Chance) (players : Player → app.Poli
   have raw := menu.toRawTrace _ _ _ last
   have clean := no_charge_of_single_opening q bit final raw (sender_clean q players honest bit
     label final tail)
-  obtain ⟨source, read⟩ := ledgerReadout_exists_of_terminal setup
+  obtain ⟨source, read⟩ := ledgerSourceConfig?_exists_of_terminal setup
     setup.programOrderDependencies deadlines.duration leaks ⟨0, none, final⟩
       (completes q _ raw ⟨rfl, rfl⟩)
-  change sourceReadout setup deadlines leaks (app.finished final) = some source at read
+  change sourceConfig? setup deadlines leaks (app.finished final) = some source at read
   rw [payoff, TerminalAudit.utility, clean, zero_mul, sub_zero]
-  change 0 ≤ (sourceReadout setup deadlines leaks (app.finished final)).elim 0 _
+  change 0 ≤ (sourceConfig? setup deadlines leaks (app.finished final)).elim 0 _
   rw [read]
   change 0 ≤ grossUtility reward _ alice - forfeit *
     (failedReveals program alice (publicOutcome program source) : ℝ)

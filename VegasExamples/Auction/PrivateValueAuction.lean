@@ -43,7 +43,7 @@ def program : SourceProgram Player simpleExpr context ∅ :=
   .ret []
 
 def initial (values : Player → Int) : State simpleExpr context :=
-  Env.cons (values .alice) (Env.cons (values .bob) (Env.empty (CellVal simpleExpr)))
+  Env.cons (values .alice) (Env.cons (values .bob) (Env.empty (VarVal simpleExpr)))
 
 /-- A joint prior over valuations, with no independence assumption. -/
 def setup (prior : PMF (Player → Int)) : Setup (Player := Player) (L := simpleExpr) where
@@ -61,14 +61,14 @@ def values (state : State simpleExpr context) : Player → Int
 
 def alicePolicy (report : Int → Int) : BehavioralPolicy Player.alice program :=
   (fun _ view _ => PMF.pure
-    (some (.success (report ((view.observation.cells.get .here).getD 0)))),
+    (some (.success (report ((view.observation.vars.get .here).getD 0)))),
     ((fun h => nomatch h),
       (fun _ _ _ => PMF.pure true, ((fun h => nomatch h), PUnit.unit))))
 
 def bobPolicy (report : Int → Int) : BehavioralPolicy Player.bob program :=
   ((fun h => nomatch h),
     (fun _ view _ => PMF.pure
-      (some (.success (report ((view.observation.cells.get (.there (.there .here))).getD 0)))),
+      (some (.success (report ((view.observation.vars.get (.there (.there .here))).getD 0)))),
       ((fun h => nomatch h),
         (fun _ _ _ => PMF.pure true, PUnit.unit))))
 

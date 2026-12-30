@@ -31,13 +31,13 @@ variable {author : Player} {τ : L.Ty}
 publication as observed, and an own commitment as its binding. -/
 def predicted (observation : SourceObservation L author Γ) :
     SourceGuardRead Γ author τ → PublicationResult (L.Val τ)
-  | .publicData h => .success (observation.cells.get h)
-  | .publication h => observation.cells.get h
-  | .commitment h => (observation.cells.get h).getD .failure
+  | .publicData h => .success (observation.vars.get h)
+  | .publication h => observation.vars.get h
+  | .commitment h => (observation.vars.get h).getD .failure
 
-@[simp] theorem predicted_weaken {x : VarId} {cell : CellTy Player L}
-    (read : SourceGuardRead Γ author τ) (head : CellVal L cell) (state : State L Γ) :
-    (read.weaken (x := x) (cell := cell)).predicted
+@[simp] theorem predicted_weaken {x : VarId} {kind : VarTy Player L}
+    (read : SourceGuardRead Γ author τ) (head : VarVal L kind) (state : State L Γ) :
+    (read.weaken (x := x) (kind := kind)).predicted
         (sourceObserve author (Env.cons head state)) =
       read.predicted (sourceObserve author state) := by
   cases read <;> rfl
@@ -55,7 +55,7 @@ theorem result_eq_predicted (read : SourceGuardRead Γ author τ)
   | publication h => rfl
   | commitment h =>
       change (revelations h).result state =
-        ((sourceObserve author state).cells.get h).getD .failure
+        ((sourceObserve author state).vars.get h).getD .failure
       rw [published h revealed]
       change _ = (if author = author then some (state.get h) else none).getD .failure
       rw [ite_eq_left rfl, Option.getD_some]
@@ -72,10 +72,10 @@ def predicts (clause : SourceClause L Γ author subject payload)
     (observation : SourceObservation L author Γ) (value : L.Val payload) : Bool :=
   clause.toGuardCode.accepts (.success value) fun h _ => (clause.reads h).predicted observation
 
-@[simp] theorem predicts_weaken {name : VarId} {cell : CellTy Player L}
-    (clause : SourceClause L Γ author subject payload) (head : CellVal L cell)
+@[simp] theorem predicts_weaken {name : VarId} {kind : VarTy Player L}
+    (clause : SourceClause L Γ author subject payload) (head : VarVal L kind)
     (state : State L Γ) (value : L.Val payload) :
-    (clause.weaken (name := name) (cell := cell)).predicts
+    (clause.weaken (name := name) (kind := kind)).predicts
         (sourceObserve author (Env.cons head state)) value =
       clause.predicts (sourceObserve author state) value := by
   simp only [predicts, weaken, SourceGuardRead.predicted_weaken]

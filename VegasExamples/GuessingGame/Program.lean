@@ -71,9 +71,9 @@ theorem finiteBindingTypes : program.FiniteBindingTypes :=
 
 theorem wellFormed : setup.WellFormed where
   initialValues := by
-    intro initial _ name owner payload cell
-    cases cell with
-    | there cell => cases cell
+    intro initial _ name owner payload var
+    cases var with
+    | there var => cases var
   guardsSatisfiable := by
     intro initial _
     exact ⟨⟨true, rfl⟩, fun _ _ => ⟨⟨true, rfl⟩, fun _ _ => trivial⟩⟩

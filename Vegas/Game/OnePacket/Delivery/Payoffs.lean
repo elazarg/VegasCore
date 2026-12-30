@@ -3,7 +3,7 @@ module
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
 public import Vegas.Game.OnePacket.Delivery.Laws
-public import Vegas.Game.Replay.FailureReadout
+public import Vegas.Game.Replay.TerminalFailure
 
 @[expose] public section
 
@@ -53,10 +53,10 @@ theorem delivery_pays
     (placed : (D).place h = some (x, d)) (over : (E).terminal h.state) :
     deliveredPayoff parameter utility disqualifiedPayoff who h =
       programPayoff parameter utility disqualifiedPayoff who x := by
-  have read := delivery_readout completes placed over
-  obtain ⟨terminal, ends⟩ := setup.exists_protocolReadout_of_terminal
+  have read := delivery_terminalConfig completes placed over
+  obtain ⟨terminal, ends⟩ := setup.exists_terminalConfig_of_terminal
     (AdmissionRules.values setup.program) (delivery_finished completes placed over).1
-  refine (disqualificationBase_eq_readout_of_readout _ _ _ _ _ _ _ terminal (read.trans ends)
+  refine (disqualificationBase_eq_of_sourceConfig _ _ _ _ _ _ _ terminal (read.trans ends)
     who).trans ?_
   rw [read]
 
@@ -83,10 +83,10 @@ theorem programPayoff_congr
       · cases shows
       · cases shows
       rename_i first second
-      have ends := ProtocolState.readout_shown (Option.some.inj shows)
-      change (ProtocolState.readout setup.program first).elim 0 _ =
-        (ProtocolState.readout setup.program second).elim 0 _
-      cases read : ProtocolState.readout setup.program first with
+      have ends := ProtocolState.terminalConfig_shown (Option.some.inj shows)
+      change (ProtocolState.terminalConfig? setup.program first).elim 0 _ =
+        (ProtocolState.terminalConfig? setup.program second).elim 0 _
+      cases read : ProtocolState.terminalConfig? setup.program first with
       | none =>
           rw [read] at ends
           rw [Option.map_eq_none_iff.mp ends.symm]
@@ -97,8 +97,8 @@ theorem programPayoff_congr
           have outcome : publicOutcome setup.program final' = publicOutcome setup.program final :=
             congrArg (fun view => PublicOutcome.mk view.1 view.2) ends
           change disqualificationUtility _ _ _ (_, _) who = disqualificationUtility _ _ _ (_, _) who
-          rw [ProtocolState.initialState_of_readout _ _ read,
-            ProtocolState.initialState_of_readout _ _ read', outcome]
+          rw [ProtocolState.initialState_of_terminalConfig _ _ read,
+            ProtocolState.initialState_of_terminalConfig _ _ read', outcome]
           unfold disqualificationUtility
           split_ifs with failed
           · rfl
@@ -106,7 +106,7 @@ theorem programPayoff_congr
           refine ProtocolState.sourceObserve_base_eq_of_observe_eq other _ _ _
             (Option.some.inj (knows fun gone => inside ?_))
           change other ∈ final.disqualified
-          rw [← ProtocolState.disqualified_eq_of_readout setup.program first read]
+          rw [← ProtocolState.disqualified_eq_of_terminalConfig setup.program first read]
           exact Setup.mem_out.mp gone
 
 omit [Fintype Player] in
@@ -117,7 +117,7 @@ theorem lost_of_left (gone : who ∈ Setup.out (setup.shown x.state)) :
       x := by
   intro n final reaches over
   have gone := O.out_of_reachesWithin reaches gone
-  obtain ⟨terminal, read⟩ := setup.exists_protocolReadout_of_terminal
+  obtain ⟨terminal, read⟩ := setup.exists_terminalConfig_of_terminal
     (AdmissionRules.values setup.program) over
   unfold programPayoff
   rw [read]
@@ -126,7 +126,8 @@ theorem lost_of_left (gone : who ∈ Setup.out (setup.shown x.state)) :
   | none => rw [current] at gone; exact gone.elim
   | some point =>
       rw [current] at gone read
-      exact ProtocolState.disqualified_eq_of_readout setup.program point read ▸ Setup.mem_out.mp
+      exact ProtocolState.disqualified_eq_of_terminalConfig setup.program point read ▸
+          Setup.mem_out.mp
         gone
 
 /-- **A player who has failed ends with its disqualification utility.** -/

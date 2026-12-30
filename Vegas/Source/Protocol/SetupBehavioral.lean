@@ -98,11 +98,11 @@ theorem protocol_runBehavioralFrom_eq (setup : Setup (Player := Player) (L := L)
     ((setup.disqualificationModel admission).runSingleMoverBehavioralFrom
       (setup.protocol_singleMover admission)
       (fun who => setup.toProtocolBehavioralPolicy admission who (profile who) (permitted who))
-      fuel history).map (fun final => setup.protocolReadout final.state) =
+      fuel history).map (fun final => setup.terminalConfig? final.state) =
       (setup.continuationDistribution profile history.state).map some := by
   unfold InformationModel.runSingleMoverBehavioralFrom
   refine runRandomizedFor_readout_eq (E := setup.disqualificationProtocol admission)
-    _ setup.protocolRemaining ?_ ?_ setup.protocolReadout
+    _ setup.protocolRemaining ?_ ?_ setup.terminalConfig?
     (fun state => (setup.continuationDistribution profile state).map some) ?_ ?_ fuel history enough
   · intro state zero
     cases state with
@@ -144,7 +144,7 @@ theorem protocol_runBehavioral_eq (setup : Setup (Player := Player) (L := L))
       (setup.protocol_singleMover admission)
       (fun who => setup.toProtocolBehavioralPolicy admission who (profile who) (permitted who))
       (instructionCount setup.program + 1) (setup.disqualificationProtocol
-        admission).initHistory).map (fun final => setup.protocolReadout final.state) =
+        admission).initHistory).map (fun final => setup.terminalConfig? final.state) =
         (setup.run profile).map some := by
   exact setup.protocol_runBehavioralFrom_eq admission profile permitted _ _ (Nat.le_refl _)
 

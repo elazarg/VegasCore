@@ -24,9 +24,9 @@ namespace Config
 variable {Γ : SourceCtx Player L} {unresolved : Finset VarId}
 
 omit [DecidableEq Player] [IExpr.ResultTypes L] in
-private theorem namesNodup_cons {name : VarId} {cell : CellTy Player L}
+private theorem namesNodup_cons {name : VarId} {kind : VarTy Player L}
     (fresh : name ∉ Γ.map Prod.fst) (unique : (Γ.map Prod.fst).Nodup) :
-    (((name, cell) :: Γ).map Prod.fst).Nodup := List.nodup_cons.mpr ⟨fresh, unique⟩
+    (((name, kind) :: Γ).map Prod.fst).Nodup := List.nodup_cons.mpr ⟨fresh, unique⟩
 
 structure FailedBinding (who : Player) (unresolved : Finset VarId)
     (config : Config Player L Γ) : Prop where
@@ -86,19 +86,19 @@ theorem FailedBinding.reveal {who owner : Player} {payload : L.Ty} {name publish
     (owner = who ∧ (revealSuccessor published source config attempt).state.get .here = .failure) ∨
       (revealSuccessor published source config attempt).FailedBinding who
         (unresolved.erase name) := by
-  obtain ⟨subject, τ, cell, pending, bound⟩ := failed.pending
+  obtain ⟨subject, τ, var, pending, bound⟩ := failed.pending
   by_cases same : subject = name
   · subst subject
-    have types := HasVar.type_unique failed.unique cell source
+    have types := HasVar.type_unique failed.unique var source
     cases types
-    have cells := HasVar.eq_of_nodup failed.unique cell source
-    cases cells
+    have vars := HasVar.eq_of_nodup failed.unique var source
+    cases vars
     left
     refine ⟨rfl, ?_⟩
     simp [revealSuccessor, bound]
   · right
     exact { unique := namesNodup_cons fresh failed.unique
-            pending := ⟨subject, τ, .there cell, Finset.mem_erase.mpr ⟨same, pending⟩, bound⟩ }
+            pending := ⟨subject, τ, .there var, Finset.mem_erase.mpr ⟨same, pending⟩, bound⟩ }
 
 omit [DecidableEq Player] [IExpr.ResultTypes L] in
 theorem FailedBinding.not_resolved {who : Player} {config : Config Player L Γ}
@@ -175,7 +175,7 @@ theorem failedReveals_pos_of_failedBinding (who : Player) :
     {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → (state : ProtocolState program) →
     FailedBinding who program state → {terminal : Config Player L program.terminalCtx} →
-    readout program state = some terminal →
+    terminalConfig? program state = some terminal →
       1 ≤ failedReveals program who (publicOutcome program terminal)
   | _, _, .ret _, _, failed, _, _ => (Config.FailedBinding.not_resolved failed).elim
   | _, _, .sample _ _ _ next, state, failed, terminal, read => by
@@ -194,10 +194,10 @@ theorem failedReveals_pos_of_failedBinding (who : Player) :
           · have holds : terminal.state.get (terminalRef next .here) = .failure :=
               (terminalRef_get next terminal.state .here).trans
                 ((congrArg (fun state => state.get .here)
-                  (initialState_of_readout next rest read)).trans publication)
+                  (initialState_of_terminalConfig next rest read)).trans publication)
             subst own
             refine failedReveals_reveal_pos terminal ?_
-            simp [RevealCell.failed, publicOutcome, sourcePublicEnv_get_publicRef, holds,
+            simp [RevealVar.failed, publicOutcome, sourcePublicEnv_get_publicRef, holds,
               PublicationResult.isSuccess]
           · exact (failedReveals_pos_of_failedBinding who next rest failed read).trans
               (failedReveals_reveal_le who _)

@@ -46,11 +46,11 @@ theorem abstract_netUtility_isεNash_iff (setup : Setup (Player := Player) (L :=
     (value : State L setup.context → Player → ℝ)
     (abstract : Profile setup.abstractModel.behavioralSignature) (ε : ℝ) :
     IsεNash (setup.abstractModel.toBehavioralGameForm (instructionCount setup.program + 1))
-        (fun final who => (setup.protocolReadout final.state).elim 0
+        (fun final who => (setup.terminalConfig? final.state).elim 0
           (fun terminal => setup.netUtility parameter utility value
             (setup.parameterOutcome id terminal) who)) ε abstract ↔
       IsεNash (setup.abstractModel.toBehavioralGameForm (instructionCount setup.program + 1))
-        (fun final who => (setup.protocolReadout final.state).elim 0
+        (fun final who => (setup.terminalConfig? final.state).elim 0
           (fun terminal => utility (setup.parameterOutcome parameter terminal) who)) ε
             abstract := by
   let admission := AdmissionRules.full setup.program
@@ -67,7 +67,7 @@ theorem abstract_netUtility_isεNash_iff (setup : Setup (Player := Player) (L :=
   congr 1
   funext final
   unfold drawValue
-  cases setup.protocolReadout final.state with
+  cases setup.terminalConfig? final.state with
   | none => exact (sub_zero 0).symm
   | some terminal => rfl
 
@@ -86,19 +86,19 @@ theorem ChargesFailures.abstract_isεNash {setup : Setup (Player := Player) (L :
     {abstract : Profile setup.abstractModel.behavioralSignature} {ε : ℝ}
     (equilibrium : IsεNash (setup.abstractModel.toBehavioralGameForm
         (instructionCount setup.program + 1))
-      (fun final who => (setup.protocolReadout final.state).elim 0
+      (fun final who => (setup.terminalConfig? final.state).elim 0
         (fun terminal => utility (setup.parameterOutcome parameter terminal) who)) ε abstract) :
     IsεNash (setup.abstractModel.toBehavioralGameForm (instructionCount setup.program + 1))
-      (fun final who => (setup.protocolReadout final.state).elim 0
+      (fun final who => (setup.terminalConfig? final.state).elim 0
         (fun terminal => raised (setup.parameterOutcome id terminal) who)) ε abstract := by
   have same : (fun (final : setup.abstractProtocol.History) (who : Player) =>
-      (setup.protocolReadout final.state).elim 0
+      (setup.terminalConfig? final.state).elim 0
         (fun terminal => raised (setup.parameterOutcome id terminal) who)) =
-      fun final who => (setup.protocolReadout final.state).elim 0
+      fun final who => (setup.terminalConfig? final.state).elim 0
         (fun terminal => setup.netUtility parameter utility value
           (setup.parameterOutcome id terminal) who) := by
     funext final who
-    cases read : setup.protocolReadout final.state with
+    cases read : setup.terminalConfig? final.state with
     | none => rfl
     | some terminal =>
         exact (charge.clean terminal (fun other =>
@@ -115,11 +115,12 @@ theorem expect_graph_initialState (setup : Setup (Player := Player) (L := L))
     (value : State L setup.context → ℝ) :
     expect (((setup.dataflowGraph.withDependencies deps).gameForm (setup.graphInputs deps)
         scheduler).play profile)
-      (fun outcome => value (initialState setup.program (setup.graphReadout deps outcome).state)) =
+      (fun outcome => value (initialState setup.program
+          (setup.graphSourceConfig deps outcome).state)) =
       expect setup.initialDistribution value := by
   let graph := setup.dataflowGraph.withDependencies deps
   have drawn : ((graph.gameForm (setup.graphInputs deps) scheduler).play profile).map
-      (fun outcome => initialState setup.program (setup.graphReadout deps outcome).state) =
+      (fun outcome => initialState setup.program (setup.graphSourceConfig deps outcome).state) =
       setup.initialDistribution := by
     change ((setup.initialDistribution.map setup.eventInputs).bind
       (graph.terminalOutcomes scheduler profile)).map _ = _
@@ -130,7 +131,7 @@ theorem expect_graph_initialState (setup : Setup (Player := Player) (L := L))
         (setup.eventInputs initial)).support := by
       rw [← graph.terminalOutcomes_map_val, PMF.support_map]
       exact ⟨outcome, reached, rfl⟩
-    exact setup.initialState_graphReadout deps initial outcome
+    exact setup.initialState_graphSourceConfig deps initial outcome
       (graph.run_reachable (setup.eventInputs initial) _ outcome.1 inRun)
   have expected := congrArg (fun law => expect law value) drawn
   rw [expect_map] at expected
@@ -172,11 +173,11 @@ omit initialFinite in
 payoffs. No payoff condition is needed. -/
 theorem compileAbstractExtension_payoff_distribution :
     ((graphGame).play (clientsOf target)).map (fun outcome =>
-        (some (setup.graphReadout deps outcome),
+        (some (setup.graphSourceConfig deps outcome),
           setup.graphTerminalPayoff deps parameter utility outcome)) =
       (setup.abstractModel.runBehavioral abstract (instructionCount setup.program + 1)).map
-        (fun final => (setup.protocolReadout final.state, fun who =>
-          (setup.protocolReadout final.state).elim 0
+        (fun final => (setup.terminalConfig? final.state, fun who =>
+          (setup.terminalConfig? final.state).elim 0
             (fun terminal => utility (setup.parameterOutcome parameter terminal) who))) := by
   refine Eq.trans ?_ (setup.compileAbstractExtension_distribution deps relaxed wellFormed parameter
     utility (fun _ => 0) abstract target agrees attempting scheduler)
@@ -189,8 +190,8 @@ theorem compileAbstractExtension_payoff_distribution :
   unfold graphPayoff
   rw [dite_eq_left outcome.2]
   exact (disqualificationUtility_of_not_disqualified setup.program (fun _ => 0) utility
-    (outcome := setup.parameterOutcome parameter (setup.graphReadout deps outcome))
-      (by change who ∉ (setup.graphReadout deps outcome).disqualified
+    (outcome := setup.parameterOutcome parameter (setup.graphSourceConfig deps outcome))
+      (by change who ∉ (setup.graphSourceConfig deps outcome).disqualified
           rw [safe]
           exact Finset.notMem_empty _)).symm
 
@@ -201,7 +202,7 @@ theorem isεNash_of_compileAbstractExtension (ε : ℝ)
     (equilibrium : IsεNash graphGame (setup.graphTerminalPayoff deps parameter utility) ε
       (clientsOf target)) :
     IsεNash (setup.abstractModel.toBehavioralGameForm (instructionCount setup.program + 1))
-      (fun final who => (setup.protocolReadout final.state).elim 0
+      (fun final who => (setup.terminalConfig? final.state).elim 0
         (fun terminal => utility (setup.parameterOutcome parameter terminal) who)) ε abstract := by
   classical
   let admission := AdmissionRules.full setup.program
@@ -227,7 +228,7 @@ theorem isεNash_of_compileAbstractExtension (ε : ℝ)
       expect ((graphGame).play (clientsOf last))
           (setup.graphTerminalPayoff deps parameter utility · who) =
         expect (setup.abstractModel.runBehavioral first (instructionCount setup.program + 1))
-          (fun final => (setup.protocolReadout final.state).elim 0
+          (fun final => (setup.terminalConfig? final.state).elim 0
             (fun terminal => utility (setup.parameterOutcome parameter terminal) who)) := by
     have law := congrArg (fun law => expect law (fun observed => observed.2 who))
       (setup.compileAbstractExtension_payoff_distribution deps relaxed wellFormed parameter utility
@@ -284,7 +285,7 @@ theorem compileAbstractExtension_isεNash_iff
     (bounded : ∀ who, ∃ bound, ∀ outcome, |utility outcome who| ≤ bound)
     (unprofitable : setup.FailuresUnprofitable parameter utility) (ε : ℝ) :
     IsεNash (setup.abstractModel.toBehavioralGameForm (instructionCount setup.program + 1))
-        (fun final who => (setup.protocolReadout final.state).elim 0
+        (fun final who => (setup.terminalConfig? final.state).elim 0
           (fun terminal => utility (setup.parameterOutcome parameter terminal) who)) ε abstract ↔
       IsεNash graphGame (setup.graphTerminalPayoff deps parameter utility) ε
         (clientsOf target) := by
@@ -323,7 +324,7 @@ theorem compileAbstractExtension_isεNash_iff
   rw [← setup.expect_graph_initialState deps scheduler profile (value · who)]
   exact expect_sub (integrable _ profile who)
     (integrable (fun outcome who => value (initialState setup.program
-      (setup.graphReadout deps outcome).state) who) profile who)
+      (setup.graphSourceConfig deps outcome).state) who) profile who)
 
 include relaxed finite wellFormed agrees attempting in
 /-- With a forfeit covering the utility spread, prescribed clients keep the abstract Nash error,
@@ -332,22 +333,22 @@ theorem compileAbstractExtension_forfeit (forfeit : ℝ)
     (range : ∀ high low who, utility high who - utility low who ≤ forfeit) (ε : ℝ)
     (equilibrium : IsεNash (setup.abstractModel.toBehavioralGameForm
         (instructionCount setup.program + 1))
-      (fun final who => (setup.protocolReadout final.state).elim 0
+      (fun final who => (setup.terminalConfig? final.state).elim 0
         (fun terminal => utility (setup.parameterOutcome parameter terminal) who)) ε abstract) :
     IsεNash graphGame (setup.graphForfeitPayoff deps parameter utility forfeit) ε
         (clientsOf target) ∧
       (∀ outcome ∈ ((graphGame).play (clientsOf target)).support,
-        (setup.graphReadout deps outcome).disqualified = ∅ ∧
+        (setup.graphSourceConfig deps outcome).disqualified = ∅ ∧
           ∀ who, failedReveals setup.program who
-            (publicOutcome setup.program (setup.graphReadout deps outcome)) = 0) ∧
+            (publicOutcome setup.program (setup.graphSourceConfig deps outcome)) = 0) ∧
       ((graphGame).play (clientsOf target)).map (fun outcome =>
-          (some (setup.graphReadout deps outcome),
+          (some (setup.graphSourceConfig deps outcome),
             setup.graphForfeitPayoff deps parameter utility forfeit outcome)) =
         (setup.abstractModel.runBehavioral abstract (instructionCount setup.program + 1)).map
-          (fun final => (setup.protocolReadout final.state, fun who =>
-            (setup.protocolReadout final.state).elim 0
+          (fun final => (setup.terminalConfig? final.state, fun who =>
+            (setup.terminalConfig? final.state).elim 0
               (fun terminal => utility (setup.parameterOutcome parameter terminal) who))) := by
-  have same := setup.forfeitUtility_of_abstract_readout wellFormed parameter utility forfeit
+  have same := setup.forfeitUtility_of_abstract_terminalConfig wellFormed parameter utility forfeit
   refine ⟨(setup.compileAbstractExtension_isεNash_iff deps relaxed finite wellFormed parameter _
     abstract target agrees attempting scheduler (setup.forfeitUtility_bounded range)
     (setup.failuresUnprofitable_of_forfeit parameter range) ε).mp (same ▸ equilibrium),
@@ -357,6 +358,6 @@ theorem compileAbstractExtension_forfeit (forfeit : ℝ)
     abstract target agrees attempting scheduler).trans ?_
   exact congrArg (fun payoff : setup.abstractProtocol.History → Player → ℝ =>
     (setup.abstractModel.runBehavioral abstract (instructionCount setup.program + 1)).map
-      (fun final => (setup.protocolReadout final.state, payoff final))) same
+      (fun final => (setup.terminalConfig? final.state, payoff final))) same
 
 end Vegas.SourceProgram.Setup

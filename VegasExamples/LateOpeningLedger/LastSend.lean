@@ -230,7 +230,7 @@ theorem last_silence_value_le (q : Chance) (reward forfeit : ℝ) (deposit : Pla
     exact mix_self ..
   have first : app.round (builder q) p e = PMF.pure wait :=
     fixed_round q p e wait 8 .wait rfl selected (recorded_wait e)
-  obtain ⟨expired, late, cell⟩ := failure_after_wait q p e rfl rfl
+  obtain ⟨expired, late, var⟩ := failure_after_wait q p e rfl rfl
     (initial_opening_ready bit label) rfl
   have law : app.runRounds (builder q) p 18 e = app.runRounds (builder q) p 15 expired := by
     rw [ReactiveApplication.runRounds, first, PMF.pure_bind, show 17 = 2 + 15 from rfl,
@@ -249,7 +249,7 @@ theorem last_silence_value_le (q : Chance) (reward forfeit : ℝ) (deposit : Pla
     (completes q _ (menu.toRawTrace _ _ _ last) ⟨rfl, rfl⟩)
   rw [law] at reached
   exact Config.Step.path_store_of_some (reactive_runRounds_graph_steps deadlines leaks
-    (builder q) p 15 expired final reached) _ _ cell
+    (builder q) p 15 expired final reached) _ _ var
 
 /-- Each actual unilateral late opening earns at least minus the forfeit times the
 drop probability. On successful inclusion the sender earns a nonnegative gross payoff. -/

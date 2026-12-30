@@ -130,7 +130,7 @@ theorem pure_comparisons (table : PayoffTable)
       expect (app.finish (initialDistribution setup) horizon builder p markedControl)
           ((spec table).game.payoff i) =
         (1 / 4) * expect (choices (probability p)) (fun bits => (table bits i).val) - 1 := by
-    have law := marked_readout_law p i ((spec table).game.payoff i)
+    have law := marked_terminalConfig_law p i ((spec table).game.payoff i)
       (fun bits => (table bits i).val / 4 - 1) (payoff table i)
     rw [marked_bits_law] at law
     have eq := congrArg (fun μ : PMF ℝ => expect μ id) law

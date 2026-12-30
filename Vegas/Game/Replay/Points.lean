@@ -89,7 +89,7 @@ section Decoding
 
 open Classical in
 /-- Read the current source point at the configuration's completed prefix.
-The total reader returns none when the cut or typed cells do not decode. -/
+The total reader returns none when the cut or typed variables do not decode. -/
 def decodedPoint (config : setup.programOrderGraph.Config) : setup.ProtocolState :=
   if ordered : ∃ rank, config.cut.IsPrefix rank then
     orderedPrefix? setup ordered.choose config
@@ -97,7 +97,7 @@ def decodedPoint (config : setup.programOrderGraph.Config) : setup.ProtocolState
 
 variable {setup deadlines}
 
-/-- At a completed prefix, the decoded point is the readout at that prefix. -/
+/-- At a completed prefix, the decoded point is the terminal configuration at that prefix. -/
 theorem decodedPoint_eq_of_isPrefix {config : setup.programOrderGraph.Config} {rank : Nat}
     (ordered : config.cut.IsPrefix rank) :
     decodedPoint setup config = orderedPrefix? setup rank config := by

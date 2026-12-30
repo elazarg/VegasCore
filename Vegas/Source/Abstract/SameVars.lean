@@ -6,13 +6,13 @@ public import Vegas.Source.Abstract.DebtObservation
 
 @[expose] public section
 
-/-! # Points with the same cells have the same debts
+/-! # Points with the same variables have the same debts
 
-Whether a player owes a failure at a program point depends only on the cells, the obligations and
-the publication status. So two points at the same position with the same cells
-(`Vegas.SourceProgram.ProtocolState.SameCells`) agree on every player's debts, if both carry the
+Whether a player owes a failure at a program point depends only on the variables, the obligations
+and the publication status. So two points at the same position with the same variables
+(`Vegas.SourceProgram.ProtocolState.SameVars`) agree on every player's debts, if both carry the
 obligations and the publication status that the program gives
-(`Vegas.SourceProgram.ProtocolState.owesFailure_iff_of_sameCells`).
+(`Vegas.SourceProgram.ProtocolState.owesFailure_iff_of_sameVars`).
 -/
 
 noncomputable section
@@ -21,32 +21,32 @@ namespace Vegas.SourceProgram.ProtocolState
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
-/-- **Points with the same cells**: at the same position, with current
-configurations holding the same cells. -/
-def SameCells : {Γ : SourceCtx Player L} → {O : Finset VarId} →
+/-- **Points with the same variables**: at the same position, with current
+configurations holding the same variables. -/
+def SameVars : {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → ProtocolState program → ProtocolState program →
       Prop
   | _, _, .ret _ => fun left right => left.state = right.state
   | _, _, .sample _ _ _ next => fun left right =>
       match left, right with
       | .inl first, .inl second => first.state = second.state
-      | .inr first, .inr second => SameCells next first second
+      | .inr first, .inr second => SameVars next first second
       | _, _ => False
   | _, _, .commit _ _ _ _ next => fun left right =>
       match left, right with
       | .inl first, .inl second => first.state = second.state
-      | .inr first, .inr second => SameCells next first second
+      | .inr first, .inr second => SameVars next first second
       | _, _ => False
   | _, _, .reveal _ _ _ _ _ _ next => fun left right =>
       match left, right with
       | .inl first, .inl second => first.state = second.state
-      | .inr first, .inr second => SameCells next first second
+      | .inr first, .inr second => SameVars next first second
       | _, _ => False
 
-/-- Points with the same cells have the same cells at the entry context. -/
-theorem base_eq_of_sameCells : {Γ : SourceCtx Player L} → {O : Finset VarId} →
+/-- Points with the same variables have the same variables at the entry context. -/
+theorem base_eq_of_sameVars : {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → (left right : ProtocolState program) →
-    SameCells program left right → base program left = base program right
+    SameVars program left right → base program left = base program right
   | _, _, .ret _, _, _, same => same
   | _, _, .sample _ _ _ next, left, right, same => by
       cases left with
@@ -58,9 +58,9 @@ theorem base_eq_of_sameCells : {Γ : SourceCtx Player L} → {O : Finset VarId} 
           cases right with
           | inl _ => exact same.elim
           | inr second =>
-              have inner := base_eq_of_sameCells next first second same
-              change (fun _ _ cell => (base next first).get (.there cell) : State L _) =
-                fun _ _ cell => (base next second).get (.there cell)
+              have inner := base_eq_of_sameVars next first second same
+              change (fun _ _ var => (base next first).get (.there var) : State L _) =
+                fun _ _ var => (base next second).get (.there var)
               rw [inner]
   | _, _, .commit _ _ _ _ next, left, right, same => by
       cases left with
@@ -72,9 +72,9 @@ theorem base_eq_of_sameCells : {Γ : SourceCtx Player L} → {O : Finset VarId} 
           cases right with
           | inl _ => exact same.elim
           | inr second =>
-              have inner := base_eq_of_sameCells next first second same
-              change (fun _ _ cell => (base next first).get (.there cell) : State L _) =
-                fun _ _ cell => (base next second).get (.there cell)
+              have inner := base_eq_of_sameVars next first second same
+              change (fun _ _ var => (base next first).get (.there var) : State L _) =
+                fun _ _ var => (base next second).get (.there var)
               rw [inner]
   | _, _, .reveal _ _ _ _ _ _ next, left, right, same => by
       cases left with
@@ -86,9 +86,9 @@ theorem base_eq_of_sameCells : {Γ : SourceCtx Player L} → {O : Finset VarId} 
           cases right with
           | inl _ => exact same.elim
           | inr second =>
-              have inner := base_eq_of_sameCells next first second same
-              change (fun _ _ cell => (base next first).get (.there cell) : State L _) =
-                fun _ _ cell => (base next second).get (.there cell)
+              have inner := base_eq_of_sameVars next first second same
+              change (fun _ _ var => (base next first).get (.there var) : State L _) =
+                fun _ _ var => (base next second).get (.there var)
               rw [inner]
 
 omit [IExpr.ResultTypes L] in
@@ -116,14 +116,14 @@ theorem config_failedBinding_iff_of_state {who : Player} {Γ : SourceCtx Player 
   · rw [same]
     exact failed.pending
 
-/-- A debt to a guard is a function of the cells, among points carrying the
+/-- A debt to a guard is a function of the variables, among points carrying the
 registry and publication status of their program point. -/
-theorem indebted_iff_of_sameCells (who : Player) :
+theorem indebted_iff_of_sameVars (who : Player) :
     {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → (registry : Registry Γ) →
     (revelations : Revelations Γ) → (left right : ProtocolState program) →
     StaticAt program registry revelations left → StaticAt program registry revelations right →
-    SameCells program left right → (Indebted who program left ↔ Indebted who program right)
+    SameVars program left right → (Indebted who program left ↔ Indebted who program right)
   | _, _, .ret _, _, _, _, _, leftStatic, rightStatic, same =>
       config_indebted_iff_of_state leftStatic rightStatic same
   | _, _, .sample _ _ _ next, _, _, left, right, leftStatic, rightStatic, same => by
@@ -136,7 +136,7 @@ theorem indebted_iff_of_sameCells (who : Player) :
           cases right with
           | inl _ => exact same.elim
           | inr second =>
-              exact indebted_iff_of_sameCells who next _ _ first second leftStatic rightStatic
+              exact indebted_iff_of_sameVars who next _ _ first second leftStatic rightStatic
                 same
   | _, _, .commit _ _ _ _ next, _, _, left, right, leftStatic, rightStatic, same => by
       cases left with
@@ -148,7 +148,7 @@ theorem indebted_iff_of_sameCells (who : Player) :
           cases right with
           | inl _ => exact same.elim
           | inr second =>
-              exact indebted_iff_of_sameCells who next _ _ first second leftStatic rightStatic
+              exact indebted_iff_of_sameVars who next _ _ first second leftStatic rightStatic
                 same
   | _, _, .reveal _ _ _ _ _ _ next, _, _, left, right, leftStatic, rightStatic, same => by
       cases left with
@@ -161,14 +161,14 @@ theorem indebted_iff_of_sameCells (who : Player) :
           | inl _ => exact same.elim
           | inr second =>
               change (_ ∧ _ = _) ∨ _ ↔ (_ ∧ _ = _) ∨ _
-              rw [base_eq_of_sameCells next first second same,
-                indebted_iff_of_sameCells who next _ _ first second leftStatic rightStatic same]
+              rw [base_eq_of_sameVars next first second same,
+                indebted_iff_of_sameVars who next _ _ first second leftStatic rightStatic same]
 
-/-- A failed binding is a function of the cells. -/
-theorem failedBinding_iff_of_sameCells (who : Player) :
+/-- A failed binding is a function of the variables. -/
+theorem failedBinding_iff_of_sameVars (who : Player) :
     {Γ : SourceCtx Player L} → {O : Finset VarId} →
     (program : SourceProgram Player L Γ O) → (left right : ProtocolState program) →
-    SameCells program left right →
+    SameVars program left right →
       (FailedBinding who program left ↔ FailedBinding who program right)
   | _, _, .ret _, _, _, same => config_failedBinding_iff_of_state same
   | _, _, .sample _ _ _ next, left, right, same => by
@@ -180,7 +180,7 @@ theorem failedBinding_iff_of_sameCells (who : Player) :
       | inr first =>
           cases right with
           | inl _ => exact same.elim
-          | inr second => exact failedBinding_iff_of_sameCells who next first second same
+          | inr second => exact failedBinding_iff_of_sameVars who next first second same
   | _, _, .commit _ _ _ _ next, left, right, same => by
       cases left with
       | inl first =>
@@ -190,7 +190,7 @@ theorem failedBinding_iff_of_sameCells (who : Player) :
       | inr first =>
           cases right with
           | inl _ => exact same.elim
-          | inr second => exact failedBinding_iff_of_sameCells who next first second same
+          | inr second => exact failedBinding_iff_of_sameVars who next first second same
   | _, _, .reveal _ _ _ _ _ _ next, left, right, same => by
       cases left with
       | inl first =>
@@ -202,19 +202,19 @@ theorem failedBinding_iff_of_sameCells (who : Player) :
           | inl _ => exact same.elim
           | inr second =>
               change (_ ∧ _ = _) ∨ _ ↔ (_ ∧ _ = _) ∨ _
-              rw [base_eq_of_sameCells next first second same,
-                failedBinding_iff_of_sameCells who next first second same]
+              rw [base_eq_of_sameVars next first second same,
+                failedBinding_iff_of_sameVars who next first second same]
 
-/-- **Owing a failure is a function of the cells**, among points carrying the
+/-- **Owing a failure is a function of the variables**, among points carrying the
 registry and publication status of their program point. -/
-theorem owesFailure_iff_of_sameCells (who : Player) {Γ : SourceCtx Player L}
+theorem owesFailure_iff_of_sameVars (who : Player) {Γ : SourceCtx Player L}
     {O : Finset VarId} (program : SourceProgram Player L Γ O) (registry : Registry Γ)
     (revelations : Revelations Γ) (left right : ProtocolState program)
     (leftStatic : StaticAt program registry revelations left)
     (rightStatic : StaticAt program registry revelations right)
-    (same : SameCells program left right) :
+    (same : SameVars program left right) :
     OwesFailure who program left ↔ OwesFailure who program right :=
-  or_congr (indebted_iff_of_sameCells who program registry revelations left right leftStatic
-    rightStatic same) (failedBinding_iff_of_sameCells who program left right same)
+  or_congr (indebted_iff_of_sameVars who program registry revelations left right leftStatic
+    rightStatic same) (failedBinding_iff_of_sameVars who program left right same)
 
 end Vegas.SourceProgram.ProtocolState

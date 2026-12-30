@@ -27,28 +27,28 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 /-- Undo one completed instruction. An own action is removed only when the
 owner was active before that instruction; automatic completion chose no action. -/
 def DecisionView.back {who : Player} {Γ : SourceCtx Player L} {x : VarId}
-    {c : CellTy Player L} (ownStep : Bool) (view : DecisionView who ((x, c) :: Γ)) :
+    {c : VarTy Player L} (ownStep : Bool) (view : DecisionView who ((x, c) :: Γ)) :
     DecisionView who Γ :=
-  ⟨⟨fun _ cell member => view.observation.cells _ cell (.there member)⟩,
+  ⟨⟨fun _ kind member => view.observation.vars _ kind (.there member)⟩,
     view.disqualifications.back,
     if ownStep && decide (who ∉ view.disqualifications.back.disqualified) then
       view.history.dropLast else view.history⟩
 
 omit [IExpr.ResultTypes L] in
 @[simp] theorem sourceObserve_tail_cons {who : Player} {Γ : SourceCtx Player L} {x : VarId}
-    {c : CellTy Player L} (value : CellVal L c) (state : State L Γ) :
-    (SourceObservation.mk (fun name cell member =>
-      (sourceObserve who (Env.cons (x := x) value state)).cells name cell (.there member))) =
+    {c : VarTy Player L} (value : VarVal L c) (state : State L Γ) :
+    (SourceObservation.mk (fun name kind member =>
+      (sourceObserve who (Env.cons (x := x) value state)).vars name kind (.there member))) =
       sourceObserve who state := by
   apply congrArg SourceObservation.mk
-  funext name cell member
-  cases cell <;> rfl
+  funext name kind member
+  cases kind <;> rfl
 
 omit [IExpr.ResultTypes L] in
 /-- Public-record rollback and conditional own-action rollback are exact,
 without a freshness or reachability premise on the incoming record. -/
 @[simp] theorem back_sourceObserve {who : Player} {Γ : SourceCtx Player L} {x : VarId}
-    {c : CellTy Player L} (value : CellVal L c) (state : State L Γ)
+    {c : VarTy Player L} (value : VarVal L c) (state : State L Γ)
     (disqualifications : Disqualifications Player) (history : List (OwnAction Player L))
     (ownStep : Bool) (event : Option Player) (action : OwnAction Player L) :
     DecisionView.back ownStep

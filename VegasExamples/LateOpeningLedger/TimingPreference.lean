@@ -187,7 +187,7 @@ theorem no_preserving_equilibrium_of_small_forfeit (q : Chance) (offers : 0 < q.
       (fun who h => payoff reward forfeit deposit h.state who)) :
     (app.roundsFrom initial (builder q)
       (menu.decodeProfile initial horizon (builder q) a.strategy) horizon).map
-      (fun e => sourceReadout setup deadlines leaks (app.finished e)) ≠
+      (fun e => sourceConfig? setup deadlines leaks (app.finished e)) ≠
         prior.map fun d => some (finalConfig d.1 d.2 true safe true) := by
   intro preserves
   let p := menu.decodeProfile initial horizon (builder q) a.strategy

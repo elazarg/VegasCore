@@ -26,7 +26,7 @@ open OddsEvens Ledger Interaction GameTheory.Math.Probability
 def evenBinding : EventGraph.FieldRef compiled.layout (.binding even .bool) :=
   ⟨.inr (eventId 0), rfl⟩
 
-private theorem acceptedBit_readout (execution : app.Execution) (who : Player) (bit : Bool)
+private theorem acceptedBit_terminalConfig (execution : app.Execution) (who : Player) (bit : Bool)
     (read : acceptedBit? (execution.observe app who) = some bit) :
     ∃ handle, execution.application.accepted evenBinding.field = some handle ∧
       ∃ message ∈ execution.network.ledger,
@@ -87,7 +87,7 @@ theorem acceptedBit_stored (control : app.Control)
     (read : acceptedBit? (control.execution.observe app who) = some bit) :
     evenBinding.get? control.execution.application.config.store = some (.success bit) := by
   obtain ⟨handle, associated, message, published, certified⟩ :=
-    acceptedBit_readout control.execution who bit read
+    acceptedBit_terminalConfig control.execution who bit read
   exact stored_of_ledger_certificate control trace handle bit associated message published certified
 
 /-- The ledger reader recognizes every authentic Boolean certificate for the
@@ -102,7 +102,7 @@ theorem acceptedBit_eq_some_iff (control : app.Control)
           message.payload.certificate = some (⟨handle, ⟨.bool, bit⟩⟩ : OpeningCertificate
           compiled) := by
   constructor
-  · exact acceptedBit_readout control.execution who bit
+  · exact acceptedBit_terminalConfig control.execution who bit
   · rintro ⟨handle, associated, message, published, certified⟩
     cases read : acceptedBit? (control.execution.observe app who) with
     | none =>
@@ -203,7 +203,7 @@ def oddObservation (execution : app.Execution) : List app.PlayerEntry × app.Pla
 /-- For equally weighted ledger branches committing the two bits, identical
 Odd observation laws suffice for a fair posterior at every observed state of
 positive mass. The premises concern the branch laws up to the decision. -/
-theorem fiberPosterior_evenBinding_of_equal_readouts
+theorem fiberPosterior_evenBinding_of_equal_terminalConfigs
     {Observation : Type} (run : Bool → PMF app.Execution)
     (observe : app.Execution → Observation)
     (hidden : (run false).map observe = (run true).map observe)
@@ -256,10 +256,11 @@ theorem fiberPosterior_evenBinding_of_equal_observations
     (fiberPosterior ((uniformLaw Bool).bind run) oddObservation observed).map
       (fun execution => evenBinding.get? execution.application.config.store) =
       (uniformLaw Bool).map (fun bit => some (.success bit)) :=
-  fiberPosterior_evenBinding_of_equal_readouts run oddObservation hidden stored observed present
+  fiberPosterior_evenBinding_of_equal_terminalConfigs run oddObservation hidden stored observed
+      present
 
 def initialInputs : compiled.Inputs :=
-  setup.eventInputs (Env.empty (CellVal simpleExpr))
+  setup.eventInputs (Env.empty (VarVal simpleExpr))
 
 def initialExecution : app.Execution :=
   ReactiveApplication.Execution.initial app (Ledger.State.initial initialInputs)

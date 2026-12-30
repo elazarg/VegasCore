@@ -11,8 +11,8 @@ public import VegasExamples.ProgramPayouts.Ledger
 /-! # Failed binding and withholding on the actual bounded ledger
 
 The clients execute omission, opaque admission, Boolean value bindings and
-attempt choices in the same checked payout ledger. The exact readout
-retains typed cells, public disqualification timing and executable payouts jointly.
+attempt choices in the same checked payout ledger. The exact terminal configuration
+retains typed variables, public disqualification timing and executable payouts jointly.
 -/
 
 noncomputable section
@@ -62,7 +62,7 @@ example (bonus : Int) (binding : Option (PublicationResult Bool)) (attempt : Boo
       ((ledger bonus).clientProfile (fullRules bonus) (ledger bonus).rawMenu
         (firstTurnTiming (turns := 1)) source)
       (2 * (ledger bonus).horizon + 1) |>.map
-        (fun history => (ledgerReadout (setup bonus) (setup bonus).programOrderDependencies
+        (fun history => (ledgerSourceConfig? (setup bonus) (setup bonus).programOrderDependencies
           (ledger bonus).duration (leaks bonus) history.state).map fun output =>
             ((output.state, output.disqualifications),
               (program bonus).evaluatePayouts output.state)) =

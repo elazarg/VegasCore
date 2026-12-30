@@ -224,7 +224,7 @@ end States
 theorem independentInputs : setup.IndependentInputs := by
   have mine (first second : State simpleExpr initialCtx) :
       State.join alice first second = first := by
-    funext name cell member
+    funext name kind member
     cases member with
     | here => rfl
     | there member => cases member with
@@ -232,7 +232,7 @@ theorem independentInputs : setup.IndependentInputs := by
       | there member => cases member
   have others (first second : State simpleExpr initialCtx) :
       State.join bob first second = second := by
-    funext name cell member
+    funext name kind member
     cases member with
     | here => rfl
     | there member => cases member with
@@ -261,8 +261,8 @@ theorem not_failedInputsIrrelevant : ¬ setup.FailedInputsIrrelevant parameter u
         revert inside other
         decide
       subst here
-      refine sourceObserve_congr bob _ _ ?_ ?_ ?_ ?_ <;> intro _ _ cell <;>
-        (cases cell with | there cell => cases cell with | there cell => cases cell)
+      refine sourceObserve_congr bob _ _ ?_ ?_ ?_ ?_ <;> intro _ _ var <;>
+        (cases var with | there var => cases var with | there var => cases var)
   have pays (label : Fin 3) : utility (parameter (sourceInitial true label),
       publicOutcome program final) bob = bet label (answerValue 1) := by
     unfold utility

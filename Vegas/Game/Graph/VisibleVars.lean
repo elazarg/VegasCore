@@ -4,21 +4,21 @@ module
 
 public import Vegas.Compile.Lowering.Layout
 public import Vegas.EventGraph.Information.Basic
-public import Vegas.Source.Protocol.CellLookup
+public import Vegas.Source.Protocol.VariableLookup
 public import Vegas.Source.Abstract.ForPlayer
 public import Vegas.Source.Protocol.Termination
 
 @[expose] public section
 
-/-! # What a player knows about the cells of a program point
+/-! # What a player knows about the variables of a program point
 
-If a player observes two program points alike, then every cell that the player can see has the same
-value at both (`Vegas.visibleCellsAgree_of_observe`).
+If a player observes two program points alike, then every variable that the player can see has the
+same value at both (`Vegas.visibleVarsAgree_of_observe`).
 
 As long as a player follows the rules, its commitments hold values
-(`Vegas.SourceProgram.ProtocolState.cell?_commitment_success`). A commitment that it has revealed
+(`Vegas.SourceProgram.ProtocolState.lookup?_commitment_success`). A commitment that it has revealed
 (`Vegas.SourceProgram.ProtocolState.RevealedInto`) has the value that was published
-(`Vegas.SourceProgram.ProtocolState.cell?_eq_of_revealedInto`).
+(`Vegas.SourceProgram.ProtocolState.lookup?_eq_of_revealedInto`).
 -/
 
 noncomputable section
@@ -36,15 +36,15 @@ def ProtocolState.currentConfig : {Γ : SourceCtx Player L} → {O : Finset VarI
   | _, _, .commit _ _ _ _ next => Sum.elim (fun config => ⟨_, config⟩) (currentConfig next)
   | _, _, .reveal _ _ _ _ _ _ next => Sum.elim (fun config => ⟨_, config⟩) (currentConfig next)
 
-/-- The commitment cell `name` of a configuration is revealed into the
-publication cell `published`. -/
+/-- The commitment variable `name` of a configuration is revealed into the
+publication variable `published`. -/
 def Config.RevealedInto {Γ : SourceCtx Player L} (config : Config Player L Γ) (owner : Player)
     (payload : L.Ty) (name published : VarId) : Prop :=
   ∃ (source : HasVar Γ name (.commitment owner payload))
-    (cell : HasVar Γ published (.publication payload)),
-    config.revelations source = .revealed cell
+    (var : HasVar Γ published (.publication payload)),
+    config.revelations source = .revealed var
 
-/-- The commitment cell `name` is revealed into the publication cell `published`
+/-- The commitment variable `name` is revealed into the publication variable `published`
 at the current configuration of a program point. -/
 def ProtocolState.RevealedInto {Γ : SourceCtx Player L} {O : Finset VarId}
     (program : SourceProgram Player L Γ O) (state : ProtocolState program) (owner : Player)
@@ -63,115 +63,116 @@ theorem ProtocolState.regularFor_currentConfig {who : Player} : ∀ {Γ : Source
       | inl _ => exact ⟨_, abstract⟩
       | inr rest => exact regularFor_currentConfig next abstract
 
-section CellLookup
+section VarLookup
 
-variable [DecidableEq (CellTy Player L)]
+variable [DecidableEq (VarTy Player L)]
 
 /-- A lookup at a program point is a lookup in its current configuration. -/
-theorem ProtocolState.cell?_eq_currentConfig (name : VarId) (kind : CellTy Player L) :
+theorem ProtocolState.lookup?_eq_currentConfig (name : VarId) (kind : VarTy Player L) :
     ∀ {Γ : SourceCtx Player L} {O : Finset VarId} (program : SourceProgram Player L Γ O)
       (state : ProtocolState program),
-      cell? program state name kind = State.cell? (currentConfig program state).2.state name kind
+      lookup? program state name kind = State.lookup? (currentConfig program state).2.state name
+          kind
   | _, _, .ret _, _ => rfl
   | _, _, .sample _ _ _ next, state => by
       cases state with
       | inl _ => rfl
-      | inr rest => exact cell?_eq_currentConfig name kind next rest
+      | inr rest => exact lookup?_eq_currentConfig name kind next rest
   | _, _, .commit _ _ _ _ next, state => by
       cases state with
       | inl _ => rfl
-      | inr rest => exact cell?_eq_currentConfig name kind next rest
+      | inr rest => exact lookup?_eq_currentConfig name kind next rest
   | _, _, .reveal _ _ _ _ _ _ next, state => by
       cases state with
       | inl _ => rfl
-      | inr rest => exact cell?_eq_currentConfig name kind next rest
+      | inr rest => exact lookup?_eq_currentConfig name kind next rest
 
-omit [IExpr.ResultTypes L] [DecidableEq (CellTy Player L)] in
-/-- Equal observations of one player agree on every cell visible to that player. -/
+omit [IExpr.ResultTypes L] [DecidableEq (VarTy Player L)] in
+/-- Equal observations of one player agree on every variable visible to that player. -/
 private theorem get_eq_of_sourceObserve {who : Player} {Γ : SourceCtx Player L}
     {left right : State L Γ} (same : sourceObserve who left = sourceObserve who right)
-    {name : VarId} {kind : CellTy Player L} (visible : (cellField kind).VisibleTo who)
+    {name : VarId} {kind : VarTy Player L} (visible : (varField kind).VisibleTo who)
     (source : HasVar Γ name kind) : left.get source = right.get source := by
-  have cell := congrArg (fun observation => observation.cells name kind source) same
+  have var := congrArg (fun observation => observation.vars name kind source) same
   cases kind with
-  | publicData _ => exact cell
-  | publication _ => exact cell
+  | publicData _ => exact var
+  | publication _ => exact var
   | commitment owner _ =>
       have mine : owner = who := visible
       subst mine
-      simp only [sourceObserve_commitment, ↓reduceIte] at cell
-      exact Option.some.inj cell
+      simp only [sourceObserve_commitment, ↓reduceIte] at var
+      exact Option.some.inj var
   | privateInput owner _ =>
       have mine : owner = who := visible
       subst mine
-      simp only [sourceObserve_privateInput, ↓reduceIte] at cell
-      exact Option.some.inj cell
+      simp only [sourceObserve_privateInput, ↓reduceIte] at var
+      exact Option.some.inj var
 
 omit [IExpr.ResultTypes L] in
-/-- Equal observations of one player give equal lookups of every cell visible
+/-- Equal observations of one player give equal lookups of every variable visible
 to that player. -/
-theorem State.cell?_eq_of_sourceObserve {who : Player} {name : VarId}
-    {kind : CellTy Player L} (visible : (cellField kind).VisibleTo who)
+theorem State.lookup?_eq_of_sourceObserve {who : Player} {name : VarId}
+    {kind : VarTy Player L} (visible : (varField kind).VisibleTo who)
     {Γ : SourceCtx Player L} {left right : State L Γ}
     (same : sourceObserve who left = sourceObserve who right) :
-    State.cell? left name kind = State.cell? right name kind :=
-  cell?_eq_of_get_eq fun source => get_eq_of_sourceObserve same visible source
+    State.lookup? left name kind = State.lookup? right name kind :=
+  lookup?_eq_of_get_eq fun source => get_eq_of_sourceObserve same visible source
 
 /-- Equal observations of one player give equal lookups, at the two program
-points, of every cell visible to that player. -/
-theorem ProtocolState.cell?_eq_of_observe {who : Player} {name : VarId}
-    {kind : CellTy Player L} (visible : (cellField kind).VisibleTo who) :
+points, of every variable visible to that player. -/
+theorem ProtocolState.lookup?_eq_of_observe {who : Player} {name : VarId}
+    {kind : VarTy Player L} (visible : (varField kind).VisibleTo who) :
     ∀ {Γ : SourceCtx Player L} {O : Finset VarId} (program : SourceProgram Player L Γ O)
       {first second : ProtocolState program},
       observe who program first = observe who program second →
-        cell? program first name kind = cell? program second name kind
+        lookup? program first name kind = lookup? program second name kind
   | _, _, .ret _, _, _, same =>
-      State.cell?_eq_of_sourceObserve visible (congrArg DecisionView.observation same)
+      State.lookup?_eq_of_sourceObserve visible (congrArg DecisionView.observation same)
   | _, _, .sample _ _ _ next, first, second, same => by
       cases first <;> cases second <;> simp only [observe, Sum.elim_inl, Sum.elim_inr,
         reduceCtorEq, Sum.inr.injEq, Sum.inl.injEq] at same
-      · exact State.cell?_eq_of_sourceObserve visible (congrArg DecisionView.observation same)
-      · exact cell?_eq_of_observe visible next same
+      · exact State.lookup?_eq_of_sourceObserve visible (congrArg DecisionView.observation same)
+      · exact lookup?_eq_of_observe visible next same
   | _, _, .commit _ _ _ _ next, first, second, same => by
       cases first <;> cases second <;> simp only [observe, Sum.elim_inl, Sum.elim_inr,
         reduceCtorEq, Sum.inr.injEq, Sum.inl.injEq] at same
-      · exact State.cell?_eq_of_sourceObserve visible (congrArg DecisionView.observation same)
-      · exact cell?_eq_of_observe visible next same
+      · exact State.lookup?_eq_of_sourceObserve visible (congrArg DecisionView.observation same)
+      · exact lookup?_eq_of_observe visible next same
   | _, _, .reveal _ _ _ _ _ _ next, first, second, same => by
       cases first <;> cases second <;> simp only [observe, Sum.elim_inl, Sum.elim_inr,
         reduceCtorEq, Sum.inr.injEq, Sum.inl.injEq] at same
-      · exact State.cell?_eq_of_sourceObserve visible (congrArg DecisionView.observation same)
-      · exact cell?_eq_of_observe visible next same
+      · exact State.lookup?_eq_of_sourceObserve visible (congrArg DecisionView.observation same)
+      · exact lookup?_eq_of_observe visible next same
 
 /-- **The commitments of a player who follows the rules hold values.** -/
-theorem ProtocolState.cell?_commitment_success {Γ : SourceCtx Player L} {O : Finset VarId}
+theorem ProtocolState.lookup?_commitment_success {Γ : SourceCtx Player L} {O : Finset VarId}
     {program : SourceProgram Player L Γ O} {state : ProtocolState program} {owner : Player}
     (regular : RegularFor owner program state) {name : VarId} {payload : L.Ty}
     {found : PublicationResult (L.Val payload)}
-    (lookup : cell? program state name (.commitment owner payload) = some found) :
+    (lookup : lookup? program state name (.commitment owner payload) = some found) :
     ∃ value, found = .success value := by
-  rw [cell?_eq_currentConfig] at lookup
+  rw [lookup?_eq_currentConfig] at lookup
   obtain ⟨_, current⟩ := regularFor_currentConfig program regular
-  obtain ⟨source, rfl⟩ := State.exists_hasVar_of_cell?_eq_some lookup
+  obtain ⟨source, rfl⟩ := State.exists_hasVar_of_lookup?_eq_some lookup
   exact current.bound source
 
 /-- **What a player who follows the rules reveals is published.** -/
-theorem ProtocolState.cell?_eq_of_revealedInto {Γ : SourceCtx Player L} {O : Finset VarId}
+theorem ProtocolState.lookup?_eq_of_revealedInto {Γ : SourceCtx Player L} {O : Finset VarId}
     {program : SourceProgram Player L Γ O} {state : ProtocolState program} {owner : Player}
     (regular : RegularFor owner program state) {payload : L.Ty} {name published : VarId}
     (revealed : RevealedInto program state owner payload name published) :
-    cell? program state name (.commitment owner payload) =
-      cell? program state published (.publication payload) := by
+    lookup? program state name (.commitment owner payload) =
+      lookup? program state published (.publication payload) := by
   obtain ⟨_, current⟩ := regularFor_currentConfig program regular
-  obtain ⟨source, cell, recorded⟩ := revealed
+  obtain ⟨source, var, recorded⟩ := revealed
   have publishes : ((currentConfig program state).2.revelations source).result _ = _ :=
     current.publishes source (by simp only [recorded, Revelation.isRevealed])
   rw [recorded] at publishes
-  rw [cell?_eq_currentConfig, cell?_eq_currentConfig,
-    State.cell?_eq_of_hasVar source current.unique, State.cell?_eq_of_hasVar cell current.unique]
+  rw [lookup?_eq_currentConfig, lookup?_eq_currentConfig,
+    State.lookup?_eq_of_hasVar source current.unique, State.lookup?_eq_of_hasVar var current.unique]
   exact congrArg some publishes.symm
 
-end CellLookup
+end VarLookup
 
 end Vegas.SourceProgram
 
@@ -180,17 +181,17 @@ namespace Vegas
 open SourceProgram
 
 variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
-  {setup : Setup (Player := Player) (L := L)} [DecidableEq (CellTy Player L)]
+  {setup : Setup (Player := Player) (L := L)} [DecidableEq (VarTy Player L)]
 
-/-- **Indistinguishable points agree on visible cells.** At two program points
-one player observes alike, every cell visible to that player has the same
+/-- **Indistinguishable points agree on visible variables.** At two program points
+one player observes alike, every variable visible to that player has the same
 lookup. -/
-theorem visibleCellsAgree_of_observe {p q : ProtocolState setup.program} {who : Player}
+theorem visibleVarsAgree_of_observe {p q : ProtocolState setup.program} {who : Player}
     (sameView : ProtocolState.observe who setup.program p =
       ProtocolState.observe who setup.program q)
-    (name : VarId) {kind : CellTy Player L} (visible : (cellField kind).VisibleTo who) :
-    ProtocolState.cell? setup.program p name kind =
-      ProtocolState.cell? setup.program q name kind :=
-  ProtocolState.cell?_eq_of_observe visible setup.program sameView
+    (name : VarId) {kind : VarTy Player L} (visible : (varField kind).VisibleTo who) :
+    ProtocolState.lookup? setup.program p name kind =
+      ProtocolState.lookup? setup.program q name kind :=
+  ProtocolState.lookup?_eq_of_observe visible setup.program sameView
 
 end Vegas

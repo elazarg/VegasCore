@@ -85,7 +85,7 @@ theorem reveal_step
     let accepted :=
       if (registry.completedBy (published := published) revelations selected).all
           (·.accepts (revelations.reveal (published := published) selected)
-            (Env.cons (Val := CellVal (Player := Player) L) (τ := .publication payload)
+            (Env.cons (Val := VarVal (Player := Player) L) (τ := .publication payload)
               proposal state))
         then proposal else PublicationResult.failure
     config.step event ready (cast (congrArg EventField.Action outputEq.symm) attempt) =

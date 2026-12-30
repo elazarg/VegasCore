@@ -13,7 +13,7 @@ public import GameTheory.Math.Probability.FiniteUniform
 
 Two bidders submit sealed bids in the range zero through six. Alice wins ties,
 and the winner pays the other bid. True values remain owner-private initial
-cells throughout execution. The allocation and payments use the second-price
+variables throughout execution. The allocation and payments use the second-price
 rule of W. Vickrey, “Counterspeculation, Auctions, and Competitive Sealed
 Tenders,” Journal of Finance 16 (1961).
 -/
@@ -45,7 +45,7 @@ def program : SourceProgram Player simpleExpr context ∅ :=
     (.bob, BoundedPaymentAuction.cashExpr 6 .bob (.var 2 (.there .here)) (.var 3 .here))]
 
 def initial (types : Player → Bid) : State simpleExpr context :=
-  Env.cons (types .alice) (Env.cons (types .bob) (Env.empty (CellVal simpleExpr)))
+  Env.cons (types .alice) (Env.cons (types .bob) (Env.empty (VarVal simpleExpr)))
 
 def values (state : State simpleExpr context) : Player → Bid
   | .alice => state.get .here
@@ -136,23 +136,23 @@ theorem failedInputsIrrelevant (prior : PMF (Player → Bid)) :
     (setup prior).FailedInputsIrrelevant values utility := by
   refine Setup.failedInputsIrrelevant_of_own fun who first _ second _ same outcome => ?_
   have own : values first who = values second who := by
-    have seen := congrArg SourceObservation.cells same
+    have seen := congrArg SourceObservation.vars same
     cases who with
-    | alice => exact Option.some.inj (congrArg (fun cells => cells.get .here) seen)
-    | bob => exact Option.some.inj (congrArg (fun cells => cells.get (.there .here)) seen)
+    | alice => exact Option.some.inj (congrArg (fun vars => vars.get .here) seen)
+    | bob => exact Option.some.inj (congrArg (fun vars => vars.get (.there .here)) seen)
   rw [utility_eq_economic, utility_eq_economic]
   cases who <;> simp only [CommitRevealAuction.utility, own]
 
 def alicePolicy : BehavioralPolicy Player.alice program :=
   (fun _ view _ => PMF.pure (some (.success
-      ((view.observation.cells.get .here).getD (BoundedPaymentAuction.bid 0)))),
+      ((view.observation.vars.get .here).getD (BoundedPaymentAuction.bid 0)))),
     ((fun h => nomatch h),
       (fun _ _ _ => PMF.pure true, ((fun h => nomatch h), PUnit.unit))))
 
 def bobPolicy : BehavioralPolicy Player.bob program :=
   ((fun h => nomatch h),
     (fun _ view _ => PMF.pure (some (.success
-      ((view.observation.cells.get (.there (.there .here))).getD (BoundedPaymentAuction.bid 0)))),
+      ((view.observation.vars.get (.there (.there .here))).getD (BoundedPaymentAuction.bid 0)))),
       ((fun h => nomatch h), (fun _ _ _ => PMF.pure true, PUnit.unit))))
 
 def truthful : BehavioralProfile program
@@ -191,9 +191,9 @@ theorem eventCount : Vegas.eventCount program = 4 := rfl
 
 theorem wellFormed (prior : PMF (Player → Bid)) : (setup prior).WellFormed where
   initialValues := by
-    intro state _ name owner payload cell
-    cases cell with
-    | there cell => cases cell with
+    intro state _ name owner payload var
+    cases var with
+    | there var => cases var with
       | there absent => cases absent
   guardsSatisfiable := by
     intro state _

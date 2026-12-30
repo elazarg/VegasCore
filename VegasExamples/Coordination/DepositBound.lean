@@ -123,9 +123,9 @@ theorem certified_match_gain_le_charge
         (disqualificationBase setup rt (fun _ => ()) (publicationUtility cash) (fun _ => 0) leaks)
         app.stateTraffic (audit) deposit h.state i))
     (preserves : ((raw).run initial horizon builder a.strategy).map
-      (fun h => sourceReadout setup rt leaks h.state) =
+      (fun h => sourceConfig? setup rt leaks h.state) =
       (setup.abstractModel.runBehavioral abstract.strategy (instructionCount program + 1)).map
-        (fun h => setup.protocolReadout h.state)) :
+        (fun h => setup.terminalConfig? h.state)) :
     cash (.success true) (.success true) even -
       expect (setup.abstractModel.runBehavioral abstract.strategy (instructionCount program + 1))
         (publicationReward cash · even) ≤ deposit even / 4 := by
@@ -205,9 +205,9 @@ theorem sender_deposit_ge_of_preserving (deposit : Player → ℝ) (funded : ∀
       (bound).wellFoundedHistories
       (fun i h => TerminalAudit.utility (base) app.stateTraffic (audit) deposit h.state i))
     (preserves : ((raw).run initial horizon builder a.strategy).map
-      (fun h => sourceReadout setup rt leaks h.state) =
+      (fun h => sourceConfig? setup rt leaks h.state) =
       (setup.abstractModel.runBehavioral assessment.strategy (instructionCount program + 1)).map
-        (fun h => setup.protocolReadout h.state)) :
+        (fun h => setup.terminalConfig? h.state)) :
     50 ≤ deposit even := by
   have gain := certified_match_gain_le_charge publicationCash publicationCash_default
     venueOpeningPayoff (fun _ => rfl) assessment deposit funded a equilibrium preserves

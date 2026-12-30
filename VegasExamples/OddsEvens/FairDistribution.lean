@@ -30,20 +30,20 @@ def uniformJointDistribution :
         (cash (.success bits.1) (.success bits.2) who : ℝ))
 
 theorem bitConfig_disqualification_value (e o : Bool) (who : Player) :
-    disqualificationReadoutUtility setup (fun _ => ()) sourceUtility (fun _ => 0)
+    disqualificationConfigUtility setup (fun _ => ()) sourceUtility (fun _ => 0)
       (some (bitConfig e o)) who = (cash (.success e) (.success o) who : ℝ) := by
   cases who <;> rfl
 
 theorem uniform_source_joint_distribution :
     (setup.abstractModel.runBehavioral uniformProfile (instructionCount setup.program + 1)).map
-      (programReadoutDisqualification setup (fun _ => ()) sourceUtility (fun _ => 0)) =
+      (programConfigAndPayoffs setup (fun _ => ()) sourceUtility (fun _ => 0)) =
         uniformJointDistribution := by
-  let joint := fun readout : Option (Config Player simpleExpr program.terminalCtx) =>
-    (readout, disqualificationReadoutUtility setup (fun _ => ()) sourceUtility (fun _ => 0) readout)
+  let joint := fun read : Option (Config Player simpleExpr program.terminalCtx) =>
+    (read, disqualificationConfigUtility setup (fun _ => ()) sourceUtility (fun _ => 0) read)
   have law := congrArg (PMF.map joint) (sourceDecoded_run uniformProfile)
   rw [PMF.map_comp] at law
   change (setup.abstractModel.runBehavioral uniformProfile _).map
-    (joint ∘ fun final => setup.protocolReadout final.state) = _
+    (joint ∘ fun final => setup.terminalConfig? final.state) = _
   rw [law, PMF.map_comp, sourceDecoded_bitRun, firstBitDistribution_uniform,
     secondBitDistribution_uniform]
   simp only [uniformJointDistribution, PMF.map_bind, PMF.map_comp]

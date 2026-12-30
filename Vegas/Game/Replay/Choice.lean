@@ -74,18 +74,18 @@ theorem offered_of_decode_regularFor {Field : Type} [DecidableEq Field]
       | zero =>
           cases Option.some.inj owned
           simp only [decodeSourcePrefix?] at decoded
-          obtain ⟨cells, _, rfl⟩ := Option.map_eq_some_iff.mp decoded
+          obtain ⟨vars, _, rfl⟩ := Option.map_eq_some_iff.mp decoded
           have same := (PMF.mem_support_pure_iff _ _).mp reached
           subst same
           change Option (PublicationResult (L.Val payload)) at action
           change ∃ act, some (OwnAction.commit owner name payload action) = some act ∧ _
-          have before : (⟨cells, registry, revelations, history, disqualifications⟩ :
+          have before : (⟨vars, registry, revelations, history, disqualifications⟩ :
               Config Player L commitCtx).RegularFor owner commitNames := abstract
           have afterConfig : (commitSuccessor name guard
-              ⟨cells, registry, revelations, history, disqualifications⟩ action).RegularFor owner
+              ⟨vars, registry, revelations, history, disqualifications⟩ action).RegularFor owner
                 (insert name commitNames) := by
             change RegularFor owner next (entry next (commitSuccessor name guard
-              ⟨cells, registry, revelations, history, disqualifications⟩
+              ⟨vars, registry, revelations, history, disqualifications⟩
               (OwnAction.binding owner name payload
                 (some (.commit owner name payload action))))) at after
             rw [OwnAction.binding_commit] at after
@@ -100,7 +100,7 @@ theorem offered_of_decode_regularFor {Field : Type} [DecidableEq Field]
                   obtain ⟨value, succeeded⟩ := afterConfig.bound .here
                   simp [commitSuccessor, before.active] at succeeded
               | success value =>
-                  have accepted : guard.predicts (sourceObserve owner cells) value = true := by
+                  have accepted : guard.predicts (sourceObserve owner vars) value = true := by
                     refine List.all_eq_true.mpr fun clause listed => ?_
                     have prediction := afterConfig.predicted
                       ⟨owner, name, payload, .here, clause.weaken⟩
@@ -126,18 +126,18 @@ theorem offered_of_decode_regularFor {Field : Type} [DecidableEq Field]
       | zero =>
           cases Option.some.inj owned
           simp only [decodeSourcePrefix?] at decoded
-          obtain ⟨cells, _, rfl⟩ := Option.map_eq_some_iff.mp decoded
+          obtain ⟨vars, _, rfl⟩ := Option.map_eq_some_iff.mp decoded
           have same := (PMF.mem_support_pure_iff _ _).mp reached
           subst same
           change Bool at action
           change ∃ act, some (OwnAction.reveal owner name action) = some act ∧ _
-          have before : (⟨cells, registry, revelations, history, disqualifications⟩ :
+          have before : (⟨vars, registry, revelations, history, disqualifications⟩ :
               Config Player L revealCtx).RegularFor owner revealNames := abstract
           have afterConfig : (revealSuccessor published source
-              ⟨cells, registry, revelations, history, disqualifications⟩ action).RegularFor owner
+              ⟨vars, registry, revelations, history, disqualifications⟩ action).RegularFor owner
                 (revealNames.erase name) := by
             change RegularFor owner next (entry next (revealSuccessor published source
-              ⟨cells, registry, revelations, history, disqualifications⟩ action)) at after
+              ⟨vars, registry, revelations, history, disqualifications⟩ action)) at after
             exact regularFor_of_entry next _ owner after
           cases action with
           | true => exact ⟨_, rfl, true, nofun, rfl⟩

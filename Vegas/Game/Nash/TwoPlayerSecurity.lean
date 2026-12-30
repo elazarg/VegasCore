@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import Vegas.Game.Nash.DeviationReadout
+public import Vegas.Game.Nash.DeviationFinalState
 public import Vegas.Game.Nash.Unrestricted
 
 @[expose] public section
@@ -18,8 +18,8 @@ open SourceProgram GameTheory GameTheory.Math.Probability Interaction Ledger
 variable {L : IExpr} [IExpr.ResultTypes L]
 
 /-- Whenever one of two players uses its first-turn client, the complete law of typed
-cells and disqualifications can be realized with that player's source strategy fixed. -/
-theorem twoPlayer_client_readout_distribution
+variables and disqualifications can be realized with that player's source strategy fixed. -/
+theorem twoPlayer_client_finalState_distribution
     (setup : Setup (Player := Bool) (L := L))
     {duration : setup.programOrderGraph.EventId → Nat}
     (leaks : MessageNetwork.LeakRule Bool (EnvelopeContent setup.programOrderGraph))
@@ -35,7 +35,7 @@ theorem twoPlayer_client_readout_distribution
       (normalizeAttemptProfile setup.program source) who) :
     ∃ matched : BehavioralProfile setup.program, matched who = source who ∧
       (((application setup ⟨duration⟩ leaks).roundsFrom (initialDistribution setup) builder
-        players horizon).map fun e => (sourceReadout setup ⟨duration⟩ leaks
+        players horizon).map fun e => (sourceConfig? setup ⟨duration⟩ leaks
           ((application setup ⟨duration⟩ leaks).finished e)).map fun z =>
             (z.state, z.disqualifications)) =
         (setup.run matched).map (fun z => some (z.state, z.disqualifications)) := by
@@ -49,7 +49,7 @@ theorem twoPlayer_client_readout_distribution
     · have own : other = who := by cases other <;> cases who <;> simp_all
       subst other
       exact (Function.update_of_ne same ..).trans usesClient.symm
-  obtain ⟨policy, law⟩ := asyncClientDeviation_readout_distribution setup leaks timely meets
+  obtain ⟨policy, law⟩ := asyncClientDeviation_finalState_distribution setup leaks timely meets
     turns source (!who) (players (!who))
   exact ⟨Function.update source (!who) policy, Function.update_of_ne (by cases who <;> decide) ..,
     unchanged ▸ law⟩
@@ -67,7 +67,7 @@ theorem LedgerSetup.twoPlayer_nash_value
       value i ≤ expect (ledger.setup.run other)
         (fun t => pay (some (t.state, t.disqualifications)) i))
     (players : Profile ledger.unrestrictedGame.sig) :
-    let read := fun state => (sourceReadout ledger.setup ⟨ledger.duration⟩ ledger.leaks
+    let read := fun state => (sourceConfig? ledger.setup ⟨ledger.duration⟩ ledger.leaks
       state).map fun z => (z.state, z.disqualifications)
     let utility := fun state => pay (read state)
     IsεNash ledger.unrestrictedGame utility 0 players →
@@ -82,7 +82,7 @@ theorem LedgerSetup.twoPlayer_nash_value
   have lower (i : Bool) : value i ≤ expect (ledger.unrestrictedGame.play players) (utility · i) :=
       by
     let changed := Profile.update players i (clients i)
-    obtain ⟨other, same, law⟩ := twoPlayer_client_readout_distribution ledger.setup
+    obtain ⟨other, same, law⟩ := twoPlayer_client_finalState_distribution ledger.setup
       ledger.leaks ledger.timely ledger.meets turns source i changed (Profile.update_same ..)
     have expected := congrArg (fun law => expect law (fun z => pay z i)) law
     simp only [expect_map] at expected

@@ -10,10 +10,10 @@ public import Vegas.Game.Program.AbstractPreservation
 
 A disqualified player receives a fixed utility, and every other player its
 utility of the parameter and public outcome (`Vegas.SourceProgram.disqualificationUtility`). The
-payoff is read on terminal source configurations (`Vegas.disqualificationTerminalUtility`), on typed
-readouts, zero without one (`Vegas.disqualificationReadoutUtility`), and on histories of the program
-(`Vegas.programPayoff`). No abstract history has a disqualification, so there it is the ordinary
-payoff (`Vegas.SourceProgram.Setup.abstract_disqualificationReadoutUtility`).
+payoff is read on terminal source configurations (`Vegas.disqualificationTerminalUtility`), on
+terminal configurations, zero without one (`Vegas.disqualificationConfigUtility`), and on histories
+of the program (`Vegas.programPayoff`). No abstract history has a disqualification, so there it is
+the ordinary payoff (`Vegas.SourceProgram.Setup.abstract_disqualificationConfigUtility`).
 -/
 
 noncomputable section
@@ -39,10 +39,10 @@ def disqualificationTerminalUtility (terminal : Config Player L setup.program.te
     (setup.parameterOutcome parameter terminal)
     who
 
-/-- The payoff with disqualification of a typed readout, zero without one. -/
-def disqualificationReadoutUtility (readout : Option (Config Player L setup.program.terminalCtx))
+/-- The payoff with disqualification of a terminal configuration, zero without one. -/
+def disqualificationConfigUtility (read : Option (Config Player L setup.program.terminalCtx))
     (who : Player) : ℝ :=
-  readout.elim 0 fun terminal =>
+  read.elim 0 fun terminal =>
     disqualificationTerminalUtility setup parameter utility disqualifiedPayoff terminal who
 
 variable {setup} in
@@ -50,14 +50,14 @@ variable {setup} in
 disqualification payoff. -/
 abbrev programPayoff {omits : Bool} (who : Player) (final : (setup.offeredProtocol omits).History) :
     ℝ :=
-  disqualificationReadoutUtility setup parameter utility disqualifiedPayoff
-    (setup.protocolReadout final.state)
+  disqualificationConfigUtility setup parameter utility disqualifiedPayoff
+    (setup.terminalConfig? final.state)
     who
 
 /-- The full source configuration of a history of the program, and its payoffs. -/
-def programReadoutDisqualification {omits : Bool} (final : (setup.offeredProtocol omits).History) :
+def programConfigAndPayoffs {omits : Bool} (final : (setup.offeredProtocol omits).History) :
     Option (Config Player L setup.program.terminalCtx) × (Player → ℝ) :=
-  (setup.protocolReadout final.state,
+  (setup.terminalConfig? final.state,
     fun who => programPayoff parameter utility disqualifiedPayoff who final)
 
 /-- A disqualified player receives exactly its declared disqualification utility. -/
@@ -78,19 +78,19 @@ theorem disqualificationTerminalUtility_of_not_disqualified
       utility (setup.parameterOutcome parameter terminal) who :=
   disqualificationUtility_of_not_disqualified setup.program disqualifiedPayoff utility active
 
-/-- Bounds on the actual readout and disqualification utility bound its utility; an absent
-readout pays zero and requires no ordinary-utility bound. -/
-theorem disqualificationReadoutUtility_mem_Icc (lower upper : Player → ℝ)
-    (readout : Option (Config Player L setup.program.terminalCtx))
-    (lower_le : ∀ terminal, readout = some terminal →
+/-- Bounds on the actual terminal configuration and disqualification utility bound its utility; an
+absent terminal configuration pays zero and requires no ordinary-utility bound. -/
+theorem disqualificationConfigUtility_mem_Icc (lower upper : Player → ℝ)
+    (read : Option (Config Player L setup.program.terminalCtx))
+    (lower_le : ∀ terminal, read = some terminal →
       ∀ who, lower who ≤ utility (setup.parameterOutcome parameter terminal) who)
-    (le_upper : ∀ terminal, readout = some terminal →
+    (le_upper : ∀ terminal, read = some terminal →
       ∀ who, utility (setup.parameterOutcome parameter terminal) who ≤ upper who)
     (who : Player) :
-    disqualificationReadoutUtility setup parameter utility disqualifiedPayoff readout who ∈
+    disqualificationConfigUtility setup parameter utility disqualifiedPayoff read who ∈
       Set.Icc (min 0 (min (disqualifiedPayoff who) (lower who)))
         (max 0 (max (disqualifiedPayoff who) (upper who))) := by
-  cases readout with
+  cases read with
   | none => exact ⟨min_le_left _ _, le_max_left _ _⟩
   | some terminal =>
       change disqualificationUtility setup.program disqualifiedPayoff utility
@@ -115,15 +115,15 @@ variable {Player : Type} [DecidableEq Player] {L : IExpr} [IExpr.ResultTypes L]
 
 /-- On every abstract history the disqualification utility agrees with the ordinary payoff,
 because it disqualifies nobody. -/
-theorem abstract_disqualificationReadoutUtility (wellFormed : setup.WellFormed) {Parameter : Type}
+theorem abstract_disqualificationConfigUtility (wellFormed : setup.WellFormed) {Parameter : Type}
     (parameter : State L setup.context → Parameter)
     (utility : Parameter × PublicOutcome setup.program → Player → ℝ)
     (disqualifiedPayoff : Player → ℝ) (history : setup.abstractProtocol.History) (who : Player) :
-    disqualificationReadoutUtility setup parameter utility disqualifiedPayoff
-        (setup.protocolReadout history.state) who =
-      (setup.protocolReadout history.state).elim 0
+    disqualificationConfigUtility setup parameter utility disqualifiedPayoff
+        (setup.terminalConfig? history.state) who =
+      (setup.terminalConfig? history.state).elim 0
         (fun state => utility (setup.parameterOutcome parameter state) who) := by
-  cases read : setup.protocolReadout history.state with
+  cases read : setup.terminalConfig? history.state with
   | none => rfl
   | some terminal =>
       exact disqualificationTerminalUtility_of_not_disqualified setup parameter utility

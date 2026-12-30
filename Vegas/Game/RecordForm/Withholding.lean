@@ -159,7 +159,7 @@ theorem withholding_sequentialEquilibrium_preserved [Finite Player]
     (finite : setup.program.FiniteBindingTypes) [setup.FiniteInitialSupport]
     (wellFormed : setup.WellFormed)
     (below : ∀ (final : setup.abstractProtocol.History) terminal,
-      setup.protocolReadout final.state = some terminal →
+      setup.terminalConfig? final.state = some terminal →
         ∀ who, disqualifiedPayoff who ≤ utility (setup.parameterOutcome parameter terminal) who)
     {abstract : setup.abstractModel.BehavioralAssessment}
     (equilibrium : setup.AbstractSequentialEquilibrium parameter utility abstract) :
@@ -177,10 +177,10 @@ theorem withholding_sequentialEquilibrium_preserved [Finite Player]
                 fun history => setup.omissionRestriction.history history.1) ∧
       (setup.omissionModel.runBehavioral target.strategy
           (instructionCount setup.program + 1)).map
-          (programReadoutDisqualification setup parameter utility disqualifiedPayoff) =
+          (programConfigAndPayoffs setup parameter utility disqualifiedPayoff) =
         (setup.abstractModel.runBehavioral abstract.strategy
           (instructionCount setup.program + 1)).map
-          (programReadoutDisqualification setup parameter utility disqualifiedPayoff) := by
+          (programConfigAndPayoffs setup parameter utility disqualifiedPayoff) := by
   classical
   let restriction := setup.omissionRestriction
   have : Finite setup.omissionProtocol.History := setup.offered_finite_history true finite
@@ -201,7 +201,7 @@ theorem withholding_sequentialEquilibrium_preserved [Finite Player]
     exact ⟨uniformLaw _, mem_support_uniformLaw⟩
   choose law full using mixed
   have pays (who : Player) (history : setup.abstractProtocol.History) :=
-    setup.abstract_disqualificationReadoutUtility wellFormed parameter utility disqualifiedPayoff
+    setup.abstract_disqualificationConfigUtility wellFormed parameter utility disqualifiedPayoff
       history who
   obtain ⟨target, sequential, agrees, beliefs, -, law⟩ :=
     restriction.sequentialEquilibrium_extends_of_comparator_unclocked
@@ -219,16 +219,16 @@ theorem withholding_sequentialEquilibrium_preserved [Finite Player]
             refine expect_le_const _ _ (payoffIntegrable_of_finite _ _) _ fun final supported => ?_
             obtain ⟨gone, over⟩ := failed final supported
             obtain ⟨terminal, read⟩ :=
-              setup.exists_protocolReadout_of_terminal (.values setup.program) over
+              setup.exists_terminalConfig_of_terminal (.values setup.program) over
             obtain ⟨state, trace⟩ := final
             cases state with
             | none => exact gone.elim
             | some state =>
                 rw [mem_out,
-                  ProtocolState.disqualified_eq_of_readout setup.program state read] at gone
-                refine (congrArg (fun readout => disqualificationReadoutUtility setup parameter
+                  ProtocolState.disqualified_eq_of_terminalConfig setup.program state read] at gone
+                refine (congrArg (fun decoded => disqualificationConfigUtility setup parameter
                   utility
-                  disqualifiedPayoff readout who) read).trans_le ?_
+                  disqualifiedPayoff decoded who) read).trans_le ?_
                 exact (disqualificationTerminalUtility_of_disqualified setup parameter utility
                   disqualifiedPayoff
                   gone).le
@@ -236,11 +236,11 @@ theorem withholding_sequentialEquilibrium_preserved [Finite Player]
           _ ≤ _ := by
             refine expect_mono (fun final supported => ?_) (payoffIntegrable_constant _ _)
               (payoffIntegrable_of_finite _ _)
-            obtain ⟨terminal, read⟩ := setup.exists_protocolReadout_of_terminal
+            obtain ⟨terminal, read⟩ := setup.exists_terminalConfig_of_terminal
               (.values setup.program)
               (setup.abstractModel.runBehavioralTerminalFrom_support_terminal _ _ _ final supported)
-            exact (below final terminal read who).trans_eq (congrArg (fun readout =>
-              readout.elim 0 fun terminal =>
+            exact (below final terminal read who).trans_eq (congrArg (fun decoded =>
+              decoded.elim 0 fun terminal =>
                 utility (setup.parameterOutcome parameter terminal) who) read).symm)
       abstract equilibrium
   refine ⟨target, sequential, fun who site nobody => ?_, ?_⟩
@@ -248,14 +248,14 @@ theorem withholding_sequentialEquilibrium_preserved [Finite Player]
     refine ⟨?_, original, rfl, ?_⟩
     · exact (congrArg (PMF.map Subtype.val) (agrees who original)).trans (PMF.map_comp _ _ _)
     · exact (congrArg (PMF.map Subtype.val) (beliefs who original)).trans (PMF.map_comp _ _ _)
-  · have readouts := congrArg (PMF.map fun pair => (setup.protocolReadout pair.1.state, pair.2))
+  · have decodeds := congrArg (PMF.map fun pair => (setup.terminalConfig? pair.1.state, pair.2))
       law
-    simp only [PMF.map_comp] at readouts
+    simp only [PMF.map_comp] at decodeds
     rw [← setup.omissionModel.runBehavioralTerminalFrom_initHistory
         (setup.offered_bounded true).wellFoundedHistories _ (setup.offered_bounded true),
       ← setup.abstractModel.runBehavioralTerminalFrom_initHistory
         setup.abstract_bounded.wellFoundedHistories _ setup.abstract_bounded]
-    refine readouts.symm.trans (congrArg (fun read => PMF.map read _) (funext fun history => ?_))
+    refine decodeds.symm.trans (congrArg (fun read => PMF.map read _) (funext fun history => ?_))
     exact Prod.ext rfl (funext fun who => (pays who history).symm)
 
 end Vegas.SourceProgram.Setup

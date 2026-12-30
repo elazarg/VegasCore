@@ -5,8 +5,8 @@ module
 public import Vegas.Game.Graph.Payoff
 public import GameTheory.Math.Probability.Bounds
 public import Vegas.Compile.Policy.BindingReveal
-public import Vegas.Compile.Readout.RevealFailure
-public import Vegas.Compile.Readout.Parameter
+public import Vegas.Compile.Decoding.RevealFailure
+public import Vegas.Compile.Decoding.Parameter
 
 @[expose] public section
 
@@ -65,7 +65,7 @@ theorem graphConfigPayoff_terminal (setup : Setup (Player := Player) (L := L))
   exact dite_eq_left terminal
 
 /-- A disqualified player of a reachable graph terminal configuration has
-failed a reveal in the program-order readout. -/
+failed a reveal in the program-order terminal configuration. -/
 theorem failedReveals_pos_of_graph_disqualified (setup : Setup (Player := Player) (L := L))
     (deps : setup.dataflowGraph.Dependencies)
     {inputs : (setup.dataflowGraph.withDependencies deps).Inputs}
@@ -83,15 +83,15 @@ theorem failedReveals_pos_of_graph_disqualified (setup : Setup (Player := Player
   exact failedReveals_pos_of_failed_output setup.program _ reveal who publication
     ((eventOwner?_eq_actor setup.program reveal).trans actor) failed
 
-/-- A player with a failed reveal in the readout of a reachable graph terminal configuration
-is disqualified. -/
+/-- A player with a failed reveal in the terminal configuration of a reachable graph terminal
+configuration is disqualified. -/
 theorem graph_disqualified_of_failedReveals (setup : Setup (Player := Player) (L := L))
     (deps : setup.dataflowGraph.Dependencies)
     {inputs : (setup.dataflowGraph.withDependencies deps).Inputs}
     {config : (setup.dataflowGraph.withDependencies deps).Config}
     (reach : Config.Reachable inputs config) (terminal : config.cut.Terminal) {who : Player}
     (failed : 1 ≤ failedReveals setup.program who (publicOutcome setup.program
-      (setup.graphReadout deps ⟨config, terminal⟩))) :
+      (setup.graphSourceConfig deps ⟨config, terminal⟩))) :
     who ∈ config.disqualified := by
   obtain ⟨reveal, publication, owned, output⟩ := exists_failed_output_of_failedReveals
     setup.program ⟨rankedConfig (graph := (setup.dataflowGraph.withDependencies deps)) config
@@ -161,31 +161,32 @@ theorem graphTerminalPayoff_le_disqualifiedPayoff_of_failed
     (outcome : (setup.dataflowGraph.withDependencies deps).gameSignature.Outcome) (who : Player)
     (disqualified : who ∈ outcome.1.disqualified)
     (failed : 1 ≤ failedReveals setup.program who
-      (publicOutcome setup.program (setup.graphReadout deps outcome))) :
+      (publicOutcome setup.program (setup.graphSourceConfig deps outcome))) :
     setup.graphTerminalPayoff deps parameter charged outcome who ≤ disqualifiedPayoff who := by
-  refine charge.failed (setup.graphReadout deps outcome) who ?_ failed
+  refine charge.failed (setup.graphSourceConfig deps outcome) who ?_ failed
   change who ∈ (rankedConfig (graph := (setup.dataflowGraph.withDependencies deps))
     outcome.1 outcome.2).disqualified
   rwa [disqualified_rankedConfig]
 
-/-- With no disqualification or failed reveal in the source readout, the charged payoff is the
-fixed disqualification utility of the comparison utility. -/
+/-- With no disqualification or failed reveal in the terminal configuration, the charged payoff is
+the fixed disqualification utility of the comparison utility. -/
 theorem graphTerminalPayoff_eq_graphPayoff_of_clean (setup : Setup (Player := Player) (L := L))
     (deps : setup.dataflowGraph.Dependencies) (parameter : State L setup.context → Parameter)
     {charged utility : Parameter × PublicOutcome setup.program → Player → ℝ}
     {disqualifiedPayoff : Player → ℝ} (charge : setup.ChargesFailures parameter charged utility
       disqualifiedPayoff)
     (outcome : (setup.dataflowGraph.withDependencies deps).gameSignature.Outcome) (who : Player)
-    (active : who ∉ (setup.graphReadout deps outcome).disqualified)
+    (active : who ∉ (setup.graphSourceConfig deps outcome).disqualified)
     (clean : ∀ other, failedReveals setup.program other
-      (publicOutcome setup.program (setup.graphReadout deps outcome)) = 0) :
+      (publicOutcome setup.program (setup.graphSourceConfig deps outcome)) = 0) :
     setup.graphTerminalPayoff deps parameter charged outcome who =
       setup.graphPayoff deps parameter utility disqualifiedPayoff who outcome.1 := by
   unfold graphPayoff
   rw [dite_eq_left outcome.2]
-  exact (charge.clean (setup.graphReadout deps outcome) clean who).trans
+  exact (charge.clean (setup.graphSourceConfig deps outcome) clean who).trans
     (disqualificationUtility_of_not_disqualified setup.program disqualifiedPayoff utility
-      (outcome := setup.parameterOutcome parameter (setup.graphReadout deps outcome)) active).symm
+      (outcome := setup.parameterOutcome parameter (setup.graphSourceConfig deps outcome))
+          active).symm
 
 /-- On a reachable terminal configuration, the charged payoff is at most the fixed disqualification
 payoff of the comparison utility. -/
@@ -205,7 +206,7 @@ theorem graphTerminalPayoff_le (setup : Setup (Player := Player) (L := L))
       disqualified
       (setup.failedReveals_pos_of_graph_disqualified deps reach outcome.2 disqualified)).trans
         (setup.disqualifiedPayoff_le_graphPayoff deps parameter charge who outcome.1)
-  · have active : who ∉ (setup.graphReadout deps outcome).disqualified := by
+  · have active : who ∉ (setup.graphSourceConfig deps outcome).disqualified := by
       change who ∉ (rankedConfig (graph := (setup.dataflowGraph.withDependencies deps))
         outcome.1 outcome.2).disqualified
       rw [disqualified_rankedConfig]
@@ -214,7 +215,7 @@ theorem graphTerminalPayoff_le (setup : Setup (Player := Player) (L := L))
     rw [dite_eq_left outcome.2]
     exact (charge.le _ who).trans_eq
       (disqualificationUtility_of_not_disqualified setup.program disqualifiedPayoff utility
-        (outcome := setup.parameterOutcome parameter (setup.graphReadout deps outcome))
+        (outcome := setup.parameterOutcome parameter (setup.graphSourceConfig deps outcome))
           active).symm
 
 /-- A bound on a utility bounds its configuration payoff, including unfinished states. -/
@@ -262,10 +263,10 @@ theorem graphPayoff_abs_bound (setup : Setup (Player := Player) (L := L))
   · exact le_max_right _ _
 
 omit [DecidableEq Player] [IExpr.ResultTypes L] in
-private theorem cellValue_injective {cell : CellTy Player L} :
-    Function.Injective (cellValue (L := L) (cell := cell)) := by
+private theorem varValue_injective {kind : VarTy Player L} :
+    Function.Injective (varValue (L := L) (kind := kind)) := by
   intro first last same
-  cases cell <;> exact same
+  cases kind <;> exact same
 
 /-- Execution never changes the graph inputs. -/
 private theorem reachable_inputs {graph : EventGraph Player L} {inputs : graph.Inputs}
@@ -277,18 +278,18 @@ private theorem reachable_inputs {graph : EventGraph Player L} {inputs : graph.I
       exact kept
 
 /-- A completed graph execution from an encoded initial state reads that state back. -/
-theorem initialState_graphReadout (setup : Setup (Player := Player) (L := L))
+theorem initialState_graphSourceConfig (setup : Setup (Player := Player) (L := L))
     (deps : setup.dataflowGraph.Dependencies) (initial : State L setup.context)
     (outcome : (setup.dataflowGraph.withDependencies deps).gameSignature.Outcome)
     (reach : Config.Reachable (graph := setup.dataflowGraph.withDependencies deps)
       (setup.eventInputs initial) outcome.1) :
-    initialState setup.program (setup.graphReadout deps outcome).state = initial := by
+    initialState setup.program (setup.graphSourceConfig deps outcome).state = initial := by
   let ranked := rankedConfig (graph := setup.dataflowGraph.withDependencies deps) outcome.1
     outcome.2
   have inputs : outcome.1.inputs = setup.eventInputs initial := reachable_inputs reach
   obtain ⟨state, decoded, agrees⟩ := exists_decodeState_agrees (terminalRefs setup.program)
     ranked.store (fun field => ranked.store_available_of_terminal rfl field)
-  have stateEq : (setup.graphReadout deps outcome).state = state :=
+  have stateEq : (setup.graphSourceConfig deps outcome).state = state :=
     Option.some.inj ((Option.some_get _).trans decoded)
   have read : (ContextRefs.initial setup.context (outputLayout setup.program)).Agrees
       (initialState setup.program state) ranked.store :=
@@ -300,7 +301,7 @@ theorem initialState_graphReadout (setup : Setup (Player := Player) (L := L))
     ContextRefs.initial_agrees (outputLayout setup.program) initial ranked.store
       (fun input => congrArg some (congrFun inputs input))
   rw [stateEq]
-  funext name cell source
-  exact cellValue_injective (Option.some.inj ((read source).symm.trans (start source)))
+  funext name kind source
+  exact varValue_injective (Option.some.inj ((read source).symm.trans (start source)))
 
 end Vegas.SourceProgram.Setup
