@@ -2,7 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import GameTheoryExtensions.Analysis.Protocol.Transfer.PassageRestrictionExtension
+public import GameTheory.Analysis.Protocol.RestrictionExtension
 public import GameTheoryExtensions.Math.Probability.Expectation
 
 @[expose] public section
@@ -126,10 +126,11 @@ theorem sequential_equilibrium_extends_of_local_collection
           (fun history =>
             (history, fun who => base who history - charge who history * deposit who)) := by
   classical
+  let _ := Fintype.ofFinite Player
   let _ := Fintype.ofFinite T.History
   have _ : Finite E.History :=
     Finite.of_injective restriction.history restriction.history.injective
-  apply restriction.sequentialEquilibrium_extends_of_continuation_unclocked sourceAntichain
+  apply restriction.sequentialEquilibrium_extends_of_continuation sourceAntichain
     sourceCertificate targetCertificate reference referenceMixed decisionRecall sourcePayoff
     (fun who history => base who history - charge who history * deposit who) matching _ source
     sourceEquilibrium

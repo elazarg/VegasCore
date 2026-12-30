@@ -2,15 +2,14 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
-public import GameTheoryExtensions.Analysis.Protocol.Transfer.PassageRestrictionExtension
+public import GameTheory.Analysis.Protocol.RestrictionExtension
 
 @[expose] public section
 
-/-! # The depth-free restriction extension subsumes the clocked one
+/-! # Sequential equilibrium extension with finitely many players
 
-The library's extension across an action restriction takes a common decision
-depth at every retained site. The passage version derives the same conclusion
-with the depth hypotheses discarded.
+Players need no chosen enumeration. The belief and terminal-law guarantees
+hold without any decision-depth assumptions on the retained sites.
 -/
 
 noncomputable section
@@ -25,14 +24,11 @@ variable {ι : Type*} [Finite ι] [DecidableEq ι]
   [Finite T.History] [∀ i, DecidableEq (N.InfoState i)]
   (restriction : M.ActionRestriction N)
 
-theorem clocked_of_unclocked
+example
     (sourceAntichain : M.DecisionInformationAntichain)
     (sourceCertificate : E.WellFoundedHistories) (targetCertificate : T.WellFoundedHistories)
     (reference : N.BehavioralAssessment) (referenceMixed : reference.IsFullyMixed)
     (decisionRecall : N.DecisionRecall)
-    (depth : ∀ who, M.InformationSite who → ℕ)
-    (_clock : ∀ who site, InformationSite.CommonDepth N (restriction.site who site)
-      (depth who site))
     (sourcePayoff : ι → E.History → ℝ) (targetPayoff : ι → T.History → ℝ)
     (matching : ∀ who history,
       targetPayoff who (restriction.history history) = sourcePayoff who history)
@@ -66,8 +62,9 @@ theorem clocked_of_unclocked
       (M.runBehavioralTerminalFrom sourceCertificate source.strategy E.initHistory).map
           (fun history => (restriction.history history, fun who => sourcePayoff who history)) =
         (N.runBehavioralTerminalFrom targetCertificate target.strategy T.initHistory).map
-          (fun history => (history, fun who => targetPayoff who history)) :=
-  restriction.sequentialEquilibrium_extends_of_continuation_unclocked sourceAntichain
+          (fun history => (history, fun who => targetPayoff who history)) := by
+  let _ := Fintype.ofFinite ι
+  exact restriction.sequentialEquilibrium_extends_of_continuation sourceAntichain
     sourceCertificate targetCertificate reference referenceMixed decisionRecall sourcePayoff
     targetPayoff matching comparison source sourceEquilibrium
 

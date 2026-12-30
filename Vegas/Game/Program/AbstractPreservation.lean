@@ -2,11 +2,11 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
+public import GameTheory.Analysis.Protocol.RestrictionExtension
 public import Vegas.Source.Abstract.FailureChoice
 public import Vegas.Source.Protocol.SetupRecall
 public import Vegas.Game.Program.Information
 public import Vegas.Game.Program.Continuation
-public import GameTheoryExtensions.Analysis.Protocol.Transfer.PassageRestrictionExtension
 public import GameTheoryExtensions.Protocol.ContinuationHorizon
 public import GameTheoryExtensions.Protocol.JointDistribution
 
@@ -333,6 +333,7 @@ theorem abstract_forfeit_sequentialEquilibrium_preserved [Finite Player]
             fun who => (setup.terminalConfig? final.state).elim 0
               (fun state => utility (setup.parameterOutcome parameter state) who))) := by
   classical
+  let _ := Fintype.ofFinite Player
   let restriction := setup.abstractRestriction admission
   have : Finite (setup.disqualificationProtocol admission).History :=
     setup.finite_history finite _
@@ -369,7 +370,7 @@ theorem abstract_forfeit_sequentialEquilibrium_preserved [Finite Player]
         PMF (setup.abstractModel.Choice who site.1) :=
     fun _ _ _ => PMF.pure (Classical.arbitrary _)
   obtain ⟨target, sequential, agrees, beliefs, historyLaw, jointDistribution⟩ :=
-    restriction.sequentialEquilibrium_extends_of_comparator_unclocked
+    restriction.sequentialEquilibrium_extends_of_comparator
       setup.abstract_decision_antichain abstractTerminates sourceTerminates
       (setup.uniformReference finite _) (setup.uniformReference_fullyMixed finite _)
       (setup.protocol_decisionRecall _) abstractPayoff disqualificationGamePayoff matching

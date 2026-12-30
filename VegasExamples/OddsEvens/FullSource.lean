@@ -2,6 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
+public import GameTheory.Analysis.Protocol.RestrictionExtension
 public import VegasExamples.OddsEvens.FairDistribution
 public import Vegas.Game.Program.AbstractPreservation
 public import Vegas.Game.Ledger.DisqualificationPayoff
@@ -121,7 +122,7 @@ theorem fair_full_source_equilibrium_exists :
         PMF (setup.abstractModel.Choice who site.1) :=
     fun _ _ _ => PMF.pure (Classical.arbitrary _)
   obtain ⟨target, sequential, extends_, _, _, jointDistribution⟩ :=
-    restriction.sequentialEquilibrium_extends_of_comparator_unclocked
+    restriction.sequentialEquilibrium_extends_of_comparator
       setup.abstract_decision_antichain sourceCertificate targetCertificate
       (setup.uniformReference finiteBindingTypes fullRules)
       (setup.uniformReference_fullyMixed finiteBindingTypes fullRules)

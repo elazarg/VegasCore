@@ -2,6 +2,7 @@ module
 
 /- Copyright (c) 2026 VegasCore contributors. Released under the MIT license (see LICENSE). -/
 
+public import GameTheory.Analysis.Protocol.RestrictionExtension
 public import Vegas.Game.Program.AbstractHistory
 public import Vegas.Game.RecordForm.ProgramOmissions
 public import Vegas.Game.Program.DisqualificationUtility
@@ -182,6 +183,7 @@ theorem withholding_sequentialEquilibrium_preserved [Finite Player]
           (instructionCount setup.program + 1)).map
           (programConfigAndPayoffs setup parameter utility disqualifiedPayoff) := by
   classical
+  let _ := Fintype.ofFinite Player
   let restriction := setup.omissionRestriction
   have : Finite setup.omissionProtocol.History := setup.offered_finite_history true finite
   have : Finite setup.abstractProtocol.History := setup.abstract_finite_history finite
@@ -204,7 +206,7 @@ theorem withholding_sequentialEquilibrium_preserved [Finite Player]
     setup.abstract_disqualificationConfigUtility wellFormed parameter utility disqualifiedPayoff
       history who
   obtain ⟨target, sequential, agrees, beliefs, -, law⟩ :=
-    restriction.sequentialEquilibrium_extends_of_comparator_unclocked
+    restriction.sequentialEquilibrium_extends_of_comparator
       setup.abstract_decision_antichain setup.abstract_bounded.wellFoundedHistories
       (setup.offered_bounded true).wellFoundedHistories (.ofStrategy law)
       (fun who site => full who site.1) (setup.offeredModel_decisionRecall true) _
